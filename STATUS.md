@@ -1,6 +1,6 @@
 # Status
 
-**Aktuell:** M5 fertig, Balancing-Prüfung läuft. Spielbar: https://aron-dev123.github.io/cult-ascension/
+**Aktuell:** M5 fertig und nachbalanciert. Warte auf Rückmeldung, dann M6. Spielbar: https://aron-dev123.github.io/cult-ascension/
 
 ## Fertig
 - Repo, PLAN.md, DECISIONS.md
@@ -14,7 +14,10 @@
 - M6: alle drei Epochen, Startmenü mit Epochen- und Schwierigkeitswahl, Speichern/Laden
 
 ## Bekannte Probleme
-- keine
+- Nur die Stammeszeit ist fertig gestaltet; Mittelalter/Neuzeit haben Grundformen, aber noch kein Menü zur Auswahl (M6).
+- Kein Speichern: Neuladen startet ein neues Spiel (M6).
+- Kein Tutorial außer dem Start-Hinweis (M7).
+- Tempo gemessen mit Bot (Normal: Gott nach 19 min mit Duellen, 30 min ohne); mit echten Spielern noch nicht geprüft.
 
 ## Subagenten-Einsätze
 | Wann | Wofür | Modell |
@@ -22,3 +25,4 @@
 | M1 | Review M1 gegen PLAN.md (9 Funde, behoben: Panel-Sperre, Tasten-Wiederholung, Rechtsklick, Pinch, Knopfgrößen, Startort) | Sonnet |
 | M2+M3 | Review Bauen/Wunder/Ereignisse (10 Funde, behoben u. a.: Gebäude-Einkommen je Ort mehrfach gezählt, Zorn zog Kosten ohne Wirkung, fehlende Rückmeldungen) | Sonnet |
 | M4 | Review Rivalen-KI (8 Funde, behoben u. a.: abgelaufenes Paktangebot blockierte alle weiteren, KI zahlte keine Paktkosten, Verrat nur noch beim Intriganten) | Sonnet |
+| nach M5 | Balancing-Prüfung mit eigenem Spieler-Bot (Duelle machten Gott in 6 min möglich; 8 Vorschläge, alle umgesetzt) | Opus |

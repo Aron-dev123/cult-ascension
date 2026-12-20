@@ -22,7 +22,9 @@ export function power(state, cult) {
 export function canChallenge(state, a, b) {
   const A = state.cults[a], B = state.cults[b];
   if (!A || !B || a === b || !A.alive || !B.alive) return { ok: false, reason: 'Kein Gegner' };
-  if (A.tier < 1 || B.tier < 1) return { ok: false, reason: 'Duelle gibt es erst ab Prophet' };
+  if (A.tier < DUEL.minTier || B.tier < DUEL.minTier) return { ok: false, reason: `Duelle gibt es erst, wenn beide ${TIERS[DUEL.minTier].name} sind` };
+  if (A.duelReady > state.time) return { ok: false, reason: `Noch erschöpft vom letzten Duell (${Math.ceil(A.duelReady - state.time)} s)` };
+  if (B.duelReady > state.time) return { ok: false, reason: 'Der Gegner erholt sich noch von einem Duell' };
   if (A.leader.dead > 0 || B.leader.dead > 0) return { ok: false, reason: 'Ein Anführer ist tot' };
   if (hasPact(state, a, b)) return { ok: false, reason: 'Ihr habt einen Pakt' };
   if (state.duel) return { ok: false, reason: 'Es läuft schon ein Duell' };
@@ -73,6 +75,7 @@ export function startDuel(state, a, b) {
   if (!check.ok) return null;
   const A = state.cults[a], B = state.cults[b];
   A.leader.task = null; B.leader.task = null;
+  A.duelReady = B.duelReady = state.time + DUEL.cooldown;
   state.duel = { a, b, hp: { [a]: DUEL.hp, [b]: DUEL.hp }, round: 0, history: [], last: null, over: false };
   state.duel.tell = makeTell(state, b);
   return state.duel;
@@ -133,6 +136,7 @@ export function declineChallenge(state) {
 export function autoDuel(state, a, b) {
   if (!canChallenge(state, a, b).ok) return null;
   const pa = power(state, state.cults[a]), pb = power(state, state.cults[b]);
+  state.cults[a].duelReady = state.cults[b].duelReady = state.time + DUEL.cooldown;
   let ha = DUEL.hp, hb = DUEL.hp;
   for (let i = 0; i < DUEL.maxRounds && ha > 0 && hb > 0; i++) {
     const [da, db] = roundDamage(pa, pb, pick(state, MOVES), pick(state, MOVES));
@@ -146,11 +150,11 @@ export function autoDuel(state, a, b) {
 
 export function killGod(state, winnerId, loserId) {
   const W = state.cults[winnerId], L = state.cults[loserId];
-  W.stats.gods++;
   state.fx.push({ type: 'death', cid: loserId, by: winnerId, x: L.leader.x, y: L.leader.y });
-  if (L.isPlayer) { playerDeath(state, W, L); return; }
+  if (L.isPlayer || L.lives > 0) { fall(state, W, L); return; }
+  W.stats.gods++;
 
-  // Rivale stirbt: Übernahme fast aller Anhänger, Gebäude wechseln den Besitzer
+  // Rivale stirbt endgültig: Übernahme eines Teils der Anhänger, Gebäude wechseln den Besitzer
   let taken = 0;
   for (const s of state.settlements) {
     const f = s.f[loserId] || 0;
@@ -158,7 +162,7 @@ export function killGod(state, winnerId, loserId) {
     const move = f * DUEL.takeover;
     addFollowers(s, winnerId, move);
     s.faith[winnerId] = Math.max(s.faith[winnerId], 50);
-    taken += move;
+    taken += move;   // der Rest wird ungebunden
     delete s.f[loserId]; delete s.faith[loserId];
   }
   for (const b of state.buildings) if (b.cid === loserId) { b.cid = winnerId; b.level = Math.max(0, b.level - 1); }
@@ -173,7 +177,8 @@ export function killGod(state, winnerId, loserId) {
     : `${W.leaderName} hat ${L.leaderName} im Duell getötet und übernimmt ${Math.round(taken)} Anhänger.`, W.isPlayer ? 'good' : 'warn');
 }
 
-function playerDeath(state, W, P) {
+// Tod mit Seelenfunken (Spieler, KI je nach Schwierigkeit): Verluste, Wiedergeburt.
+function fall(state, W, P) {
   for (const s of state.settlements) {
     const f = s.f[P.id] || 0;
     if (f <= 0) continue;
@@ -182,7 +187,8 @@ function playerDeath(state, W, P) {
     s.faith[P.id] = Math.min(100, s.faith[P.id] + DUEL.martyrFaith);
   }
   P.followers = followersOf(state, P.id);
-  if (P.lives <= 0) {
+  W.followers = followersOf(state, W.id);
+  if (P.isPlayer && P.lives <= 0) {
     state.outcome = 'lose';
     state.fx.push({ type: 'defeat', reason: 'duel' });
     return;
@@ -191,5 +197,10 @@ function playerDeath(state, W, P) {
   P.tier = Math.max(0, P.tier - 1);
   P.leader.dead = DUEL.respawn;
   P.leader.task = null;
+  if (!P.isPlayer) {
+    logMsg(state, W.isPlayer ? `${P.leaderName} fällt, kehrt aber zurück. Du nimmst ${Math.round(DUEL.deathTaken * 100)} % seiner Anhänger.`
+      : `${W.leaderName} besiegt ${P.leaderName}, der jedoch wiederkehren wird.`, W.isPlayer ? 'good' : 'warn');
+    return;
+  }
   logMsg(state, `Du bist gefallen. ${P.lives} Seelenfunke${P.lives === 1 ? '' : 'n'} bleib${P.lives === 1 ? 't' : 'en'}. Deine Gemeinde wartet auf deine Wiederkehr.`, 'bad');
 }

@@ -40,7 +40,8 @@ export function makeCult(st, id, opts) {
     influence: START.influence,
     followers: 0,
     cd: {},
-    lives: opts.lives ?? 1,
+    lives: opts.lives ?? 0,
+    duelReady: 0,         // Zeitpunkt, ab dem wieder Duelle möglich sind
     pacts: {},
     stats: { converted: 0, gods: 0 },
     leader: { x: opts.x, y: opts.y, task: null, channel: 0, dead: 0, face: 1 },
@@ -111,7 +112,7 @@ function addRivals(state, start) {
     const cult = makeCult(state, state.cults.length, {
       name: pick(state, ep.cultForms).replace('{g}', godGen),
       god, godGen, leaderName: leaders[i % leaders.length], color: CULT_COLORS[state.cults.length],
-      personality: personalities[i % personalities.length], incomeMult: diff.income,
+      personality: personalities[i % personalities.length], incomeMult: diff.income, lives: diff.aiLives,
       x: home.x + 40, y: home.y - 30,
     });
     state.cults.push(cult);

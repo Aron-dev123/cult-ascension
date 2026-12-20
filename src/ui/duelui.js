@@ -38,7 +38,10 @@ export function duelPreview(state, rivalId, incoming) {
     <h2>${incoming ? `${esc(r.leaderName)} fordert dich heraus!` : `Duell gegen ${esc(r.leaderName)}`}</h2>
     <p>Geschätzte Siegchance: <b style="color:${p >= 0.5 ? 'var(--good)' : 'var(--bad)'}">${pctTxt(p)}</b>.
     Macht ${Math.round(power(state, me))} gegen ${Math.round(power(state, r))}. Macht wächst mit Anhängern, Glaube und Stufe.</p>
-    <p>Siegst du, stirbt ${esc(r.leaderName)} und du übernimmst ${Math.round(DUEL.takeover * 100)} % der Anhänger und alle Heiligtümer.
+    <p>${r.lives > 0
+      ? `Siegst du, fällt ${esc(r.leaderName)} und du nimmst ${Math.round(DUEL.deathTaken * 100)} % der Anhänger. ${esc(r.leaderName)} hat noch ${r.lives} Seelenfunken und kehrt zurück.`
+      : `Siegst du, stirbt ${esc(r.leaderName)} endgültig. Du übernimmst ${Math.round(DUEL.takeover * 100)} % der Anhänger und alle Heiligtümer, der Rest wird ungebunden.`}
+    Danach bist du ${Math.round(DUEL.cooldown / 60)} Minuten erschöpft.</p><p>
     Verlierst du, stirbst du: ${Math.round(DUEL.deathTaken * 100)} % deiner Anhänger gehen an den Sieger, deine Stufe sinkt.
     Seelenfunken: <b>${me.lives}</b>${me.lives === 0 ? ' – ein Tod wäre das Ende!' : ''}.</p>
     <div class="row">

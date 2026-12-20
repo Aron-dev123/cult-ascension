@@ -29,7 +29,7 @@ export const PERSONALITIES = {
 export const PERSONALITY_IDS = Object.keys(PERSONALITIES);
 
 export const DIFFICULTY = {
-  leicht: { name: 'Leicht', rivals: 2, income: 0.8, think: 2.2 },
-  normal: { name: 'Normal', rivals: 3, income: 1.0, think: 1.5 },
-  schwer: { name: 'Schwer', rivals: 4, income: 1.25, think: 1.0 },
+  leicht: { name: 'Leicht', rivals: 2, income: 0.8, think: 2.2, aiLives: 0 },
+  normal: { name: 'Normal', rivals: 3, income: 1.0, think: 1.5, aiLives: 1 },
+  schwer: { name: 'Schwer', rivals: 4, income: 1.25, think: 1.0, aiLives: 1 },
 };

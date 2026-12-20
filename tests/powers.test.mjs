@@ -61,7 +61,7 @@ test('Aufstieg bei Schwelle, Sieg bei Gott', () => {
   s.pop = 1000; s.cap = 1000; s.f[0] = 45;
   econTick(st, 0.5);
   assert.equal(st.cults[0].tier, 1);
-  s.f[0] = 700;
+  s.f[0] = 800;
   econTick(st, 0.5); econTick(st, 0.5);
   assert.equal(st.cults[0].tier, 3);
   assert.equal(st.won, true);

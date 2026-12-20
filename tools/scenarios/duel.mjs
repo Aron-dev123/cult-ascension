@@ -6,7 +6,7 @@ export default async function (page, v, shot) {
   await page.evaluate(() => {
     const st = window.__game.state; const me = st.cults[0], r = st.cults[1];
     const s = st.settlements[st.startSettlement]; s.pop = 500; s.cap = 500; s.f[0] = 200;
-    me.tier = 2; r.tier = 1; r.leader.x = me.leader.x + 80; r.leader.y = me.leader.y; r.leader.task = null;
+    me.tier = 3; r.tier = 2; r.lives = 0; r.leader.x = me.leader.x + 80; r.leader.y = me.leader.y; r.leader.task = null;
     st.challenge = { from: 1, until: st.time + 15 };
   });
   await page.waitForTimeout(500);

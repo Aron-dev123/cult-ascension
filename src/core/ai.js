@@ -157,7 +157,7 @@ function findSpot(state, c, type) {
 
 // Herausfordern, wenn die eigene Siegchance hoch genug ist (Eiferer eher).
 function tryDuel(state, c, P) {
-  if (c.tier < 1 || state.duel || state.challenge || state.time < DUEL.aiFrom) return false;
+  if (c.tier < DUEL.minTier || state.duel || state.challenge || state.time < DUEL.aiFrom) return false;
   for (const o of state.cults) {
     if (!canChallenge(state, c.id, o.id).ok) continue;
     // Gegen andere KI-Götter vorsichtiger als gegen dich
@@ -165,6 +165,8 @@ function tryDuel(state, c, P) {
     const odds = winChance(power(state, c), power(state, o), 120);
     if (odds < threshold || !chance(state, 0.06 * P.duel)) continue;
     if (o.isPlayer) {
+      if (state.time < (c.ai.lastChallenge || 0) + DUEL.challengeGap) continue;
+      c.ai.lastChallenge = state.time;
       state.challenge = { from: c.id, until: state.time + DUEL.challengeTimeout };
       c.leader.task = null;
     } else {

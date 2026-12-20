@@ -64,14 +64,14 @@ export const START = {
 export const TIERS = [
   { id: 'prediger', name: 'Prediger', at: 0, preach: 1.0, power: 1.0 },
   { id: 'prophet', name: 'Prophet', at: 40, preach: 1.25, power: 1.5 },
-  { id: 'halbgott', name: 'Halbgott', at: 220, preach: 1.5, power: 2.2 },
-  { id: 'gott', name: 'Gott', at: 650, preach: 1.8, power: 3.2 },
+  { id: 'halbgott', name: 'Halbgott', at: 260, preach: 1.5, power: 2.2 },
+  { id: 'gott', name: 'Gott', at: 750, preach: 1.8, power: 3.2 },
 ];
 
 export const BUILD = {
   altar: { cost: 25, radius: 170, faith: 20, wordOfMouth: 1.5 },
-  tempel: { cost: 80, radius: 250, convert: 0.0025, faith: 25, offerings: 0.4 },
-  statue: { cost: 60, radius: 220, influence: 0.6, perFollower: 0.01, shield: 0.5 },
+  tempel: { cost: 80, radius: 250, convert: 0.0015, faith: 25, offerings: 0.15 },
+  statue: { cost: 60, radius: 220, influence: 0.6, perFollower: 0.025, shield: 0.5 },
   upgradeCost: [60, 120],
   levelMult: [1, 1.5, 2],
   levelRadius: [1, 1.15, 1.3],
@@ -87,7 +87,7 @@ export const BUILD = {
 export const POWERS = {
   vision: { tier: 1, cost: 30, cd: 30, radius: 240, faith: 25, convert: 0.06 },
   zeichen: { tier: 2, cost: 80, cd: 45, range: 450, radius: 200, convert: 0.1, steal: 0.05, faith: 15 },
-  zorn: { tier: 3, cost: 180, cd: 60, range: 600, radius: 110, steal: 0.25 },
+  zorn: { tier: 2, cost: 180, cd: 60, range: 600, radius: 110, steal: 0.25 },
   spectatorRange: 320,
   spectatorMin: 10,     // so viele eigene Anhänger müssen zuschauen …
   spectatorMult: 1.5,   // … dann wirkt das Wunder stärker
@@ -120,8 +120,11 @@ export const DUEL = {
   hit: 24,
   tie: 8,
   maxRounds: 10,
-  takeover: 0.85,       // Anteil der Anhänger, die der Sieger übernimmt
-  tellTruth: 0.65,      // so oft hält sich die KI an ihre angedeutete Haltung
+  takeover: 0.35,       // Anteil der Anhänger, die der Sieger übernimmt (Rest wird ungebunden)
+  tellTruth: 0.42,      // so oft hält sich die KI an ihre angedeutete Haltung
+  minTier: 2,           // Duelle erst, wenn beide Halbgott sind
+  cooldown: 300,        // Erschöpfung nach einem Duell (Sekunden)
+  challengeGap: 120,    // KI fordert dich höchstens so oft heraus
   declineFaith: 15,     // Glaubensverlust bei abgelehnter Herausforderung
   challengeTimeout: 15,
   aiFrom: 420,          // KI fordert erst nach 7 Minuten heraus

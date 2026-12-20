@@ -70,9 +70,9 @@ Drei Rollen, je Epoche anders benannt und gezeichnet:
 | Stufe | ab Anhängern | Predigt-Faktor | Macht-Faktor | neue Fähigkeit |
 |---|---|---|---|---|
 | Prediger | 0 | 1,0 | 1,0 | – |
-| Prophet | 40 | 1,4 | 1,5 | **Offenbarung** (30 Einfluss, 25 s): Aura um dich, Glaube +25, bekehrt 10 % Ungebundene |
-| Halbgott | 200 | 1,9 | 2,2 | **Zeichen** (80, 40 s): Ziel ≤ 450 von dir, bekehrt 15 % Ungebundene + 5 % schwacher Rivalen, heilt Seuchen |
-| Gott | 600 | 2,5 | 3,2 | **Zorn** (180, 60 s): zerstört ein Rivalengebäude oder bekehrt 25 % Rivalen einer Siedlung |
+| Prophet | 40 | 1,25 | 1,5 | **Offenbarung** (30 Einfluss, 25 s): Aura um dich, Glaube +25, bekehrt 10 % Ungebundene |
+| Halbgott | 260 | 1,5 | 2,2 | **Zeichen** (80, 40 s): Ziel ≤ 450 von dir, bekehrt 15 % Ungebundene + 5 % schwacher Rivalen, heilt Seuchen |
+| Gott | 750 | 1,8 | 3,2 | Sieg (Weiterspielen möglich) |
 
 Fähigkeiten wirken stärker (×1,5), wenn Siedlungen mit eigenen Anhängern im
 Umkreis zuschauen. Das steigert die Anbetung und zieht Ungebundene an.
@@ -92,16 +92,26 @@ Entfernung, Ermüdung). Sie gehorcht denselben Regeln wie du.
 **Pakt:** 40 Einfluss (zahlt, wer anbietet), 3 min kein Predigen in Orten, in
 denen der andere die Mehrheit hat, kein Abwerben seiner Anhänger und keine Duelle. Ein Intrigant bricht ihn mit 30 % Chance.
 
+Ab Halbgott zusätzlich **Zorn** (180 Einfluss, 60 s): zerstört ein Rivalengebäude
+oder reißt 25 % der fremden Anhänger eines Ortes an dich.
+
+> Stand nach der Balancing-Prüfung (M5): Alle konkreten Zahlen gelten so, wie sie in
+> `src/core/config.js` stehen; diese Tabelle nennt die Grundidee.
+
 ### Duelle (M5)
-- Ab Prophet. Herausfordern, wenn der Anführer des Rivalen ≤ 300 entfernt ist;
-  KI fordert auch dich heraus. Ablehnen: −15 Glaube in allen deinen Siedlungen.
+- Erst wenn beide Halbgott sind. Herausfordern, wenn der Anführer des Rivalen ≤ 300
+  entfernt ist; danach 5 min Erschöpfung. Die KI fordert dich frühestens ab Minute 7
+  und höchstens alle 2 min heraus. Ablehnen: −15 Glaube in allen deinen Siedlungen.
 - Vor dem Duell siehst du die geschätzte Siegchance (Monte-Carlo, 300 Läufe).
 - Runden: beide wählen verdeckt **Schlag**, **Schild** oder **Zeichen**.
   Schlag schlägt Zeichen, Zeichen schlägt Schild, Schild schlägt Schlag.
   Sieger der Runde macht `24 × 2·Pw/(Pw+Pl)` Schaden, Gleichstand je `8 × …`.
   100 Lebenspunkte. Die KI hat Vorlieben je Persönlichkeit und lernt deine Muster.
-- **Sieg:** Der Rivale stirbt. Du übernimmst 85 % seiner Anhänger
-  (15 % Überläufer werden ungebunden), seine Gebäude werden deine (Ausstattung −1).
+- Die angedeutete Haltung der KI stimmt nur zu 42 % – ein Hinweis, keine Garantie.
+- **Sieg:** Hat der Rivale noch einen Seelenfunken (Normal/Schwer: 1), fällt er nur:
+  du nimmst 50 % seiner Anhänger, er kehrt nach 20 s zurück. Sonst stirbt er endgültig:
+  du übernimmst 35 % seiner Anhänger, der Rest wird ungebunden, seine Gebäude werden
+  deine (Ausstattung −1).
 - **Dein Tod:**
   - Du verlierst einen **Seelenfunken** (Start: 2).
   - Der Sieger nimmt 50 % deiner Anhänger, 15 % fallen ab, der Rest bleibt
