@@ -1,5 +1,6 @@
 // Inhalte des Infofelds: Ort, Gebäude, Baumenü, Bauvorschau.
-import { BUILD } from '../core/config.js';
+import { BUILD, POWERS, TIERS } from '../core/config.js';
+import { POWER_IDS, canUse, cooldownLeft } from '../core/powers.js';
 import { unaffiliated } from '../core/state.js';
 import { EPOCHS } from '../core/data/epochs.js';
 import { BUILDING_TYPES, siteInfo, canBuild, reach, upgradeCost, buildingStats } from '../core/buildings.js';
@@ -93,4 +94,41 @@ export function buildingPanel(state, b) {
     <div class="note">${effectText(b.type, mult)}</div>
     ${hits.length ? `<div class="note">Wirkt auf: ${hits.map((h) => `${esc(h.s.name)} ${pct(h.w)}`).join(', ')}</div>` : '<div class="note">Kein Ort im Radius.</div>'}
     ${mine && cost !== null ? `<div class="row"><button class="btn primary" data-act="upgrade" data-id="${b.id}" ${state.cults[0].offerings < cost ? 'disabled' : ''}>${ep.upgrades[b.level]} anbringen (${cost})</button></div>` : ''}`;
+}
+
+export function powersPanel(state) {
+  const me = state.cults[0];
+  const names = EPOCHS[state.epoch].powers;
+  const rows = POWER_IDS.map((id) => {
+    const p = POWERS[id];
+    const locked = me.tier < p.tier;
+    const cd = cooldownLeft(state, me, id);
+    const check = canUse(state, 0, id);
+    const label = locked ? `ab ${TIERS[p.tier].name}` : cd > 0 ? `${Math.ceil(cd)} s` : id === 'vision' ? 'Wirken' : 'Ziel wählen';
+    return `<div class="bitem${locked ? ' locked' : ''}">
+      <div><b>${names[id].name}</b> <span class="cost">${p.cost} Einfluss</span>
+      <div class="note">${names[id].desc} ${POWER_TEXT[id]}</div></div>
+      <button class="btn primary" data-act="power" data-id="${id}" ${check.ok ? '' : 'disabled'}>${label}</button>
+    </div>`;
+  }).join('');
+  return `<h3>Wunder</h3><div class="sub">Wunder wirken stärker, wenn viele deiner Anhänger zuschauen.</div>${rows}`;
+}
+
+const POWER_TEXT = {
+  vision: 'Um dich herum: Glaube +25, bekehrt 10 % der Ungebundenen und alle Wanderer.',
+  zeichen: 'Am Ziel: bekehrt 15 % der Ungebundenen und Zweifler anderer Kulte, heilt Seuchen.',
+  zorn: 'Zerstört ein fremdes Gebäude oder reißt 25 % der fremden Anhänger eines Ortes an dich.',
+};
+
+export function targetPanel(state, tg) {
+  const name = EPOCHS[state.epoch].powers[tg.id].name;
+  const L = state.cults[0].leader;
+  const ok = Math.hypot(tg.x - L.x, tg.y - L.y) <= POWERS[tg.id].range;
+  return `<h3>${name}</h3>
+    <div class="sub">Tippe auf die Karte, um das Ziel zu wählen.</div>
+    ${ok ? '' : '<div class="note" style="color:var(--bad)">Zu weit weg von dir.</div>'}
+    <div class="row">
+      <button class="btn" data-act="target-cancel">Abbrechen</button>
+      <button class="btn primary" data-act="target-confirm" ${ok ? '' : 'disabled'}>Wirken (${POWERS[tg.id].cost})</button>
+    </div>`;
 }

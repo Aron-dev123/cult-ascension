@@ -21,6 +21,14 @@ export class Particles {
     this.add({ kind: 'ring', x, y, color, radius, life, width });
   }
 
+  // Regen-/Lichtstriche: kurze Linien entlang der Bewegung
+  streaks(x, y, radius, color, n, vy) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * radius;
+      this.add({ kind: 'streak', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r - (vy > 0 ? 60 : 0), vy, color, life: 0.4 + Math.random() * 0.8, size: 1.5 });
+    }
+  }
+
   text(x, y, text, color) {
     this.add({ kind: 'text', x, y, vy: -28, text, color, life: 1.4 });
   }
@@ -49,6 +57,11 @@ export class Particles {
         ctx.globalAlpha = k;
         ctx.fillStyle = p.color;
         ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, TAU); ctx.fill();
+      } else if (p.kind === 'streak') {
+        ctx.globalAlpha = k * 0.8;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = p.size;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - p.vy * 0.08); ctx.stroke();
       } else if (p.kind === 'ring') {
         ctx.globalAlpha = k * 0.9;
         ctx.strokeStyle = p.color;

@@ -9,3 +9,5 @@
 - **Keine Wegfindung.** Anführer laufen gerade, Wasser bremst auf 40 %. Reicht für offene Karten und spart Rechenzeit auf dem Handy.
 - **Symbole der Kulte** werden aus Kreis, Strahlen, Spirale, Auge und Dreieck erzeugt; Kreuz-, Halbmond- und Sternformen sind ausgeschlossen.
 - **Ton:** reine Web-Audio-Synthese, erst nach der ersten Berührung aktiv (Browser-Regel).
+- **Review M2 zusammen mit M3:** M2 war klein und durch Tests abgedeckt; ein gemeinsamer Reviewer spart Limit.
+- **Spieler-Aufstieg** zeigt ein Banner statt einer Meldung; Rivalen-Aufstiege kommen als Meldung.

@@ -83,6 +83,10 @@ export function drawSettlement(ctx, state, s, pal, zoom, t, selected) {
   ctx.beginPath(); ctx.arc(s.x, s.y, 4 * flick, 0, TAU); ctx.fill();
 
   for (const h of houseLayout(s)) drawHouse(ctx, pal, epoch, s.x + h.x, s.y + h.y, h.s, h.rot, t);
+  if (s.plague > 0) {
+    ctx.fillStyle = `rgba(140,200,60,${0.18 + Math.sin(t * 2 + s.id) * 0.06})`;
+    ctx.beginPath(); ctx.arc(s.x, s.y, R + 10, 0, TAU); ctx.fill();
+  }
 
   if (zoom > 0.35) drawPeople(ctx, state, s, pal, t);
   drawShareRing(ctx, state, s, R + 14, zoom, selected, t);

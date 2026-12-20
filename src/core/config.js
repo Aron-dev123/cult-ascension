@@ -82,3 +82,21 @@ export const BUILD = {
   minDist: 60,
   supportRange: 350,  // Bauen nur in dieser Nähe eigener Anhänger
 };
+
+// Fähigkeiten je Stufe (Namen je Epoche in data/epochs.js)
+export const POWERS = {
+  vision: { tier: 1, cost: 30, cd: 25, radius: 240, faith: 25, convert: 0.1 },
+  zeichen: { tier: 2, cost: 80, cd: 40, range: 450, radius: 200, convert: 0.15, steal: 0.05, faith: 15 },
+  zorn: { tier: 3, cost: 180, cd: 60, range: 600, steal: 0.25 },
+  spectatorRange: 320,
+  spectatorMin: 10,     // so viele eigene Anhänger müssen zuschauen …
+  spectatorMult: 1.5,   // … dann wirkt das Wunder stärker
+  worshipFaith: 5,      // Glaube für alle Zuschauer
+};
+
+export const EVENTS = {
+  minGap: 60,
+  maxGap: 120,
+  plagueDuration: 90,
+  plagueLoss: 0.004,    // Bevölkerungsverlust je Sekunde
+};

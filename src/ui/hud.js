@@ -50,6 +50,13 @@ export class Hud {
     }
     $('b-speed').textContent = ui.paused ? '❚❚' : `${ui.speed}×`;
     $('b-preach').disabled = me.leader.dead > 0;
+    $('b-powers').classList.toggle('locked', me.tier < 1);
+  }
+
+  banner(big, small) {
+    const el = $('banner');
+    el.innerHTML = `<div class="big">${esc(big)}</div><div class="small">${esc(small)}</div>`;
+    el.classList.remove('hidden', 'show'); void el.offsetWidth; el.classList.add('show');
   }
 
   toast(text, kind = 'info') {

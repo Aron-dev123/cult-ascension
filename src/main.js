@@ -1,5 +1,8 @@
 // Einstieg: verbindet Logik, Darstellung und Oberfläche und treibt die Schleife.
-import { SIM } from './core/config.js';
+import { SIM, TIERS, POWERS } from './core/config.js';
+import { EPOCHS } from './core/data/epochs.js';
+import { usePower, canUse } from './core/powers.js';
+import { Sfx } from './ui/audio.js';
 import { newGame, nearestSettlement, PLAYER } from './core/state.js';
 import { step } from './core/sim.js';
 import { commandMove, commandPreach } from './core/actions.js';
@@ -8,14 +11,15 @@ import { Renderer } from './render/renderer.js';
 import { SETTLEMENT_RADIUS } from './render/sprites.js';
 import { attachInput } from './ui/input.js';
 import { Hud } from './ui/hud.js';
-import { settlementPanel, buildMenuPanel, buildPlacePanel, buildingPanel } from './ui/panels.js';
+import { settlementPanel, buildMenuPanel, buildPlacePanel, buildingPanel, powersPanel, targetPanel } from './ui/panels.js';
 import { build, upgrade } from './core/buildings.js';
 
 const canvas = document.getElementById('game');
 const cam = makeCamera();
 const renderer = new Renderer(canvas);
 // Oberflächenzustand: gewählter Ort/Gebäude, Baumenü, Bauvorschau, Tempo
-const ui = { selected: null, selBuilding: null, buildMenu: false, build: null, speed: 1, paused: false };
+const ui = { selected: null, selBuilding: null, buildMenu: false, build: null, powersMenu: false, target: null, speed: 1, paused: false };
+const sfx = new Sfx();
 let state = null;
 let hud = null;
 let panelHold = false;
@@ -37,6 +41,8 @@ function clearSelection() {
   ui.selBuilding = null;
   ui.buildMenu = false;
   ui.build = null;
+  ui.powersMenu = false;
+  ui.target = null;
 }
 
 function onAction(act, data) {
@@ -73,6 +79,27 @@ function onAction(act, data) {
     case 'build-confirm':
       if (build(state, PLAYER, ui.build.type, ui.build.x, ui.build.y)) ui.build = null;
       break;
+    case 'powers':
+      if (me.tier < 1) { hud.toast(`Wunder gibt es ab ${TIERS[1].name} (${TIERS[1].at} Anhänger).`); break; }
+      clearSelection();
+      ui.powersMenu = true;
+      break;
+    case 'power':
+      castOrTarget(data.id);
+      break;
+    case 'target-cancel':
+      ui.target = null;
+      break;
+    case 'target-confirm':
+      if (usePower(state, PLAYER, ui.target.id, ui.target)) ui.target = null;
+      break;
+    case 'win-continue':
+      hud.closeOverlay();
+      break;
+    case 'mute':
+      sfx.setMuted(!sfx.muted);
+      onAction('menu', {});
+      break;
     case 'upgrade': {
       const b = state.buildings.find((o) => o.id === +data.id);
       if (b) upgrade(state, PLAYER, b);
@@ -89,7 +116,8 @@ function onAction(act, data) {
       hud.overlay(`<div class="card"><h2>Pause</h2>
         <p>Seed der Karte: <b>${state.seed}</b></p>
         <div class="row"><button class="btn primary" data-act="resume">Weiter</button></div>
-        <div class="row"><button class="btn" data-act="new-game">Neues Spiel</button></div></div>`);
+        <div class="row"><button class="btn" data-act="mute">Ton: ${sfx.muted ? 'aus' : 'an'}</button>
+        <button class="btn" data-act="new-game">Neues Spiel</button></div></div>`);
       break;
     case 'resume':
       ui.paused = !!ui.pausedBefore;
@@ -107,7 +135,9 @@ function onAction(act, data) {
 function onTap(sx, sy) {
   if (hud.overlayOpen) return;
   const [wx, wy] = toWorld(cam, sx, sy);
+  sfx.play('tap');
   if (ui.build) { ui.build.x = wx; ui.build.y = wy; return; }
+  if (ui.target) { ui.target.x = wx; ui.target.y = wy; return; }
   const tol = 18 / cam.zoom;
   const b = state.buildings.find((o) => Math.hypot(o.x - wx, o.y - wy) <= (o.type === 'tempel' ? 38 : 20) + tol);
   if (b) {
@@ -137,12 +167,58 @@ function onKey(k, e) {
   else if (k === '+' || k === '=') cam.zoom = Math.min(1.8, cam.zoom * 1.15);
   else if (k === '-') cam.zoom = Math.max(0.22, cam.zoom / 1.15);
   else if (k === 'escape') onAction('close-panel', {});
+  else if (k === '1') castOrTarget('vision');
+  else if (k === '2') castOrTarget('zeichen');
+  else if (k === '3') castOrTarget('zorn');
+}
+
+// Offenbarung wirkt sofort, die anderen Wunder brauchen ein Ziel.
+function castOrTarget(id) {
+  const check = canUse(state, PLAYER, id);
+  if (!check.ok) { hud.toast(check.reason, 'bad'); return; }
+  if (id === 'vision') { usePower(state, PLAYER, id); clearSelection(); return; }
+  const L = state.cults[PLAYER].leader;
+  clearSelection();
+  ui.target = { id, x: L.x, y: L.y - Math.min(200, POWERS[id].range * 0.5) };
+}
+
+// Effekte der Logik: Ton, Banner, Meldungen
+function handleFx() {
+  for (const e of state.fx) {
+    if (e.type === 'toast') { hud.toast(e.text, e.kind); if (e.kind === 'bad') sfx.play('bad'); }
+    else if (e.type === 'convert' && e.cid === PLAYER) sfx.play('convert');
+    else if (e.type === 'preach' && e.cid === PLAYER) sfx.play('preach');
+    else if (e.type === 'build' && e.cid === PLAYER) sfx.play('build');
+    else if (e.type === 'power') sfx.play(e.id);
+    else if (e.type === 'destroy') sfx.play('destroy');
+    else if (e.type === 'event') sfx.play('event');
+    else if (e.type === 'ascend' && e.cid === PLAYER) {
+      sfx.play('ascend');
+      const tier = TIERS[e.tier];
+      const pid = Object.keys(POWERS).find((k) => POWERS[k].tier === e.tier);
+      hud.banner(tier.name, pid ? `Neues Wunder: ${EPOCHS[state.epoch].powers[pid].name}` : '');
+    } else if (e.type === 'victory') {
+      sfx.play('victory');
+      showVictory();
+    }
+  }
+}
+
+function showVictory() {
+  const me = state.cults[PLAYER];
+  const min = Math.floor(state.time / 60);
+  hud.overlay(`<div class="card"><h1>Du bist ein Gott!</h1>
+    <p>${Math.floor(me.followers)} Anhänger beten dich an. Nach ${min} Minuten ist dein Name in jedem Ort bekannt.</p>
+    <div class="row"><button class="btn primary" data-act="win-continue">Weiterspielen</button>
+    <button class="btn" data-act="new-game">Neues Spiel</button></div></div>`);
 }
 
 // Das Infofeld zeigt, was gerade im Fokus ist (Bauvorschau vor Gebäude vor Ort).
 function refreshPanel() {
   const selB = state.buildings.find((b) => b.id === ui.selBuilding);
-  if (ui.build) hud.showPanel('place', buildPlacePanel(state, ui.build));
+  if (ui.target) hud.showPanel('target', targetPanel(state, ui.target));
+  else if (ui.powersMenu) hud.showPanel('powers', powersPanel(state));
+  else if (ui.build) hud.showPanel('place', buildPlacePanel(state, ui.build));
   else if (ui.buildMenu) hud.showPanel('buildmenu', buildMenuPanel(state));
   else if (selB) hud.showPanel(`b${selB.id}`, buildingPanel(state, selB));
   else if (ui.selected !== null) hud.showPanel(`s${ui.selected}`, settlementPanel(state, state.settlements[ui.selected]));
@@ -156,7 +232,8 @@ function init() {
   for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => { panelHold = false; });
   renderer.resize(cam);
   window.addEventListener('resize', () => { renderer.resize(cam); clampCamera(cam); });
-  const updateKeys = attachInput(canvas, cam, { onTap, onKey });
+  const updateKeys = attachInput(canvas, cam, { onTap, onKey, onInteract: () => sfx.unlock() });
+  window.addEventListener('keydown', () => sfx.unlock(), { once: true });
   startGame({});
 
   let last = performance.now();
@@ -171,7 +248,7 @@ function init() {
     }
     // Effekte der Logik abholen
     renderer.consumeFx(state);
-    for (const e of state.fx) if (e.type === 'toast') hud.toast(e.text, e.kind);
+    handleFx();
     state.fx.length = 0;
 
     updateKeys(dt);

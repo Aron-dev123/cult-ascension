@@ -3,7 +3,7 @@ import { TerrainCache } from './terrain.js';
 import { PALETTES, rgba } from './palette.js';
 import { visibleRect } from './camera.js';
 import { Particles } from './particles.js';
-import { LEADER } from '../core/config.js';
+import { LEADER, POWERS } from '../core/config.js';
 import { drawSettlement, drawSettlementLabel, drawKraftort, drawLeader, drawWanderer, drawBuilding, clearLayoutCache } from './sprites.js';
 import { buildingStats, siteInfo, reach } from '../core/buildings.js';
 
@@ -17,6 +17,7 @@ export class Renderer {
     this.terrain = null;
     this.dpr = 1;
     this.marker = null;  // Tipp-Markierung {x, y, t}
+    this.bolts = [];     // Blitze des Zorns {x, y, age}
   }
 
   setWorld(state) {
@@ -52,11 +53,72 @@ export class Renderer {
       } else if (e.type === 'build') {
         P.burst(e.x, e.y, color, 24, 80);
         P.ring(e.x, e.y, color, 70, 0.6, 4);
+      } else if (e.type === 'power') {
+        this.powerFx(state, e, color);
+      } else if (e.type === 'event' && e.x !== undefined) {
+        if (e.kind === 'plague') P.burst(e.x, e.y, '#9bd35a', 30, 50, 1.6);
+        else P.burst(e.x, e.y, '#ffd35a', 40, 120, 1.2);
       } else if (e.type === 'destroy') {
         P.burst(e.x, e.y, '#ff9a3c', 40, 140);
         P.burst(e.x, e.y, '#555', 20, 60, 1.6);
       }
     }
+  }
+
+  powerFx(state, e, color) {
+    const P = this.particles;
+    if (e.id === 'vision') {
+      for (let i = 0; i < 3; i++) P.ring(e.x, e.y, POWERS.vision.radius * (0.6 + i * 0.2), color, 0.8 + i * 0.25, 6);
+      P.rise(e.x, e.y, color, 40);
+    } else if (e.id === 'zeichen') {
+      const ep = state.epoch;
+      if (ep === 'stamm') P.streaks(e.x, e.y, e.radius, 'rgba(160,210,255,0.9)', 140, 420);
+      else if (ep === 'mittel') { P.rise(e.x, e.y, '#ffe9a0', 60); P.streaks(e.x, e.y, e.radius, 'rgba(255,240,180,0.8)', 60, -300); }
+      else P.streaks(e.x, e.y, e.radius, '#3ef0ff', 90, -500);
+      P.ring(e.x, e.y, e.radius, color, 1.2, 6);
+    } else if (e.id === 'zorn') {
+      this.bolts.push({ x: e.x, y: e.y, age: 0, seed: Math.random() * 1000 });
+      P.burst(e.x, e.y, '#fff6c0', 50, 220, 0.8);
+      P.ring(e.x, e.y, 140, '#ffffff', 0.5, 8);
+    }
+  }
+
+  drawBolts(ctx, dt, z) {
+    for (let i = this.bolts.length - 1; i >= 0; i--) {
+      const b = this.bolts[i];
+      b.age += dt;
+      if (b.age > 0.6) { this.bolts.splice(i, 1); continue; }
+      const a = 1 - b.age / 0.6;
+      ctx.strokeStyle = `rgba(255,250,220,${a})`;
+      ctx.shadowColor = '#bfe0ff'; ctx.shadowBlur = 20;
+      ctx.lineWidth = (2 + a * 4) / Math.max(z, 0.5);
+      ctx.beginPath();
+      let x = b.x, y = b.y - 600;
+      ctx.moveTo(x, y);
+      for (let k = 1; k <= 10; k++) {
+        y = b.y - 600 + k * 60;
+        x = b.x + (k < 10 ? Math.sin(b.seed + k * 7.3) * 40 : 0);
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  // Zielhilfe für Wunder: Reichweite um den Anführer und Wirkungsbereich am Ziel
+  drawTargeting(ctx, state, tg, z, t) {
+    const L = state.cults[0].leader;
+    const p = POWERS[tg.id];
+    ctx.lineWidth = 2 / z;
+    ctx.setLineDash([12 / z, 8 / z]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.beginPath(); ctx.arc(L.x, L.y, p.range, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]);
+    const ok = Math.hypot(tg.x - L.x, tg.y - L.y) <= p.range;
+    const r = p.radius || 90;
+    ctx.fillStyle = ok ? 'rgba(255,230,140,0.15)' : 'rgba(255,90,74,0.15)';
+    ctx.strokeStyle = ok ? 'rgba(255,230,140,0.9)' : 'rgba(255,90,74,0.9)';
+    ctx.beginPath(); ctx.arc(tg.x, tg.y, r * (1 + Math.sin(t * 5) * 0.03), 0, TAU); ctx.fill(); ctx.stroke();
   }
 
   draw(state, cam, ui, t, dt) {
@@ -80,6 +142,7 @@ export class Renderer {
     for (const b of state.buildings) if (inView(b)) drawBuilding(ctx, state, b, t, z, b === selB);
     for (const w of state.wanderers) if (inView(w)) drawWanderer(ctx, w, state, pal, t);
     if (ui.build) this.drawBuildPreview(ctx, state, ui.build, z, t);
+    if (ui.target) this.drawTargeting(ctx, state, ui.target, z, t);
 
     this.drawMarker(ctx, t, z);
     for (const c of state.cults) {
@@ -88,6 +151,7 @@ export class Renderer {
       drawLeader(ctx, c, pal, t, z, state.epoch);
     }
     this.particles.draw(ctx, z);
+    this.drawBolts(ctx, dt, z);
     for (const s of state.settlements) if (inView(s)) drawSettlementLabel(ctx, state, s, pal, z);
   }
 

@@ -5,6 +5,7 @@ import { rand, pick } from './rng.js';
 import { unaffiliated, followersOf, logMsg } from './state.js';
 import { doPreach, convertWanderer, inPreachRange } from './actions.js';
 import { coverage } from './buildings.js';
+import { tickEvents } from './events.js';
 
 const WANDER_SPEED = 45;
 const CONVERTED_SPEED = 75;
@@ -102,6 +103,7 @@ function randomTarget(state, from) {
 }
 
 export function econTick(state, dt) {
+  tickEvents(state, dt);
   const cov = coverage(state);
   const income = state.cults.map(() => ({ off: 0, inf: 0 }));
 
@@ -165,8 +167,13 @@ function checkAscension(state, cult) {
   const next = TIERS[cult.tier + 1];
   if (next && cult.followers >= next.at) {
     cult.tier++;
+    // Aufstieg wird gefeiert: Glaube in allen eigenen Orten steigt
+    for (const s of state.settlements) if (s.f[cult.id]) s.faith[cult.id] = Math.min(100, s.faith[cult.id] + 10);
     state.fx.push({ type: 'ascend', cid: cult.id, tier: cult.tier });
-    if (cult.isPlayer) logMsg(state, `Du bist aufgestiegen: ${next.name}!`, 'good');
-    else logMsg(state, `${cult.leaderName} (${cult.name}) ist jetzt ${next.name}.`, 'warn');
+    if (cult.isPlayer && cult.tier === TIERS.length - 1 && !state.won) {
+      state.won = true;
+      state.fx.push({ type: 'victory' });
+    }
+    if (!cult.isPlayer) logMsg(state, `${cult.leaderName} (${cult.name}) ist jetzt ${next.name}.`, 'warn');
   }
 }
