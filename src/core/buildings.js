@@ -14,18 +14,21 @@ export function buildingStats(b) {
 }
 
 // Was ein Bauplatz brächte und ob er erlaubt ist (auch für die Vorschau).
-export function siteInfo(state, x, y) {
+export function siteInfo(state, x, y, cid = 0) {
   const t = terrainAt(state.seed, x, y);
   const kraft = state.kraftorte.some((k) => Math.hypot(k.x - x, k.y - y) <= BUILD.kraftortRange);
   let reason = null;
   if (t === T.WATER) reason = 'Nicht auf Wasser';
   else if (state.buildings.some((b) => Math.hypot(b.x - x, b.y - y) < BUILD.minDist)) reason = 'Zu nah an einem Gebäude';
   else if (state.settlements.some((s) => Math.hypot(s.x - x, s.y - y) < 45)) reason = 'Mitten im Ort';
+  else if (!state.settlements.some((s) => (s.f[cid] || 0) >= 1 && Math.hypot(s.x - x, s.y - y) <= BUILD.supportRange)) {
+    reason = 'Keine eigenen Anhänger in der Nähe';
+  }
   return { ok: !reason, reason, kraft, hill: t === T.HILL };
 }
 
 export function canBuild(state, cid, type, x, y) {
-  const site = siteInfo(state, x, y);
+  const site = siteInfo(state, x, y, cid);
   if (!site.ok) return site;
   if (state.cults[cid].offerings < BUILD[type].cost) return { ...site, ok: false, reason: 'Zu wenig Opfergaben' };
   return site;
@@ -57,6 +60,17 @@ export function destroyBuilding(state, b, byCid) {
   state.buildings = state.buildings.filter((o) => o !== b);
   state.fx.push({ type: 'destroy', x: b.x, y: b.y, cid: byCid });
   if (b.cid === 0) logMsg(state, 'Eines deiner Heiligtümer wurde zerstört!', 'bad');
+}
+
+// Welche Orte ein Gebäude an (x, y) erreichen würde, mit Gewicht 0..1+.
+export function reach(state, b) {
+  const { radius, mult } = buildingStats(b);
+  const out = [];
+  for (const s of state.settlements) {
+    const d = Math.hypot(s.x - b.x, s.y - b.y);
+    if (d < radius) out.push({ s, w: (1 - d / radius) * mult });
+  }
+  return out.sort((a, b2) => b2.w - a.w);
 }
 
 // Summe der gewichteten Gebäude-Wirkung je Siedlung und Kult:

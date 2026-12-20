@@ -7,12 +7,15 @@ import { makeCamera, toWorld, clampCamera } from './render/camera.js';
 import { Renderer } from './render/renderer.js';
 import { SETTLEMENT_RADIUS } from './render/sprites.js';
 import { attachInput } from './ui/input.js';
-import { Hud, settlementPanel } from './ui/hud.js';
+import { Hud } from './ui/hud.js';
+import { settlementPanel, buildMenuPanel, buildPlacePanel, buildingPanel } from './ui/panels.js';
+import { build, upgrade } from './core/buildings.js';
 
 const canvas = document.getElementById('game');
 const cam = makeCamera();
 const renderer = new Renderer(canvas);
-const ui = { selected: null, speed: 1, paused: false };
+// Oberflächenzustand: gewählter Ort/Gebäude, Baumenü, Bauvorschau, Tempo
+const ui = { selected: null, selBuilding: null, buildMenu: false, build: null, speed: 1, paused: false };
 let state = null;
 let hud = null;
 let panelHold = false;
@@ -21,12 +24,19 @@ function startGame(opts) {
   state = newGame(opts);
   document.body.dataset.epoch = state.epoch;
   renderer.setWorld(state);
-  ui.selected = null;
+  clearSelection();
   const L = state.cults[PLAYER].leader;
   cam.x = L.x; cam.y = L.y; cam.zoom = window.innerWidth < 700 ? 0.75 : 0.9;
   clampCamera(cam);
   hud.hidePanel();
   hud.toast('Tippe auf einen Ort, um dort zu predigen. Wanderer (weiß) bekehrst du im Vorbeigehen.', 'info');
+}
+
+function clearSelection() {
+  ui.selected = null;
+  ui.selBuilding = null;
+  ui.buildMenu = false;
+  ui.build = null;
 }
 
 function onAction(act, data) {
@@ -46,15 +56,35 @@ function onAction(act, data) {
       commandPreach(state, PLAYER, +data.sid);
       break;
     case 'close-panel':
-      ui.selected = null;
+      clearSelection();
       hud.hidePanel();
       break;
+    case 'build':
+      clearSelection();
+      ui.buildMenu = true;
+      break;
+    case 'build-pick':
+      ui.buildMenu = false;
+      ui.build = { type: data.type, x: cam.x, y: cam.y };
+      break;
+    case 'build-cancel':
+      ui.build = null;
+      break;
+    case 'build-confirm':
+      if (build(state, PLAYER, ui.build.type, ui.build.x, ui.build.y)) ui.build = null;
+      break;
+    case 'upgrade': {
+      const b = state.buildings.find((o) => o.id === +data.id);
+      if (b) upgrade(state, PLAYER, b);
+      break;
+    }
     case 'speed':
       if (ui.paused) { ui.paused = false; ui.speed = 1; }
       else if (ui.speed < 3) ui.speed++;
       else ui.paused = true;
       break;
     case 'menu':
+      ui.pausedBefore = ui.paused;
       ui.paused = true;
       hud.overlay(`<div class="card"><h2>Pause</h2>
         <p>Seed der Karte: <b>${state.seed}</b></p>
@@ -62,7 +92,7 @@ function onAction(act, data) {
         <div class="row"><button class="btn" data-act="new-game">Neues Spiel</button></div></div>`);
       break;
     case 'resume':
-      ui.paused = false;
+      ui.paused = !!ui.pausedBefore;
       hud.closeOverlay();
       break;
     case 'new-game':
@@ -77,20 +107,30 @@ function onAction(act, data) {
 function onTap(sx, sy) {
   if (hud.overlayOpen) return;
   const [wx, wy] = toWorld(cam, sx, sy);
+  if (ui.build) { ui.build.x = wx; ui.build.y = wy; return; }
   const tol = 18 / cam.zoom;
+  const b = state.buildings.find((o) => Math.hypot(o.x - wx, o.y - wy) <= (o.type === 'tempel' ? 38 : 20) + tol);
+  if (b) {
+    clearSelection();
+    ui.selBuilding = b.id;
+    return;
+  }
   const s = state.settlements.find((o) => Math.hypot(o.x - wx, o.y - wy) <= SETTLEMENT_RADIUS[o.size] + tol);
   if (s) {
     if (ui.selected === s.id) commandPreach(state, PLAYER, s.id);
+    clearSelection();
     ui.selected = s.id;
     return;
   }
-  ui.selected = null;
+  clearSelection();
   hud.hidePanel();
   commandMove(state, PLAYER, wx, wy);
   renderer.marker = { x: wx, y: wy, t: performance.now() / 1000 };
 }
 
 function onKey(k, e) {
+  if (e.repeat) return;
+  if (hud.overlayOpen) { if (k === 'escape') onAction('resume', {}); return; }
   if (k === ' ') { e.preventDefault(); ui.paused = !ui.paused; }
   else if (k === 'p') onAction('preach', {});
   else if (k === 'c') onAction('center', {});
@@ -99,11 +139,21 @@ function onKey(k, e) {
   else if (k === 'escape') onAction('close-panel', {});
 }
 
+// Das Infofeld zeigt, was gerade im Fokus ist (Bauvorschau vor Gebäude vor Ort).
+function refreshPanel() {
+  const selB = state.buildings.find((b) => b.id === ui.selBuilding);
+  if (ui.build) hud.showPanel('place', buildPlacePanel(state, ui.build));
+  else if (ui.buildMenu) hud.showPanel('buildmenu', buildMenuPanel(state));
+  else if (selB) hud.showPanel(`b${selB.id}`, buildingPanel(state, selB));
+  else if (ui.selected !== null) hud.showPanel(`s${ui.selected}`, settlementPanel(state, state.settlements[ui.selected]));
+  else hud.hidePanel();
+}
+
 function init() {
   hud = new Hud(onAction);
   const panel = document.getElementById('panel');
   panel.addEventListener('pointerdown', () => { panelHold = true; });
-  window.addEventListener('pointerup', () => { panelHold = false; });
+  for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => { panelHold = false; });
   renderer.resize(cam);
   window.addEventListener('resize', () => { renderer.resize(cam); clampCamera(cam); });
   const updateKeys = attachInput(canvas, cam, { onTap, onKey });
@@ -137,7 +187,7 @@ function init() {
     if (uiT > 0.2) {
       uiT = 0;
       hud.update(state, ui);
-      if (ui.selected !== null && !panelHold) hud.showPanel(`s${ui.selected}`, settlementPanel(state, state.settlements[ui.selected]));
+      if (!panelHold) refreshPanel();
     }
     requestAnimationFrame(frame);
   }

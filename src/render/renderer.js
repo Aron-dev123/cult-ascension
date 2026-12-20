@@ -4,7 +4,8 @@ import { PALETTES, rgba } from './palette.js';
 import { visibleRect } from './camera.js';
 import { Particles } from './particles.js';
 import { LEADER } from '../core/config.js';
-import { drawSettlement, drawSettlementLabel, drawKraftort, drawLeader, drawWanderer, clearLayoutCache } from './sprites.js';
+import { drawSettlement, drawSettlementLabel, drawKraftort, drawLeader, drawWanderer, drawBuilding, clearLayoutCache } from './sprites.js';
+import { buildingStats, siteInfo, reach } from '../core/buildings.js';
 
 const TAU = Math.PI * 2;
 
@@ -74,7 +75,11 @@ export class Renderer {
 
     state.kraftorte.forEach((k, i) => inView(k) && drawKraftort(ctx, k, pal, t, i));
     for (const s of state.settlements) if (inView(s)) drawSettlement(ctx, state, s, pal, z, t, ui.selected === s.id);
+    const selB = state.buildings.find((b) => b.id === ui.selBuilding);
+    if (selB) this.drawRadius(ctx, state, selB, z, t, true);
+    for (const b of state.buildings) if (inView(b)) drawBuilding(ctx, state, b, t, z, b === selB);
     for (const w of state.wanderers) if (inView(w)) drawWanderer(ctx, w, state, pal, t);
+    if (ui.build) this.drawBuildPreview(ctx, state, ui.build, z, t);
 
     this.drawMarker(ctx, t, z);
     for (const c of state.cults) {
@@ -84,6 +89,42 @@ export class Renderer {
     }
     this.particles.draw(ctx, z);
     for (const s of state.settlements) if (inView(s)) drawSettlementLabel(ctx, state, s, pal, z);
+  }
+
+  // Wirkungskreis mit Linien zu erreichten Orten
+  drawRadius(ctx, state, b, z, t, ok) {
+    const { radius } = buildingStats(b);
+    const color = ok ? state.cults[b.cid].color : '#ff5a4a';
+    ctx.fillStyle = rgba(color, 0.08);
+    ctx.strokeStyle = rgba(color, 0.7);
+    ctx.lineWidth = 2 / z;
+    ctx.setLineDash([10 / z, 8 / z]);
+    ctx.lineDashOffset = -t * 30 / z;
+    ctx.beginPath(); ctx.arc(b.x, b.y, radius, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.setLineDash([]);
+    if (!ok) return;
+    for (const { s, w } of reach(state, b)) {
+      ctx.strokeStyle = rgba(color, Math.min(0.9, 0.25 + w * 0.6));
+      ctx.lineWidth = (1 + w * 3) / z;
+      ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(s.x, s.y); ctx.stroke();
+    }
+  }
+
+  drawBuildPreview(ctx, state, bp, z, t) {
+    const site = siteInfo(state, bp.x, bp.y, 0);
+    const ghost = { id: -1, cid: 0, type: bp.type, x: bp.x, y: bp.y, level: 0, kraft: site.kraft, hill: site.hill };
+    this.drawRadius(ctx, state, ghost, z, t, site.ok);
+    ctx.globalAlpha = 0.55 + Math.sin(t * 6) * 0.15;
+    drawBuilding(ctx, state, ghost, t, z, false);
+    ctx.globalAlpha = 1;
+    // Fadenkreuz
+    ctx.strokeStyle = site.ok ? '#fff' : '#ff5a4a';
+    ctx.lineWidth = 2 / z;
+    const r = 16 / z;
+    ctx.beginPath();
+    ctx.moveTo(bp.x - r * 2, bp.y); ctx.lineTo(bp.x - r, bp.y); ctx.moveTo(bp.x + r, bp.y); ctx.lineTo(bp.x + r * 2, bp.y);
+    ctx.moveTo(bp.x, bp.y - r * 2); ctx.lineTo(bp.x, bp.y - r); ctx.moveTo(bp.x, bp.y + r); ctx.lineTo(bp.x, bp.y + r * 2);
+    ctx.stroke();
   }
 
   drawPreachProgress(ctx, cult, z) {

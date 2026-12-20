@@ -1,9 +1,7 @@
 // DOM-Oberfläche: Kopfzeile, Meldungen, Infofeld, Vollbild-Ebenen.
 import { TIERS } from '../core/config.js';
-import { unaffiliated } from '../core/state.js';
 
 const $ = (id) => document.getElementById(id);
-const SIZE_NAMES = ['Weiler', 'Dorf', 'Stadt'];
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const fmt = (n) => (n >= 10000 ? `${(n / 1000).toFixed(0)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${Math.floor(n)}`);
 
@@ -90,33 +88,3 @@ export class Hud {
   get overlayOpen() { return !$('overlay').classList.contains('hidden'); }
 }
 
-export function sharesHtml(state, s) {
-  const pop = Math.max(1, s.pop);
-  const parts = [];
-  const legend = [];
-  for (const k in s.f) {
-    if (s.f[k] < 0.5) continue;
-    const c = state.cults[k];
-    parts.push(`<div style="width:${(s.f[k] / pop) * 100}%;background:${c.color}"></div>`);
-    legend.push(`<span style="--c:${c.color}">${c.isPlayer ? 'Du' : esc(c.leaderName)} ${Math.floor(s.f[k])}</span>`);
-  }
-  legend.push(`<span style="--c:rgba(255,255,255,0.35)">Ungebunden ${Math.floor(unaffiliated(s))}</span>`);
-  return `<div class="shares">${parts.join('')}</div><div class="legend">${legend.join('')}</div>`;
-}
-
-export function settlementPanel(state, s) {
-  const mine = s.f[0] || 0;
-  const faith = s.faith[0];
-  const fatigue = s.fatigue[0] || 0;
-  const busy = state.cults[0].leader.task?.kind === 'preach' && state.cults[0].leader.task.sid === s.id;
-  return `
-    <h3>${esc(s.name)}</h3>
-    <div class="sub">${SIZE_NAMES[s.size]} · ${Math.floor(s.pop)} Bewohner</div>
-    ${sharesHtml(state, s)}
-    ${mine >= 0.5 ? `<div class="stat"><span>Glaube deiner Anhänger</span><span>${Math.round(faith)}</span></div>` : ''}
-    ${s.plague > 0 ? `<div class="note" style="color:var(--bad)">Seuche! Die Bevölkerung schrumpft.</div>` : ''}
-    ${fatigue >= 1 ? `<div class="note">Die Leute sind deiner Predigten müde (Wirkung ÷${(1 + fatigue).toFixed(1)}).</div>` : ''}
-    <div class="row">
-      <button class="btn primary" data-act="preach-here" data-sid="${s.id}" ${busy ? 'disabled' : ''}>${busy ? 'Predigt läuft …' : 'Hingehen &amp; predigen'}</button>
-    </div>`;
-}

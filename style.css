@@ -105,7 +105,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 }
 #panel h3 { margin: 0 0 2px; font-family: var(--font-title); font-size: 19px; }
 #panel .sub { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
-#panel .close { position: absolute; right: 6px; top: 6px; width: 40px; height: 40px; border: 0; background: none; font-size: 22px; color: var(--muted); }
+#panel .close { position: absolute; right: 4px; top: 4px; width: 48px; height: 48px; border: 0; background: none; font-size: 22px; color: var(--muted); }
 .shares { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: rgba(255,255,255,0.12); margin: 6px 0; }
 .shares > div { height: 100%; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
@@ -120,6 +120,12 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .stat { display: flex; justify-content: space-between; font-size: 14px; padding: 2px 0; }
 .stat span:first-child { color: var(--muted); }
 .note { font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+
+.bitem { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.bitem > div { flex: 1; }
+.bitem .btn { flex: none; min-width: 84px; }
+.cost { color: var(--accent); font-size: 13px; margin-left: 4px; }
 
 /* ---------- Vollbild-Ebenen ---------- */
 #overlay {
@@ -139,5 +145,5 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   #res { gap: 4px; flex-wrap: nowrap; }
   .chip { min-width: 0; padding: 3px 7px 3px 4px; font-size: 14px; gap: 4px; }
   .ico { width: 16px; height: 16px; }
-  .sysbtn { width: 40px; height: 40px; font-size: 16px; }
+  .sysbtn { width: 44px; height: 44px; font-size: 16px; }
 }

@@ -75,9 +75,8 @@ export function newGame({ seed = Date.now() >>> 0, epoch = 'stamm', difficulty =
 
   // Startort: kleiner oder mittlerer Ort möglichst nah an der Kartenmitte.
   const c = WORLD.size / 2;
-  const start = state.settlements
-    .filter((s) => s.size < 2)
-    .sort((a, b) => Math.hypot(a.x - c, a.y - c) - Math.hypot(b.x - c, b.y - c))[0];
+  const byCenter = (a, b) => Math.hypot(a.x - c, a.y - c) - Math.hypot(b.x - c, b.y - c);
+  const start = [...state.settlements].sort((a, b) => (a.size === 2) - (b.size === 2) || byCenter(a, b))[0];
   const tpl = PLAYER_CULT[epoch];
   const player = makeCult(state, PLAYER, {
     name: tpl.cultName,

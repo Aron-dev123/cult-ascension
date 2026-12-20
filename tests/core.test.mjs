@@ -65,3 +65,20 @@ test('Lange Simulation bleibt stabil (keine negativen Werte, keine NaN)', () => 
   }
   assert.ok(followersOf(st, 0) > 40, `nach 10 min ${followersOf(st, 0).toFixed(0)} Anhänger`);
 });
+
+test('Viele Seeds erzeugen spielbare Karten', () => {
+  for (let seed = 100; seed < 160; seed++) {
+    const st = newGame({ seed });
+    assert.ok(st.settlements.length >= 20, `Seed ${seed}: ${st.settlements.length} Orte`);
+    assert.ok(st.settlements[st.startSettlement].f[0] > 0);
+  }
+});
+
+test('Schwacher Glaube lässt Anhänger abfallen', () => {
+  const st = newGame({ seed: 6 });
+  const s = st.settlements[st.startSettlement];
+  s.f[0] = 30; s.faith[0] = 5;
+  step(st);
+  for (let i = 0; i < 30 * 10; i++) step(st);
+  assert.ok(s.f[0] < 30, `noch ${s.f[0].toFixed(1)}`);
+});

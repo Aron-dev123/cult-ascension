@@ -80,4 +80,5 @@ export const BUILD = {
   kraftortMult: 1.5,
   hillRadius: 1.2,
   minDist: 60,
+  supportRange: 350,  // Bauen nur in dieser Nähe eigener Anhänger
 };

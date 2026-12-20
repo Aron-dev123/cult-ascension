@@ -11,6 +11,7 @@ export function attachInput(canvas, cam, handlers) {
   const keys = new Set();
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 1) {
@@ -49,7 +50,7 @@ export function attachInput(canvas, cam, handlers) {
   const end = (e) => {
     if (!pointers.has(e.pointerId)) return;
     pointers.delete(e.pointerId);
-    if (pointers.size < 2) pinch = null;
+    pinch = pointers.size >= 2 ? pinchState() : null;
     if (tapCandidate && pointers.size === 0 && performance.now() - tapCandidate.t < TAP_TIME) {
       handlers.onTap?.(e.clientX, e.clientY);
     }
