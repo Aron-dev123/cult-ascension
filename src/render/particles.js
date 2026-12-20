@@ -1,4 +1,7 @@
-// Partikel in Weltkoordinaten mit fester Obergrenze.
+// Partikel in Weltkoordinaten mit fester Obergrenze, im Holzschnitt-Stil:
+// Splitter, Ringe, Strahlen und Striche mit Tusche-Unterlage; Licht ('glow') ohne Kontur.
+import { glow } from './light.js';
+
 const MAX = 500;
 const TAU = Math.PI * 2;
 
@@ -29,6 +32,16 @@ export class Particles {
     }
   }
 
+  // Geschnitzter Strahlenkranz, der sich ausdehnt
+  rays(x, y, color, radius, n = 16, life = 0.9) {
+    this.add({ kind: 'rays', x, y, color, radius, n, life, rot: Math.random() * TAU });
+  }
+
+  // Weicher Lichtschein (wird im Lichtdurchgang gezeichnet)
+  glow(x, y, color, radius, life = 0.8) {
+    this.add({ kind: 'glow', x, y, color, radius, life });
+  }
+
   text(x, y, text, color) {
     this.add({ kind: 'text', x, y, vy: -28, text, color, life: 1.4 });
   }
@@ -50,31 +63,61 @@ export class Particles {
     }
   }
 
-  draw(ctx, zoom) {
+  // Alles außer Licht; ink = Tuschefarbe der Epoche
+  draw(ctx, zoom, ink) {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (const p of this.list) {
       const k = 1 - p.age / p.life;
       if (p.kind === 'dot') {
-        ctx.globalAlpha = k;
-        ctx.fillStyle = p.color;
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, TAU); ctx.fill();
+        // Splitter: kleine Raute mit Kontur
+        const s = p.size * 1.2;
+        ctx.globalAlpha = Math.min(1, k * 1.6);
+        ctx.beginPath(); ctx.moveTo(p.x, p.y - s); ctx.lineTo(p.x + s * 0.7, p.y); ctx.lineTo(p.x, p.y + s); ctx.lineTo(p.x - s * 0.7, p.y); ctx.closePath();
+        ctx.fillStyle = p.color; ctx.fill();
+        ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.stroke();
       } else if (p.kind === 'streak') {
-        ctx.globalAlpha = k * 0.8;
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = p.size;
-        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - p.vy * 0.08); ctx.stroke();
+        ctx.globalAlpha = k;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - p.vy * 0.08);
+        ctx.strokeStyle = ink; ctx.lineWidth = p.size + 1.2; ctx.stroke();
+        ctx.strokeStyle = p.color; ctx.lineWidth = p.size; ctx.stroke();
       } else if (p.kind === 'ring') {
-        ctx.globalAlpha = k * 0.9;
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = p.width * k + 1;
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.radius * (1 - k * k * 0.85), 0, TAU); ctx.stroke();
+        ctx.globalAlpha = Math.min(1, k * 1.4);
+        const w = (p.width * k + 1) / Math.min(1, Math.max(zoom, 0.4));
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.radius * (1 - k * k * 0.85), 0, TAU);
+        ctx.strokeStyle = ink; ctx.lineWidth = w + 2.4; ctx.stroke();
+        ctx.strokeStyle = p.color; ctx.lineWidth = w; ctx.stroke();
+      } else if (p.kind === 'rays') {
+        ctx.globalAlpha = Math.min(1, k * 1.5);
+        const r0 = p.radius * (0.12 + 0.55 * (1 - k)), r1 = r0 + p.radius * 0.38 * Math.min(1, k * 1.5);
+        ctx.beginPath();
+        for (let i = 0; i < p.n; i++) {
+          const a = p.rot + (i / p.n) * TAU, e = i % 2 ? 0.7 : 1;
+          ctx.moveTo(p.x + Math.cos(a) * r0, p.y + Math.sin(a) * r0);
+          ctx.lineTo(p.x + Math.cos(a) * (r0 + (r1 - r0) * e), p.y + Math.sin(a) * (r0 + (r1 - r0) * e));
+        }
+        const w = 3 / Math.min(1, Math.max(zoom, 0.4));
+        ctx.strokeStyle = ink; ctx.lineWidth = w + 2.4; ctx.stroke();
+        ctx.strokeStyle = p.color; ctx.lineWidth = w; ctx.stroke();
       } else if (p.kind === 'text') {
         ctx.globalAlpha = Math.min(1, k * 2);
-        ctx.font = `bold ${16 / Math.max(zoom, 0.4)}px system-ui, sans-serif`;
+        ctx.font = `700 ${17 / Math.max(zoom, 0.4)}px Georgia, serif`;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.lineWidth = 3 / zoom; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.fillStyle = p.color;
+        ctx.lineWidth = 4 / zoom; ctx.strokeStyle = ink; ctx.fillStyle = p.color;
         ctx.strokeText(p.text, p.x, p.y); ctx.fillText(p.text, p.x, p.y);
       }
     }
+    ctx.globalAlpha = 1;
+  }
+
+  // Lichtscheine additiv; nachts heller (night 0..1)
+  drawGlows(ctx, night) {
+    ctx.globalCompositeOperation = 'lighter';
+    for (const p of this.list) {
+      if (p.kind !== 'glow') continue;
+      const k = 1 - p.age / p.life;
+      glow(ctx, p.x, p.y, p.radius * (0.8 + 0.2 * k), p.color, Math.min(1, p.age * 10) * k * (0.55 + 0.45 * night));
+    }
+    ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
   }
 }

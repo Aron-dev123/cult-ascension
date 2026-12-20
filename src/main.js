@@ -514,4 +514,4 @@ function init() {
 init();
 
 // Zugriff für automatische Browsertests (tools/shots.mjs)
-window.__game = { get state() { return state; }, cam, ui };
+window.__game = { get state() { return state; }, cam, ui, renderer };

@@ -113,13 +113,15 @@ function eraSection(epoch) {
     el('div', cell, name);
     const ctx = cv.getContext('2d');
     const rd = new Renderer(cv);
+    rd.pal = pal;
     const cx = W / 2 / 0.45 / 2, cy = 170 / 0.45 / 2;
     L.x = cx; L.y = cy;
     state.fx = [{ ...e, cid: 0, x: cx, y: cy }];
     rd.consumeFx(state);
     rd.particles.update(age);
     drawLeader(ctx, state.cults[0], pal, T, 0.45, epoch);
-    rd.particles.draw(ctx, 0.45);
+    rd.particles.draw(ctx, 0.45, pal.ink);
+    rd.particles.drawGlows(ctx, 0);
     rd.drawBolts(ctx, age * 0.5, 0.45);
   }
 
@@ -136,7 +138,9 @@ function eraSection(epoch) {
     }
   }
   st.fx.length = 0;
-  for (const [zoom, h, label] of [[1, 520, 'Nah (Zoom 1)'], [0.3, 360, 'Übersicht (Zoom 0,3)']]) {
+  // Tageszeiten: Mittag, Morgennebel, Abend, Nacht (ein Tag = 360 Spielsekunden)
+  for (const [zoom, h, time, label] of [[1, 480, 90, 'Mittag (Zoom 1)'], [1, 300, 8, 'Morgennebel'], [1, 300, 175, 'Abenddämmerung'], [1, 420, 270, 'Nacht'], [0.3, 360, 90, 'Übersicht (Zoom 0,3)']]) {
+    st.time = time;
     const c = el('canvas', k);
     c.width = W * DPR; c.height = h * DPR; c.style.width = W + 'px'; c.style.height = h + 'px';
     const rd = new Renderer(c);

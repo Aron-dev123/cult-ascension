@@ -71,9 +71,10 @@ Die Kultfarben aus `src/core/state.js` (`CULT_COLORS`) gelten als Druckfarben. S
 ## 5. Licht und Stimmung
 
 - **Tageslicht:** Grundzustand. Keine Tönung.
-- **Tag und Nacht:** ein Zyklus von 6 Spielminuten (nur Darstellung, keine Spielwirkung). Nachts liegt eine multiplizierte Nachtfarbe über der Karte (Stamm `#3d3a66`, Mittel `#3b4566`, Neu `#262c4d`, höchstens 55 % Deckung). Lichtquellen stechen durch: Feuerstellen, Tempel, Fenster, Lampen, Wunder.
-- **Glanz bei Wundern:** weiche Lichtsprites in Lichtfarbe plus Kultfarbe, zusätzlich die geschnitzte Effektform (Strahlen, Ringe) mit Tusche-Unterlage. Nachts stärker.
-- **Nebel:** Papierlasur, die langsam über die Karte zieht; am Morgen dichter, mittags fast weg. Nachts bläulich getönt.
+- **Tag und Nacht:** ein Zyklus von 6 Spielminuten (nur Darstellung, keine Spielwirkung; das Spiel beginnt am Morgen). Nachts liegt eine Lasur in der Nachtfarbe über der Karte (Stamm `#3d3a66`, Mittel `#3b4566`, Neu `#262c4d`, höchstens 50 % Deckung), in der Dämmerung eine warme Lasur `#e9a66e` (höchstens 22 %). Lichtquellen stechen durch: Ortsmitten, Gebäude (Tempel in Kultfarbe), Kraftorte, Laternen der Neuzeit, Anführer (Götter leuchten am weitesten).
+- **Glanz bei Wundern:** weiche Lichtsprites in Lichtfarbe plus Kultfarbe, zusätzlich die geschnitzte Effektform (Strahlen, Ringe, Splitter) mit Tusche-Unterlage. Nachts stärker.
+- **Nebel:** Lasur in Papierfarbe, die langsam über die Karte zieht; am Morgen dicht (bis 42 %), tagsüber keiner, nachts leicht.
+- **Lesbarkeit geht vor:** Ortsnamen, Bauvorschau und Zielhilfe liegen über Lasur und Nebel.
 - **Erlaubte weiche Dinge:** nur Licht und Nebel. Alles andere ist hart geschnitten.
 
 ## 6. Schrift
@@ -86,8 +87,12 @@ Die Kultfarben aus `src/core/state.js` (`CULT_COLORS`) gelten als Druckfarben. S
 - Gelände wird einmal pro Kachel gerechnet und gemerkt; nie pro Bild.
 - Statische Teile der Siedlungen (Platz, Häuser) werden als Bild gemerkt und nur neu gezeichnet, wenn sich die Häuserzahl ändert.
 - Lichtsprites und Schraffurmuster werden einmal vorgerendert.
+- Gebäude werden als Bild gemerkt; lebendig gezeichnet werden nur Flammen, Figuren, Ringe und Effekte.
+- Geländekacheln entstehen zeilenweise über mehrere Bilder (4 ms je Bild), höchstens 24 bleiben im Speicher. Ruht die Kamera, wird das Gelände nur noch kopiert.
+- Nebel wird klein gerendert (128 Pixel breit) und vergrößert; Tageszeit-Lasur ist eine einfache Fläche, keine Multiplikation.
+- **Sparmodus:** Läuft das Spiel 4 Sekunden lang unter etwa 33 Bildern/s, entfallen Nebel und Laternenschein für den Rest der Sitzung.
 - Kein `filter: blur`, keine Schatten-Unschärfe (`shadowBlur`) im Spiel.
-- Ziel: mit 4-fach gedrosselter CPU (Messung `node tools/shots.mjs perf`) nicht langsamer als vor der Überarbeitung (Ausgang: 30–35 FPS am Handy-Format).
+- Messung: `node tools/shots.mjs perf` (Handy-Format, CPU 4-fach gedrosselt, Software-Grafik). Vor der Überarbeitung: 26–42 FPS ruhend, 27–35 mit wandernder Kamera. Ziel: nicht langsamer.
 
 ## 8. Prüfen
 

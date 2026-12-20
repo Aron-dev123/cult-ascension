@@ -1,28 +1,51 @@
-// Leistung: 6 Spielminuten vorspulen, dann mit 4-fach gedrosselter CPU
-// Bilder pro Sekunde nah, weit und in der Übersicht messen (Handy-Ersatz),
-// zuletzt mit wandernder Kamera.
+// Leistung als Handy-Ersatz: 6 Spielminuten vorspulen, dann mit 4-fach gedrosselter CPU
+// Bilder pro Sekunde messen: mittags bei drei Zoomstufen und mit wandernder Kamera,
+// danach je Tageszeit mit allen Effekten und im Sparmodus (ohne Nebel und Laternenschein).
+const fps = (page, ms = 2500) => page.evaluate((ms) => new Promise((res) => {
+  let n = 0; const t0 = performance.now();
+  const f = () => { n++; if (performance.now() - t0 < ms) requestAnimationFrame(f); else res(n / (ms / 1000)); };
+  requestAnimationFrame(f);
+}), ms);
+
 export default async function (page, v, shot) {
+  if (!v.isMobile) return 'nur Handy-Format gemessen';
   await page.evaluate(async () => {
     const { step } = await import('./src/core/sim.js');
-    const st = window.__game.state;
+    const g = window.__game, st = g.state;
     for (let i = 0; i < 30 * 60 * 6; i++) { step(st, 1 / 30); st.fx.length = 0; if (st.challenge) st.challenge.until = 0; }
+    g.ui.paused = true;
+    g.cam.follow = false;
   });
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const setup = (zoom, time, low) => page.evaluate(([zoom, time, low]) => {
+    const g = window.__game, s = g.state.settlements[g.state.startSettlement];
+    g.cam.x = s.x; g.cam.y = s.y; g.cam.zoom = zoom; g.state.time = 3600 + time;
+    g.renderer.lowFx = low; g.renderer.slowFor = low ? 0 : -1e9;
+  }, [zoom, time, low]);
   const out = [];
   for (const zoom of [1.1, 0.6, 0.3]) {
-    await page.evaluate((z) => { const g = window.__game, s = g.state.settlements[g.state.startSettlement]; g.cam.follow = false; g.cam.x = s.x; g.cam.y = s.y; g.cam.zoom = z; }, zoom);
-    await page.waitForTimeout(1500);
-    const r = await page.evaluate(() => new Promise((res) => { const ts = []; const t0 = performance.now(); const f = (t) => { ts.push(t); if (t - t0 < 3000) requestAnimationFrame(f); else {
-      const d = ts.slice(1).map((x, i) => x - ts[i]).sort((a, b) => a - b); res({ fps: (ts.length - 1) / ((ts.at(-1) - ts[0]) / 1000), p95: d[Math.floor(d.length * 0.95)] }); } }; requestAnimationFrame(f); }));
-    out.push(`Zoom ${zoom}: ${r.fps.toFixed(0)} FPS, p95 ${r.p95.toFixed(1)} ms`);
-    await shot(`zoom${zoom}`);
+    await setup(zoom, 90, false);
+    await page.waitForTimeout(1200);
+    out.push(`Mittag Zoom ${zoom}: ${(await fps(page)).toFixed(0)}`);
   }
-  await page.evaluate(() => { const g = window.__game; g.cam.zoom = 0.8; const mv = () => { g.cam.x += 1.5; g.cam.y += 0.7; window.__mv = requestAnimationFrame(mv); }; mv(); });
-  await page.waitForTimeout(1500);
-  const r = await page.evaluate(() => new Promise((res) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(f); else res(n / 3); }; requestAnimationFrame(f); }));
+  await setup(0.8, 90, false);
+  await page.evaluate(() => { const g = window.__game; const mv = () => { g.cam.x += 1.5; g.cam.y += 0.7; window.__mv = requestAnimationFrame(mv); }; mv(); });
+  await page.waitForTimeout(1200);
+  out.push(`Kamera wandert: ${(await fps(page)).toFixed(0)}`);
   await page.evaluate(() => cancelAnimationFrame(window.__mv));
-  out.push(`Kamera wandert: ${r.toFixed(0)} FPS`);
+  for (const [name, time] of [['Morgennebel', 2], ['Abend', 180], ['Nacht', 270]]) {
+    const r = [];
+    for (const low of [false, true]) {
+      await setup(0.8, time, low);
+      await page.waitForTimeout(800);
+      r.push((await fps(page)).toFixed(0));
+    }
+    out.push(`${name}: ${r[0]} (Sparmodus ${r[1]})`);
+  }
+  await setup(0.8, 270, false);
+  await page.waitForTimeout(500);
+  await shot('nacht');
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-  return out.join(' | ');
+  return out.join(' | ') + ' FPS';
 }
