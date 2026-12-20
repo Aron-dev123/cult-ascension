@@ -60,6 +60,19 @@ export class Hud {
     el.classList.remove('hidden', 'show'); void el.offsetWidth; el.classList.add('show');
   }
 
+  // Tutorial-Hinweis oben; target = Knopf, der pulsiert
+  coach(tip) {
+    const el = $('coach');
+    const key = tip ? tip.key : -1;
+    if (this.coachKey === key) return;
+    this.coachKey = key;
+    document.querySelectorAll('.act.hint').forEach((b) => b.classList.remove('hint'));
+    el.hidden = !tip;
+    if (!tip) return;
+    el.innerHTML = `<div>${tip.text}</div><button data-act="tips-off" aria-label="Tipps ausblenden">✕</button>`;
+    if (tip.target) $(tip.target).classList.add('hint');
+  }
+
   toast(text, kind = 'info') {
     const box = $('toasts');
     const el = document.createElement('div');

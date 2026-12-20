@@ -1,4 +1,6 @@
 // Spielstand speichern und laden. Gelände wird aus dem Seed neu berechnet.
+import { EPOCHS } from './data/epochs.js';
+
 export const SAVE_VERSION = 1;
 const KEY = 'cult-ascension-save';
 
@@ -8,7 +10,9 @@ export function serialize(state) {
 
 export function deserialize(text) {
   const s = JSON.parse(text);
-  if (!s || s.version !== SAVE_VERSION || !Array.isArray(s.settlements)) return null;
+  const ok = s && s.version === SAVE_VERSION && EPOCHS[s.epoch] && Number.isFinite(s.seed) && Number.isFinite(s.time)
+    && Array.isArray(s.settlements) && Array.isArray(s.buildings) && Array.isArray(s.cults) && s.cults[0]?.leader;
+  if (!ok) return null;
   s.fx = [];
   return s;
 }
@@ -21,7 +25,7 @@ export function saveGame(state, storage = globalThis.localStorage) {
 export function loadGame(storage = globalThis.localStorage) {
   try {
     const text = storage.getItem(KEY);
-    return text ? deserialize(text) : null;
+    return text ? deserialize(text) : null;   // JSON-Fehler landen im catch
   } catch { return null; }
 }
 

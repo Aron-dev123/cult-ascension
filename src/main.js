@@ -1,6 +1,6 @@
 // Einstieg: verbindet Logik, Darstellung und Oberfläche und treibt die Schleife.
-import { SIM, TIERS, POWERS } from './core/config.js';
-import { EPOCHS } from './core/data/epochs.js';
+import { SIM, TIERS, POWERS, DUEL } from './core/config.js';
+import { EPOCHS, EPOCH_IDS } from './core/data/epochs.js';
 import { usePower, canUse } from './core/powers.js';
 import { Sfx } from './ui/audio.js';
 import { newGame, nearestSettlement, PLAYER } from './core/state.js';
@@ -20,6 +20,7 @@ import { saveGame, loadGame, clearSave } from './core/save.js';
 import { titleScreen, newGameScreen, blessingsScreen } from './ui/menu.js';
 import { loadMeta, saveMeta, awardRelics, buyBlessing } from './core/meta.js';
 import { seedFromString } from './core/rng.js';
+import { tutorialTick } from './ui/tutorial.js';
 
 const canvas = document.getElementById('game');
 const cam = makeCamera();
@@ -33,11 +34,14 @@ let panelHold = false;
 const SAVE_EVERY = 15;   // Sekunden Echtzeit zwischen automatischen Speicherungen
 const menu = { epoch: 'stamm', difficulty: 'normal', seed: '' };
 const meta = loadMeta();
+let started = false;    // false solange nur das Titelbild über einer Vorschau-Welt liegt
+let testMode = false;   // ?start=: nie speichern, echter Spielstand bleibt unberührt
 
 function startGame(opts) {
   setWorld(newGame(opts));
-  hud.toast('Tippe auf einen Ort, um dort zu predigen. Wanderer (weiß) bekehrst du im Vorbeigehen.', 'info');
-  saveGame(state);
+  started = true;
+  ui.pausedBefore = false;
+  if (!testMode && !saveGame(state)) hud.toast('Speichern ist in diesem Browser nicht möglich.', 'bad');
 }
 
 function setWorld(st) {
@@ -52,7 +56,7 @@ function setWorld(st) {
 }
 
 function persist() {
-  if (state && !state.outcome && !state.duel) saveGame(state);
+  if (started && !testMode && !state.outcome && !state.duel) saveGame(state);
 }
 
 function readSeed() {
@@ -199,7 +203,7 @@ function onAction(act, data) {
       break;
     case 'menu-back':
       readSeed();
-      hud.overlay(titleScreen(state.outcome ? null : loadGame(), meta));
+      hud.overlay(titleScreen(started && !state.outcome ? state : null, meta));
       break;
     case 'pick-epoch':
       readSeed();
@@ -219,23 +223,36 @@ function onAction(act, data) {
       startGame({ epoch: menu.epoch, difficulty: menu.difficulty, seed, blessings: meta.owned });
       break;
     }
+    case 'tips-off':
+      meta.tipsOff = true;
+      saveMeta(meta);
+      break;
+    case 'tips':
+      meta.tipsOff = !meta.tipsOff;
+      saveMeta(meta);
+      pauseMenu();
+      break;
     case 'blessings':
       hud.overlay(blessingsScreen(meta));
       break;
     case 'buy-blessing':
-      if (buyBlessing(meta, data.id)) { saveMeta(meta); sfx.play('ascend'); }
+      if (buyBlessing(meta, data.id)) {
+        sfx.play('ascend');
+        if (!saveMeta(meta)) hud.toast('Speichern nicht möglich: Der Segen gilt nur bis zum Neuladen.', 'bad');
+      }
       hud.overlay(blessingsScreen(meta));
       break;
     case 'continue':
       hud.closeOverlay();
-      ui.paused = false;
+      started = true;
+      ui.paused = !!ui.pausedBefore;
       break;
     case 'win-continue':
       hud.closeOverlay();
       break;
     case 'mute':
       sfx.setMuted(!sfx.muted);
-      onAction('menu', {});
+      pauseMenu();
       break;
     case 'upgrade': {
       const b = state.buildings.find((o) => o.id === +data.id);
@@ -250,13 +267,7 @@ function onAction(act, data) {
     case 'menu':
       ui.pausedBefore = ui.paused;
       ui.paused = true;
-      hud.overlay(`<div class="card"><h2>Pause</h2>
-        <p>Seed der Karte: <b>${state.seed}</b></p>
-        <div class="row"><button class="btn primary" data-act="resume">Weiter</button></div>
-        <div class="row"><button class="btn" data-act="mute">Ton: ${sfx.muted ? 'aus' : 'an'}</button>
-        <button class="btn" data-act="menu-new">Neues Spiel</button></div>
-        <p class="fine">Das Spiel speichert automatisch.</p></div>`);
-      persist();
+      pauseMenu();
       break;
     case 'resume':
       ui.paused = !!ui.pausedBefore;
@@ -296,7 +307,8 @@ function onTap(sx, sy) {
 
 function onKey(k, e) {
   if (e.repeat) return;
-  if (hud.overlayOpen) { if (k === 'escape') onAction('resume', {}); return; }
+  // Escape schließt nur die Pause, nicht Menüs oder Ergebnis-Karten
+  if (hud.overlayOpen) { if (k === 'escape' && document.querySelector('#overlay [data-act="resume"]')) onAction('resume', {}); return; }
   if (k === ' ') { e.preventDefault(); ui.paused = !ui.paused; }
   else if (k === 'p') onAction('preach', {});
   else if (k === 'c') onAction('center', {});
@@ -340,8 +352,10 @@ function handleFx() {
     else if (e.type === 'ascend' && e.cid === PLAYER) {
       sfx.play('ascend');
       const tier = TIERS[e.tier];
-      const pid = Object.keys(POWERS).find((k) => POWERS[k].tier === e.tier);
-      hud.banner(tier.name, pid ? `Neues Wunder: ${EPOCHS[state.epoch].powers[pid].name}` : '');
+      const names = Object.keys(POWERS).filter((k) => POWERS[k].tier === e.tier).map((k) => EPOCHS[state.epoch].powers[k].name);
+      const news = names.length ? [`${names.length > 1 ? 'Neue Wunder' : 'Neues Wunder'}: ${names.join(' und ')}`] : [];
+      if (e.tier === DUEL.minTier) news.push('Duelle möglich');
+      hud.banner(tier.name, news.join(' · '));
     } else if (e.type === 'death' && e.cid === PLAYER) {
       sfx.play('hurt');
     } else if (e.type === 'defeat') {
@@ -355,10 +369,22 @@ function handleFx() {
   }
 }
 
+function pauseMenu() {
+  hud.overlay(`<div class="card"><h2>Pause</h2>
+    <p>Seed der Karte: <b>${state.seed}</b></p>
+    <div class="row"><button class="btn primary" data-act="resume">Weiter</button></div>
+    <div class="row"><button class="btn" data-act="mute">Ton: ${sfx.muted ? 'aus' : 'an'}</button>
+    <button class="btn" data-act="tips">Tipps: ${meta.tipsOff ? 'aus' : 'an'}</button></div>
+    <div class="row"><button class="btn" data-act="menu-new">Neues Spiel</button></div>
+    <p class="fine">Das Spiel speichert automatisch.</p></div>`);
+  persist();
+}
+
 function endRun() {
   const n = awardRelics(state, meta);
-  saveMeta(meta);
-  return `<p class="relics">+${n} Reliquien (jetzt ${meta.relics}). Im Hauptmenü kannst du dafür dauerhafte Segen erwerben.</p>`;
+  if (!testMode) saveMeta(meta);
+  persist();   // nach einem Sieg sofort, damit Neuladen ihn nicht wiederholt
+  return n > 0 ? `<p class="relics">+${n} Reliquien (jetzt ${meta.relics}). Im Hauptmenü kannst du dafür dauerhafte Segen erwerben.</p>` : '';
 }
 
 function showDefeat(reason) {
@@ -408,10 +434,17 @@ function init() {
   // Gespeichertes Spiel im Hintergrund zeigen, sonst eine ruhende Vorschau-Welt.
   // ?start=<epoche> überspringt das Menü (für automatische Tests).
   const quick = new URLSearchParams(location.search).get('start');
-  const saved = quick ? null : loadGame();
-  if (quick) startGame({ epoch: quick, seed: 4242 });
-  else {
-    setWorld(saved ?? newGame({ epoch: menu.epoch }));
+  if (quick) {
+    testMode = true;
+    startGame({ epoch: EPOCH_IDS.includes(quick) ? quick : 'stamm', seed: 4242 });
+  } else {
+    let saved = loadGame();
+    try { setWorld(saved ?? newGame({ epoch: menu.epoch })); } catch {
+      // Unbrauchbarer Spielstand: verwerfen statt das Spiel dauerhaft zu blockieren
+      clearSave();
+      saved = null;
+      setWorld(newGame({ epoch: menu.epoch }));
+    }
     hud.overlay(titleScreen(saved, meta));
   }
   let saveT = 0;
@@ -451,6 +484,7 @@ function init() {
     if (uiT > 0.2) {
       uiT = 0;
       hud.update(state, ui);
+      hud.coach(meta.tipsOff || hud.overlayOpen ? null : tutorialTick(state, ui));
       if (!panelHold) refreshPanel();
     }
     requestAnimationFrame(frame);

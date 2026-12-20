@@ -40,7 +40,7 @@ export function newGameScreen(opts) {
     <div class="label">Schwierigkeit</div>
     <div class="segs">${diffs}</div>
     <div class="label">Karte</div>
-    <input id="seed" class="seed" inputmode="numeric" placeholder="Zufällig (oder Seed eingeben)" value="${esc(opts.seed ?? '')}">
+    <input id="seed" class="seed" maxlength="20" autocomplete="off" placeholder="Zufällig (oder Zahl/Wort eingeben)" value="${esc(opts.seed ?? '')}">
     <div class="row">
       <button class="btn" data-act="menu-back">Zurück</button>
       <button class="btn primary" data-act="menu-start">Los geht's</button>
@@ -54,7 +54,7 @@ export function blessingsScreen(meta) {
     return `<div class="bitem">
       <div><b>${b.name}</b><div class="note">${b.desc}</div></div>
       ${own ? '<span class="tag">erhalten</span>'
-        : `<button class="btn ${meta.relics >= b.cost ? 'primary' : ''}" data-act="buy-blessing" data-id="${id}" ${meta.relics >= b.cost ? '' : 'disabled'}>${b.cost}</button>`}
+        : `<button class="btn ${meta.relics >= b.cost ? 'primary' : ''}" data-act="buy-blessing" data-id="${id}" ${meta.relics >= b.cost ? '' : 'disabled'}>${b.cost} Reliquien</button>`}
     </div>`;
   }).join('');
   return `<div class="card">

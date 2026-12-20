@@ -71,7 +71,10 @@ function makeRoads(seed, settlements) {
         const u = 1 - t;
         if (terrainAt(seed, u * u * a.x + 2 * u * t * cx + t * t * b.x, u * u * a.y + 2 * u * t * cy + t * t * b.y) === T.WATER) wet++;
       }
-      if (wet <= 1) roads.push({ ax: a.x, ay: a.y, cx, cy, bx: b.x, by: b.y, len });
+      if (wet <= 1) {
+        roads.push({ ax: a.x, ay: a.y, cx, cy, bx: b.x, by: b.y, len,
+          x0: Math.min(a.x, b.x, cx), x1: Math.max(a.x, b.x, cx), y0: Math.min(a.y, b.y, cy), y1: Math.max(a.y, b.y, cy) });
+      }
     }
   }
   return roads;
@@ -83,7 +86,23 @@ const ROAD_STYLE = {
   neu: [{ w: 12, c: 'rgba(8,8,20,0.9)' }, { w: 1.5, c: 'rgba(255,214,90,0.75)', dash: [10, 10] }],
 };
 
-function drawRoads(ctx, roads, epoch, detail) {
+let lampGlow = null;   // Lichtkegel einer Laterne, einmal vorgerendert
+function lampSprite() {
+  if (lampGlow) return lampGlow;
+  lampGlow = makeCanvas(36, 36);
+  const g = lampGlow.getContext('2d');
+  const grad = g.createRadialGradient(18, 18, 0, 18, 18, 18);
+  grad.addColorStop(0, 'rgba(255,220,140,0.35)'); grad.addColorStop(1, 'rgba(255,220,140,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 36, 36);
+  g.fillStyle = '#ffe9a8'; g.fillRect(16.5, 16.5, 3, 3);
+  return lampGlow;
+}
+
+// Nur Wege, deren Hülle den Ausschnitt berührt (Rand m für Linienbreite und Licht)
+function drawRoads(ctx, all, epoch, detail, x0, y0, w, h) {
+  const m = 20;
+  const roads = all.filter((r) => r.x1 >= x0 - m && r.x0 <= x0 + w + m && r.y1 >= y0 - m && r.y0 <= y0 + h + m);
+  if (!roads.length) return;
   ctx.lineCap = 'round';
   for (const layer of ROAD_STYLE[epoch]) {
     if (!detail && layer.dash) continue;
@@ -101,10 +120,8 @@ function drawRoads(ctx, roads, epoch, detail) {
       for (let t = 0.12; t < 0.9; t += 70 / r.len) {
         const u = 1 - t;
         const x = u * u * r.ax + 2 * u * t * r.cx + t * t * r.bx, y = u * u * r.ay + 2 * u * t * r.cy + t * t * r.by;
-        const g = ctx.createRadialGradient(x, y, 0, x, y, 18);
-        g.addColorStop(0, 'rgba(255,220,140,0.35)'); g.addColorStop(1, 'rgba(255,220,140,0)');
-        ctx.fillStyle = g; ctx.fillRect(x - 18, y - 18, 36, 36);
-        ctx.fillStyle = '#ffe9a8'; ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+        if (x < x0 - m || x > x0 + w + m || y < y0 - m || y > y0 + h + m) continue;
+        ctx.drawImage(lampSprite(), x - 18, y - 18);
       }
     }
   }
@@ -118,7 +135,7 @@ function drawDecor(ctx, seed, pal, epoch, roads, x0, y0, w, h, scale, detail) {
   ctx.save();
   ctx.scale(scale, scale);
   ctx.translate(-x0, -y0);
-  drawRoads(ctx, roads, epoch, detail);
+  drawRoads(ctx, roads, epoch, detail, x0, y0, w, h);
   for (let j = j0; j <= j1; j++) {
     for (let i = i0; i <= i1; i++) {
       const r1 = hash2(seed + 11, i, j), r2 = hash2(seed + 12, i, j), r3 = hash2(seed + 13, i, j);

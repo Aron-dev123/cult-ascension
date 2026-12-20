@@ -31,10 +31,11 @@ export function buyBlessing(meta, id) {
 }
 
 // Durchlauf beenden: einmal Reliquien gutschreiben
+// Durchlauf beenden: Reliquien gutschreiben. Nach Sieg und Weiterspielen zählt nur,
+// was seitdem dazugekommen ist.
 export function awardRelics(state, meta) {
-  if (state.relicsAwarded) return 0;
-  state.relicsAwarded = true;
-  const n = relicsFor(state.cults[0]);
+  const n = Math.max(0, relicsFor(state.cults[0]) - (state.relicsAwarded || 0));
+  state.relicsAwarded = (state.relicsAwarded || 0) + n;
   meta.relics += n;
   return n;
 }
@@ -42,7 +43,9 @@ export function awardRelics(state, meta) {
 export function loadMeta(storage = globalThis.localStorage) {
   try {
     const m = JSON.parse(storage.getItem(KEY));
-    if (m && Number.isFinite(m.relics) && Array.isArray(m.owned)) return m;
+    if (m && Number.isFinite(m.relics) && Array.isArray(m.owned)) {
+      return { relics: Math.max(0, Math.floor(m.relics)), owned: m.owned.filter((id) => id in BLESSINGS), tipsOff: !!m.tipsOff };
+    }
   } catch { /* fällt auf leeren Stand zurück */ }
   return emptyMeta();
 }

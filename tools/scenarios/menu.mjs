@@ -8,6 +8,10 @@ export default async function (page, v, shot) {
   await page.evaluate(() => localStorage.setItem('cult-ascension-meta', '{"relics":70,"owned":[]}'));
   await page.reload();
   await page.waitForTimeout(800);
+  // Nur Titelbild gesehen und neu geladen: darf kein „Weiterspielen“ entstehen
+  const ghost = await page.locator('[data-act="continue"]').count();
+  await page.keyboard.press('Escape');
+  const titleStays = await page.locator('[data-act="menu-new"]').count();
   await press(page, v, '[data-act="blessings"]');
   await press(page, v, '[data-act="buy-blessing"][data-id="funke"]');
   await shot('1b-segen');
@@ -28,6 +32,6 @@ export default async function (page, v, shot) {
   await press(page, v, '[data-act="continue"]');
   await page.waitForTimeout(500);
   const after = await page.evaluate(() => { const s = window.__game.state; return { e: s.epoch, seed: s.seed, t: s.time }; });
-  const ok = before.lives === 3 && before.e === 'neu' && before.seed === 777 && before.rivals === 4 && after.seed === 777 && after.t >= before.t - 0.5;
-  return `Segen gekauft, Seelenfunken ${before.lives}, Epoche ${before.e}, Seed ${before.seed}, Rivalen ${before.rivals}, Zeit ${before.t.toFixed(1)} → nach Neuladen ${after.t.toFixed(1)} ${ok ? 'OK' : 'FEHLGESCHLAGEN'}`;
+  const ok = ghost === 0 && titleStays === 1 && before.lives === 3 && before.e === 'neu' && before.seed === 777 && before.rivals === 4 && after.seed === 777 && after.t >= before.t - 0.5;
+  return `Kein Geister-Spielstand: ${ghost === 0}, Escape lässt Titel: ${titleStays === 1}, Segen gekauft, Seelenfunken ${before.lives}, Epoche ${before.e}, Seed ${before.seed}, Rivalen ${before.rivals}, Zeit ${before.t.toFixed(1)} → nach Neuladen ${after.t.toFixed(1)} ${ok ? 'OK' : 'FEHLGESCHLAGEN'}`;
 }

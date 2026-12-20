@@ -12,6 +12,9 @@ test('Reliquien: einmal pro Durchlauf, nach Anhängern, Stufe und Siegen', () =>
   assert.equal(awardRelics(st, meta), 55);
   assert.equal(awardRelics(st, meta), 0);
   assert.equal(meta.relics, 55);
+  me.tier = 3;   // Sieg, Weiterspielen, später Ende: nur der Zuwachs zählt
+  assert.equal(awardRelics(st, meta), 10);
+  assert.equal(meta.relics, 65);
 });
 
 test('Segen kaufen und im neuen Spiel anwenden', () => {

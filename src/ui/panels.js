@@ -118,10 +118,11 @@ export function powersPanel(state) {
   return `<h3>Wunder</h3><div class="sub">Wunder wirken stärker, wenn viele deiner Anhänger zuschauen.</div>${rows}`;
 }
 
+const pc = (v) => `${Math.round(v * 100)} %`;
 const POWER_TEXT = {
-  vision: 'Um dich herum: Glaube +25, bekehrt 10 % der Ungebundenen und alle Wanderer.',
-  zeichen: 'Am Ziel: bekehrt 15 % der Ungebundenen und Zweifler anderer Kulte, heilt Seuchen.',
-  zorn: 'Zerstört ein fremdes Gebäude oder reißt 25 % der fremden Anhänger eines Ortes an dich.',
+  vision: `Um dich herum: Glaube +${POWERS.vision.faith}, bekehrt ${pc(POWERS.vision.convert)} der Ungebundenen und alle Wanderer.`,
+  zeichen: `Am Ziel: bekehrt ${pc(POWERS.zeichen.convert)} der Ungebundenen und ${pc(POWERS.zeichen.steal)} der Zweifler anderer Kulte, heilt Seuchen.`,
+  zorn: `Zerstört ein fremdes Gebäude oder reißt ${pc(POWERS.zorn.steal)} der fremden Anhänger eines Ortes an dich.`,
 };
 
 export function targetPanel(state, tg) {
