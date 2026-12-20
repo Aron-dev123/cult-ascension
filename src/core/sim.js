@@ -187,7 +187,7 @@ export function econTick(state, dt) {
   for (const cult of state.cults) {
     if (!cult.alive) continue;
     cult.offerings += inc(cult.id).off * cult.incomeMult;
-    cult.influence += (inc(cult.id).inf + INCOME.baseInfluence * dt) * cult.incomeMult;
+    cult.influence += (inc(cult.id).inf + INCOME.baseInfluence * dt) * cult.incomeMult * (cult.influenceMult ?? 1);
     cult.followers = followersOf(state, cult.id);
     checkAscension(state, cult);
     // Ein KI-Kult ohne Anhänger zerfällt; der Spieler verliert, wenn seine Gemeinde erlischt.

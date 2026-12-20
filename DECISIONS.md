@@ -11,3 +11,16 @@
 - **Ton:** reine Web-Audio-Synthese, erst nach der ersten Berührung aktiv (Browser-Regel).
 - **Review M2 zusammen mit M3:** M2 war klein und durch Tests abgedeckt; ein gemeinsamer Reviewer spart Limit.
 - **Spieler-Aufstieg** zeigt ein Banner statt einer Meldung; Rivalen-Aufstiege kommen als Meldung.
+
+## Spielstand als JSON des ganzen Zustands (M6)
+Der Zustand ist reines JSON (keine Klassen, Zufall als Zahl), daher wird er komplett
+gespeichert; das Gelände entsteht aus dem Seed neu. Ein Test prüft, dass ein geladener
+Stand bitgenau gleich weiterläuft. Kein Speichern während eines Duells oder nach dem Ende.
+
+## Testzugang ?start=<epoche> (M6)
+Überspringt das Titelbild mit festem Seed. Nur für die automatischen Browsertests;
+ohne Parameter startet das Spiel normal mit Menü.
+
+## Seelenfunken: Spieler 2 (+1 Segen), KI je Grad (M5-Balancing)
+Leicht: KI ohne Seelenfunken, Normal/Schwer: 1. So beendet eine Siegesserie nicht
+sofort die Partie, und der Schwierigkeitsgrad wirkt auch für Duell-Spieler.

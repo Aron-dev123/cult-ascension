@@ -16,6 +16,10 @@ import { proposePact, makePact, breakPact } from './core/diplomacy.js';
 import { startDuel, playRound, finishDuel, declineChallenge, canChallenge } from './core/duel.js';
 import { duelPreview, duelScreen } from './ui/duelui.js';
 import { build, upgrade } from './core/buildings.js';
+import { saveGame, loadGame, clearSave } from './core/save.js';
+import { titleScreen, newGameScreen, blessingsScreen } from './ui/menu.js';
+import { loadMeta, saveMeta, awardRelics, buyBlessing } from './core/meta.js';
+import { seedFromString } from './core/rng.js';
 
 const canvas = document.getElementById('game');
 const cam = makeCamera();
@@ -26,9 +30,18 @@ const sfx = new Sfx();
 let state = null;
 let hud = null;
 let panelHold = false;
+const SAVE_EVERY = 15;   // Sekunden Echtzeit zwischen automatischen Speicherungen
+const menu = { epoch: 'stamm', difficulty: 'normal', seed: '' };
+const meta = loadMeta();
 
 function startGame(opts) {
-  state = newGame(opts);
+  setWorld(newGame(opts));
+  hud.toast('Tippe auf einen Ort, um dort zu predigen. Wanderer (weiß) bekehrst du im Vorbeigehen.', 'info');
+  saveGame(state);
+}
+
+function setWorld(st) {
+  state = st;
   document.body.dataset.epoch = state.epoch;
   renderer.setWorld(state);
   clearSelection();
@@ -36,7 +49,16 @@ function startGame(opts) {
   cam.x = L.x; cam.y = L.y; cam.zoom = window.innerWidth < 700 ? 0.75 : 0.9;
   clampCamera(cam);
   hud.hidePanel();
-  hud.toast('Tippe auf einen Ort, um dort zu predigen. Wanderer (weiß) bekehrst du im Vorbeigehen.', 'info');
+}
+
+function persist() {
+  if (state && !state.outcome && !state.duel) saveGame(state);
+}
+
+function readSeed() {
+  const v = document.getElementById('seed')?.value.trim() ?? '';
+  menu.seed = v;
+  return v === '' ? undefined : (Number.isFinite(+v) ? (+v >>> 0) : seedFromString(v));
 }
 
 function clearSelection() {
@@ -172,8 +194,41 @@ function onAction(act, data) {
       break;
     }
     case 'restart':
+    case 'menu-new':
+      hud.overlay(newGameScreen(menu));
+      break;
+    case 'menu-back':
+      readSeed();
+      hud.overlay(titleScreen(state.outcome ? null : loadGame(), meta));
+      break;
+    case 'pick-epoch':
+      readSeed();
+      menu.epoch = data.epoch;
+      document.body.dataset.epoch = menu.epoch;
+      hud.overlay(newGameScreen(menu));
+      break;
+    case 'pick-diff':
+      readSeed();
+      menu.difficulty = data.diff;
+      hud.overlay(newGameScreen(menu));
+      break;
+    case 'menu-start': {
+      const seed = readSeed();
       hud.closeOverlay();
-      startGame({});
+      ui.paused = false;
+      startGame({ epoch: menu.epoch, difficulty: menu.difficulty, seed, blessings: meta.owned });
+      break;
+    }
+    case 'blessings':
+      hud.overlay(blessingsScreen(meta));
+      break;
+    case 'buy-blessing':
+      if (buyBlessing(meta, data.id)) { saveMeta(meta); sfx.play('ascend'); }
+      hud.overlay(blessingsScreen(meta));
+      break;
+    case 'continue':
+      hud.closeOverlay();
+      ui.paused = false;
       break;
     case 'win-continue':
       hud.closeOverlay();
@@ -199,16 +254,13 @@ function onAction(act, data) {
         <p>Seed der Karte: <b>${state.seed}</b></p>
         <div class="row"><button class="btn primary" data-act="resume">Weiter</button></div>
         <div class="row"><button class="btn" data-act="mute">Ton: ${sfx.muted ? 'aus' : 'an'}</button>
-        <button class="btn" data-act="new-game">Neues Spiel</button></div></div>`);
+        <button class="btn" data-act="menu-new">Neues Spiel</button></div>
+        <p class="fine">Das Spiel speichert automatisch.</p></div>`);
+      persist();
       break;
     case 'resume':
       ui.paused = !!ui.pausedBefore;
       hud.closeOverlay();
-      break;
-    case 'new-game':
-      hud.closeOverlay();
-      ui.paused = false;
-      startGame({});
       break;
   }
 }
@@ -294,6 +346,7 @@ function handleFx() {
       sfx.play('hurt');
     } else if (e.type === 'defeat') {
       sfx.play('bad');
+      clearSave();
       showDefeat(e.reason);
     } else if (e.type === 'victory') {
       sfx.play('victory');
@@ -302,12 +355,19 @@ function handleFx() {
   }
 }
 
+function endRun() {
+  const n = awardRelics(state, meta);
+  saveMeta(meta);
+  return `<p class="relics">+${n} Reliquien (jetzt ${meta.relics}). Im Hauptmenü kannst du dafür dauerhafte Segen erwerben.</p>`;
+}
+
 function showDefeat(reason) {
   const me = state.cults[PLAYER];
   const min = Math.floor(state.time / 60);
   hud.overlay(`<div class="card"><h1>Dein Kult ist erloschen</h1>
     <p>${reason === 'duel' ? 'Du bist ohne Seelenfunken gefallen. Niemand ruft deinen Namen mehr.' : 'Deine letzten Anhänger haben sich abgewandt.'}</p>
-    <p>${min} Minuten, höchste Stufe: ${TIERS[me.tier].name}, ${Math.round(me.stats.converted)} Bekehrte, ${me.stats.gods} besiegte Götter.</p>
+    <p>${min} Minuten, Stufe zuletzt: ${TIERS[me.tier].name}, ${Math.round(me.stats.converted)} Bekehrte, ${me.stats.gods} besiegte Götter.</p>
+    ${endRun()}
     <div class="row"><button class="btn primary" data-act="restart">Neues Spiel</button></div></div>`);
 }
 
@@ -316,8 +376,9 @@ function showVictory() {
   const min = Math.floor(state.time / 60);
   hud.overlay(`<div class="card"><h1>Du bist ein Gott!</h1>
     <p>${Math.floor(me.followers)} Anhänger beten dich an. Nach ${min} Minuten ist dein Name in jedem Ort bekannt.</p>
+    ${endRun()}
     <div class="row"><button class="btn primary" data-act="win-continue">Weiterspielen</button>
-    <button class="btn" data-act="new-game">Neues Spiel</button></div></div>`);
+    <button class="btn" data-act="menu-new">Neues Spiel</button></div></div>`);
 }
 
 // Das Infofeld zeigt, was gerade im Fokus ist (Bauvorschau vor Gebäude vor Ort).
@@ -344,7 +405,18 @@ function init() {
   window.addEventListener('resize', () => { renderer.resize(cam); clampCamera(cam); });
   const updateKeys = attachInput(canvas, cam, { onTap, onKey, onInteract: () => sfx.unlock() });
   window.addEventListener('keydown', () => sfx.unlock(), { once: true });
-  startGame({});
+  // Gespeichertes Spiel im Hintergrund zeigen, sonst eine ruhende Vorschau-Welt.
+  // ?start=<epoche> überspringt das Menü (für automatische Tests).
+  const quick = new URLSearchParams(location.search).get('start');
+  const saved = quick ? null : loadGame();
+  if (quick) startGame({ epoch: quick, seed: 4242 });
+  else {
+    setWorld(saved ?? newGame({ epoch: menu.epoch }));
+    hud.overlay(titleScreen(saved, meta));
+  }
+  let saveT = 0;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
+  window.addEventListener('pagehide', persist);
 
   let last = performance.now();
   let acc = 0;
@@ -373,6 +445,8 @@ function init() {
     if (state.duel && !hud.overlayOpen) hud.overlay(duelScreen(state));
     renderer.draw(state, cam, ui, now / 1000, dt);
 
+    saveT += dt;
+    if (saveT > SAVE_EVERY) { saveT = 0; if (!hud.overlayOpen) persist(); }
     uiT += dt;
     if (uiT > 0.2) {
       uiT = 0;

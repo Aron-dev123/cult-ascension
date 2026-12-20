@@ -32,9 +32,10 @@ for (const v of views) {
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(url);
-  await page.waitForTimeout(1200);
   const scen = await import(`./scenarios/${scenario}.mjs`);
+  // Szenarien starten direkt ein Spiel, außer sie geben selbst eine Adresse vor
+  await page.goto(url + (scen.query ?? '?start=stamm'));
+  await page.waitForTimeout(1200);
   const report = await scen.default(page, v, (n) => page.screenshot({ path: join(root, 'shots', `${scenario}-${v.name}-${n}.png`) }));
   console.log(`[${v.name}] ${report}`);
   if (errors.length) { failed = true; console.log(`[${v.name}] FEHLER:\n  ` + errors.join('\n  ')); }

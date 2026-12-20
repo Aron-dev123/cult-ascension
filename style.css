@@ -201,3 +201,27 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .card.shake { animation: shake 0.35s; }
 @keyframes shake { 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
 #lives { font-size: 11px; color: #ff9a3c; letter-spacing: 2px; vertical-align: middle; }
+
+/* ---------- Menü ---------- */
+.card.title { text-align: center; }
+.logo { font: bold 40px/1.1 var(--font-title); color: var(--accent); text-shadow: 0 0 24px var(--accent); margin: 8px 0 4px; }
+.tag-line { color: var(--muted); margin-bottom: 18px; }
+.row.col { flex-direction: column; }
+.row.col .btn { width: 100%; }
+.btn small { font-weight: normal; opacity: 0.8; font-size: 12px; }
+.fine { font-size: 12px; color: var(--muted); margin-top: 14px; }
+.label { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 14px 0 6px; }
+.epochs { display: flex; flex-direction: column; gap: 8px; }
+.epoch {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 12px 14px; min-height: 64px;
+  border-radius: 14px; border: 2px solid transparent; background: var(--bg); color: #fff; text-shadow: 0 1px 3px #000;
+}
+.epoch span { font-size: 13px; opacity: 0.9; }
+.epoch.sel { border-color: var(--accent); box-shadow: 0 0 16px var(--accent); }
+.segs { display: flex; gap: 6px; }
+.seg { flex: 1; min-height: 52px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,0.06); color: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.seg small { font-size: 11px; color: var(--muted); }
+.seg.sel { border-color: var(--accent); background: rgba(255,255,255,0.14); font-weight: bold; }
+.seed { width: 100%; min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,0.3); color: inherit; padding: 0 12px; font-size: 16px; }
+.relics { color: var(--accent); font-weight: 600; }
+.btn:disabled { opacity: 0.45; }

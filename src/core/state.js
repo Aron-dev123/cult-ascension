@@ -4,6 +4,7 @@ import { generateWorld } from './world.js';
 import { rand, int, pick, shuffle, seedFromString } from './rng.js';
 import { EPOCHS, PLAYER_CULT } from './data/epochs.js';
 import { PERSONALITY_IDS, DIFFICULTY } from './data/personalities.js';
+import { applyBlessings } from './meta.js';
 
 export const PLAYER = 0;
 export const CULT_COLORS = ['#ffcf4a', '#e2474b', '#3fc1c9', '#a46bf5', '#6fcf5b', '#ff8a3d', '#f06bb4'];
@@ -48,7 +49,7 @@ export function makeCult(st, id, opts) {
   };
 }
 
-export function newGame({ seed = Date.now() >>> 0, epoch = 'stamm', difficulty = 'normal' } = {}) {
+export function newGame({ seed = Date.now() >>> 0, epoch = 'stamm', difficulty = 'normal', blessings = [] } = {}) {
   if (typeof seed === 'string') seed = seedFromString(seed);
   const st = { rng: seed | 0 };
   const gen = generateWorld(st, seed);
@@ -88,6 +89,7 @@ export function newGame({ seed = Date.now() >>> 0, epoch = 'stamm', difficulty =
     god: tpl.god, godGen: tpl.godGen, leaderName: tpl.leader, color: CULT_COLORS[0],
     isPlayer: true, lives: 2, x: start.x + 40, y: start.y + 30,
   });
+  applyBlessings(player, blessings);
   state.cults.push(player);
   addFollowers(start, PLAYER, START.followers);
   state.startSettlement = start.id;

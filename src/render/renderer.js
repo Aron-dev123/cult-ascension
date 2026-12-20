@@ -21,7 +21,7 @@ export class Renderer {
   }
 
   setWorld(state) {
-    this.terrain = new TerrainCache(state.seed, state.epoch);
+    this.terrain = new TerrainCache(state.seed, state.epoch, state.settlements);
     this.pal = PALETTES[state.epoch];
     clearLayoutCache();
     this.particles.list.length = 0;

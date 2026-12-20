@@ -38,7 +38,7 @@ export function dominantCult(s) {
 export function doPreach(state, cid, s) {
   const cult = state.cults[cid];
   const fatigue = s.fatigue[cid] || 0;
-  const mult = tierOf(cult).preach / (1 + fatigue);
+  const mult = tierOf(cult).preach * (cult.preachMult ?? 1) / (1 + fatigue);
   const free = unaffiliated(s);
   let gained = free > 0 ? Math.min(free, Math.max(1, free * PREACH.unaffiliatedRate * mult)) : 0;
   addFollowers(s, cid, gained);

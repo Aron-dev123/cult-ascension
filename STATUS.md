@@ -1,6 +1,6 @@
 # Status
 
-**Aktuell:** M5 fertig und nachbalanciert. Warte auf Rückmeldung, dann M6. Spielbar: https://aron-dev123.github.io/cult-ascension/
+**Aktuell:** M6 fertig, Review läuft. Danach M7. Spielbar: https://aron-dev123.github.io/cult-ascension/
 
 ## Fertig
 - Repo, PLAN.md, DECISIONS.md
@@ -8,14 +8,16 @@
 - M2: Bauen (Feuerstelle, Steinkreis, Totem), Vorschau mit Radius/Ortsbonus, Ausstattung
 - M3: Aufstieg mit Banner, 3 Wunder (Ahnenruf, Regenzauber, Blitz der Ahnen), Zuschauer-Bonus, Zufallsereignisse, Ton (Web Audio, im Menü abschaltbar), Sieg bei Stufe Gott
 - M4: 2–4 KI-Kulte (Eiferer, Baumeister, Wanderprediger, Intrigant), Pakte mit Verrat, Ketzerei/Spaltung, Kulte-Panel; Balance-Skript `tools/balance.mjs`
-- M5: Duelle (Schlag/Schild/Zeichen mit Haltungs-Hinweis), Siegchance, Übernahme 85 % + Gebäude, KI fordert heraus (ab Minute 7), Ausweichen kostet Glauben, dein Tod mit Seelenfunken und Wiedergeburt, Niederlage
+- M5: Duelle (Schlag/Schild/Zeichen mit Haltungs-Hinweis), Siegchance, Übernahme von Anhängern + Gebäuden, KI fordert heraus (ab Minute 7), Ausweichen kostet Glauben, dein Tod mit Seelenfunken und Wiedergeburt, Niederlage
+
+- M6: Titelbild, Neues Spiel mit Epoche/Schwierigkeit/Seed, automatisches Speichern (alle 15 s, beim Verlassen) und Weiterspielen, Wege je Epoche (Pfade, Pflaster, beleuchtete Straßen), Reliquien und 4 dauerhafte Segen
 
 ## Als Nächstes
-- M6: alle drei Epochen, Startmenü mit Epochen- und Schwierigkeitswahl, Speichern/Laden
+- M7: Tutorial, Politur, Handy-Feinschliff, Abschluss-Review
 
 ## Bekannte Probleme
-- Nur die Stammeszeit ist fertig gestaltet; Mittelalter/Neuzeit haben Grundformen, aber noch kein Menü zur Auswahl (M6).
-- Kein Speichern: Neuladen startet ein neues Spiel (M6).
+- Mittelalter und Neuzeit sind spielbar und eigen gestaltet, aber weniger oft getestet als die Stammeszeit.
+- Balancing wurde nur für die Spielregeln gemessen, die in allen Epochen gleich sind; nur die Namen und der Look wechseln.
 - Kein Tutorial außer dem Start-Hinweis (M7).
 - Tempo gemessen mit Bot (Normal: Gott nach 19 min mit Duellen, 30 min ohne); mit echten Spielern noch nicht geprüft.
 

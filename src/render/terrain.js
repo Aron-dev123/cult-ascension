@@ -52,14 +52,73 @@ function buildGround(seed, pal) {
   return cv;
 }
 
+// Wege: jeder Ort mit seinen zwei nächsten Nachbarn, wenn kaum Wasser dazwischen liegt.
+// Leicht gebogen, Krümmung aus dem Seed.
+function makeRoads(seed, settlements) {
+  const roads = [], seen = new Set();
+  for (const a of settlements) {
+    const near = settlements.filter((b) => b !== a)
+      .sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y)).slice(0, 2);
+    for (const b of near) {
+      const key = Math.min(a.id, b.id) * 1000 + Math.max(a.id, b.id);
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (seen.has(key) || len > 700) continue;
+      seen.add(key);
+      const bend = (hash2(seed + 21, a.id, b.id) - 0.5) * 0.35 * len;
+      const cx = (a.x + b.x) / 2 - ((b.y - a.y) / len) * bend, cy = (a.y + b.y) / 2 + ((b.x - a.x) / len) * bend;
+      let wet = 0;
+      for (let t = 0.1; t < 0.95; t += 0.05) {
+        const u = 1 - t;
+        if (terrainAt(seed, u * u * a.x + 2 * u * t * cx + t * t * b.x, u * u * a.y + 2 * u * t * cy + t * t * b.y) === T.WATER) wet++;
+      }
+      if (wet <= 1) roads.push({ ax: a.x, ay: a.y, cx, cy, bx: b.x, by: b.y, len });
+    }
+  }
+  return roads;
+}
+
+const ROAD_STYLE = {
+  stamm: [{ w: 5, c: 'rgba(120,85,45,0.55)', dash: [9, 6] }],
+  mittel: [{ w: 9, c: 'rgba(90,70,45,0.55)' }, { w: 6, c: 'rgba(214,196,150,0.9)' }],
+  neu: [{ w: 12, c: 'rgba(8,8,20,0.9)' }, { w: 1.5, c: 'rgba(255,214,90,0.75)', dash: [10, 10] }],
+};
+
+function drawRoads(ctx, roads, epoch, detail) {
+  ctx.lineCap = 'round';
+  for (const layer of ROAD_STYLE[epoch]) {
+    if (!detail && layer.dash) continue;
+    ctx.strokeStyle = layer.c;
+    ctx.lineWidth = detail ? layer.w : layer.w * 1.4;
+    ctx.setLineDash(layer.dash ?? []);
+    ctx.beginPath();
+    for (const r of roads) { ctx.moveTo(r.ax, r.ay); ctx.quadraticCurveTo(r.cx, r.cy, r.bx, r.by); }
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // Neuzeit: Straßenlaternen
+  if (epoch === 'neu' && detail) {
+    for (const r of roads) {
+      for (let t = 0.12; t < 0.9; t += 70 / r.len) {
+        const u = 1 - t;
+        const x = u * u * r.ax + 2 * u * t * r.cx + t * t * r.bx, y = u * u * r.ay + 2 * u * t * r.cy + t * t * r.by;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, 18);
+        g.addColorStop(0, 'rgba(255,220,140,0.35)'); g.addColorStop(1, 'rgba(255,220,140,0)');
+        ctx.fillStyle = g; ctx.fillRect(x - 18, y - 18, 36, 36);
+        ctx.fillStyle = '#ffe9a8'; ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+      }
+    }
+  }
+}
+
 // Dekoration in ctx (Ursprung = Welt x0/y0, Maßstab scale). detail=false für die Übersicht.
-function drawDecor(ctx, seed, pal, epoch, x0, y0, w, h, scale, detail) {
+function drawDecor(ctx, seed, pal, epoch, roads, x0, y0, w, h, scale, detail) {
   const g = 24, pad = 20;
   const i0 = Math.floor((x0 - pad) / g), i1 = Math.ceil((x0 + w + pad) / g);
   const j0 = Math.floor((y0 - pad) / g), j1 = Math.ceil((y0 + h + pad) / g);
   ctx.save();
   ctx.scale(scale, scale);
   ctx.translate(-x0, -y0);
+  drawRoads(ctx, roads, epoch, detail);
   for (let j = j0; j <= j1; j++) {
     for (let i = i0; i <= i1; i++) {
       const r1 = hash2(seed + 11, i, j), r2 = hash2(seed + 12, i, j), r3 = hash2(seed + 13, i, j);
@@ -124,8 +183,9 @@ function drawWave(ctx, pal, x, y) {
 }
 
 export class TerrainCache {
-  constructor(seed, epoch) {
+  constructor(seed, epoch, settlements) {
     this.seed = seed;
+    this.roads = makeRoads(seed, settlements);
     this.epoch = epoch;
     this.pal = PALETTES[epoch];
     this.ground = buildGround(seed, this.pal);
@@ -134,7 +194,7 @@ export class TerrainCache {
     const octx = this.overview.getContext('2d');
     octx.imageSmoothingEnabled = true;
     octx.drawImage(this.ground, 0, 0, ov, ov);
-    drawDecor(octx, seed, this.pal, epoch, 0, 0, WORLD.size, WORLD.size, OVERVIEW_SCALE, false);
+    drawDecor(octx, seed, this.pal, epoch, this.roads, 0, 0, WORLD.size, WORLD.size, OVERVIEW_SCALE, false);
     this.tiles = new Map();
   }
 
@@ -147,7 +207,7 @@ export class TerrainCache {
     const ctx = t.getContext('2d');
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(this.ground, (ti * TILE) / CELL, (tj * TILE) / CELL, TILE / CELL, TILE / CELL, 0, 0, px, px);
-    drawDecor(ctx, this.seed, this.pal, this.epoch, ti * TILE, tj * TILE, TILE, TILE, TILE_SCALE, true);
+    drawDecor(ctx, this.seed, this.pal, this.epoch, this.roads, ti * TILE, tj * TILE, TILE, TILE, TILE_SCALE, true);
     this.tiles.set(key, t);
     return t;
   }
