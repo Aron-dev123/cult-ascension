@@ -58,6 +58,13 @@ export class Renderer {
       } else if (e.type === 'event' && e.x !== undefined) {
         if (e.kind === 'plague') P.burst(e.x, e.y, '#9bd35a', 30, 50, 1.6);
         else P.burst(e.x, e.y, '#ffd35a', 40, 120, 1.2);
+      } else if (e.type === 'death') {
+        P.burst(e.x, e.y, color, 80, 200, 1.6);
+        P.ring(e.x, e.y, 200, '#ffffff', 1.0, 8);
+        this.bolts.push({ x: e.x, y: e.y, age: 0, seed: Math.random() * 1000 });
+      } else if (e.type === 'respawn') {
+        P.ring(e.x, e.y, 120, color, 1.2, 6);
+        P.rise(e.x, e.y, color, 40);
       } else if (e.type === 'schism') {
         P.burst(e.x, e.y, color, 50, 130, 1.4);
         P.ring(e.x, e.y, 120, color, 1.0, 6);

@@ -1,13 +1,14 @@
 // KI der Rivalen: bewertet Predigtziele, Bauplätze und Wunder nach Nutzwert.
 // Sie nutzt dieselben Befehle und Regeln wie der Spieler.
-import { BUILD, POWERS, PREACH, DIPLO } from './config.js';
+import { BUILD, POWERS, PREACH, DIPLO, DUEL } from './config.js';
 import { PERSONALITIES, DIFFICULTY } from './data/personalities.js';
 import { rand, range, chance } from './rng.js';
 import { unaffiliated, tierOf, logMsg } from './state.js';
 import { commandPreach, commandMove, canPreachAt } from './actions.js';
 import { build, canBuild, upgrade, upgradeCost } from './buildings.js';
 import { usePower, canUse, inRange } from './powers.js';
-import { hasPact, makePact } from './diplomacy.js';
+import { hasPact, makePact, acceptChance } from './diplomacy.js';
+import { canChallenge, power, winChance, autoDuel } from './duel.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -26,6 +27,7 @@ function think(state, c) {
   tryPowers(state, c, P);
   tryBuild(state, c, P);
   tryDiplomacy(state, c, P);
+  if (tryDuel(state, c, P)) return;
   const task = c.leader.task;
   // Laufende Predigt nicht abbrechen; Wege dürfen neu bewertet werden.
   if (!task || (task.kind === 'move' && chance(state, 0.3))) chooseGoal(state, c, P);
@@ -153,16 +155,37 @@ function findSpot(state, c, type) {
   return null;
 }
 
+// Herausfordern, wenn die eigene Siegchance hoch genug ist (Eiferer eher).
+function tryDuel(state, c, P) {
+  if (c.tier < 1 || state.duel || state.challenge || state.time < DUEL.aiFrom) return false;
+  for (const o of state.cults) {
+    if (!canChallenge(state, c.id, o.id).ok) continue;
+    // Gegen andere KI-Götter vorsichtiger als gegen dich
+    const threshold = 0.82 - 0.25 * P.duel + (o.isPlayer ? 0 : 0.08);
+    const odds = winChance(power(state, c), power(state, o), 120);
+    if (odds < threshold || !chance(state, 0.06 * P.duel)) continue;
+    if (o.isPlayer) {
+      state.challenge = { from: c.id, until: state.time + DUEL.challengeTimeout };
+      c.leader.task = null;
+    } else {
+      autoDuel(state, c.id, o.id);
+    }
+    return true;
+  }
+  return false;
+}
+
 function tryDiplomacy(state, c, P) {
-  if (state.time < c.ai.pactOffer || P.peace < 0.5) return;
+  if (state.time < c.ai.pactOffer || P.peace < 0.5 || c.influence < DIPLO.pactCost + 20) return;
   if (!chance(state, 0.04 * P.peace)) return;
   c.ai.pactOffer = state.time + DIPLO.offerGap;
+  c.influence -= DIPLO.pactCost;
   const partners = state.cults.filter((o) => o.alive && o !== c && !hasPact(state, c.id, o.id));
   if (!partners.length) return;
   const o = partners[Math.floor(rand(state) * partners.length)];
   if (o.isPlayer) {
     if (!state.pactOffer) state.pactOffer = { from: c.id, until: state.time + 25 };
-  } else if (PERSONALITIES[o.personality].peace >= 0.5) {
+  } else if (chance(state, acceptChance(state, c.id, o.id))) {
     makePact(state, c.id, o.id);
     logMsg(state, `${c.leaderName} und ${o.leaderName} schließen einen Pakt.`, 'info');
   }

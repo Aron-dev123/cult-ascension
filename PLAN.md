@@ -89,8 +89,8 @@ Persönlichkeit:
 
 Die KI entscheidet alle 1,5 s nach Nutzwert (Ungebundene, stehlbare Anhänger,
 Entfernung, Ermüdung). Sie gehorcht denselben Regeln wie du.
-**Pakt:** 40 Einfluss, 3 min kein Predigen in Siedlungen des anderen und keine
-Duelle. Ein Intrigant bricht ihn mit 30 % Chance.
+**Pakt:** 40 Einfluss (zahlt, wer anbietet), 3 min kein Predigen in Orten, in
+denen der andere die Mehrheit hat, kein Abwerben seiner Anhänger und keine Duelle. Ein Intrigant bricht ihn mit 30 % Chance.
 
 ### Duelle (M5)
 - Ab Prophet. Herausfordern, wenn der Anführer des Rivalen ≤ 300 entfernt ist;

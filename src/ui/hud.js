@@ -39,15 +39,16 @@ export class Hud {
     this.setChip('r-offerings', me.offerings);
     this.setChip('r-influence', me.influence);
     const tier = TIERS[me.tier], next = TIERS[me.tier + 1];
-    $('tier-name').textContent = tier.name;
+    $('tier-label').textContent = tier.name;
     if (next) {
       const k = (me.followers - tier.at) / (next.at - tier.at);
       $('tier-fill').style.width = `${Math.max(0, Math.min(1, k)) * 100}%`;
-      $('tier-next').textContent = `${next.name} ab ${next.at}`;
+      $('tier-next').textContent = me.leader.dead > 0 ? `Wiederkehr in ${Math.ceil(me.leader.dead)} s` : `${next.name} ab ${next.at}`;
     } else {
       $('tier-fill').style.width = '100%';
       $('tier-next').textContent = 'Höchste Stufe';
     }
+    $('lives').textContent = '●'.repeat(me.lives);
     $('b-speed').textContent = ui.paused ? '❚❚' : `${ui.speed}×`;
     $('b-preach').disabled = me.leader.dead > 0;
     $('b-powers').classList.toggle('locked', me.tier < 1);

@@ -168,3 +168,36 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   .ico { width: 16px; height: 16px; }
   .sysbtn { width: 44px; height: 44px; font-size: 16px; }
 }
+
+/* ---------- Duell ---------- */
+.duel { text-align: center; }
+.dhead { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.dsides { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.dside { flex: 1; min-width: 0; }
+.davatar {
+  width: 64px; height: 64px; margin: 0 auto 6px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff8, transparent 45%), var(--c);
+  display: flex; align-items: center; justify-content: center; font: bold 22px var(--font-title); color: #1a1008;
+  box-shadow: 0 0 24px var(--c);
+}
+.dname { font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dtier { font-size: 12px; color: var(--muted); }
+.vs { align-self: center; color: var(--muted); font-family: var(--font-title); }
+.hpbar { height: 10px; background: rgba(255,255,255,0.12); border-radius: 5px; overflow: hidden; margin-top: 6px; }
+.hpbar > div { height: 100%; transition: width 0.4s ease-out; }
+.dhp { font-size: 13px; font-variant-numeric: tabular-nums; }
+.dresult { margin: 12px 0 6px; min-height: 22px; font-weight: 600; }
+.dresult.sieg { color: var(--good); }
+.dresult.niederlage { color: var(--bad); }
+.dresult.big { font: bold 24px var(--font-title); color: var(--accent); }
+.dtell { font-style: italic; color: var(--muted); margin: 6px 0 10px; min-height: 40px; }
+.dmoves { display: flex; gap: 8px; }
+.dmove {
+  flex: 1; min-height: 92px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,0.07);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 4px;
+}
+.dmove .glyph { font-size: 28px; color: var(--accent); }
+.dmove small { color: var(--muted); font-size: 11px; }
+.dmove:active { transform: scale(0.95); }
+.card.shake { animation: shake 0.35s; }
+@keyframes shake { 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
+#lives { font-size: 11px; color: #ff9a3c; letter-spacing: 2px; vertical-align: middle; }

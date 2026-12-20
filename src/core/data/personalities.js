@@ -3,13 +3,13 @@ export const PERSONALITIES = {
   eiferer: {
     name: 'Eiferer',
     desc: 'Predigt in fremden Hochburgen und sucht den Kampf.',
-    free: 1.0, steal: 2.2, build: 0.6, power: 1.3, duel: 0.9, peace: 0.15, treachery: 0.1,
+    free: 1.0, steal: 2.2, build: 0.6, power: 1.3, duel: 0.9, peace: 0.15, treachery: 0,
     duelStyle: [0.5, 0.2, 0.3],   // Vorliebe Schlag / Schild / Zeichen
   },
   baumeister: {
     name: 'Baumeister',
     desc: 'Baut viele Heiligtümer und verteidigt seine Orte.',
-    free: 1.0, steal: 0.8, build: 1.7, power: 0.8, duel: 0.35, peace: 0.6, treachery: 0.1,
+    free: 1.0, steal: 0.8, build: 1.7, power: 0.8, duel: 0.35, peace: 0.6, treachery: 0,
     duelStyle: [0.2, 0.5, 0.3],
   },
   wanderer: {

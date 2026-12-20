@@ -76,6 +76,9 @@ const SOUNDS = {
   zorn: (s) => { s.noise(0, 0.08, 0.5, 6000, 'highpass'); s.noise(0.05, 1.0, 0.45, 300); s.tone(60, 0.05, 0.8, 'sawtooth', 0.2, 30); },
   destroy: (s) => { s.noise(0, 0.7, 0.35, 500); s.tone(90, 0, 0.5, 'square', 0.1, 40); },
   event: (s) => { s.tone(392, 0, 0.3, 'triangle', 0.1); s.tone(494, 0.15, 0.4, 'triangle', 0.1); },
+  hit: (s) => { s.noise(0, 0.15, 0.4, 1800); s.tone(220, 0, 0.2, 'square', 0.12, 110); },
+  hurt: (s) => { s.noise(0, 0.3, 0.35, 600); s.tone(140, 0, 0.35, 'sawtooth', 0.14, 60); },
+  clash: (s) => { s.tone(880, 0, 0.25, 'square', 0.06); s.tone(1240, 0, 0.25, 'square', 0.05); },
   bad: (s) => { s.tone(180, 0, 0.35, 'sawtooth', 0.1, 120); },
   victory: (s) => { [392, 523, 659, 784, 1046].forEach((f, i) => s.tone(f, i * 0.15, 2.2, 'triangle', 0.13)); },
 };

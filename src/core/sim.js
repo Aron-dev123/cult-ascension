@@ -5,7 +5,8 @@ import { rand, pick } from './rng.js';
 import { unaffiliated, followersOf, logMsg, createSplinter } from './state.js';
 import { tickAI } from './ai.js';
 import { tickDiplomacy } from './diplomacy.js';
-import { doPreach, convertWanderer, inPreachRange } from './actions.js';
+import { declineChallenge } from './duel.js';
+import { doPreach, convertWanderer, inPreachRange, canPreachAt } from './actions.js';
 import { coverage, buildingStats } from './buildings.js';
 import { tickEvents } from './events.js';
 
@@ -39,7 +40,11 @@ function moveToward(state, obj, tx, ty, speed, dt) {
 
 function updateLeader(state, cult, dt) {
   const L = cult.leader;
-  if (L.dead > 0) return;
+  if (L.dead > 0) {
+    L.dead -= dt;
+    if (L.dead <= 0) respawn(state, cult);
+    return;
+  }
   const task = L.task;
   if (!task) return;
   if (task.kind === 'move') {
@@ -56,11 +61,21 @@ function updateLeader(state, cult, dt) {
     }
     L.channel += dt;
     if (L.channel >= LEADER.preachTime) {
-      doPreach(state, cult.id, s);
+      // Ein inzwischen geschlossener Pakt verhindert die Predigt
+      if (canPreachAt(state, cult.id, s.id)) doPreach(state, cult.id, s);
       L.task = null;
       L.channel = 0;
     }
   }
+}
+
+// Wiedergeburt am größten eigenen Ort
+function respawn(state, cult) {
+  const home = [...state.settlements].sort((a, b) => (b.f[cult.id] || 0) - (a.f[cult.id] || 0))[0];
+  cult.leader.x = home.x + 30; cult.leader.y = home.y + 30;
+  cult.leader.dead = 0;
+  state.fx.push({ type: 'respawn', cid: cult.id, x: cult.leader.x, y: cult.leader.y });
+  if (cult.isPlayer) logMsg(state, `Du kehrst in ${home.name} zurück!`, 'good');
 }
 
 function updateWanderers(state, dt) {
@@ -108,6 +123,8 @@ function randomTarget(state, from) {
 export function econTick(state, dt) {
   tickEvents(state, dt);
   tickDiplomacy(state);
+  if (state.pactOffer && (state.time > state.pactOffer.until || !state.cults[state.pactOffer.from].alive)) state.pactOffer = null;
+  if (state.challenge && (state.time > state.challenge.until || !state.cults[state.challenge.from].alive)) declineChallenge(state);
   const cov = coverage(state);
   const income = [];
   const inc = (cid) => (income[cid] ||= { off: 0, inf: 0 });
@@ -173,6 +190,15 @@ export function econTick(state, dt) {
     cult.influence += (inc(cult.id).inf + INCOME.baseInfluence * dt) * cult.incomeMult;
     cult.followers = followersOf(state, cult.id);
     checkAscension(state, cult);
+    // Ein KI-Kult ohne Anhänger zerfällt; der Spieler verliert, wenn seine Gemeinde erlischt.
+    if (cult.followers < 0.5 && state.time > 90) {
+      if (cult.isPlayer) {
+        if (!state.outcome) { state.outcome = 'lose'; state.fx.push({ type: 'defeat', reason: 'empty' }); }
+      } else {
+        cult.alive = false;
+        logMsg(state, `${cult.name} ist erloschen.`, 'info');
+      }
+    }
   }
 }
 

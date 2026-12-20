@@ -21,7 +21,7 @@ export function makePact(state, a, b) {
   // Ein Intrigant plant vielleicht schon jetzt den Verrat
   for (const [x, y] of [[a, b], [b, a]]) {
     const c = state.cults[x];
-    if (c.ai && rand(state) < PERSONALITIES[c.personality].treachery * DIPLO.betrayChance / 0.6) {
+    if (c.ai && !c.ai.betray && rand(state) < PERSONALITIES[c.personality].treachery * DIPLO.betrayChance / 0.6) {
       c.ai.betray = { target: y, at: state.time + range(state, 40, DIPLO.pactDuration - 20) };
     }
   }

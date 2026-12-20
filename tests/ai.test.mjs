@@ -16,7 +16,7 @@ test('Schwierigkeit bestimmt die Zahl der Rivalen', () => {
 test('KI-Kulte wachsen, bauen und bleiben im gültigen Zustand', () => {
   const st = newGame({ seed: 31 });
   run(st, 240);
-  for (const c of st.cults.filter((o) => !o.isPlayer)) {
+  for (const c of st.cults.filter((o) => !o.isPlayer && o.alive)) {
     assert.ok(c.followers > 20, `${c.personality}: ${c.followers.toFixed(0)}`);
     assert.ok(Number.isFinite(c.offerings) && Number.isFinite(c.influence));
   }

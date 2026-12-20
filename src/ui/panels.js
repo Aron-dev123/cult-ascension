@@ -2,6 +2,8 @@
 import { BUILD, POWERS, TIERS, DIPLO } from '../core/config.js';
 import { PERSONALITIES } from '../core/data/personalities.js';
 import { hasPact } from '../core/diplomacy.js';
+import { canChallenge } from '../core/duel.js';
+import { chanceOf } from './duelui.js';
 import { POWER_IDS, canUse, cooldownLeft } from '../core/powers.js';
 import { unaffiliated } from '../core/state.js';
 import { EPOCHS } from '../core/data/epochs.js';
@@ -147,6 +149,7 @@ export function cultsPanel(state) {
         <span class="tag">${TIERS[c.tier].name}</span><span class="num">${Math.floor(c.followers)}</span></div>
       <div class="note">${esc(c.name)} · ${P.name}: ${P.desc}</div>
       ${pact ? `<div class="note" style="color:var(--good)">Pakt noch ${mmss(me.pacts[c.id] - state.time)}</div>` : ''}
+      ${challengeRow(state, c)}
       <div class="row">
         <button class="btn" data-act="show-cult" data-id="${c.id}">Zeigen</button>
         ${pact
@@ -158,4 +161,21 @@ export function cultsPanel(state) {
   return `<h3>Kulte</h3>
     <div class="sub">Du: ${Math.floor(me.followers)} Anhänger · ${TIERS[me.tier].name}. Ein Pakt verbietet 3 Minuten lang Predigten in den Hochburgen des anderen.</div>
     ${rows || '<div class="note">Keine Rivalen mehr.</div>'}`;
+}
+
+function challengeRow(state, c) {
+  const check = canChallenge(state, 0, c.id);
+  if (!check.ok) return `<div class="note">Duell: ${check.reason.toLowerCase()}.</div>`;
+  return `<div class="row"><button class="btn primary" data-act="challenge" data-id="${c.id}">Herausfordern (Siegchance ${Math.round(chanceOf(state, 0, c.id) * 100)} %)</button></div>`;
+}
+
+// Infofeld beim Antippen eines fremden Anführers
+export function leaderPanel(state, c) {
+  const P = PERSONALITIES[c.personality];
+  const pact = hasPact(state, 0, c.id);
+  return `<h3><span class="dot" style="background:${c.color}"></span> ${esc(c.leaderName)}</h3>
+    <div class="sub">${esc(c.name)} · ${TIERS[c.tier].name} · ${Math.floor(c.followers)} Anhänger</div>
+    <div class="note">${P.name}: ${P.desc}</div>
+    ${pact ? '<div class="note" style="color:var(--good)">Ihr habt einen Pakt.</div>' : ''}
+    ${challengeRow(state, c)}`;
 }

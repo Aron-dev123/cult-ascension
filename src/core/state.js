@@ -123,16 +123,18 @@ const minDist = (s, list) => Math.min(...list.map((o) => Math.hypot(o.x - s.x, o
 
 // Ketzerei: ein Teil der Anhänger spaltet sich als eigener KI-Kult ab.
 export function createSplinter(state, parent, s) {
-  if (state.cults.length >= CULT_COLORS.length) return null;
+  const used = new Set(state.cults.filter((c) => c.alive).map((c) => c.color));
+  const color = CULT_COLORS.find((c) => !used.has(c));
+  if (!color) return null;
   const ep = EPOCHS[state.epoch];
   const leaderName = pick(state, ep.leaders.filter((n) => !state.cults.some((c) => c.leaderName === n))) || 'Abtrünniger';
   const cult = makeCult(state, state.cults.length, {
     name: `Abtrünnige ${parent.isPlayer ? 'deines Kults' : parent.godGen}`,
     god: `${parent.god} (wahre Lehre)`, godGen: parent.godGen,
-    leaderName, color: CULT_COLORS[state.cults.length], personality: 'eiferer',
+    leaderName, color, personality: pick(state, ['eiferer', 'intrigant']),
     incomeMult: DIFFICULTY[state.difficulty].income, x: s.x + 30, y: s.y + 30,
   });
-  cult.offerings = 20; cult.influence = 20;
+  cult.ai.grudge = parent.id;
   state.cults.push(cult);
   const moved = s.f[parent.id] * 0.5;
   s.f[parent.id] -= moved;

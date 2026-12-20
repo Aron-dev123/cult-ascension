@@ -113,3 +113,19 @@ export const HERESY = {
   faithBelow: 32,
   time: 25,
 };
+
+export const DUEL = {
+  range: 300,
+  hp: 100,
+  hit: 24,
+  tie: 8,
+  maxRounds: 10,
+  takeover: 0.85,       // Anteil der Anhänger, die der Sieger übernimmt
+  tellTruth: 0.65,      // so oft hält sich die KI an ihre angedeutete Haltung
+  declineFaith: 15,     // Glaubensverlust bei abgelehnter Herausforderung
+  challengeTimeout: 15,
+  aiFrom: 420,          // KI fordert erst nach 7 Minuten heraus
+  // Tod des Spielers
+  deathTaken: 0.5, deathLost: 0.15, martyrFaith: 20, respawn: 20,
+  lives: 2,
+};

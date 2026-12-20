@@ -11,15 +11,17 @@ import { Renderer } from './render/renderer.js';
 import { SETTLEMENT_RADIUS } from './render/sprites.js';
 import { attachInput } from './ui/input.js';
 import { Hud } from './ui/hud.js';
-import { settlementPanel, buildMenuPanel, buildPlacePanel, buildingPanel, powersPanel, targetPanel, cultsPanel } from './ui/panels.js';
+import { settlementPanel, buildMenuPanel, buildPlacePanel, buildingPanel, powersPanel, targetPanel, cultsPanel, leaderPanel } from './ui/panels.js';
 import { proposePact, makePact, breakPact } from './core/diplomacy.js';
+import { startDuel, playRound, finishDuel, declineChallenge, canChallenge } from './core/duel.js';
+import { duelPreview, duelScreen } from './ui/duelui.js';
 import { build, upgrade } from './core/buildings.js';
 
 const canvas = document.getElementById('game');
 const cam = makeCamera();
 const renderer = new Renderer(canvas);
 // Oberflächenzustand: gewählter Ort/Gebäude, Baumenü, Bauvorschau, Tempo
-const ui = { selected: null, selBuilding: null, buildMenu: false, build: null, powersMenu: false, cultsMenu: false, target: null, speed: 1, paused: false };
+const ui = { selected: null, selBuilding: null, selLeader: null, buildMenu: false, build: null, powersMenu: false, cultsMenu: false, target: null, speed: 1, paused: false };
 const sfx = new Sfx();
 let state = null;
 let hud = null;
@@ -44,6 +46,7 @@ function clearSelection() {
   ui.build = null;
   ui.powersMenu = false;
   ui.cultsMenu = false;
+  ui.selLeader = null;
   ui.target = null;
 }
 
@@ -133,6 +136,45 @@ function onAction(act, data) {
       if (o && act === 'pact-yes') { makePact(state, o.from, PLAYER); hud.toast(`Pakt mit ${state.cults[o.from].leaderName} geschlossen.`, 'good'); }
       break;
     }
+    case 'challenge': {
+      const check = canChallenge(state, PLAYER, +data.id);
+      if (!check.ok) { hud.toast(check.reason, 'bad'); break; }
+      hud.overlay(duelPreview(state, +data.id, false));
+      break;
+    }
+    case 'duel-cancel':
+      hud.closeOverlay();
+      break;
+    case 'duel-decline':
+      declineChallenge(state);
+      hud.closeOverlay();
+      break;
+    case 'duel-start': {
+      state.challenge = null;
+      if (!startDuel(state, PLAYER, +data.id)) { hud.closeOverlay(); hud.toast('Das Duell kommt nicht zustande.', 'bad'); break; }
+      clearSelection();
+      hud.overlay(duelScreen(state));
+      break;
+    }
+    case 'duel-move': {
+      const r = playRound(state, data.move);
+      if (!r) break;
+      sfx.play(r.result === 'sieg' ? 'hit' : r.result === 'niederlage' ? 'hurt' : 'clash');
+      hud.overlay(duelScreen(state));
+      if (r.result === 'niederlage') document.querySelector('#overlay .card')?.classList.add('shake');
+      break;
+    }
+    case 'duel-finish': {
+      const d = state.duel;
+      const w = finishDuel(state);
+      hud.closeOverlay();
+      if (w === PLAYER) { sfx.play('victory'); hud.banner('Sieg!', `${state.cults[d.b].leaderName} ist gefallen`); }
+      break;
+    }
+    case 'restart':
+      hud.closeOverlay();
+      startGame({});
+      break;
     case 'win-continue':
       hud.closeOverlay();
       break;
@@ -178,6 +220,8 @@ function onTap(sx, sy) {
   sfx.play('tap');
   if (ui.build) { ui.build.x = wx; ui.build.y = wy; return; }
   if (ui.target) { ui.target.x = wx; ui.target.y = wy; return; }
+  const rival = state.cults.find((c) => !c.isPlayer && c.alive && c.leader.dead <= 0 && Math.hypot(c.leader.x - wx, c.leader.y - wy) <= 16 + tol0(cam));
+  if (rival) { clearSelection(); ui.selLeader = rival.id; return; }
   const tol = 18 / cam.zoom;
   const b = state.buildings.find((o) => Math.hypot(o.x - wx, o.y - wy) <= (o.type === 'tempel' ? 38 : 20) + tol);
   if (b) {
@@ -212,6 +256,8 @@ function onKey(k, e) {
   else if (k === '3') castOrTarget('zorn');
 }
 
+const tol0 = (c) => 14 / c.zoom;
+
 // Offenbarung wirkt sofort, die anderen Wunder brauchen ein Ziel.
 function castOrTarget(id) {
   const check = canUse(state, PLAYER, id);
@@ -244,11 +290,25 @@ function handleFx() {
       const tier = TIERS[e.tier];
       const pid = Object.keys(POWERS).find((k) => POWERS[k].tier === e.tier);
       hud.banner(tier.name, pid ? `Neues Wunder: ${EPOCHS[state.epoch].powers[pid].name}` : '');
+    } else if (e.type === 'death' && e.cid === PLAYER) {
+      sfx.play('hurt');
+    } else if (e.type === 'defeat') {
+      sfx.play('bad');
+      showDefeat(e.reason);
     } else if (e.type === 'victory') {
       sfx.play('victory');
       showVictory();
     }
   }
+}
+
+function showDefeat(reason) {
+  const me = state.cults[PLAYER];
+  const min = Math.floor(state.time / 60);
+  hud.overlay(`<div class="card"><h1>Dein Kult ist erloschen</h1>
+    <p>${reason === 'duel' ? 'Du bist ohne Seelenfunken gefallen. Niemand ruft deinen Namen mehr.' : 'Deine letzten Anhänger haben sich abgewandt.'}</p>
+    <p>${min} Minuten, höchste Stufe: ${TIERS[me.tier].name}, ${Math.round(me.stats.converted)} Bekehrte, ${me.stats.gods} besiegte Götter.</p>
+    <div class="row"><button class="btn primary" data-act="restart">Neues Spiel</button></div></div>`);
 }
 
 function showVictory() {
@@ -266,6 +326,7 @@ function refreshPanel() {
   hud.showOffer(state);
   if (ui.target) hud.showPanel('target', targetPanel(state, ui.target));
   else if (ui.cultsMenu) hud.showPanel('cults', cultsPanel(state));
+  else if (ui.selLeader !== null && state.cults[ui.selLeader].alive) hud.showPanel(`l${ui.selLeader}`, leaderPanel(state, state.cults[ui.selLeader]));
   else if (ui.powersMenu) hud.showPanel('powers', powersPanel(state));
   else if (ui.build) hud.showPanel('place', buildPlacePanel(state, ui.build));
   else if (ui.buildMenu) hud.showPanel('buildmenu', buildMenuPanel(state));
@@ -307,6 +368,9 @@ function init() {
       cam.y += (L.y - cam.y) * Math.min(1, dt * 6);
       clampCamera(cam);
     }
+    // Herausforderung einer KI: sofort als Dialog, das Spiel ruht solange
+    if (state.challenge && !hud.overlayOpen && !state.outcome) hud.overlay(duelPreview(state, state.challenge.from, true));
+    if (state.duel && !hud.overlayOpen) hud.overlay(duelScreen(state));
     renderer.draw(state, cam, ui, now / 1000, dt);
 
     uiT += dt;
