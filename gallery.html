@@ -143,8 +143,9 @@ function eraSection(epoch) {
     rd.dpr = DPR;
     rd.setWorld(st);
     const cam = { x: s0.x, y: s0.y, zoom, w: W, h };
-    // Kacheln entstehen über mehrere Bilder; hier gleich alle
-    for (let i = 0; i < 12; i++) rd.terrain.draw(c.getContext('2d'), cam);
+    // Kacheln entstehen im Spiel über mehrere Bilder; hier gleich alle
+    rd.terrain.draw(c.getContext('2d'), cam);
+    rd.terrain.work(1e9);
     rd.draw(st, cam, UI, T, 0);
     el('p', k, label);
   }

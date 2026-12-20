@@ -150,7 +150,7 @@ function drawPeople(ctx, state, s, pal, t, zoom) {
       const bob = Math.sin(t * 3 + i * 1.7) * 0.5;
       pts.push([s.x + Math.cos(a) * r + ox, s.y + Math.sin(a) * r + oy + bob]);
     }
-    drawPawns(ctx, pal, state.epoch, pts, color, 4, zoom > 0.6);
+    drawPawns(ctx, pal, state.epoch, pts, color, 4, zoom > 0.9);
   }
 }
 
@@ -249,15 +249,28 @@ export function drawLeader(ctx, cult, pal, t, zoom, epoch) {
   if (k > 1) ctx.restore();
 }
 
+// Fragezeichen-Blase einmal je Palette vorgerendert (Text setzen ist teuer)
+const bubbles = new Map();
+function bubble(p) {
+  let c = bubbles.get(p);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = c.height = 48;
+    const g = c.getContext('2d');
+    g.setTransform(4, 0, 0, 4, 0, 0);
+    solid(g, p.paper, p.ink, W_INNER, () => { g.ellipse(6, 5.5, 5.2, 4.7, 0, 0, TAU); g.moveTo(3.2, 9.2); g.lineTo(1.5, 11.5); g.lineTo(5.6, 9.9); });
+    g.font = '700 8px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = p.ink; g.fillText('?', 6, 6);
+    bubbles.set(p, c);
+  }
+  return c;
+}
+
 // Wanderer: Figur mit Bündel; Ungebundene tragen eine Fragezeichen-Blase
 export function drawWanderer(ctx, w, state, pal, t) {
   const bob = Math.abs(Math.sin(t * 8 + w.id)) * 1.5;
   const x = w.x, y = w.y - bob;
   solid(ctx, tone(pal.soil, pal.ink, 0.25), pal.ink, W_INNER, () => rect(ctx, x - 3.5, y + 2, 4.5, 4.5, 0.3));
   drawPawns(ctx, pal, state.epoch, [[x, y]], w.cid === null ? pal.paper : state.cults[w.cid].color, 4.2, true);
-  if (w.cid === null) {
-    solid(ctx, pal.paper, pal.ink, W_INNER, () => { ctx.ellipse(x + 8, y - 13, 5.5, 5, 0, 0, TAU); ctx.moveTo(x + 5, y - 9); ctx.lineTo(x + 3, y - 5); ctx.lineTo(x + 7.5, y - 8.5); });
-    ctx.font = '700 8px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = pal.ink; ctx.fillText('?', x + 8, y - 12.5);
-  }
+  if (w.cid === null) ctx.drawImage(bubble(pal), x + 2, y - 19, 12, 12);
 }

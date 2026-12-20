@@ -1,5 +1,6 @@
 // Leistung: 6 Spielminuten vorspulen, dann mit 4-fach gedrosselter CPU
-// Bilder pro Sekunde nah, weit und in der Übersicht messen (Handy-Ersatz).
+// Bilder pro Sekunde nah, weit und in der Übersicht messen (Handy-Ersatz),
+// zuletzt mit wandernder Kamera.
 export default async function (page, v, shot) {
   await page.evaluate(async () => {
     const { step } = await import('./src/core/sim.js');
@@ -17,6 +18,11 @@ export default async function (page, v, shot) {
     out.push(`Zoom ${zoom}: ${r.fps.toFixed(0)} FPS, p95 ${r.p95.toFixed(1)} ms`);
     await shot(`zoom${zoom}`);
   }
+  await page.evaluate(() => { const g = window.__game; g.cam.zoom = 0.8; const mv = () => { g.cam.x += 1.5; g.cam.y += 0.7; window.__mv = requestAnimationFrame(mv); }; mv(); });
+  await page.waitForTimeout(1500);
+  const r = await page.evaluate(() => new Promise((res) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(f); else res(n / 3); }; requestAnimationFrame(f); }));
+  await page.evaluate(() => cancelAnimationFrame(window.__mv));
+  out.push(`Kamera wandert: ${r.toFixed(0)} FPS`);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   return out.join(' | ');
 }

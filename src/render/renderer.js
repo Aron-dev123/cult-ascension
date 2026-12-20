@@ -5,7 +5,7 @@ import { visibleRect } from './camera.js';
 import { Particles } from './particles.js';
 import { LEADER, POWERS } from '../core/config.js';
 import { drawSettlement, drawSettlementLabel, drawKraftort, drawLeader, drawWanderer, clearLayoutCache } from './sprites.js';
-import { drawBuilding } from './structures.js';
+import { drawBuilding, clearBuildingCache } from './structures.js';
 import { buildingStats, siteInfo, reach } from '../core/buildings.js';
 
 const TAU = Math.PI * 2;
@@ -19,12 +19,16 @@ export class Renderer {
     this.dpr = 1;
     this.marker = null;  // Tipp-Markierung {x, y, t}
     this.bolts = [];     // Blitze des Zorns {x, y, age}
+    this.ground = document.createElement('canvas');  // Gelände bei ruhender Kamera
+    this.groundKey = '';
+    this.lastCam = '';
   }
 
   setWorld(state) {
     this.terrain = new TerrainCache(state.seed, state.epoch, state.settlements);
     this.pal = PALETTES[state.epoch];
     clearLayoutCache();
+    clearBuildingCache();
     this.particles.list.length = 0;
   }
 
@@ -140,10 +144,7 @@ export class Renderer {
     const z = cam.zoom;
     this.particles.update(dt);
 
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = `rgb(${pal.deep.join(',')})`;
-    ctx.fillRect(0, 0, cam.w, cam.h);
-    this.terrain.draw(ctx, cam);
+    this.drawGround(ctx, cam);
 
     ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (cam.w / 2 - cam.x * z), dpr * (cam.h / 2 - cam.y * z));
     const v = visibleRect(cam, 120);
@@ -167,6 +168,32 @@ export class Renderer {
     this.particles.draw(ctx, z);
     this.drawBolts(ctx, dt, z);
     for (const s of state.settlements) if (inView(s)) drawSettlementLabel(ctx, state, s, pal, z);
+  }
+
+  // Gelände: bewegt sich die Kamera, direkt zeichnen; ruht sie, einmal in ein Bild
+  // rendern und dieses nur noch kopieren. Wartende Kacheln bekommen 4 ms je Bild.
+  drawGround(ctx, cam) {
+    const T = this.terrain;
+    T.work(4);
+    const camKey = `${cam.x},${cam.y},${cam.zoom},${cam.w},${cam.h},${this.dpr}`;
+    const still = camKey === this.lastCam;
+    this.lastCam = camKey;
+    const key = camKey + ',' + T.version;
+    const paint = (c) => {
+      c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      c.fillStyle = this.pal.water;
+      c.fillRect(0, 0, cam.w, cam.h);
+      T.draw(c, cam);
+    };
+    if (!still) { paint(ctx); return; }
+    if (key !== this.groundKey) {
+      const g = this.ground;
+      if (g.width !== this.canvas.width || g.height !== this.canvas.height) { g.width = this.canvas.width; g.height = this.canvas.height; }
+      paint(g.getContext('2d'));
+      this.groundKey = key;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(this.ground, 0, 0);
   }
 
   // Wirkungskreis mit Linien zu erreichten Orten
