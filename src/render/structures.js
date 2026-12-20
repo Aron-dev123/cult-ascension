@@ -1,20 +1,11 @@
 // Gebäude im Holzschnitt-Stil (STYLE.md): Grundriss + Dach von oben, Tuschekontur,
 // Schraffur-Schatten nach rechts unten, Kultfarbe nur als Akzent.
-import { PALETTES, LIGHT, tone } from './palette.js';
+import { PALETTES, tone } from './palette.js';
+import { drawFlame } from './sprites.js';
 import { TAU, W_BIG, W_SMALL, W_INNER, hatch, solid, blob, capsule, rect, inkStroke } from './ink.js';
 
 // Größe für Auswahlring, Kraftort-Ring und Fahnen
 export const FOOTPRINT = { altar: 18, tempel: 44, statue: 24 };
-
-function flame(ctx, p, x, y, s, t) {
-  const f = 1 + Math.sin(t * 11 + x) * 0.12 + Math.sin(t * 27 + y) * 0.06;
-  const h = 10 * s * f, w = 6 * s;
-  solid(ctx, LIGHT.ember, p.ink, W_SMALL, () => {
-    ctx.moveTo(x, y - h); ctx.quadraticCurveTo(x + w, y - h * 0.1, x, y + w * 0.7); ctx.quadraticCurveTo(x - w, y - h * 0.1, x, y - h);
-  });
-  ctx.fillStyle = LIGHT.flame;
-  ctx.beginPath(); ctx.moveTo(x, y - h * 0.45); ctx.quadraticCurveTo(x + w * 0.5, y + w * 0.05, x, y + w * 0.4); ctx.quadraticCurveTo(x - w * 0.5, y + w * 0.05, x, y - h * 0.45); ctx.fill();
-}
 
 // Satteldach: helle Hälfte oben, dunkle unten, Firstlinie
 function gableRoof(ctx, p, x, y, w, h, rot, fill) {
@@ -45,7 +36,7 @@ const BUILDING_DRAW = {
         hatch(ctx, p.ink, () => blob(ctx, x + 1.5, y + 1.5, 3.6, b.id + k, 7));
         solid(ctx, p.stone, p.ink, W_SMALL, () => blob(ctx, x, y, 3.6, b.id + k, 7));
       }
-      flame(ctx, p, b.x, b.y, 1, t);
+      drawFlame(ctx, p, b.x, b.y, 1, t);
     },
     // Steinkreis: zehn stehende Steine, Opferplatte, Band in Kultfarbe
     tempel(ctx, p, b, c, t) {
@@ -80,7 +71,7 @@ const BUILDING_DRAW = {
     altar(ctx, p, b, c, t) {
       gableRoof(ctx, p, b.x, b.y, 18, 13, 0, p.accent);
       solid(ctx, c.color, p.ink, W_SMALL, () => ctx.arc(b.x, b.y, 3.4, 0, TAU));
-      flame(ctx, p, b.x, b.y + 11, 0.5, t);
+      drawFlame(ctx, p, b.x, b.y + 11, 0.5, t);
     },
     // Tempel: Halle mit Satteldach und Rundturm, Turmhaube in Kultfarbe
     tempel(ctx, p, b, c, t) {
