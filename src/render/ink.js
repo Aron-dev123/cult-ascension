@@ -68,9 +68,11 @@ export function rect(ctx, x, y, w, h, rot = 0) {
 }
 
 // Doppelstrich: Tusche-Unterlage, darauf Farbe (Ringe, Strahlen, Bänder)
-export function inkStroke(ctx, ink, color, w, path) {
+// pad = Breite des Tusche-Rands (beide Seiten zusammen) in Welteinheiten; beim
+// Herauszoomen mit 1/zoom übergeben, damit der Rand am Bildschirm sichtbar bleibt.
+export function inkStroke(ctx, ink, color, w, path, pad = 2.4) {
   ctx.beginPath(); path();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.strokeStyle = ink; ctx.lineWidth = w + 2.4; ctx.stroke();
+  ctx.strokeStyle = ink; ctx.lineWidth = w + pad; ctx.stroke();
   ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
 }

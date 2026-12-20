@@ -66,6 +66,7 @@ export class Particles {
   // Alles außer Licht; ink = Tuschefarbe der Epoche
   draw(ctx, zoom, ink) {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const zc = Math.min(1, Math.max(zoom, 0.4)), pad = 2.6 / zc;  // Tusche-Rand bleibt am Bildschirm gleich
     for (const p of this.list) {
       const k = 1 - p.age / p.life;
       if (p.kind === 'dot') {
@@ -74,20 +75,21 @@ export class Particles {
         ctx.globalAlpha = Math.min(1, k * 1.6);
         ctx.beginPath(); ctx.moveTo(p.x, p.y - s); ctx.lineTo(p.x + s * 0.7, p.y); ctx.lineTo(p.x, p.y + s); ctx.lineTo(p.x - s * 0.7, p.y); ctx.closePath();
         ctx.fillStyle = p.color; ctx.fill();
-        ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.stroke();
+        ctx.strokeStyle = ink; ctx.lineWidth = 0.7 / zc; ctx.stroke();
       } else if (p.kind === 'streak') {
-        ctx.globalAlpha = k;
+        ctx.globalAlpha = Math.min(1, k * 2);
+        const w = Math.max(p.size, 1.5) / zc;
         ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - p.vy * 0.08);
-        ctx.strokeStyle = ink; ctx.lineWidth = p.size + 1.2; ctx.stroke();
-        ctx.strokeStyle = p.color; ctx.lineWidth = p.size; ctx.stroke();
+        ctx.strokeStyle = ink; ctx.lineWidth = w + pad; ctx.stroke();
+        ctx.strokeStyle = p.color; ctx.lineWidth = w; ctx.stroke();
       } else if (p.kind === 'ring') {
         ctx.globalAlpha = Math.min(1, k * 1.4);
-        const w = (p.width * k + 1) / Math.min(1, Math.max(zoom, 0.4));
+        const w = (p.width * k + 1) / zc;
         ctx.beginPath(); ctx.arc(p.x, p.y, p.radius * (1 - k * k * 0.85), 0, TAU);
-        ctx.strokeStyle = ink; ctx.lineWidth = w + 2.4; ctx.stroke();
+        ctx.strokeStyle = ink; ctx.lineWidth = w + pad; ctx.stroke();
         ctx.strokeStyle = p.color; ctx.lineWidth = w; ctx.stroke();
       } else if (p.kind === 'rays') {
-        ctx.globalAlpha = Math.min(1, k * 1.5);
+        ctx.globalAlpha = Math.min(1, k * 3);  // bleibt satt und verschwindet erst am Ende
         const r0 = p.radius * (0.12 + 0.55 * (1 - k)), r1 = r0 + p.radius * 0.38 * Math.min(1, k * 1.5);
         ctx.beginPath();
         for (let i = 0; i < p.n; i++) {
@@ -95,8 +97,8 @@ export class Particles {
           ctx.moveTo(p.x + Math.cos(a) * r0, p.y + Math.sin(a) * r0);
           ctx.lineTo(p.x + Math.cos(a) * (r0 + (r1 - r0) * e), p.y + Math.sin(a) * (r0 + (r1 - r0) * e));
         }
-        const w = 3 / Math.min(1, Math.max(zoom, 0.4));
-        ctx.strokeStyle = ink; ctx.lineWidth = w + 2.4; ctx.stroke();
+        const w = 3 / zc;
+        ctx.strokeStyle = ink; ctx.lineWidth = w + pad; ctx.stroke();
         ctx.strokeStyle = p.color; ctx.lineWidth = w; ctx.stroke();
       } else if (p.kind === 'text') {
         ctx.globalAlpha = Math.min(1, k * 2);

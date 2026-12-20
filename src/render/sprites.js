@@ -159,7 +159,7 @@ function drawShareRing(ctx, state, s, r, zoom, selected, t) {
   const p = PALETTES[state.epoch];
   const lw = Math.min(14, 4.5 / Math.max(zoom, 0.3));
   const pop = Math.max(1, s.pop);
-  inkStroke(ctx, p.ink, p.paper, lw, () => ctx.arc(s.x, s.y, r, 0, TAU));
+  inkStroke(ctx, p.ink, p.paper, lw, () => ctx.arc(s.x, s.y, r, 0, TAU), 3 / Math.max(zoom, 0.3));
   ctx.lineCap = 'butt';
   ctx.lineWidth = lw;
   let a = -Math.PI / 2;

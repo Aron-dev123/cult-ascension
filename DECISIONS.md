@@ -36,3 +36,21 @@ und alle verliert, hat verloren.
 ## Tutorial-Fortschritt im Spielstand
 `state.tut` gehört zur Oberfläche, liegt aber im Zustand, damit er mitgespeichert
 wird. Die Spiellogik liest ihn nie.
+
+## Grafik: Holzschnitt-Stil (Grafik-Überarbeitung)
+Aus drei vorgeschlagenen Richtungen gewählt. Regeln, Paletten und Prüfung stehen in
+STYLE.md; die Galerie `gallery.html` zeigt alles je Epoche nebeneinander.
+
+## Gebäude und Ortsbilder als gemerkte Bilder
+Gebäude und Siedlungen werden einmal in ein Bild gezeichnet und danach nur kopiert;
+Flammen, Figuren und Effekte bleiben lebendig. Gelände-Kacheln entstehen über mehrere
+Bilder verteilt, damit die Kamera beim Wandern nicht ruckelt.
+
+## Tag und Nacht nur als Darstellung
+Der Tageszyklus (6 Spielminuten) ändert keine Spielregel. So bleibt das Balancing
+gleich, und gespeicherte Spielstände brauchen kein neues Feld (die Tageszeit folgt aus
+`state.time`).
+
+## Sparmodus statt Qualitätsmenü
+Nebel und Laternenschein kosten am meisten. Statt einer Einstellung schaltet das Spiel
+sie selbst ab, wenn es 4 Sekunden lang zäh läuft (bis zum Neuladen).

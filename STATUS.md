@@ -1,6 +1,6 @@
 # Status
 
-**Aktuell:** M1–M7 fertig, Abschluss-Review umgesetzt. Wartet auf Rückmeldung aus echtem Spielen. Spielbar: https://aron-dev123.github.io/cult-ascension/
+**Aktuell:** M1–M7 fertig, Grafik im Holzschnitt-Stil überarbeitet (STYLE.md, gallery.html). Wartet auf Rückmeldung aus echtem Spielen. Spielbar: https://aron-dev123.github.io/cult-ascension/
 
 ## Fertig
 - Repo, PLAN.md, DECISIONS.md
@@ -16,6 +16,8 @@
 
 - Abschluss-Review umgesetzt: Duelle überstehen Neuladen, Effekt-Ringe repariert, Pakt-Sperre beim Predigen erklärt, Anzeigen oben antippbar mit Erklärung, Glaube im Tutorial, Tastenhilfe in der Pause, erloschene Kulte verlieren ihre Gebäude, Mittelalter-Namen neutraler, toter Code entfernt
 
+- Grafik-Überarbeitung (Holzschnitt, Regeln in STYLE.md, Galerie `gallery.html`): Gebäude, Figuren und Siedlungen, Gelände, Effekte und Licht mit Tag-Nacht (6 Spielminuten), Morgennebel, Nachtlichtern; Sparmodus bei langsamen Geräten; Leistungsmessung `node tools/shots.mjs perf`
+
 ## Als Nächstes
 - Rückmeldung aus echtem Spielen abwarten (Tempo, Verständlichkeit)
 
@@ -23,6 +25,8 @@
 - Mittelalter und Neuzeit sind spielbar und eigen gestaltet, aber weniger oft getestet als die Stammeszeit.
 - Balancing wurde nur für die Spielregeln gemessen, die in allen Epochen gleich sind; nur die Namen und der Look wechseln.
 - Kein Tutorial außer dem Start-Hinweis (M7).
+- Leistung nur mit gedrosselter CPU und Software-Grafik im Testbrowser gemessen, nicht auf einem echten Handy. Gedrosselt: mittags 52–60 FPS, wandernde Kamera ~31, Morgennebel ~31 und Nacht ~28 (mit Sparmodus 51–60). Der Sparmodus springt erst nach 4 Sekunden Zähigkeit an.
+- Die Neuzeit-Landschaft ist bewusst blass (Papier-Grün); das Stil-Review fand sie zu verwaschen. Offen für Geschmacksrückmeldung.
 - Tempo gemessen mit Bot (Normal: Gott nach 19 min mit Duellen, 30 min ohne); mit echten Spielern noch nicht geprüft.
 
 ## Subagenten-Einsätze
@@ -34,3 +38,4 @@
 | nach M5 | Balancing-Prüfung mit eigenem Spieler-Bot (Duelle machten Gott in 6 min möglich; 8 Vorschläge, alle umgesetzt) | Opus |
 | M6 | Review Menü/Speichern/Meta (12 Funde, behoben u. a.: Vorschau-Welt wurde als Spielstand gespeichert, Escape schloss das Titelbild, Reliquien bei Neuladen nach Sieg doppelt, Testzugang überschrieb echten Spielstand, Wege je Kachel komplett gezeichnet) | Sonnet |
 | Abschluss | Gesamt-Review gegen alle Anforderungen (11 Funde, alle behoben; wichtigster: Neuladen im tödlichen Duell entkam dem Tod) | Opus |
+| Grafik | Stil-Review aller Galerie- und Spielbilder gegen STYLE.md (15 Funde; behoben: Tusche-Rand der Effekte und Ringe beim Herauszoomen zu dünn, Regen ohne Tusche-Unterlage, Aufstiegs-Banner überdeckte Ortsnamen, Schattenregel in STYLE.md an Säulen angepasst; nicht bestätigt: dünne Mittelalter-Konturen, Verlauf an der Lichtsäule, fehlende Laternen) | Sonnet |

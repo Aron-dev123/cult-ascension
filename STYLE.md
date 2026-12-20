@@ -61,7 +61,7 @@ Die Kultfarben aus `src/core/state.js` (`CULT_COLORS`) gelten als Druckfarben. S
 
 ## 4. Formensprache je Element
 
-- **Gebäude:** von oben gesehen, Grundriss + Dach. Höhe zeigt sich nur über die Länge der Schraffur-Schatten (flach 2, Haus 4, Tempel 5, Statue lang 20–30).
+- **Gebäude:** von oben gesehen, Grundriss + Dach. Höhe zeigt sich nur über die Länge der Schraffur-Schatten (flach 2, Haus 4, Tempel 5, Statuen und Säulen lang 25–46; die Lichtsäule der Neuzeit ist das höchste Bauwerk und wirft den längsten Schatten).
 - **Siedlungen:** ein getretener Platz in hellem Bodenton mit gestrichelter Tuschekante; Häuser darauf; in der Mitte das Feuer (Stamm), der Brunnen (Mittel) oder der Platz mit Lampe (Neu).
 - **Figuren:** Spielfiguren-Prinzip: Körperscheibe in Kult- oder Papierfarbe, Kopf als kleinere Scheibe, beides mit Kontur. Epochen-Merkmal: Stamm rund, Mittel mit Kapuzenspitze, Neu mit kantigen Schultern. Anhänger stehen in kleinen Gruppen (2–5) beieinander, nicht als Streusel.
 - **Anführer:** doppelt so groß wie Anhänger, mit Stab, Ring in Kultfarbe. Stufe sichtbar: Prophet = Ring, Halbgott = Ring + 8 Strahlen, Gott = Ring + 16 Strahlen.
@@ -74,6 +74,7 @@ Die Kultfarben aus `src/core/state.js` (`CULT_COLORS`) gelten als Druckfarben. S
 - **Tag und Nacht:** ein Zyklus von 6 Spielminuten (nur Darstellung, keine Spielwirkung; das Spiel beginnt am Morgen). Nachts liegt eine Lasur in der Nachtfarbe über der Karte (Stamm `#3d3a66`, Mittel `#3b4566`, Neu `#262c4d`, höchstens 50 % Deckung), in der Dämmerung eine warme Lasur `#e9a66e` (höchstens 22 %). Lichtquellen stechen durch: Ortsmitten, Gebäude (Tempel in Kultfarbe), Kraftorte, Laternen der Neuzeit, Anführer (Götter leuchten am weitesten).
 - **Glanz bei Wundern:** weiche Lichtsprites in Lichtfarbe plus Kultfarbe, zusätzlich die geschnitzte Effektform (Strahlen, Ringe, Splitter) mit Tusche-Unterlage. Nachts stärker.
 - **Nebel:** Lasur in Papierfarbe, die langsam über die Karte zieht; am Morgen dicht (bis 42 %), tagsüber keiner, nachts leicht.
+- **Effektlinien** (Ringe, Strahlen, Blitz, Regen) behalten am Bildschirm ihre Breite und ihren Tusche-Rand, auch weit herausgezoomt.
 - **Lesbarkeit geht vor:** Ortsnamen, Bauvorschau und Zielhilfe liegen über Lasur und Nebel.
 - **Erlaubte weiche Dinge:** nur Licht und Nebel. Alles andere ist hart geschnitten.
 

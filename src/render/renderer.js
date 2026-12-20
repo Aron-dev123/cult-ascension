@@ -67,7 +67,7 @@ export class Renderer {
         P.ring(e.x, e.y, color, LEADER.preachRange, 0.9, 6);
       } else if (e.type === 'ascend') {
         const L = state.cults[e.cid].leader;
-        P.rays(L.x, L.y, color, 240, 24, 1.6);
+        P.rays(L.x, L.y, color, 240, 24, 1.1);
         P.ring(L.x, L.y, color, 260, 1.4, 10);
         P.ring(L.x, L.y, pal.paper, 160, 1.1, 5);
         P.glow(L.x, L.y, color, 240, 1.8);
@@ -135,7 +135,8 @@ export class Renderer {
       if (b.age > 0.6) { this.bolts.splice(i, 1); continue; }
       const a = 1 - b.age / 0.6;
       ctx.globalAlpha = Math.min(1, a * 1.5);
-      inkStroke(ctx, this.pal.ink, LIGHT.core, (2 + a * 4) / Math.max(z, 0.5), () => {
+      const zc = Math.min(1, Math.max(z, 0.4));
+      inkStroke(ctx, this.pal.ink, LIGHT.core, (2.5 + a * 4) / zc, () => {
         let x = b.x, y = b.y - 600;
         ctx.moveTo(x, y);
         for (let k = 1; k <= 10; k++) {
@@ -143,7 +144,7 @@ export class Renderer {
           x = b.x + (k < 10 ? Math.sin(b.seed + k * 7.3) * 40 : 0);
           ctx.lineTo(x, y);
         }
-      });
+      }, 3.2 / zc);
       ctx.globalAlpha = 1;
     }
   }
@@ -153,13 +154,13 @@ export class Renderer {
     const L = state.cults[0].leader;
     const p = POWERS[tg.id];
     ctx.setLineDash([12 / z, 8 / z]);
-    inkStroke(ctx, this.pal.ink, this.pal.paper, 1.6 / z, () => ctx.arc(L.x, L.y, p.range, 0, TAU));
+    inkStroke(ctx, this.pal.ink, this.pal.paper, 1.6 / z, () => ctx.arc(L.x, L.y, p.range, 0, TAU), 2.4 / z);
     ctx.setLineDash([]);
     const ok = Math.hypot(tg.x - L.x, tg.y - L.y) <= p.range;
     const color = ok ? state.cults[0].color : this.pal.accent;
     ctx.fillStyle = rgba(color, 0.14);
     ctx.beginPath(); ctx.arc(tg.x, tg.y, p.radius * (1 + Math.sin(t * 5) * 0.03), 0, TAU); ctx.fill();
-    inkStroke(ctx, this.pal.ink, color, 2.2 / z, () => ctx.arc(tg.x, tg.y, p.radius * (1 + Math.sin(t * 5) * 0.03), 0, TAU));
+    inkStroke(ctx, this.pal.ink, color, 2.2 / z, () => ctx.arc(tg.x, tg.y, p.radius * (1 + Math.sin(t * 5) * 0.03), 0, TAU), 2.4 / z);
   }
 
   // Lichter bei Nacht: Ortsmitten, Gebäude, Kraftorte, Laternen, Anführer
@@ -267,7 +268,7 @@ export class Renderer {
     ctx.beginPath(); ctx.arc(b.x, b.y, radius, 0, TAU); ctx.fill();
     ctx.setLineDash([10 / z, 8 / z]);
     ctx.lineDashOffset = -t * 30 / z;
-    inkStroke(ctx, this.pal.ink, color, 1.8 / z, () => ctx.arc(b.x, b.y, radius, 0, TAU));
+    inkStroke(ctx, this.pal.ink, color, 1.8 / z, () => ctx.arc(b.x, b.y, radius, 0, TAU), 2.4 / z);
     ctx.setLineDash([]);
     ctx.lineDashOffset = 0;
     if (!ok) return;
