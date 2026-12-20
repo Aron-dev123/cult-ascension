@@ -1,10 +1,12 @@
 // Simulationsschritt: Bewegung, Predigten, Wanderer, Glaube, Einkommen.
-import { SIM, LEADER, WORLD, FAITH, SPREAD, INCOME, BUILD, PREACH, TIERS } from './config.js';
+import { SIM, LEADER, WORLD, FAITH, SPREAD, INCOME, BUILD, PREACH, TIERS, HERESY } from './config.js';
 import { terrainAt, T } from './world.js';
 import { rand, pick } from './rng.js';
-import { unaffiliated, followersOf, logMsg } from './state.js';
+import { unaffiliated, followersOf, logMsg, createSplinter } from './state.js';
+import { tickAI } from './ai.js';
+import { tickDiplomacy } from './diplomacy.js';
 import { doPreach, convertWanderer, inPreachRange } from './actions.js';
-import { coverage } from './buildings.js';
+import { coverage, buildingStats } from './buildings.js';
 import { tickEvents } from './events.js';
 
 const WANDER_SPEED = 45;
@@ -13,6 +15,7 @@ const CONVERTED_SPEED = 75;
 export function step(state, dt = SIM.dt) {
   if (state.outcome) return;
   state.time += dt;
+  tickAI(state, dt);
   for (const cult of state.cults) if (cult.alive) updateLeader(state, cult, dt);
   updateWanderers(state, dt);
   state.econT += dt;
@@ -104,8 +107,10 @@ function randomTarget(state, from) {
 
 export function econTick(state, dt) {
   tickEvents(state, dt);
+  tickDiplomacy(state);
   const cov = coverage(state);
-  const income = state.cults.map(() => ({ off: 0, inf: 0 }));
+  const income = [];
+  const inc = (cid) => (income[cid] ||= { off: 0, inf: 0 });
 
   for (const s of state.settlements) {
     // Ermüdung durch Predigten klingt ab
@@ -144,22 +149,47 @@ export function econTick(state, dt) {
       conv[cid] = (wom + temple) * dt;
       convSum += conv[cid];
 
-      // Einkommen
+      // Einkommen aus Hingabe; Statuen zusätzlich je erreichtem Anhänger
       const devotion = s.f[k] * (s.faith[k] / 100);
-      income[cid].off += (devotion * INCOME.offeringsPerFollower + c.tempel * BUILD.tempel.offerings) * dt;
-      income[cid].inf += (devotion * INCOME.influencePerFollower + c.statue * (BUILD.statue.influence + s.f[k] * BUILD.statue.perFollower)) * dt;
+      inc(cid).off += devotion * INCOME.offeringsPerFollower * dt;
+      inc(cid).inf += (devotion * INCOME.influencePerFollower + c.statue * s.f[k] * BUILD.statue.perFollower) * dt;
     }
 
     const scale = convSum > free ? free / convSum : 1;
     for (const cid in conv) s.f[cid] += conv[cid] * scale;
+    checkHeresy(state, s, dt);
+  }
+
+  // Grundertrag der Gebäude, einmal je Gebäude
+  for (const b of state.buildings) {
+    const m = buildingStats(b).mult;
+    if (b.type === 'tempel') inc(b.cid).off += BUILD.tempel.offerings * m * dt;
+    else if (b.type === 'statue') inc(b.cid).inf += BUILD.statue.influence * m * dt;
   }
 
   for (const cult of state.cults) {
     if (!cult.alive) continue;
-    cult.offerings += income[cult.id].off;
-    cult.influence += income[cult.id].inf + INCOME.baseInfluence * dt;
+    cult.offerings += inc(cult.id).off * cult.incomeMult;
+    cult.influence += (inc(cult.id).inf + INCOME.baseInfluence * dt) * cult.incomeMult;
     cult.followers = followersOf(state, cult.id);
     checkAscension(state, cult);
+  }
+}
+
+// Lange schwacher Glaube in einer großen Gemeinde führt zur Spaltung.
+function checkHeresy(state, s, dt) {
+  for (const k in s.f) {
+    const weak = s.f[k] >= HERESY.minFollowers && s.faith[k] < HERESY.faithBelow;
+    s.heresy[k] = weak ? (s.heresy[k] || 0) + dt : Math.max(0, (s.heresy[k] || 0) - dt);
+    if (s.heresy[k] < HERESY.time) continue;
+    s.heresy[k] = 0;
+    const parent = state.cults[k];
+    const splinter = createSplinter(state, parent, s);
+    if (!splinter) continue;
+    logMsg(state, parent.isPlayer
+      ? `Ketzerei in ${s.name}! ${splinter.leaderName} spaltet die Hälfte deiner Gemeinde ab.`
+      : `Spaltung in ${s.name}: ${splinter.leaderName} sagt sich von ${parent.leaderName} los.`, parent.isPlayer ? 'bad' : 'warn');
+    state.fx.push({ type: 'schism', x: s.x, y: s.y, cid: splinter.id });
   }
 }
 

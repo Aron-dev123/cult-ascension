@@ -1,5 +1,7 @@
 // Inhalte des Infofelds: Ort, Gebäude, Baumenü, Bauvorschau.
-import { BUILD, POWERS, TIERS } from '../core/config.js';
+import { BUILD, POWERS, TIERS, DIPLO } from '../core/config.js';
+import { PERSONALITIES } from '../core/data/personalities.js';
+import { hasPact } from '../core/diplomacy.js';
 import { POWER_IDS, canUse, cooldownLeft } from '../core/powers.js';
 import { unaffiliated } from '../core/state.js';
 import { EPOCHS } from '../core/data/epochs.js';
@@ -43,9 +45,9 @@ export function settlementPanel(state, s) {
 
 function effectText(type, mult = 1) {
   const c = BUILD[type];
-  if (type === 'altar') return `Glaube +${Math.round(c.faith * mult)}, Mundpropaganda ×${dec(c.wordOfMouth)}`;
-  if (type === 'tempel') return `bekehrt Ungebundene, Glaube +${Math.round(c.faith * mult)}, +${dec(c.offerings * mult)} Opfergaben/s`;
-  return `+${dec(c.influence * mult)} Einfluss/s + mehr je Anhänger, schwächt Rivalen-Druck`;
+  if (type === 'altar') return `Glaube +${Math.round(c.faith * mult)} (alle Gebäude zusammen max. +${BUILD.faithBonusMax}), Mundpropaganda ×${dec(1 + (c.wordOfMouth - 1) * mult)}`;
+  if (type === 'tempel') return `bekehrt Ungebundene, Glaube +${Math.round(c.faith * mult)} (max. +${BUILD.faithBonusMax}), +${dec(c.offerings * mult)} Opfergaben/s`;
+  return `+${dec(c.influence * mult)} Einfluss/s und mehr je Anhänger im Radius, schwächt Rivalen-Druck`;
 }
 
 export function buildMenuPanel(state) {
@@ -131,4 +133,29 @@ export function targetPanel(state, tg) {
       <button class="btn" data-act="target-cancel">Abbrechen</button>
       <button class="btn primary" data-act="target-confirm" ${ok ? '' : 'disabled'}>Wirken (${POWERS[tg.id].cost})</button>
     </div>`;
+}
+
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+
+export function cultsPanel(state) {
+  const me = state.cults[0];
+  const rows = state.cults.filter((c) => !c.isPlayer && c.alive).sort((a, b) => b.followers - a.followers).map((c) => {
+    const pact = hasPact(state, 0, c.id);
+    const P = PERSONALITIES[c.personality];
+    return `<div class="cult">
+      <div class="cult-head"><span class="dot" style="background:${c.color}"></span><b>${esc(c.leaderName)}</b>
+        <span class="tag">${TIERS[c.tier].name}</span><span class="num">${Math.floor(c.followers)}</span></div>
+      <div class="note">${esc(c.name)} · ${P.name}: ${P.desc}</div>
+      ${pact ? `<div class="note" style="color:var(--good)">Pakt noch ${mmss(me.pacts[c.id] - state.time)}</div>` : ''}
+      <div class="row">
+        <button class="btn" data-act="show-cult" data-id="${c.id}">Zeigen</button>
+        ${pact
+          ? `<button class="btn" data-act="break-pact" data-id="${c.id}">Pakt brechen</button>`
+          : `<button class="btn" data-act="offer-pact" data-id="${c.id}" ${me.influence < DIPLO.pactCost ? 'disabled' : ''}>Pakt anbieten (${DIPLO.pactCost})</button>`}
+      </div>
+    </div>`;
+  }).join('');
+  return `<h3>Kulte</h3>
+    <div class="sub">Du: ${Math.floor(me.followers)} Anhänger · ${TIERS[me.tier].name}. Ein Pakt verbietet 3 Minuten lang Predigten in den Hochburgen des anderen.</div>
+    ${rows || '<div class="note">Keine Rivalen mehr.</div>'}`;
 }

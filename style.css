@@ -127,6 +127,16 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .bitem .btn { flex: none; min-width: 84px; }
 .cost { color: var(--accent); font-size: 13px; margin-left: 4px; }
 .bitem.locked { opacity: 0.55; }
+.cult { padding: 8px 0; border-top: 1px solid var(--line); }
+.cult-head { display: flex; align-items: center; gap: 8px; }
+.cult-head .num { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: bold; }
+.dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; flex: none; box-shadow: 0 0 0 2px rgba(0,0,0,0.4); }
+.tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; }
+#offer {
+  position: fixed; left: 8px; right: 8px; top: calc(var(--safe-top) + 72px); max-width: 460px; margin: 0 auto;
+  background: var(--panel-solid); border: 1px solid var(--accent); border-radius: 14px; padding: 10px 12px;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.6); z-index: 5;
+}
 .act.locked { opacity: 0.55; }
 
 #banner {

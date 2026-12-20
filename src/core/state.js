@@ -1,8 +1,9 @@
 // Neuer Spielstand und Hilfsfunktionen zum Lesen des Zustands.
 import { WORLD, START, FAITH, TIERS } from './config.js';
 import { generateWorld } from './world.js';
-import { rand, int, pick, seedFromString } from './rng.js';
+import { rand, int, pick, shuffle, seedFromString } from './rng.js';
 import { EPOCHS, PLAYER_CULT } from './data/epochs.js';
+import { PERSONALITY_IDS, DIFFICULTY } from './data/personalities.js';
 
 export const PLAYER = 0;
 export const CULT_COLORS = ['#ffcf4a', '#e2474b', '#3fc1c9', '#a46bf5', '#6fcf5b', '#ff8a3d', '#f06bb4'];
@@ -25,11 +26,14 @@ export function makeCult(st, id, opts) {
     id,
     name: opts.name,
     god: opts.god,
+    godGen: opts.godGen,
     leaderName: opts.leaderName,
     color: opts.color,
     sigil: makeSigil(st),
     isPlayer: !!opts.isPlayer,
     personality: opts.personality || null,
+    incomeMult: opts.incomeMult ?? 1,
+    ai: opts.isPlayer ? null : { think: 0, pactOffer: 0 },
     alive: true,
     tier: 0,
     offerings: START.offerings,
@@ -79,14 +83,62 @@ export function newGame({ seed = Date.now() >>> 0, epoch = 'stamm', difficulty =
   const start = [...state.settlements].sort((a, b) => (a.size === 2) - (b.size === 2) || byCenter(a, b))[0];
   const tpl = PLAYER_CULT[epoch];
   const player = makeCult(state, PLAYER, {
-    name: tpl.cultName,
-    god: tpl.god, leaderName: tpl.leader, color: CULT_COLORS[0],
+    name: `Kult ${tpl.godGen}`,
+    god: tpl.god, godGen: tpl.godGen, leaderName: tpl.leader, color: CULT_COLORS[0],
     isPlayer: true, lives: 2, x: start.x + 40, y: start.y + 30,
   });
   state.cults.push(player);
   addFollowers(start, PLAYER, START.followers);
   state.startSettlement = start.id;
+  addRivals(state, start);
   return state;
+}
+
+// Rivalen starten möglichst weit von dir und voneinander entfernt.
+function addRivals(state, start) {
+  const diff = DIFFICULTY[state.difficulty];
+  const ep = EPOCHS[state.epoch];
+  const personalities = shuffle(state, [...PERSONALITY_IDS]);
+  const leaders = shuffle(state, [...ep.leaders]);
+  const gods = shuffle(state, [...ep.gods]);
+  const taken = [start];
+  for (let i = 0; i < diff.rivals; i++) {
+    const home = state.settlements
+      .filter((s) => !taken.includes(s) && s.size < 2)
+      .sort((a, b) => minDist(b, taken) - minDist(a, taken))[0];
+    taken.push(home);
+    const [god, godGen] = gods[i % gods.length];
+    const cult = makeCult(state, state.cults.length, {
+      name: pick(state, ep.cultForms).replace('{g}', godGen),
+      god, godGen, leaderName: leaders[i % leaders.length], color: CULT_COLORS[state.cults.length],
+      personality: personalities[i % personalities.length], incomeMult: diff.income,
+      x: home.x + 40, y: home.y - 30,
+    });
+    state.cults.push(cult);
+    addFollowers(home, cult.id, START.followers);
+  }
+}
+
+const minDist = (s, list) => Math.min(...list.map((o) => Math.hypot(o.x - s.x, o.y - s.y)));
+
+// Ketzerei: ein Teil der Anhänger spaltet sich als eigener KI-Kult ab.
+export function createSplinter(state, parent, s) {
+  if (state.cults.length >= CULT_COLORS.length) return null;
+  const ep = EPOCHS[state.epoch];
+  const leaderName = pick(state, ep.leaders.filter((n) => !state.cults.some((c) => c.leaderName === n))) || 'Abtrünniger';
+  const cult = makeCult(state, state.cults.length, {
+    name: `Abtrünnige ${parent.isPlayer ? 'deines Kults' : parent.godGen}`,
+    god: `${parent.god} (wahre Lehre)`, godGen: parent.godGen,
+    leaderName, color: CULT_COLORS[state.cults.length], personality: 'eiferer',
+    incomeMult: DIFFICULTY[state.difficulty].income, x: s.x + 30, y: s.y + 30,
+  });
+  cult.offerings = 20; cult.influence = 20;
+  state.cults.push(cult);
+  const moved = s.f[parent.id] * 0.5;
+  s.f[parent.id] -= moved;
+  addFollowers(s, cult.id, moved);
+  s.faith[cult.id] = 70;
+  return cult;
 }
 
 export function addFollowers(s, cid, n) {

@@ -79,6 +79,19 @@ export class Hud {
     this.panelKey = key;
   }
 
+  // Paktangebot einer KI (oben, damit es das Infofeld nicht verdrängt)
+  showOffer(state) {
+    const el = $('offer');
+    const o = state.pactOffer;
+    if (!o || state.time > o.until || !state.cults[o.from].alive) { el.classList.add('hidden'); el.dataset.from = ''; return; }
+    if (el.dataset.from === String(o.from)) return;
+    const c = state.cults[o.from];
+    el.dataset.from = o.from;
+    el.innerHTML = `<div><span class="dot" style="background:${c.color}"></span> <b>${esc(c.leaderName)}</b> bietet dir einen Pakt an (3 Minuten Frieden).</div>
+      <div class="row"><button class="btn" data-act="pact-no">Ablehnen</button><button class="btn primary" data-act="pact-yes">Annehmen</button></div>`;
+    el.classList.remove('hidden');
+  }
+
   hidePanel() {
     $('panel').classList.add('hidden');
     this.panelKey = null;

@@ -18,22 +18,22 @@ export const SETTLEMENT_SIZES = [
 export const SIM = {
   dt: 1 / 30,          // Logik-Schritt in Sekunden
   econInterval: 0.5,   // Wirtschaft/Glaube alle 0,5 s
-  popGrowthPerMin: 0.004,
+  popGrowthPerMin: 0.01,
   waterSlow: 0.4,
 };
 
 export const LEADER = {
   speed: 170,
   preachRange: 130,
-  preachTime: 2.5,
+  preachTime: 3,
   wandererRange: 60,
 };
 
 export const PREACH = {
-  unaffiliatedRate: 0.12,
-  stealRate: 0.05,
+  unaffiliatedRate: 0.04,
+  stealRate: 0.04,
   faithGain: 15,
-  fatigueDecayPerSec: 1 / 30,
+  fatigueDecayPerSec: 1 / 60,
 };
 
 export const FAITH = {
@@ -46,12 +46,12 @@ export const FAITH = {
 };
 
 export const SPREAD = {
-  wordOfMouth: 0.0015,  // Mundpropaganda je Sekunde
+  wordOfMouth: 0.001,   // Mundpropaganda je Sekunde
 };
 
 export const INCOME = {
-  offeringsPerFollower: 0.02,   // je Sekunde bei Glaube 100
-  influencePerFollower: 0.012,
+  offeringsPerFollower: 0.011,  // je Sekunde bei Glaube 100
+  influencePerFollower: 0.008,
   baseInfluence: 0.3,
 };
 
@@ -63,14 +63,14 @@ export const START = {
 
 export const TIERS = [
   { id: 'prediger', name: 'Prediger', at: 0, preach: 1.0, power: 1.0 },
-  { id: 'prophet', name: 'Prophet', at: 40, preach: 1.4, power: 1.5 },
-  { id: 'halbgott', name: 'Halbgott', at: 200, preach: 1.9, power: 2.2 },
-  { id: 'gott', name: 'Gott', at: 600, preach: 2.5, power: 3.2 },
+  { id: 'prophet', name: 'Prophet', at: 40, preach: 1.25, power: 1.5 },
+  { id: 'halbgott', name: 'Halbgott', at: 220, preach: 1.5, power: 2.2 },
+  { id: 'gott', name: 'Gott', at: 650, preach: 1.8, power: 3.2 },
 ];
 
 export const BUILD = {
   altar: { cost: 25, radius: 170, faith: 20, wordOfMouth: 1.5 },
-  tempel: { cost: 80, radius: 250, convert: 0.004, faith: 25, offerings: 0.4 },
+  tempel: { cost: 80, radius: 250, convert: 0.0025, faith: 25, offerings: 0.4 },
   statue: { cost: 60, radius: 220, influence: 0.6, perFollower: 0.01, shield: 0.5 },
   upgradeCost: [60, 120],
   levelMult: [1, 1.5, 2],
@@ -85,9 +85,9 @@ export const BUILD = {
 
 // Fähigkeiten je Stufe (Namen je Epoche in data/epochs.js)
 export const POWERS = {
-  vision: { tier: 1, cost: 30, cd: 25, radius: 240, faith: 25, convert: 0.1 },
-  zeichen: { tier: 2, cost: 80, cd: 40, range: 450, radius: 200, convert: 0.15, steal: 0.05, faith: 15 },
-  zorn: { tier: 3, cost: 180, cd: 60, range: 600, steal: 0.25 },
+  vision: { tier: 1, cost: 30, cd: 30, radius: 240, faith: 25, convert: 0.06 },
+  zeichen: { tier: 2, cost: 80, cd: 45, range: 450, radius: 200, convert: 0.1, steal: 0.05, faith: 15 },
+  zorn: { tier: 3, cost: 180, cd: 60, range: 600, radius: 110, steal: 0.25 },
   spectatorRange: 320,
   spectatorMin: 10,     // so viele eigene Anhänger müssen zuschauen …
   spectatorMult: 1.5,   // … dann wirkt das Wunder stärker
@@ -98,5 +98,18 @@ export const EVENTS = {
   minGap: 60,
   maxGap: 120,
   plagueDuration: 90,
-  plagueLoss: 0.004,    // Bevölkerungsverlust je Sekunde
+  plagueLoss: 0.0015,   // Bevölkerungsverlust je Sekunde
+};
+
+export const DIPLO = {
+  pactCost: 40,
+  pactDuration: 180,
+  betrayChance: 0.3,    // Intrigant plant beim Paktschluss mit dieser Chance Verrat
+  offerGap: 150,        // KI bietet frühestens nach so vielen Sekunden erneut einen Pakt an
+};
+
+export const HERESY = {
+  minFollowers: 30,
+  faithBelow: 32,
+  time: 25,
 };

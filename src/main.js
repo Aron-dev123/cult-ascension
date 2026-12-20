@@ -11,14 +11,15 @@ import { Renderer } from './render/renderer.js';
 import { SETTLEMENT_RADIUS } from './render/sprites.js';
 import { attachInput } from './ui/input.js';
 import { Hud } from './ui/hud.js';
-import { settlementPanel, buildMenuPanel, buildPlacePanel, buildingPanel, powersPanel, targetPanel } from './ui/panels.js';
+import { settlementPanel, buildMenuPanel, buildPlacePanel, buildingPanel, powersPanel, targetPanel, cultsPanel } from './ui/panels.js';
+import { proposePact, makePact, breakPact } from './core/diplomacy.js';
 import { build, upgrade } from './core/buildings.js';
 
 const canvas = document.getElementById('game');
 const cam = makeCamera();
 const renderer = new Renderer(canvas);
 // Oberflächenzustand: gewählter Ort/Gebäude, Baumenü, Bauvorschau, Tempo
-const ui = { selected: null, selBuilding: null, buildMenu: false, build: null, powersMenu: false, target: null, speed: 1, paused: false };
+const ui = { selected: null, selBuilding: null, buildMenu: false, build: null, powersMenu: false, cultsMenu: false, target: null, speed: 1, paused: false };
 const sfx = new Sfx();
 let state = null;
 let hud = null;
@@ -42,6 +43,7 @@ function clearSelection() {
   ui.buildMenu = false;
   ui.build = null;
   ui.powersMenu = false;
+  ui.cultsMenu = false;
   ui.target = null;
 }
 
@@ -77,7 +79,10 @@ function onAction(act, data) {
       ui.build = null;
       break;
     case 'build-confirm':
-      if (build(state, PLAYER, ui.build.type, ui.build.x, ui.build.y)) ui.build = null;
+      if (build(state, PLAYER, ui.build.type, ui.build.x, ui.build.y)) {
+        hud.toast(`${EPOCHS[state.epoch].buildings[ui.build.type].name} errichtet.`, 'good');
+        ui.build = null;
+      }
       break;
     case 'powers':
       if (me.tier < 1) { hud.toast(`Wunder gibt es ab ${TIERS[1].name} (${TIERS[1].at} Anhänger).`); break; }
@@ -90,9 +95,44 @@ function onAction(act, data) {
     case 'target-cancel':
       ui.target = null;
       break;
-    case 'target-confirm':
-      if (usePower(state, PLAYER, ui.target.id, ui.target)) ui.target = null;
+    case 'target-confirm': {
+      if (usePower(state, PLAYER, ui.target.id, ui.target)) { ui.target = null; break; }
+      const check = canUse(state, PLAYER, ui.target.id);
+      hud.toast(check.ok ? 'Hier gibt es kein Ziel für dieses Wunder.' : check.reason, 'bad');
       break;
+    }
+    case 'cults':
+      clearSelection();
+      ui.cultsMenu = true;
+      break;
+    case 'show-cult': {
+      const L = state.cults[+data.id].leader;
+      cam.follow = false; cam.x = L.x; cam.y = L.y; clampCamera(cam);
+      break;
+    }
+    case 'offer-pact': {
+      const c = state.cults[+data.id];
+      const yes = proposePact(state, PLAYER, c.id);
+      if (yes === null) break;
+      hud.toast(yes ? `${c.leaderName} nimmt den Pakt an.` : `${c.leaderName} lehnt ab. Der Einfluss ist verloren.`, yes ? 'good' : 'bad');
+      break;
+    }
+    case 'break-pact': {
+      const c = state.cults[+data.id];
+      breakPact(state, PLAYER, c.id);
+      c.ai.grudge = PLAYER;
+      // Wortbruch kostet Glaubwürdigkeit
+      for (const s of state.settlements) if (s.f[PLAYER]) s.faith[PLAYER] = Math.max(0, s.faith[PLAYER] - 10);
+      hud.toast(`Du brichst den Pakt mit ${c.leaderName}. Deine Anhänger zweifeln (Glaube −10).`, 'warn');
+      break;
+    }
+    case 'pact-yes':
+    case 'pact-no': {
+      const o = state.pactOffer;
+      state.pactOffer = null;
+      if (o && act === 'pact-yes') { makePact(state, o.from, PLAYER); hud.toast(`Pakt mit ${state.cults[o.from].leaderName} geschlossen.`, 'good'); }
+      break;
+    }
     case 'win-continue':
       hud.closeOverlay();
       break;
@@ -102,7 +142,7 @@ function onAction(act, data) {
       break;
     case 'upgrade': {
       const b = state.buildings.find((o) => o.id === +data.id);
-      if (b) upgrade(state, PLAYER, b);
+      if (b && upgrade(state, PLAYER, b)) hud.toast(`${EPOCHS[state.epoch].upgrades[b.level - 1]} angebracht.`, 'good');
       break;
     }
     case 'speed':
@@ -189,9 +229,16 @@ function handleFx() {
     else if (e.type === 'convert' && e.cid === PLAYER) sfx.play('convert');
     else if (e.type === 'preach' && e.cid === PLAYER) sfx.play('preach');
     else if (e.type === 'build' && e.cid === PLAYER) sfx.play('build');
-    else if (e.type === 'power') sfx.play(e.id);
+    else if (e.type === 'power') {
+      sfx.play(e.id);
+      if (e.cid === PLAYER && e.gained >= 0.5) {
+        hud.toast(`${EPOCHS[state.epoch].powers[e.id].name}: +${Math.round(e.gained)} Anhänger${e.boosted ? ' (Zuschauer-Bonus ×1,5)' : ''}`, 'good');
+      }
+    }
     else if (e.type === 'destroy') sfx.play('destroy');
     else if (e.type === 'event') sfx.play('event');
+    else if (e.type === 'betray' && e.target === PLAYER) sfx.play('bad');
+    else if (e.type === 'schism') sfx.play('bad');
     else if (e.type === 'ascend' && e.cid === PLAYER) {
       sfx.play('ascend');
       const tier = TIERS[e.tier];
@@ -216,7 +263,9 @@ function showVictory() {
 // Das Infofeld zeigt, was gerade im Fokus ist (Bauvorschau vor Gebäude vor Ort).
 function refreshPanel() {
   const selB = state.buildings.find((b) => b.id === ui.selBuilding);
+  hud.showOffer(state);
   if (ui.target) hud.showPanel('target', targetPanel(state, ui.target));
+  else if (ui.cultsMenu) hud.showPanel('cults', cultsPanel(state));
   else if (ui.powersMenu) hud.showPanel('powers', powersPanel(state));
   else if (ui.build) hud.showPanel('place', buildPlacePanel(state, ui.build));
   else if (ui.buildMenu) hud.showPanel('buildmenu', buildMenuPanel(state));

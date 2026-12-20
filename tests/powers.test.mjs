@@ -31,7 +31,7 @@ test('Offenbarung bekehrt Ungebundene und stärkt den Glauben', () => {
   const f0 = s.f[0], free = unaffiliated(s);
   s.faith[0] = 40;
   usePower(st, 0, 'vision');
-  assert.ok(s.f[0] > f0 + free * 0.09);
+  assert.ok(s.f[0] > f0 + free * 0.05);
   assert.ok(s.faith[0] >= 65);
 });
 

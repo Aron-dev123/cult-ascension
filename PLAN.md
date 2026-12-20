@@ -58,7 +58,7 @@ Drei Rollen, je Epoche anders benannt und gezeichnet:
 | Rolle | Kosten | Radius | Wirkung |
 |---|---|---|---|
 | **Altar** | 25 Opfergaben | 170 | Glaubens-Ziel +20, Mundpropaganda ×1,5 |
-| **Tempel** | 80 | 250 | bekehrt `ungebunden × 0,004/s`, Glaubens-Ziel +25, +0,4 Opfergaben/s |
+| **Tempel** | 80 | 250 | bekehrt `ungebunden × 0,004/s`, Glaubens-Ziel +25, +0,4 Opfergaben/s je Gebäude |
 | **Statue** | 60 | 220 | +0,6 Einfluss/s + 0,01 je eigenem Anhänger im Radius, Rivalen-Druck −50 % |
 
 - Wirkung fällt linear mit der Entfernung zur Siedlung ab.
@@ -76,7 +76,8 @@ Drei Rollen, je Epoche anders benannt und gezeichnet:
 
 Fähigkeiten wirken stärker (×1,5), wenn Siedlungen mit eigenen Anhängern im
 Umkreis zuschauen. Das steigert die Anbetung und zieht Ungebundene an.
-Die Stufe sinkt nie durch Anhängerverlust, nur durch Tod.
+Die Stufe sinkt nie durch Anhängerverlust, nur durch Tod. Beim Aufstieg steigt
+der Glaube in allen eigenen Orten um 10.
 
 ### Rivalen (M4)
 3 KI-Kulte (Leicht 2, Schwer 4). Jeder hat Anführer, Gott, Farbe, Symbol und eine

@@ -39,12 +39,13 @@ function spectate(state, cid, x, y) {
 function convertIn(state, cid, s, freeRate, stealRate, faithBelow = 50) {
   const free = unaffiliated(s);
   let gained = free * freeRate;
-  addFollowers(s, cid, gained);
+  if (gained > 0) addFollowers(s, cid, gained);
   for (const k in s.f) {
     if (+k === cid || (state.cults[cid].pacts[k] || 0) > state.time) continue;
     if ((s.faith[k] ?? 50) >= faithBelow) continue;
     const steal = s.f[k] * stealRate;
-    s.f[k] -= steal; s.f[cid] += steal; gained += steal;
+    if (steal <= 0) continue;
+    s.f[k] -= steal; addFollowers(s, cid, steal); gained += steal;
   }
   state.cults[cid].stats.converted += gained;
   if (gained >= 0.5) state.fx.push({ type: 'convert', x: s.x, y: s.y, cid, n: gained });
@@ -61,42 +62,50 @@ export function usePower(state, cid, id, target = null) {
   let x = L.x, y = L.y;
   if (target) { x = target.x; y = target.y; }
   if (!inRange(cult, id, x, y)) return false;
+  let gained = 0, mult = 1;
 
   if (id === 'vision') {
-    const mult = spectate(state, cid, x, y);
+    mult = spectate(state, cid, x, y);
     for (const s of state.settlements) {
       if (Math.hypot(s.x - x, s.y - y) > p.radius) continue;
-      convertIn(state, cid, s, p.convert * mult, 0);
-      s.faith[cid] = Math.min(100, s.faith[cid] + p.faith);
+      gained += convertIn(state, cid, s, p.convert * mult, 0);
+      if (s.f[cid]) s.faith[cid] = Math.min(100, s.faith[cid] + p.faith);
     }
     for (const w of state.wanderers) if (w.cid === null && Math.hypot(w.x - x, w.y - y) <= p.radius) convertWanderer(state, cid, w);
   } else if (id === 'zeichen') {
-    const mult = spectate(state, cid, x, y);
+    mult = spectate(state, cid, x, y);
     for (const s of state.settlements) {
       if (Math.hypot(s.x - x, s.y - y) > p.radius) continue;
       const healed = s.plague > 0;
       s.plague = 0;
-      convertIn(state, cid, s, p.convert * mult * (healed ? 2 : 1), p.steal * mult);
-      s.faith[cid] = Math.min(100, s.faith[cid] + p.faith);
+      gained += convertIn(state, cid, s, p.convert * mult * (healed ? 2 : 1), p.steal * mult);
+      if (s.f[cid]) s.faith[cid] = Math.min(100, s.faith[cid] + p.faith);
       if (healed && cid === 0) logMsg(state, `${s.name} ist geheilt. Die Menschen jubeln dir zu!`, 'good');
     }
   } else if (id === 'zorn') {
     const b = state.buildings
       .filter((o) => o.cid !== cid && !((cult.pacts[o.cid] || 0) > state.time))
       .sort((a, c) => Math.hypot(a.x - x, a.y - y) - Math.hypot(c.x - x, c.y - y))[0];
-    if (b && Math.hypot(b.x - x, b.y - y) <= 80) {
+    if (b && Math.hypot(b.x - x, b.y - y) <= p.radius) {
       destroyBuilding(state, b, cid);
     } else {
-      const s = state.settlements
-        .filter((o) => Math.hypot(o.x - x, o.y - y) <= 120)
-        .sort((a, c) => Math.hypot(a.x - x, a.y - y) - Math.hypot(c.x - x, c.y - y))[0];
+      const s = zornSettlement(state, cid, x, y);
       if (!s) return false;
-      spectate(state, cid, s.x, s.y);
-      convertIn(state, cid, s, 0, p.steal, 101);
+      mult = spectate(state, cid, s.x, s.y);
+      gained = convertIn(state, cid, s, 0, p.steal * mult, 101);
     }
   }
   cult.influence -= p.cost;
   cult.cd[id] = state.time + p.cd;
-  state.fx.push({ type: 'power', id, x, y, cid, radius: p.radius || 90 });
+  state.fx.push({ type: 'power', id, x, y, cid, radius: p.radius, gained, boosted: mult > 1 });
   return true;
+}
+
+// Ort im Zorn-Radius mit fremden (nicht verbündeten) Anhängern
+function zornSettlement(state, cid, x, y) {
+  const cult = state.cults[cid];
+  return state.settlements
+    .filter((o) => Math.hypot(o.x - x, o.y - y) <= POWERS.zorn.radius + 20 &&
+      Object.keys(o.f).some((k) => +k !== cid && o.f[k] >= 1 && !((cult.pacts[k] || 0) > state.time)))
+    .sort((a, c) => Math.hypot(a.x - x, a.y - y) - Math.hypot(c.x - x, c.y - y))[0] || null;
 }

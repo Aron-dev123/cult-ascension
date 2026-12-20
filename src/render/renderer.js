@@ -58,6 +58,12 @@ export class Renderer {
       } else if (e.type === 'event' && e.x !== undefined) {
         if (e.kind === 'plague') P.burst(e.x, e.y, '#9bd35a', 30, 50, 1.6);
         else P.burst(e.x, e.y, '#ffd35a', 40, 120, 1.2);
+      } else if (e.type === 'schism') {
+        P.burst(e.x, e.y, color, 50, 130, 1.4);
+        P.ring(e.x, e.y, 120, color, 1.0, 6);
+      } else if (e.type === 'betray') {
+        const L = state.cults[e.cid].leader;
+        P.ring(L.x, L.y, 90, '#ff4a3a', 0.9, 6);
       } else if (e.type === 'destroy') {
         P.burst(e.x, e.y, '#ff9a3c', 40, 140);
         P.burst(e.x, e.y, '#555', 20, 60, 1.6);
@@ -115,7 +121,7 @@ export class Renderer {
     ctx.beginPath(); ctx.arc(L.x, L.y, p.range, 0, TAU); ctx.stroke();
     ctx.setLineDash([]);
     const ok = Math.hypot(tg.x - L.x, tg.y - L.y) <= p.range;
-    const r = p.radius || 90;
+    const r = p.radius;
     ctx.fillStyle = ok ? 'rgba(255,230,140,0.15)' : 'rgba(255,90,74,0.15)';
     ctx.strokeStyle = ok ? 'rgba(255,230,140,0.9)' : 'rgba(255,90,74,0.9)';
     ctx.beginPath(); ctx.arc(tg.x, tg.y, r * (1 + Math.sin(t * 5) * 0.03), 0, TAU); ctx.fill(); ctx.stroke();
