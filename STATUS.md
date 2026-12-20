@@ -1,6 +1,6 @@
 # Status
 
-**Aktuell:** M6 fertig, Review läuft. Danach M7. Spielbar: https://aron-dev123.github.io/cult-ascension/
+**Aktuell:** M7 fertig bis auf das Abschluss-Review. Spielbar: https://aron-dev123.github.io/cult-ascension/
 
 ## Fertig
 - Repo, PLAN.md, DECISIONS.md
@@ -12,8 +12,10 @@
 
 - M6: Titelbild, Neues Spiel mit Epoche/Schwierigkeit/Seed, automatisches Speichern (alle 15 s, beim Verlassen) und Weiterspielen, Wege je Epoche (Pfade, Pflaster, beleuchtete Straßen), Reliquien und 4 dauerhafte Segen
 
+- M7: Schritt-Tutorial mit hervorgehobenen Knöpfen (abschaltbar), Wunder-Texte aus der Konfiguration, Aufstiegs-Banner nennt alle neuen Fähigkeiten, Langzeit-Test (20 Spielminuten, 61 FPS), Querformat am Handy geprüft, README
+
 ## Als Nächstes
-- M7: Tutorial, Politur, Handy-Feinschliff, Abschluss-Review
+- Abschluss-Review (Opus), Funde beheben
 
 ## Bekannte Probleme
 - Mittelalter und Neuzeit sind spielbar und eigen gestaltet, aber weniger oft getestet als die Stammeszeit.
@@ -28,3 +30,4 @@
 | M2+M3 | Review Bauen/Wunder/Ereignisse (10 Funde, behoben u. a.: Gebäude-Einkommen je Ort mehrfach gezählt, Zorn zog Kosten ohne Wirkung, fehlende Rückmeldungen) | Sonnet |
 | M4 | Review Rivalen-KI (8 Funde, behoben u. a.: abgelaufenes Paktangebot blockierte alle weiteren, KI zahlte keine Paktkosten, Verrat nur noch beim Intriganten) | Sonnet |
 | nach M5 | Balancing-Prüfung mit eigenem Spieler-Bot (Duelle machten Gott in 6 min möglich; 8 Vorschläge, alle umgesetzt) | Opus |
+| M6 | Review Menü/Speichern/Meta (12 Funde, behoben u. a.: Vorschau-Welt wurde als Spielstand gespeichert, Escape schloss das Titelbild, Reliquien bei Neuladen nach Sieg doppelt, Testzugang überschrieb echten Spielstand, Wege je Kachel komplett gezeichnet) | Sonnet |

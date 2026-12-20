@@ -12,7 +12,7 @@ const STEPS = [
   },
   {
     when: (st) => st.cults[0].offerings >= BUILD.altar.cost,
-    text: (E) => `Genug Opfergaben! Tippe auf <b>Bauen</b> und stell eine <b>${E.buildings.altar.name}</b> neben deinen Ort. Sie hält den Glauben warm und Anhänger erzählen weiter.`,
+    text: (E) => `Genug Opfergaben! Tippe auf <b>Bauen</b>, wähle <b>${E.buildings.altar.name}</b> und setze das Gebäude neben deinen Ort. Es hält den Glauben warm, und deine Anhänger erzählen weiter.`,
     target: 'b-build',
     done: (st) => ownBuildings(st) >= 1,
   },
