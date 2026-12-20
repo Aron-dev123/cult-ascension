@@ -1,6 +1,30 @@
-// Farbwelten je Epoche. Farben als [r, g, b] für die Bodenberechnung.
+// Farbwelten je Epoche, siehe STYLE.md: je 8 Grundfarben, Zwischentöne nur
+// über tone() in Stufen 25/50/75 %. Dazu Licht- und Nachtfarben.
 
-export const PALETTES = {
+const BASE = {
+  stamm: { ink: '#1f1a15', paper: '#ecdcb0', soil: '#c79b4b', grass: '#7c8a3b', trees: '#4d6b2e', water: '#2f5f5e', accent: '#b4532a', stone: '#8f8878' },
+  mittel: { ink: '#231d19', paper: '#f1e6c8', soil: '#d4bb7a', grass: '#93a067', trees: '#56703f', water: '#4f6a78', accent: '#a33a2c', stone: '#b9b2a0' },
+  neu: { ink: '#16161c', paper: '#e9e4d8', soil: '#a9a69c', grass: '#6d8560', trees: '#3d5545', water: '#3f5f7a', accent: '#d6452f', stone: '#c9ccd1' },
+};
+
+// Licht hat nie eine Kontur
+export const LIGHT = { core: '#fff3c8', flame: '#f6d36b', ember: '#e8742c', lamp: '#ffe08a' };
+export const NIGHT = { stamm: '#3d3a66', mittel: '#3b4566', neu: '#262c4d' };
+
+const toneCache = new Map();
+// Mischton zweier Grundfarben (t = 0.25, 0.5 oder 0.75)
+export function tone(a, b, t) {
+  const key = a + b + t;
+  let c = toneCache.get(key);
+  if (!c) {
+    const m = mix(hexToRgb(a), hexToRgb(b), t);
+    c = '#' + m.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+    toneCache.set(key, c);
+  }
+  return c;
+}
+
+const LEGACY = {
   stamm: {
     deep: [22, 62, 74], shallow: [52, 120, 118], sand: [214, 180, 118],
     grassDry: [168, 150, 72], grassWet: [104, 140, 58], forest: [62, 98, 44], hill: [142, 116, 78], peak: [176, 156, 120],
@@ -29,6 +53,8 @@ export const PALETTES = {
     kraft: '#c7a6ff', kraftStone: '#3a3358', night: true,
   },
 };
+
+export const PALETTES = Object.fromEntries(Object.keys(BASE).map((e) => [e, { ...LEGACY[e], ...BASE[e] }]));
 
 export function mix(a, b, t) {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];

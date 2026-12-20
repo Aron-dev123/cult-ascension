@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cult Ascension – Galerie</title>
+<style>
+  body { margin: 0; background: #14100c; color: #f4e6cf; font: 14px system-ui, sans-serif; }
+  header { padding: 14px 14px 4px; }
+  h1 { font: 700 22px Georgia, serif; margin: 0 0 4px; }
+  h2 { font: 700 19px Georgia, serif; margin: 22px 14px 6px; }
+  h3 { font: 600 13px system-ui, sans-serif; color: #b79f80; margin: 12px 14px 4px; text-transform: uppercase; letter-spacing: .06em; }
+  p { margin: 0 14px 8px; color: #b79f80; }
+  .era { border-top: 1px solid rgba(255, 214, 150, .18); padding-bottom: 10px; }
+  .cap { display: flex; justify-content: space-around; color: #b79f80; font-size: 12px; margin: 2px 0 6px; }
+  canvas { display: block; margin: 0 auto; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; max-width: 390px; margin: 0 auto; }
+  .grid div { text-align: center; font-size: 12px; color: #b79f80; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Galerie</h1>
+  <p style="margin:0">Alle Gebäude, Figuren, Wunder und die Karte je Epoche, gezeichnet mit dem Spielcode. Regeln: STYLE.md.</p>
+</header>
+<main id="main"></main>
+<script type="module">
+import { newGame } from './src/core/state.js';
+import { EPOCHS, EPOCH_IDS } from './src/core/data/epochs.js';
+import { build, siteInfo } from './src/core/buildings.js';
+import { PALETTES } from './src/render/palette.js';
+import { drawBuilding } from './src/render/structures.js';
+import { drawSettlement, drawSettlementLabel, drawLeader, drawWanderer } from './src/render/sprites.js';
+import { Renderer } from './src/render/renderer.js';
+
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+const W = 390, T = 3.2;
+const UI = { selected: null, selBuilding: null, build: null, target: null };
+const main = document.getElementById('main');
+const el = (tag, parent, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; parent.appendChild(e); return e; };
+
+// Leinwand in Weltkoordinaten mit Bodenfarbe der Epoche
+function panel(parent, h, zoom, pal, draw, w = W) {
+  const c = el('canvas', parent);
+  c.width = w * DPR; c.height = h * DPR; c.style.width = w + 'px'; c.style.height = h + 'px';
+  const ctx = c.getContext('2d');
+  ctx.setTransform(DPR * zoom, 0, 0, DPR * zoom, 0, 0);
+  ctx.fillStyle = pal.soil; ctx.fillRect(0, 0, w / zoom, h / zoom);
+  draw(ctx);
+  return c;
+}
+
+function eraSection(epoch) {
+  const E = EPOCHS[epoch], pal = PALETTES[epoch];
+  const state = newGame({ seed: 4242, epoch });
+  const sec = el('section', main, null, 'era');
+  sec.id = epoch;
+  el('h2', sec, E.name);
+
+  // Gebäude: oben Grundform, unten voll ausgestattet auf einem Kraftort
+  const g = el('div', sec); g.id = `${epoch}-gebaeude`;
+  el('h3', g, 'Gebäude');
+  const types = ['altar', 'tempel', 'statue'], xs = [52, 185, 322];
+  panel(g, 250, 1, pal, (ctx) => {
+    types.forEach((type, i) => {
+      drawBuilding(ctx, state, { id: i + 1, cid: 0, type, x: xs[i], y: 66, level: 0 }, T, 1, false);
+      drawBuilding(ctx, state, { id: i + 11, cid: 1, type, x: xs[i], y: 186, level: 2, kraft: true }, T, 1, i === 1);
+    });
+  });
+  el('div', g, null, 'cap').innerHTML = types.map((t) => `<span>${E.buildings[t].name}</span>`).join('');
+  el('p', g, 'Oben: neu gebaut (Spieler). Unten: Rivale, voll ausgestattet, auf Kraftort; Mitte ausgewählt.');
+
+  // Figuren: Anführer je Stufe, Wanderer, Siedlungen mit Anhängergruppen
+  const f = el('div', sec); f.id = `${epoch}-figuren`;
+  el('h3', f, 'Figuren und Anhänger');
+  panel(f, 120, 1.4, pal, (ctx) => {
+    for (let tier = 0; tier < 4; tier++) {
+      const c = { ...state.cults[0], tier, leader: { ...state.cults[0].leader, x: 30 + tier * 50, y: 46, task: null, dead: 0, face: 1 } };
+      drawLeader(ctx, c, pal, T, 1.4, epoch);
+    }
+    const r = { ...state.cults[1], leader: { ...state.cults[1].leader, x: 232, y: 46, task: null, dead: 0, face: -1 } };
+    drawLeader(ctx, r, pal, T, 1.4, epoch);
+    drawWanderer(ctx, { id: 1, x: 40, y: 72, cid: null }, state, pal, T);
+    drawWanderer(ctx, { id: 2, x: 70, y: 72, cid: 0 }, state, pal, T);
+    drawWanderer(ctx, { id: 3, x: 100, y: 72, cid: 1 }, state, pal, T);
+  });
+  el('p', f, 'Anführer Prediger, Prophet, Halbgott, Gott, Rivale; darunter Wanderer: ungebunden, eigener, fremder.');
+  panel(f, 220, 0.95, pal, (ctx) => {
+    const sizes = [[0, 70, 120], [1, 205, 118], [2, 335, 118]];
+    sizes.forEach(([size, x, y], i) => {
+      const pop = [30, 70, 130][size];
+      const s = { id: 100 + i, x, y, size, pop, cap: pop, f: i === 0 ? { 0: 12 } : i === 1 ? { 0: 22, 1: 18 } : { 0: 30, 1: 25, 2: 30 }, plague: i === 2 ? 1 : 0, name: state.settlements[i].name };
+      drawSettlement(ctx, state, s, pal, 0.95, T, i === 0);
+      drawSettlementLabel(ctx, state, s, pal, 0.95);
+    });
+  });
+  el('p', f, 'Weiler (ausgewählt), Dorf mit zwei Kulten, Stadt mit drei Kulten und Seuche.');
+
+  // Wunder: jeder Effekt kurz nach dem Auslösen
+  const w = el('div', sec); w.id = `${epoch}-wunder`;
+  el('h3', w, 'Wunder und Effekte');
+  const grid = el('div', w, null, 'grid');
+  const L = state.cults[0].leader;
+  const fx = [
+    ['Bekehrung', { type: 'convert', n: 6 }, 0.3], ['Predigt', { type: 'preach' }, 0.4],
+    [E.powers.vision.name, { type: 'power', id: 'vision' }, 0.5], [E.powers.zeichen.name, { type: 'power', id: 'zeichen', radius: 140 }, 0.4],
+    [E.powers.zorn.name, { type: 'power', id: 'zorn' }, 0.15], ['Aufstieg', { type: 'ascend' }, 0.35],
+    ['Bau', { type: 'build' }, 0.25], ['Tod eines Gottes', { type: 'death' }, 0.25],
+  ];
+  for (const [name, e, age] of fx) {
+    const cell = el('div', grid);
+    const cv = panel(cell, 170, 0.45, pal, () => {}, W / 2);
+    el('div', cell, name);
+    const ctx = cv.getContext('2d');
+    const rd = new Renderer(cv);
+    const cx = W / 2 / 0.45 / 2, cy = 170 / 0.45 / 2;
+    L.x = cx; L.y = cy;
+    state.fx = [{ ...e, cid: 0, x: cx, y: cy }];
+    rd.consumeFx(state);
+    rd.particles.update(age);
+    drawLeader(ctx, state.cults[0], pal, T, 0.45, epoch);
+    rd.particles.draw(ctx, 0.45);
+    rd.drawBolts(ctx, age * 0.5, 0.45);
+  }
+
+  // Karte: echter Ausschnitt um den Startort, nah und weit
+  const k = el('div', sec); k.id = `${epoch}-karte`;
+  el('h3', k, 'Karte');
+  const st = newGame({ seed: 4242, epoch });
+  const s0 = st.settlements[st.startSettlement];
+  s0.f[0] = 40; st.cults[0].offerings = 999;
+  for (const type of ['altar', 'tempel', 'statue']) {
+    search: for (let r = 90; r < 300; r += 20) for (let a = 0; a < 6.28; a += 0.4) {
+      const x = s0.x + Math.cos(a) * r, y = s0.y + Math.sin(a) * r;
+      if (siteInfo(st, x, y, 0).ok && build(st, 0, type, x, y)) break search;
+    }
+  }
+  st.fx.length = 0;
+  for (const [zoom, h, label] of [[1, 520, 'Nah (Zoom 1)'], [0.3, 360, 'Übersicht (Zoom 0,3)']]) {
+    const c = el('canvas', k);
+    c.width = W * DPR; c.height = h * DPR; c.style.width = W + 'px'; c.style.height = h + 'px';
+    const rd = new Renderer(c);
+    rd.dpr = DPR;
+    rd.setWorld(st);
+    const cam = { x: s0.x, y: s0.y, zoom, w: W, h };
+    // Kacheln entstehen über mehrere Bilder; hier gleich alle
+    for (let i = 0; i < 12; i++) rd.terrain.draw(c.getContext('2d'), cam);
+    rd.draw(st, cam, UI, T, 0);
+    el('p', k, label);
+  }
+}
+
+for (const e of EPOCH_IDS) eraSection(e);
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

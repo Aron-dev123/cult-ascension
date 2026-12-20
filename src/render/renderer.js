@@ -4,7 +4,8 @@ import { PALETTES, rgba } from './palette.js';
 import { visibleRect } from './camera.js';
 import { Particles } from './particles.js';
 import { LEADER, POWERS } from '../core/config.js';
-import { drawSettlement, drawSettlementLabel, drawKraftort, drawLeader, drawWanderer, drawBuilding, clearLayoutCache } from './sprites.js';
+import { drawSettlement, drawSettlementLabel, drawKraftort, drawLeader, drawWanderer, clearLayoutCache } from './sprites.js';
+import { drawBuilding } from './structures.js';
 import { buildingStats, siteInfo, reach } from '../core/buildings.js';
 
 const TAU = Math.PI * 2;
