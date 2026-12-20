@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#14100c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Cult Ascension</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="top">
+    <div id="tier">
+      <div id="tier-name">Prediger</div>
+      <div id="tier-bar"><div id="tier-fill"></div></div>
+      <div id="tier-next"></div>
+    </div>
+    <div id="res">
+      <div class="chip" id="r-followers" title="Anhänger"><i class="ico ico-f"></i><b>0</b></div>
+      <div class="chip" id="r-offerings" title="Opfergaben"><i class="ico ico-o"></i><b>0</b></div>
+      <div class="chip" id="r-influence" title="Einfluss"><i class="ico ico-i"></i><b>0</b></div>
+    </div>
+    <div id="sys">
+      <button id="b-speed" class="sysbtn" aria-label="Tempo">1×</button>
+      <button id="b-menu" class="sysbtn" aria-label="Menü">≡</button>
+    </div>
+  </div>
+  <div id="toasts"></div>
+
+  <div id="panel" class="hidden"></div>
+
+  <div id="bar">
+    <button id="b-center" class="act small" aria-label="Zum Anführer"><span class="glyph">◎</span><span>Ich</span></button>
+    <button id="b-preach" class="act" disabled><span class="glyph">✺</span><span>Predigen</span></button>
+    <button id="b-build" class="act hidden"><span class="glyph">▲</span><span>Bauen</span></button>
+    <button id="b-powers" class="act hidden"><span class="glyph">✦</span><span>Wunder</span></button>
+    <button id="b-cults" class="act hidden"><span class="glyph">☍</span><span>Kulte</span></button>
+  </div>
+</div>
+
+<div id="overlay" class="hidden"></div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

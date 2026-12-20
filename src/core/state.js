@@ -1,0 +1,127 @@
+// Neuer Spielstand und Hilfsfunktionen zum Lesen des Zustands.
+import { WORLD, START, FAITH, TIERS } from './config.js';
+import { generateWorld } from './world.js';
+import { rand, int, pick, seedFromString } from './rng.js';
+import { EPOCHS, PLAYER_CULT } from './data/epochs.js';
+
+export const PLAYER = 0;
+export const CULT_COLORS = ['#ffcf4a', '#e2474b', '#3fc1c9', '#a46bf5', '#6fcf5b', '#ff8a3d', '#f06bb4'];
+
+function settlementName(st, epoch, used) {
+  const parts = EPOCHS[epoch].settlementParts;
+  for (let i = 0; i < 50; i++) {
+    const n = parts.map((p) => pick(st, p)).join('').replace(/-$/, '');
+    if (!used.has(n) && n.length > 2) { used.add(n); return n; }
+  }
+  return `Ort ${used.size + 1}`;
+}
+
+export function makeSigil(st) {
+  return { rays: int(st, 0, 7), shape: int(st, 0, 3), rot: rand(st) * Math.PI, ring: rand(st) < 0.6 };
+}
+
+export function makeCult(st, id, opts) {
+  return {
+    id,
+    name: opts.name,
+    god: opts.god,
+    leaderName: opts.leaderName,
+    color: opts.color,
+    sigil: makeSigil(st),
+    isPlayer: !!opts.isPlayer,
+    personality: opts.personality || null,
+    alive: true,
+    tier: 0,
+    offerings: START.offerings,
+    influence: START.influence,
+    followers: 0,
+    cd: {},
+    lives: opts.lives ?? 1,
+    pacts: {},
+    stats: { converted: 0, gods: 0 },
+    leader: { x: opts.x, y: opts.y, task: null, channel: 0, dead: 0, face: 1 },
+  };
+}
+
+export function newGame({ seed = Date.now() >>> 0, epoch = 'stamm', difficulty = 'normal' } = {}) {
+  if (typeof seed === 'string') seed = seedFromString(seed);
+  const st = { rng: seed | 0 };
+  const gen = generateWorld(st, seed);
+  const used = new Set();
+
+  const state = {
+    version: 1,
+    seed,
+    epoch,
+    difficulty,
+    time: 0,
+    econT: 0,
+    rng: st.rng,
+    nextId: 1,
+    kraftorte: gen.kraftorte,
+    settlements: gen.settlements.map((s, i) => ({
+      id: i, name: settlementName(st, epoch, used),
+      x: s.x, y: s.y, size: s.size, pop: s.pop, cap: s.cap,
+      f: {}, faith: {}, fatigue: {}, plague: 0, heresy: {},
+    })),
+    cults: [],
+    buildings: [],
+    wanderers: [],
+    log: [],
+    fx: [],      // Effekt-Warteschlange für Darstellung und Ton (nicht gespeichert)
+    outcome: null,
+  };
+  state.rng = st.rng;
+
+  // Startort: kleiner oder mittlerer Ort möglichst nah an der Kartenmitte.
+  const c = WORLD.size / 2;
+  const start = state.settlements
+    .filter((s) => s.size < 2)
+    .sort((a, b) => Math.hypot(a.x - c, a.y - c) - Math.hypot(b.x - c, b.y - c))[0];
+  const tpl = PLAYER_CULT[epoch];
+  const player = makeCult(state, PLAYER, {
+    name: tpl.cultName,
+    god: tpl.god, leaderName: tpl.leader, color: CULT_COLORS[0],
+    isPlayer: true, lives: 2, x: start.x + 40, y: start.y + 30,
+  });
+  state.cults.push(player);
+  addFollowers(start, PLAYER, START.followers);
+  state.startSettlement = start.id;
+  return state;
+}
+
+export function addFollowers(s, cid, n) {
+  s.f[cid] = (s.f[cid] || 0) + n;
+  if (s.faith[cid] === undefined) s.faith[cid] = FAITH.start;
+}
+
+export function unaffiliated(s) {
+  let sum = 0;
+  for (const k in s.f) sum += s.f[k];
+  return Math.max(0, s.pop - sum);
+}
+
+export function followersOf(state, cid) {
+  let n = 0;
+  for (const s of state.settlements) n += s.f[cid] || 0;
+  return n;
+}
+
+export const tierOf = (cult) => TIERS[cult.tier];
+export const nextTier = (cult) => TIERS[cult.tier + 1] || null;
+
+export function nearestSettlement(state, x, y, filter = () => true) {
+  let best = null, bd = Infinity;
+  for (const s of state.settlements) {
+    if (!filter(s)) continue;
+    const d = Math.hypot(s.x - x, s.y - y);
+    if (d < bd) { bd = d; best = s; }
+  }
+  return best;
+}
+
+export function logMsg(state, text, kind = 'info') {
+  state.log.push({ t: state.time, text, kind });
+  if (state.log.length > 40) state.log.shift();
+  state.fx.push({ type: 'toast', text, kind });
+}

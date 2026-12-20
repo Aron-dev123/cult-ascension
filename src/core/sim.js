@@ -1,0 +1,172 @@
+// Simulationsschritt: Bewegung, Predigten, Wanderer, Glaube, Einkommen.
+import { SIM, LEADER, WORLD, FAITH, SPREAD, INCOME, BUILD, PREACH, TIERS } from './config.js';
+import { terrainAt, T } from './world.js';
+import { rand, pick } from './rng.js';
+import { unaffiliated, followersOf, logMsg } from './state.js';
+import { doPreach, convertWanderer, inPreachRange } from './actions.js';
+import { coverage } from './buildings.js';
+
+const WANDER_SPEED = 45;
+const CONVERTED_SPEED = 75;
+
+export function step(state, dt = SIM.dt) {
+  if (state.outcome) return;
+  state.time += dt;
+  for (const cult of state.cults) if (cult.alive) updateLeader(state, cult, dt);
+  updateWanderers(state, dt);
+  state.econT += dt;
+  while (state.econT >= SIM.econInterval) {
+    state.econT -= SIM.econInterval;
+    econTick(state, SIM.econInterval);
+  }
+}
+
+function moveToward(state, obj, tx, ty, speed, dt) {
+  const dx = tx - obj.x, dy = ty - obj.y;
+  const d = Math.hypot(dx, dy);
+  const slow = terrainAt(state.seed, obj.x, obj.y) === T.WATER ? SIM.waterSlow : 1;
+  const stepLen = speed * slow * dt;
+  if (d <= stepLen) { obj.x = tx; obj.y = ty; return true; }
+  obj.x += (dx / d) * stepLen;
+  obj.y += (dy / d) * stepLen;
+  if (Math.abs(dx) > 1) obj.face = dx > 0 ? 1 : -1;
+  return false;
+}
+
+function updateLeader(state, cult, dt) {
+  const L = cult.leader;
+  if (L.dead > 0) return;
+  const task = L.task;
+  if (!task) return;
+  if (task.kind === 'move') {
+    if (moveToward(state, L, task.x, task.y, LEADER.speed, dt)) L.task = null;
+  } else if (task.kind === 'preach') {
+    const s = state.settlements[task.sid];
+    if (!inPreachRange(L, s)) {
+      // Am Ortsrand stehen bleiben, nicht mitten im Dorf.
+      const d = Math.hypot(L.x - s.x, L.y - s.y) || 1;
+      const stand = LEADER.preachRange * 0.55;
+      moveToward(state, L, s.x + ((L.x - s.x) / d) * stand, s.y + ((L.y - s.y) / d) * stand, LEADER.speed, dt);
+      L.channel = 0;
+      return;
+    }
+    L.channel += dt;
+    if (L.channel >= LEADER.preachTime) {
+      doPreach(state, cult.id, s);
+      L.task = null;
+      L.channel = 0;
+    }
+  }
+}
+
+function updateWanderers(state, dt) {
+  // Nachschub: Ungebundene verlassen ihre Orte und ziehen umher.
+  if (state.wanderers.length < WORLD.wanderers && rand(state) < dt * 0.6) {
+    const from = pick(state, state.settlements);
+    if (unaffiliated(from) >= 6) {
+      from.pop -= 1;
+      state.wanderers.push({ id: state.nextId++, x: from.x, y: from.y, cid: null, target: randomTarget(state, from), face: 1 });
+    }
+  }
+  const leaders = state.cults.filter((c) => c.alive && c.leader.dead <= 0);
+  for (let i = state.wanderers.length - 1; i >= 0; i--) {
+    const w = state.wanderers[i];
+    if (w.cid === null) {
+      for (const c of leaders) {
+        if (Math.hypot(c.leader.x - w.x, c.leader.y - w.y) <= LEADER.wandererRange) {
+          convertWanderer(state, c.id, w);
+          break;
+        }
+      }
+    }
+    const s = state.settlements[w.target];
+    if (moveToward(state, w, s.x + ((w.id * 37) % 40) - 20, s.y + ((w.id * 53) % 40) - 20, w.cid === null ? WANDER_SPEED : CONVERTED_SPEED, dt)) {
+      if (w.cid !== null) {
+        s.pop += 1;
+        s.f[w.cid] = (s.f[w.cid] || 0) + 1;
+        if (s.faith[w.cid] === undefined) s.faith[w.cid] = FAITH.start;
+        state.wanderers.splice(i, 1);
+      } else if (rand(state) < 0.35) {
+        s.pop += 1;
+        state.wanderers.splice(i, 1);
+      } else {
+        w.target = randomTarget(state, s);
+      }
+    }
+  }
+}
+
+function randomTarget(state, from) {
+  const near = state.settlements.filter((s) => s !== from && Math.hypot(s.x - from.x, s.y - from.y) < 900);
+  return (near.length ? pick(state, near) : pick(state, state.settlements)).id;
+}
+
+export function econTick(state, dt) {
+  const cov = coverage(state);
+  const income = state.cults.map(() => ({ off: 0, inf: 0 }));
+
+  for (const s of state.settlements) {
+    // Ermüdung durch Predigten klingt ab
+    for (const k in s.fatigue) s.fatigue[k] = Math.max(0, s.fatigue[k] - PREACH.fatigueDecayPerSec * dt);
+    if (s.pop < s.cap) s.pop += s.pop * (SIM.popGrowthPerMin / 60) * dt;
+
+    const free = unaffiliated(s);
+    const conv = {};
+    let convSum = 0;
+
+    for (const k in s.f) {
+      const cid = +k;
+      const n = s.f[k];
+      if (n <= 0.001) continue;
+      const c = cov[s.id][cid] || { altar: 0, tempel: 0, statue: 0 };
+      const share = n / s.pop;
+
+      // Glaube treibt auf einen Zielwert; Rivalen mit mehr Anwesenheit drücken ihn.
+      let rivalShare = 0;
+      for (const o in s.f) if (+o !== cid) rivalShare = Math.max(rivalShare, s.f[o] / s.pop);
+      const shield = Math.min(1, c.statue) * BUILD.statue.shield;
+      const pressure = FAITH.rivalPressureMax * Math.max(0, Math.min(1, rivalShare - share)) * (1 - shield);
+      const bonus = Math.min(BUILD.faithBonusMax, c.altar * BUILD.altar.faith + c.tempel * BUILD.tempel.faith);
+      const target = FAITH.base + bonus - pressure;
+      const f = s.faith[k];
+      s.faith[k] = f + Math.sign(target - f) * Math.min(Math.abs(target - f), FAITH.drift * dt);
+
+      // Abfall bei schwachem Glauben
+      if (s.faith[k] < FAITH.defectBelow) {
+        s.f[k] -= n * FAITH.defectRate * ((FAITH.defectBelow - s.faith[k]) / FAITH.defectBelow) * dt;
+      }
+
+      // Mundpropaganda und Tempel ziehen Ungebundene an
+      const wom = free * SPREAD.wordOfMouth * share * (s.faith[k] / 100) * (1 + c.altar * (BUILD.altar.wordOfMouth - 1));
+      const temple = free * BUILD.tempel.convert * c.tempel;
+      conv[cid] = (wom + temple) * dt;
+      convSum += conv[cid];
+
+      // Einkommen
+      const devotion = s.f[k] * (s.faith[k] / 100);
+      income[cid].off += (devotion * INCOME.offeringsPerFollower + c.tempel * BUILD.tempel.offerings) * dt;
+      income[cid].inf += (devotion * INCOME.influencePerFollower + c.statue * (BUILD.statue.influence + s.f[k] * BUILD.statue.perFollower)) * dt;
+    }
+
+    const scale = convSum > free ? free / convSum : 1;
+    for (const cid in conv) s.f[cid] += conv[cid] * scale;
+  }
+
+  for (const cult of state.cults) {
+    if (!cult.alive) continue;
+    cult.offerings += income[cult.id].off;
+    cult.influence += income[cult.id].inf + INCOME.baseInfluence * dt;
+    cult.followers = followersOf(state, cult.id);
+    checkAscension(state, cult);
+  }
+}
+
+function checkAscension(state, cult) {
+  const next = TIERS[cult.tier + 1];
+  if (next && cult.followers >= next.at) {
+    cult.tier++;
+    state.fx.push({ type: 'ascend', cid: cult.id, tier: cult.tier });
+    if (cult.isPlayer) logMsg(state, `Du bist aufgestiegen: ${next.name}!`, 'good');
+    else logMsg(state, `${cult.leaderName} (${cult.name}) ist jetzt ${next.name}.`, 'warn');
+  }
+}

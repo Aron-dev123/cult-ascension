@@ -1,0 +1,12 @@
+{
+  "name": "cult-ascension",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/",
+    "serve": "python -m http.server 5180"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}
