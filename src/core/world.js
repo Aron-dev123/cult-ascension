@@ -45,7 +45,6 @@ export function terrainAt(seed, x, y) {
   return moisture(seed, x, y) > 0.56 ? T.FOREST : T.GRASS;
 }
 
-export const isLand = (seed, x, y) => terrainAt(seed, x, y) !== T.WATER;
 
 function pickSize(st) {
   let r = rand(st);

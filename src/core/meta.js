@@ -30,7 +30,6 @@ export function buyBlessing(meta, id) {
   return true;
 }
 
-// Durchlauf beenden: einmal Reliquien gutschreiben
 // Durchlauf beenden: Reliquien gutschreiben. Nach Sieg und Weiterspielen zählt nur,
 // was seitdem dazugekommen ist.
 export function awardRelics(state, meta) {

@@ -11,10 +11,10 @@ export function commandMove(state, cid, x, y) {
 
 export function commandPreach(state, cid, sid) {
   const L = state.cults[cid].leader;
-  if (L.dead > 0) return;
-  if (!canPreachAt(state, cid, sid)) return;
+  if (L.dead > 0 || !canPreachAt(state, cid, sid)) return false;
   L.task = { kind: 'preach', sid };
   L.channel = 0;
+  return true;
 }
 
 // Pakte verbieten das Predigen in Orten, in denen der Partner die Mehrheit hat.

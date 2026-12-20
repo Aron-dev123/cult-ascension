@@ -15,6 +15,7 @@ const STEPS = [
     text: (E) => `Genug Opfergaben! Tippe auf <b>Bauen</b>, wähle <b>${E.buildings.altar.name}</b> und setze das Gebäude neben deinen Ort. Es hält den Glauben warm, und deine Anhänger erzählen weiter.`,
     target: 'b-build',
     done: (st) => ownBuildings(st) >= 1,
+    timeout: 60,
   },
   {
     text: (E) => `Gut. Ziehe weiter zu anderen Orten und predige dort. Ab <b>${TIERS[1].at} Anhängern</b> steigst du zum ${TIERS[1].name} auf.`,
@@ -24,6 +25,12 @@ const STEPS = [
     text: (E) => `Du bist ${TIERS[1].name}! Unter <b>Wunder</b> wartet <b>${E.powers.vision.name}</b>. Wunder wirken stärker, wenn viele deiner Anhänger zusehen.`,
     target: 'b-powers',
     done: (st) => Object.keys(st.cults[0].cd).length > 0,
+  },
+  {
+    when: (st) => st.settlements.some((s) => (s.f[0] || 0) >= 3),
+    text: () => `Der farbige Ring um einen Ort zeigt, wem die Menschen folgen; die Zahl daneben: deine Anhänger / Bewohner. Sinkt der <b>Glaube</b> deiner Anhänger, laufen sie davon. Komm wieder und predige, oder bau ein Heiligtum in der Nähe.`,
+    done: () => false,
+    timeout: 20,
   },
   {
     text: (E) => `Andere Kulte werben um dieselben Menschen. Unter <b>Kulte</b> siehst du sie und kannst Pakte schließen.`,

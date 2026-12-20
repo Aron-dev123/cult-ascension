@@ -42,6 +42,14 @@ export function breakPact(state, a, b) {
   delete state.cults[b].pacts[a];
 }
 
+// Bewusster Wortbruch: der andere grollt, die eigenen Anhänger zweifeln
+export function renouncePact(state, a, b) {
+  breakPact(state, a, b);
+  const other = state.cults[b];
+  if (other.ai) other.ai.grudge = a;
+  for (const s of state.settlements) if (s.f[a]) s.faith[a] = Math.max(0, s.faith[a] - DIPLO.breakFaith);
+}
+
 export function tickDiplomacy(state) {
   for (const c of state.cults) {
     if (!c.alive || !c.ai?.betray) continue;

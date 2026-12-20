@@ -1,18 +1,18 @@
 // Einstieg: verbindet Logik, Darstellung und Oberfläche und treibt die Schleife.
-import { SIM, TIERS, POWERS, DUEL } from './core/config.js';
+import { SIM, TIERS, POWERS, DUEL, DIPLO } from './core/config.js';
 import { EPOCHS, EPOCH_IDS } from './core/data/epochs.js';
 import { usePower, canUse } from './core/powers.js';
 import { Sfx } from './ui/audio.js';
 import { newGame, nearestSettlement, PLAYER } from './core/state.js';
 import { step } from './core/sim.js';
 import { commandMove, commandPreach } from './core/actions.js';
-import { makeCamera, toWorld, clampCamera } from './render/camera.js';
+import { makeCamera, toWorld, clampCamera, ZOOM_MIN, ZOOM_MAX } from './render/camera.js';
 import { Renderer } from './render/renderer.js';
 import { SETTLEMENT_RADIUS } from './render/sprites.js';
 import { attachInput } from './ui/input.js';
 import { Hud } from './ui/hud.js';
 import { settlementPanel, buildMenuPanel, buildPlacePanel, buildingPanel, powersPanel, targetPanel, cultsPanel, leaderPanel } from './ui/panels.js';
-import { proposePact, makePact, breakPact } from './core/diplomacy.js';
+import { proposePact, makePact, renouncePact } from './core/diplomacy.js';
 import { startDuel, playRound, finishDuel, declineChallenge, canChallenge } from './core/duel.js';
 import { duelPreview, duelScreen } from './ui/duelui.js';
 import { build, upgrade } from './core/buildings.js';
@@ -35,11 +35,12 @@ const SAVE_EVERY = 15;   // Sekunden Echtzeit zwischen automatischen Speicherung
 const menu = { epoch: 'stamm', difficulty: 'normal', seed: '' };
 const meta = loadMeta();
 let started = false;    // false solange nur das Titelbild über einer Vorschau-Welt liegt
+let resumable = false;  // ein echtes Spiel (gestartet oder geladen) liegt hinter dem Menü
 let testMode = false;   // ?start=: nie speichern, echter Spielstand bleibt unberührt
 
 function startGame(opts) {
   setWorld(newGame(opts));
-  started = true;
+  started = resumable = true;
   ui.pausedBefore = false;
   if (!testMode && !saveGame(state)) hud.toast('Speichern ist in diesem Browser nicht möglich.', 'bad');
 }
@@ -56,7 +57,7 @@ function setWorld(st) {
 }
 
 function persist() {
-  if (started && !testMode && !state.outcome && !state.duel) saveGame(state);
+  if (started && !testMode && !state.outcome) saveGame(state);
 }
 
 function readSeed() {
@@ -86,11 +87,11 @@ function onAction(act, data) {
       const s = ui.selected !== null ? state.settlements[ui.selected]
         : nearestSettlement(state, me.leader.x, me.leader.y);
       ui.selected = s.id;
-      commandPreach(state, PLAYER, s.id);
+      preachAt(s.id);
       break;
     }
     case 'preach-here':
-      commandPreach(state, PLAYER, +data.sid);
+      preachAt(+data.sid);
       break;
     case 'close-panel':
       clearSelection();
@@ -148,11 +149,8 @@ function onAction(act, data) {
     }
     case 'break-pact': {
       const c = state.cults[+data.id];
-      breakPact(state, PLAYER, c.id);
-      c.ai.grudge = PLAYER;
-      // Wortbruch kostet Glaubwürdigkeit
-      for (const s of state.settlements) if (s.f[PLAYER]) s.faith[PLAYER] = Math.max(0, s.faith[PLAYER] - 10);
-      hud.toast(`Du brichst den Pakt mit ${c.leaderName}. Deine Anhänger zweifeln (Glaube −10).`, 'warn');
+      renouncePact(state, PLAYER, c.id);
+      hud.toast(`Du brichst den Pakt mit ${c.leaderName}. Deine Anhänger zweifeln (Glaube −${DIPLO.breakFaith}).`, 'warn');
       break;
     }
     case 'pact-yes':
@@ -179,12 +177,14 @@ function onAction(act, data) {
       state.challenge = null;
       if (!startDuel(state, PLAYER, +data.id)) { hud.closeOverlay(); hud.toast('Das Duell kommt nicht zustande.', 'bad'); break; }
       clearSelection();
+      persist();   // Duelle sind verbindlich: Neuladen setzt sie fort
       hud.overlay(duelScreen(state));
       break;
     }
     case 'duel-move': {
       const r = playRound(state, data.move);
       if (!r) break;
+      persist();
       sfx.play(r.result === 'sieg' ? 'hit' : r.result === 'niederlage' ? 'hurt' : 'clash');
       hud.overlay(duelScreen(state));
       if (r.result === 'niederlage') document.querySelector('#overlay .card')?.classList.add('shake');
@@ -203,7 +203,7 @@ function onAction(act, data) {
       break;
     case 'menu-back':
       readSeed();
-      hud.overlay(titleScreen(started && !state.outcome ? state : null, meta));
+      hud.overlay(titleScreen(resumable && !state.outcome ? state : null, meta));
       break;
     case 'pick-epoch':
       readSeed();
@@ -223,6 +223,9 @@ function onAction(act, data) {
       startGame({ epoch: menu.epoch, difficulty: menu.difficulty, seed, blessings: meta.owned });
       break;
     }
+    case 'explain':
+      hud.toast(EXPLAIN[data.what], 'info');
+      break;
     case 'tips-off':
       meta.tipsOff = true;
       saveMeta(meta);
@@ -294,7 +297,7 @@ function onTap(sx, sy) {
   }
   const s = state.settlements.find((o) => Math.hypot(o.x - wx, o.y - wy) <= SETTLEMENT_RADIUS[o.size] + tol);
   if (s) {
-    if (ui.selected === s.id) commandPreach(state, PLAYER, s.id);
+    if (ui.selected === s.id) preachAt(s.id);
     clearSelection();
     ui.selected = s.id;
     return;
@@ -312,8 +315,8 @@ function onKey(k, e) {
   if (k === ' ') { e.preventDefault(); ui.paused = !ui.paused; }
   else if (k === 'p') onAction('preach', {});
   else if (k === 'c') onAction('center', {});
-  else if (k === '+' || k === '=') cam.zoom = Math.min(1.8, cam.zoom * 1.15);
-  else if (k === '-') cam.zoom = Math.max(0.22, cam.zoom / 1.15);
+  else if (k === '+' || k === '=') cam.zoom = Math.min(ZOOM_MAX, cam.zoom * 1.15);
+  else if (k === '-') cam.zoom = Math.max(ZOOM_MIN, cam.zoom / 1.15);
   else if (k === 'escape') onAction('close-panel', {});
   else if (k === '1') castOrTarget('vision');
   else if (k === '2') castOrTarget('zeichen');
@@ -369,6 +372,19 @@ function handleFx() {
   }
 }
 
+// Antippen der Anzeigen oben erklärt sie
+const EXPLAIN = {
+  followers: 'Anhänger: Menschen, die an dich glauben. Mehr Anhänger bringen Opfergaben, Einfluss, Macht im Duell und den Aufstieg.',
+  offerings: 'Opfergaben: Damit baust du Heiligtümer und stattest sie aus. Sie kommen von deinen Anhängern und Tempeln.',
+  influence: 'Einfluss: Bezahlt Wunder und Pakte. Er wächst mit gläubigen Anhängern und Statuen.',
+  lives: 'Seelenfunken: Fällst du im Duell, verbrennt einer und du kehrst zurück. Ohne Seelenfunken ist ein Tod das Ende.',
+};
+
+function preachAt(sid) {
+  if (state.cults[PLAYER].leader.dead > 0) hud.toast('Du kehrst erst zurück, dann kannst du predigen.', 'warn');
+  else if (!commandPreach(state, PLAYER, sid)) hud.toast('Hier hat dein Paktpartner die Mehrheit. Der Pakt verbietet dir das Predigen.', 'warn');
+}
+
 function pauseMenu() {
   hud.overlay(`<div class="card"><h2>Pause</h2>
     <p>Seed der Karte: <b>${state.seed}</b></p>
@@ -376,7 +392,8 @@ function pauseMenu() {
     <div class="row"><button class="btn" data-act="mute">Ton: ${sfx.muted ? 'aus' : 'an'}</button>
     <button class="btn" data-act="tips">Tipps: ${meta.tipsOff ? 'aus' : 'an'}</button></div>
     <div class="row"><button class="btn" data-act="menu-new">Neues Spiel</button></div>
-    <p class="fine">Das Spiel speichert automatisch.</p></div>`);
+    <p class="fine">Das Spiel speichert automatisch.</p>
+    <p class="fine keys">Tastatur: Ziehen oder WASD bewegt die Karte, Mausrad zoomt · P predigen · C zum Anführer · 1/2/3 Wunder · Leertaste Pause · Esc schließen</p></div>`);
   persist();
 }
 
@@ -439,10 +456,12 @@ function init() {
     startGame({ epoch: EPOCH_IDS.includes(quick) ? quick : 'stamm', seed: 4242 });
   } else {
     let saved = loadGame();
+    resumable = !!saved;
     try { setWorld(saved ?? newGame({ epoch: menu.epoch })); } catch {
       // Unbrauchbarer Spielstand: verwerfen statt das Spiel dauerhaft zu blockieren
       clearSave();
       saved = null;
+      resumable = false;
       setWorld(newGame({ epoch: menu.epoch }));
     }
     hud.overlay(titleScreen(saved, meta));

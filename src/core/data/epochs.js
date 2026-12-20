@@ -23,7 +23,7 @@ export const EPOCHS = {
     ],
     leaders: ['Orun', 'Kesha', 'Brakk', 'Ilumbe', 'Taro', 'Vesh', 'Mungai', 'Ysra', 'Dorru'],
     // [Name, Genitiv]
-    gods: [['der Grollvater', 'des Grollvaters'], ['die Aschemutter', 'der Aschemutter'], ['der Gehörnte Mond', 'des Gehörnten Mondes'],
+    gods: [['der Grollvater', 'des Grollvaters'], ['die Aschemutter', 'der Aschemutter'], ['der Gehörnte Hügel', 'des Gehörnten Hügels'],
       ['die Rauchschlange', 'der Rauchschlange'], ['der Erste Bär', 'des Ersten Bären'], ['das Flussauge', 'des Flussauges']],
     cultForms: ['Sippe {g}', 'Kinder {g}', 'Feuer {g}', 'Pfad {g}'],
   },
@@ -36,7 +36,7 @@ export const EPOCHS = {
       tempel: { name: 'Tempel', desc: 'Zieht Ungebundene an, bringt Opfergaben.' },
       statue: { name: 'Standbild', desc: 'Bringt Einfluss und hält Rivalen fern.' },
     },
-    upgrades: ['Vergoldung', 'Reliquienschrein'],
+    upgrades: ['Vergoldung', 'Glockenstuhl'],
     powers: {
       vision: { name: 'Lichtvision', desc: 'Ein Leuchten umgibt dich.' },
       zeichen: { name: 'Heilquelle', desc: 'Wasser, das Kranke heilt.' },
@@ -47,10 +47,10 @@ export const EPOCHS = {
       ['', 'en', 'er'],
       ['dorf', 'au', 'heim', 'bach', 'feld', 'hausen', 'burg', 'tal', 'stedt', 'brück'],
     ],
-    leaders: ['Bruder Gisbert', 'Mechtild', 'Gerwin', 'Schwester Odila', 'Ludger', 'Hadwig', 'Meister Ulrich', 'Irmgard'],
-    gods: [['der Stille Hirte', 'des Stillen Hirten'], ['die Silberne Waage', 'der Silbernen Waage'], ['der Siebenfache', 'des Siebenfachen'],
+    leaders: ['Gisbert', 'Mechtild', 'Gerwin', 'Odila', 'Ludger', 'Hadwig', 'Meister Ulrich', 'Irmgard'],
+    gods: [['der Stille Brunnen', 'des Stillen Brunnens'], ['die Silberne Waage', 'der Silbernen Waage'], ['der Siebenfache', 'des Siebenfachen'],
       ['die Nachtrose', 'der Nachtrose'], ['der Glockenträger', 'des Glockenträgers'], ['die Lichtweberin', 'der Lichtweberin']],
-    cultForms: ['Orden {g}', 'Bund {g}', 'Hüter {g}', 'Licht {g}'],
+    cultForms: ['Zunft {g}', 'Bund {g}', 'Hüter {g}', 'Licht {g}'],
   },
   neu: {
     id: 'neu',

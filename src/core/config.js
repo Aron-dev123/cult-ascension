@@ -105,7 +105,8 @@ export const DIPLO = {
   pactCost: 40,
   pactDuration: 180,
   betrayChance: 0.3,    // Intrigant plant beim Paktschluss mit dieser Chance Verrat
-  offerGap: 150,        // KI bietet frühestens nach so vielen Sekunden erneut einen Pakt an
+  offerGap: 150,
+  breakFaith: 10,       // Glaubensverlust bei eigenem Paktbruch        // KI bietet frühestens nach so vielen Sekunden erneut einen Pakt an
 };
 
 export const HERESY = {

@@ -24,3 +24,15 @@ ohne Parameter startet das Spiel normal mit Menü.
 ## Seelenfunken: Spieler 2 (+1 Segen), KI je Grad (M5-Balancing)
 Leicht: KI ohne Seelenfunken, Normal/Schwer: 1. So beendet eine Siegesserie nicht
 sofort die Partie, und der Schwierigkeitsgrad wirkt auch für Duell-Spieler.
+
+## Duelle werden gespeichert (Abschluss-Review)
+Nach Start und jeder Runde wird gespeichert, Neuladen setzt das Duell fort. Sonst
+könnte man einem tödlichen Duell durch Neuladen entkommen.
+
+## Niederlage ohne Anhänger erst ab Prophet
+Wie in PLAN.md: Ein Prediger ohne Anhänger kann neu anfangen; wer schon Prophet war
+und alle verliert, hat verloren.
+
+## Tutorial-Fortschritt im Spielstand
+`state.tut` gehört zur Oberfläche, liegt aber im Zustand, damit er mitgespeichert
+wird. Die Spiellogik liest ihn nie.

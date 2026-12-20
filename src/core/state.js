@@ -1,5 +1,5 @@
 // Neuer Spielstand und Hilfsfunktionen zum Lesen des Zustands.
-import { WORLD, START, FAITH, TIERS } from './config.js';
+import { WORLD, START, FAITH, TIERS, DUEL } from './config.js';
 import { generateWorld } from './world.js';
 import { rand, int, pick, shuffle, seedFromString } from './rng.js';
 import { EPOCHS, PLAYER_CULT } from './data/epochs.js';
@@ -87,7 +87,7 @@ export function newGame({ seed = Date.now() >>> 0, epoch = 'stamm', difficulty =
   const player = makeCult(state, PLAYER, {
     name: `Kult ${tpl.godGen}`,
     god: tpl.god, godGen: tpl.godGen, leaderName: tpl.leader, color: CULT_COLORS[0],
-    isPlayer: true, lives: 2, x: start.x + 40, y: start.y + 30,
+    isPlayer: true, lives: DUEL.lives, x: start.x + 40, y: start.y + 30,
   });
   applyBlessings(player, blessings);
   state.cults.push(player);
@@ -164,7 +164,6 @@ export function followersOf(state, cid) {
 }
 
 export const tierOf = (cult) => TIERS[cult.tier];
-export const nextTier = (cult) => TIERS[cult.tier + 1] || null;
 
 export function nearestSettlement(state, x, y, filter = () => true) {
   let best = null, bd = Infinity;

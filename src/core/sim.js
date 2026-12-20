@@ -190,13 +190,14 @@ export function econTick(state, dt) {
     cult.influence += (inc(cult.id).inf + INCOME.baseInfluence * dt) * cult.incomeMult * (cult.influenceMult ?? 1);
     cult.followers = followersOf(state, cult.id);
     checkAscension(state, cult);
-    // Ein KI-Kult ohne Anhänger zerfällt; der Spieler verliert, wenn seine Gemeinde erlischt.
+    cult.stats.peak = Math.max(cult.stats.peak ?? 0, cult.tier);
+    // Ein KI-Kult ohne Anhänger zerfällt; der Spieler verliert, wenn seine Gemeinde
+    // erlischt, nachdem er schon Prophet war (als Prediger fängt er einfach neu an).
     if (cult.followers < 0.5 && state.time > 90) {
       if (cult.isPlayer) {
-        if (!state.outcome) { state.outcome = 'lose'; state.fx.push({ type: 'defeat', reason: 'empty' }); }
+        if (!state.outcome && cult.stats.peak >= 1) { state.outcome = 'lose'; state.fx.push({ type: 'defeat', reason: 'empty' }); }
       } else {
-        cult.alive = false;
-        logMsg(state, `${cult.name} ist erloschen.`, 'info');
+        extinguish(state, cult);
       }
     }
   }
@@ -232,4 +233,17 @@ function checkAscension(state, cult) {
     }
     if (!cult.isPlayer) logMsg(state, `${cult.leaderName} (${cult.name}) ist jetzt ${next.name}.`, 'warn');
   }
+}
+
+// Erloschener Kult: Heiligtümer verfallen, Pakte und Groll gegen ihn enden
+function extinguish(state, cult) {
+  cult.alive = false;
+  state.buildings = state.buildings.filter((b) => b.cid !== cult.id);
+  for (const o of state.cults) {
+    delete o.pacts[cult.id];
+    if (o.ai?.grudge === cult.id) o.ai.grudge = null;
+    if (o.ai?.betray?.target === cult.id) o.ai.betray = null;
+  }
+  if (state.challenge?.from === cult.id) state.challenge = null;
+  logMsg(state, `${cult.name} ist erloschen. Seine Heiligtümer verfallen.`, 'info');
 }

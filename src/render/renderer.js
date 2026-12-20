@@ -60,17 +60,17 @@ export class Renderer {
         else P.burst(e.x, e.y, '#ffd35a', 40, 120, 1.2);
       } else if (e.type === 'death') {
         P.burst(e.x, e.y, color, 80, 200, 1.6);
-        P.ring(e.x, e.y, 200, '#ffffff', 1.0, 8);
+        P.ring(e.x, e.y, '#ffffff', 200, 1.0, 8);
         this.bolts.push({ x: e.x, y: e.y, age: 0, seed: Math.random() * 1000 });
       } else if (e.type === 'respawn') {
-        P.ring(e.x, e.y, 120, color, 1.2, 6);
+        P.ring(e.x, e.y, color, 120, 1.2, 6);
         P.rise(e.x, e.y, color, 40);
       } else if (e.type === 'schism') {
         P.burst(e.x, e.y, color, 50, 130, 1.4);
-        P.ring(e.x, e.y, 120, color, 1.0, 6);
+        P.ring(e.x, e.y, color, 120, 1.0, 6);
       } else if (e.type === 'betray') {
         const L = state.cults[e.cid].leader;
-        P.ring(L.x, L.y, 90, '#ff4a3a', 0.9, 6);
+        P.ring(L.x, L.y, '#ff4a3a', 90, 0.9, 6);
       } else if (e.type === 'destroy') {
         P.burst(e.x, e.y, '#ff9a3c', 40, 140);
         P.burst(e.x, e.y, '#555', 20, 60, 1.6);
@@ -92,7 +92,7 @@ export class Renderer {
     } else if (e.id === 'zorn') {
       this.bolts.push({ x: e.x, y: e.y, age: 0, seed: Math.random() * 1000 });
       P.burst(e.x, e.y, '#fff6c0', 50, 220, 0.8);
-      P.ring(e.x, e.y, 140, '#ffffff', 0.5, 8);
+      P.ring(e.x, e.y, '#ffffff', 140, 0.5, 8);
     }
   }
 

@@ -176,6 +176,6 @@ Leistung: Gelände einmal in Offscreen-Canvas, Anhänger als Punktgruppen
 | M2 | Bauen | Bau-Menü, Vorschau mit Radius und Ort-Bonus, Ressourcen sinken, Gebäude wirken messbar (Test) |
 | M3 | Aufstieg, Fähigkeiten | Stufenwechsel bei Schwellen mit Effekt; Fähigkeiten mit Kosten/Abklingzeit; Glaube/Abfall wirkt |
 | M4 | Rivalen-KI | 3 KI-Kulte wachsen sichtbar, bauen, nutzen Fähigkeiten; Pakt/Verrat; Ketzerei |
-| M5 | Duelle, Tod | Duell-Oberfläche, Siegchance, Übernahme 85 %, Tod mit Seelenfunken, Niederlage |
+| M5 | Duelle, Tod | Duell-Oberfläche, Siegchance, Übernahme (nach Balancing 35 %), Tod mit Seelenfunken, Niederlage |
 | M6 | 3 Epochen, Menü, Speichern | Epochenwahl ändert Look/Namen/Gebäude; Speichern/Laden übersteht Neuladen |
 | M7 | Balancing, Politur, Ton, Tutorial | Balance-Skript im Zielkorridor; Tutorial; Ton; Handy-Feinschliff |

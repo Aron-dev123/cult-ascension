@@ -25,7 +25,7 @@ export function attachInput(canvas, cam, handlers) {
 
   canvas.addEventListener('pointermove', (e) => {
     const p = pointers.get(e.pointerId);
-    if (!p) { handlers.onHover?.(e.clientX, e.clientY); return; }
+    if (!p) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     p.x = e.clientX; p.y = e.clientY;
     if (pointers.size >= 2 && pinch) {
@@ -40,7 +40,6 @@ export function attachInput(canvas, cam, handlers) {
     }
     if (tapCandidate && Math.hypot(e.clientX - tapCandidate.x, e.clientY - tapCandidate.y) < TAP_MOVE) return;
     tapCandidate = null;
-    if (handlers.onDrag?.(e.clientX, e.clientY)) return;
     cam.x -= dx / cam.zoom;
     cam.y -= dy / cam.zoom;
     cam.follow = false;

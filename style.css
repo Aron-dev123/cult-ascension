@@ -66,8 +66,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 /* ---------- Meldungen ---------- */
 #topstack {
   position: fixed; top: calc(var(--safe-top) + 74px); left: 50%; transform: translateX(-50%);
-  width: min(92vw, 420px); display: flex; flex-direction: column; gap: 6px;
+  width: min(92vw, 420px); display: flex; flex-direction: column; gap: 6px; pointer-events: none;
 }
+#coach { pointer-events: auto; }
 #coach {
   display: flex; gap: 10px; align-items: flex-start; background: var(--panel); border: 1px solid var(--accent);
   border-radius: 12px; padding: 10px 12px; font-size: 14px; line-height: 1.4; box-shadow: 0 0 18px rgba(0,0,0,0.5);
@@ -239,3 +240,5 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .seed { width: 100%; min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,0.3); color: inherit; padding: 0 12px; font-size: 16px; }
 .relics { color: var(--accent); font-weight: 600; }
 .btn:disabled { opacity: 0.45; }
+.chip, #lives { cursor: help; }
+@media (pointer: coarse) { .keys { display: none; } }

@@ -8,7 +8,6 @@ export function makeCamera() {
   return { x: WORLD.size / 2, y: WORLD.size / 2, zoom: 0.8, w: 1, h: 1, follow: false };
 }
 
-export const toScreen = (cam, x, y) => [(x - cam.x) * cam.zoom + cam.w / 2, (y - cam.y) * cam.zoom + cam.h / 2];
 export const toWorld = (cam, sx, sy) => [(sx - cam.w / 2) / cam.zoom + cam.x, (sy - cam.h / 2) / cam.zoom + cam.y];
 
 export function clampCamera(cam) {
