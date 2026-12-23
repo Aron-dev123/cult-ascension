@@ -1,513 +1,211 @@
 // Einstieg: verbindet Logik, Darstellung und Oberfläche und treibt die Schleife.
-import { SIM, TIERS, POWERS, DUEL, DIPLO } from './core/config.js';
-import { EPOCHS, EPOCH_IDS } from './core/data/epochs.js';
-import { usePower, canUse } from './core/powers.js';
-import { Sfx } from './ui/audio.js';
-import { newGame, nearestSettlement, PLAYER } from './core/state.js';
+import { SIM } from './core/config.js';
+import { EPOCH_IDS } from './core/data/epochs.js';
+import { newGame, PLAYER } from './core/state.js';
 import { step } from './core/sim.js';
-import { commandMove, commandPreach } from './core/actions.js';
-import { makeCamera, toWorld, clampCamera, ZOOM_MIN, ZOOM_MAX } from './render/camera.js';
+import { commandMove } from './core/actions.js';
+import { nightness } from './core/clock.js';
+import { terrainAt, T } from './core/world.js';
+import { saveGame, loadGame, clearSave, claimLegacy } from './core/save.js';
+import { loadMeta, saveMeta, finishRun, checkTrials } from './core/meta.js';
+import { makeCamera, toWorld, clampCamera } from './render/camera.js';
 import { Renderer } from './render/renderer.js';
-import { SETTLEMENT_RADIUS } from './render/sprites.js';
+import { Sound, motifFromSigil } from './ui/audio.js';
 import { attachInput } from './ui/input.js';
+import { $ } from './ui/dom.js';
+import { mountIcons } from './ui/icons.js';
 import { Hud } from './ui/hud.js';
-import { settlementPanel, buildMenuPanel, buildPlacePanel, buildingPanel, powersPanel, targetPanel, cultsPanel, leaderPanel } from './ui/panels.js';
-import { proposePact, makePact, renouncePact } from './core/diplomacy.js';
-import { startDuel, playRound, finishDuel, declineChallenge, canChallenge } from './core/duel.js';
+import { Flags } from './ui/flags.js';
+import { Coach } from './ui/coach.js';
+import { riseBar } from './ui/risebar.js';
+import { showDecision, pausesGame } from './ui/cards.js';
+import { townCard } from './ui/town.js';
+import { buildSheet, placeStrip, buildingCard } from './ui/build.js';
+import { wonderSheet, targetStrip } from './ui/wonders.js';
+import { cultsSheet, leaderCard } from './ui/cults.js';
+import { meSheet, sendStrip } from './ui/me.js';
 import { duelPreview, duelScreen } from './ui/duelui.js';
-import { build, upgrade } from './core/buildings.js';
-import { saveGame, loadGame, clearSave } from './core/save.js';
-import { titleScreen, newGameScreen, blessingsScreen } from './ui/menu.js';
-import { loadMeta, saveMeta, awardRelics, buyBlessing } from './core/meta.js';
-import { seedFromString } from './core/rng.js';
+import { loadDraft, foundStep1, foundStep2, foundStep3, toOptions } from './ui/founding.js';
+import { titleScreen, blessingsPage, trialsPage, hallPage, settingsPage, pauseScreen, endScreen, legacyScreen } from './ui/meta.js';
 import { tutorialTick } from './ui/tutorial.js';
+import { loadPrefs, applyPrefs } from './ui/prefs.js';
+import { COMMANDS, clearSelection, preachAt, onKey, onInput } from './game/commands.js';
+import { handleFx, feedSound } from './game/fx.js';
 
-const canvas = document.getElementById('game');
-const cam = makeCamera();
-const renderer = new Renderer(canvas);
-// Oberflächenzustand: gewählter Ort/Gebäude, Baumenü, Bauvorschau, Tempo
-const ui = { selected: null, selBuilding: null, selLeader: null, buildMenu: false, build: null, powersMenu: false, cultsMenu: false, target: null, speed: 1, paused: false };
-const sfx = new Sfx();
-let state = null;
-let hud = null;
-let panelHold = false;
-const SAVE_EVERY = 15;   // Sekunden Echtzeit zwischen automatischen Speicherungen
-const menu = { epoch: 'stamm', difficulty: 'normal', seed: '' };
-const meta = loadMeta();
-let started = false;    // false solange nur das Titelbild über einer Vorschau-Welt liegt
-let resumable = false;  // ein echtes Spiel (gestartet oder geladen) liegt hinter dem Menü
-let testMode = false;   // ?start=: nie speichern, echter Spielstand bleibt unberührt
+const SAVE_EVERY = 15;                    // Sekunden Echtzeit zwischen automatischen Speicherungen
+const RADIUS = [34, 46, 62];              // Tippfläche der Orte je Größe
+const query = new URLSearchParams(location.search);
 
-function startGame(opts) {
-  setWorld(newGame(opts));
-  started = resumable = true;
-  ui.pausedBefore = false;
-  if (!testMode && !saveGame(state)) hud.toast('Speichern ist in diesem Browser nicht möglich.', 'bad');
-}
+const g = {
+  state: null, cam: makeCamera(), renderer: new Renderer($('game')), sound: new Sound(), meta: loadMeta(), prefs: loadPrefs(),
+  // Oberflächenzustand: offene Karte, Auswahl, Bau- und Zielvorschau, Tempo
+  ui: { sheet: null, selected: null, selBuilding: null, selLeader: null, build: null, target: null, send: null, pickFor: null, open: new Set(), fresh: { buildings: new Set(), powers: new Set(), me: new Set() }, slim: null, speed: 1, paused: false },
+  hud: null, flags: new Flags(), coach: new Coach(), glide: null, motif: null, draft: null, step: 1, page: null,
+  started: false,     // false, solange nur das Titelbild über einer Vorschau-Welt liegt
+  resumable: false,   // ein echtes Spiel (gestartet oder geladen) liegt hinter dem Menü
+  test: false,        // ?start=: nie speichern, echter Spielstand bleibt unberührt
 
-function setWorld(st) {
-  state = st;
-  document.body.dataset.epoch = state.epoch;
-  renderer.setWorld(state);
-  clearSelection();
-  const L = state.cults[PLAYER].leader;
-  cam.x = L.x; cam.y = L.y; cam.zoom = window.innerWidth < 700 ? 0.75 : 0.9;
-  clampCamera(cam);
-  hud.hidePanel();
-}
+  say: (text, kind, ic) => g.hud.toast(text, kind, ic),
+  act(name, data = {}, el = null) { COMMANDS[name]?.(g, data, el); refresh(); },
+  // Kamera sanft so schieben, dass die Stelle mitten in der freien Kartenfläche steht
+  focus(x, y) { g.cam.follow = false; g.glide = { x, y }; g.area = null; },
+  persist() { if (g.started && !g.test && !g.state.outcome) saveGame(g.state); },
+  saveMeta: () => g.test || saveMeta(g.meta),
 
-function persist() {
-  if (started && !testMode && !state.outcome) saveGame(state);
-}
+  start(opts) {
+    g.setWorld(newGame(opts));
+    g.started = g.resumable = true; g.ui.paused = g.wasPaused = false;
+    if (!g.test && !saveGame(g.state)) g.say('Speichern ist in diesem Browser nicht möglich.', 'bad');
+  },
+  setWorld(st) {
+    g.state = st; g.motif = motifFromSigil(st.cults[PLAYER].sigil, st.seed);
+    document.body.dataset.epoch = st.epoch;
+    g.renderer.setWorld(st); g.hud.last = {}; g.hud.queue = []; g.hud.banners.length = 0;
+    clearSelection(g.ui); for (const s of Object.values(g.ui.fresh)) s.clear();
+    const L = st.cults[PLAYER].leader;
+    Object.assign(g.cam, { x: L.x, y: L.y, zoom: window.innerWidth < 700 ? 0.75 : 0.9, follow: false }); g.glide = null;
+    clampCamera(g.cam); g.hud.hidePanel();
+  },
+  startDraft() { const o = toOptions(g.draft, g.meta); g.hud.closeOverlay(); g.start(o); g.sound.play('ascend'); },
 
-function readSeed() {
-  const v = document.getElementById('seed')?.value.trim() ?? '';
-  menu.seed = v;
-  return v === '' ? undefined : (Number.isFinite(+v) ? (+v >>> 0) : seedFromString(v));
-}
-
-function clearSelection() {
-  ui.selected = null;
-  ui.selBuilding = null;
-  ui.buildMenu = false;
-  ui.build = null;
-  ui.powersMenu = false;
-  ui.cultsMenu = false;
-  ui.selLeader = null;
-  ui.target = null;
-}
-
-function onAction(act, data) {
-  const me = state.cults[PLAYER];
-  switch (act) {
-    case 'center':
-      cam.follow = true;
-      break;
-    case 'preach': {
-      const s = ui.selected !== null ? state.settlements[ui.selected]
-        : nearestSettlement(state, me.leader.x, me.leader.y);
-      ui.selected = s.id;
-      preachAt(s.id);
-      break;
-    }
-    case 'preach-here':
-      preachAt(+data.sid);
-      break;
-    case 'close-panel':
-      clearSelection();
-      hud.hidePanel();
-      break;
-    case 'build':
-      clearSelection();
-      ui.buildMenu = true;
-      break;
-    case 'build-pick':
-      ui.buildMenu = false;
-      ui.build = { type: data.type, x: cam.x, y: cam.y };
-      break;
-    case 'build-cancel':
-      ui.build = null;
-      break;
-    case 'build-confirm':
-      if (build(state, PLAYER, ui.build.type, ui.build.x, ui.build.y)) {
-        hud.toast(`${EPOCHS[state.epoch].buildings[ui.build.type].name} errichtet.`, 'good');
-        ui.build = null;
-      }
-      break;
-    case 'powers':
-      if (me.tier < 1) { hud.toast(`Wunder gibt es ab ${TIERS[1].name} (${TIERS[1].at} Anhänger).`); break; }
-      clearSelection();
-      ui.powersMenu = true;
-      break;
-    case 'power':
-      castOrTarget(data.id);
-      break;
-    case 'target-cancel':
-      ui.target = null;
-      break;
-    case 'target-confirm': {
-      if (usePower(state, PLAYER, ui.target.id, ui.target)) { ui.target = null; break; }
-      const check = canUse(state, PLAYER, ui.target.id);
-      hud.toast(check.ok ? 'Hier gibt es kein Ziel für dieses Wunder.' : check.reason, 'bad');
-      break;
-    }
-    case 'cults':
-      clearSelection();
-      ui.cultsMenu = true;
-      break;
-    case 'show-cult': {
-      const L = state.cults[+data.id].leader;
-      cam.follow = false; cam.x = L.x; cam.y = L.y; clampCamera(cam);
-      break;
-    }
-    case 'offer-pact': {
-      const c = state.cults[+data.id];
-      const yes = proposePact(state, PLAYER, c.id);
-      if (yes === null) break;
-      hud.toast(yes ? `${c.leaderName} nimmt den Pakt an.` : `${c.leaderName} lehnt ab. Der Einfluss ist verloren.`, yes ? 'good' : 'bad');
-      break;
-    }
-    case 'break-pact': {
-      const c = state.cults[+data.id];
-      renouncePact(state, PLAYER, c.id);
-      hud.toast(`Du brichst den Pakt mit ${c.leaderName}. Deine Anhänger zweifeln (Glaube −${DIPLO.breakFaith}).`, 'warn');
-      break;
-    }
-    case 'pact-yes':
-    case 'pact-no': {
-      const o = state.pactOffer;
-      state.pactOffer = null;
-      if (o && act === 'pact-yes') { makePact(state, o.from, PLAYER); hud.toast(`Pakt mit ${state.cults[o.from].leaderName} geschlossen.`, 'good'); }
-      break;
-    }
-    case 'challenge': {
-      const check = canChallenge(state, PLAYER, +data.id);
-      if (!check.ok) { hud.toast(check.reason, 'bad'); break; }
-      hud.overlay(duelPreview(state, +data.id, false));
-      break;
-    }
-    case 'duel-cancel':
-      hud.closeOverlay();
-      break;
-    case 'duel-decline':
-      declineChallenge(state);
-      hud.closeOverlay();
-      break;
-    case 'duel-start': {
-      state.challenge = null;
-      if (!startDuel(state, PLAYER, +data.id)) { hud.closeOverlay(); hud.toast('Das Duell kommt nicht zustande.', 'bad'); break; }
-      clearSelection();
-      persist();   // Duelle sind verbindlich: Neuladen setzt sie fort
-      hud.overlay(duelScreen(state));
-      break;
-    }
-    case 'duel-move': {
-      const r = playRound(state, data.move);
-      if (!r) break;
-      persist();
-      sfx.play(r.result === 'sieg' ? 'hit' : r.result === 'niederlage' ? 'hurt' : 'clash');
-      hud.overlay(duelScreen(state));
-      if (r.result === 'niederlage') document.querySelector('#overlay .card')?.classList.add('shake');
-      break;
-    }
-    case 'duel-finish': {
-      const d = state.duel;
-      const w = finishDuel(state);
-      hud.closeOverlay();
-      if (w === PLAYER) { sfx.play('victory'); hud.banner('Sieg!', `${state.cults[d.b].leaderName} ist gefallen`); }
-      break;
-    }
-    case 'restart':
-    case 'menu-new':
-      hud.overlay(newGameScreen(menu));
-      break;
-    case 'menu-back':
-      readSeed();
-      hud.overlay(titleScreen(resumable && !state.outcome ? state : null, meta));
-      break;
-    case 'pick-epoch':
-      readSeed();
-      menu.epoch = data.epoch;
-      document.body.dataset.epoch = menu.epoch;
-      hud.overlay(newGameScreen(menu));
-      break;
-    case 'pick-diff':
-      readSeed();
-      menu.difficulty = data.diff;
-      hud.overlay(newGameScreen(menu));
-      break;
-    case 'menu-start': {
-      const seed = readSeed();
-      hud.closeOverlay();
-      ui.paused = false;
-      startGame({ epoch: menu.epoch, difficulty: menu.difficulty, seed, blessings: meta.owned });
-      break;
-    }
-    case 'explain':
-      hud.toast(EXPLAIN[data.what], 'info');
-      break;
-    case 'tips-off':
-      meta.tipsOff = true;
-      saveMeta(meta);
-      break;
-    case 'tips':
-      meta.tipsOff = !meta.tipsOff;
-      saveMeta(meta);
-      pauseMenu();
-      break;
-    case 'blessings':
-      hud.overlay(blessingsScreen(meta));
-      break;
-    case 'buy-blessing':
-      if (buyBlessing(meta, data.id)) {
-        sfx.play('ascend');
-        if (!saveMeta(meta)) hud.toast('Speichern nicht möglich: Der Segen gilt nur bis zum Neuladen.', 'bad');
-      }
-      hud.overlay(blessingsScreen(meta));
-      break;
-    case 'continue':
-      hud.closeOverlay();
-      started = true;
-      ui.paused = !!ui.pausedBefore;
-      break;
-    case 'win-continue':
-      hud.closeOverlay();
-      break;
-    case 'mute':
-      sfx.setMuted(!sfx.muted);
-      pauseMenu();
-      break;
-    case 'upgrade': {
-      const b = state.buildings.find((o) => o.id === +data.id);
-      if (b && upgrade(state, PLAYER, b)) hud.toast(`${EPOCHS[state.epoch].upgrades[b.level - 1]} angebracht.`, 'good');
-      break;
-    }
-    case 'speed':
-      if (ui.paused) { ui.paused = false; ui.speed = 1; }
-      else if (ui.speed < 3) ui.speed++;
-      else ui.paused = true;
-      break;
-    case 'menu':
-      ui.pausedBefore = ui.paused;
-      ui.paused = true;
-      pauseMenu();
-      break;
-    case 'resume':
-      ui.paused = !!ui.pausedBefore;
-      hud.closeOverlay();
-      break;
-  }
-}
-
-// Tippen auf die Karte: Ort wählen bzw. dort predigen, sonst hinlaufen.
-function onTap(sx, sy) {
-  if (hud.overlayOpen) return;
-  const [wx, wy] = toWorld(cam, sx, sy);
-  sfx.play('tap');
-  if (ui.build) { ui.build.x = wx; ui.build.y = wy; return; }
-  if (ui.target) { ui.target.x = wx; ui.target.y = wy; return; }
-  const rival = state.cults.find((c) => !c.isPlayer && c.alive && c.leader.dead <= 0 && Math.hypot(c.leader.x - wx, c.leader.y - wy) <= 16 + tol0(cam));
-  if (rival) { clearSelection(); ui.selLeader = rival.id; return; }
-  const tol = 18 / cam.zoom;
-  const b = state.buildings.find((o) => Math.hypot(o.x - wx, o.y - wy) <= (o.type === 'tempel' ? 38 : 20) + tol);
-  if (b) {
-    clearSelection();
-    ui.selBuilding = b.id;
-    return;
-  }
-  const s = state.settlements.find((o) => Math.hypot(o.x - wx, o.y - wy) <= SETTLEMENT_RADIUS[o.size] + tol);
-  if (s) {
-    if (ui.selected === s.id) preachAt(s.id);
-    clearSelection();
-    ui.selected = s.id;
-    return;
-  }
-  clearSelection();
-  hud.hidePanel();
-  commandMove(state, PLAYER, wx, wy);
-  renderer.marker = { x: wx, y: wy, t: performance.now() / 1000 };
-}
-
-function onKey(k, e) {
-  if (e.repeat) return;
-  // Escape schließt nur die Pause, nicht Menüs oder Ergebnis-Karten
-  if (hud.overlayOpen) { if (k === 'escape' && document.querySelector('#overlay [data-act="resume"]')) onAction('resume', {}); return; }
-  if (k === ' ') { e.preventDefault(); ui.paused = !ui.paused; }
-  else if (k === 'p') onAction('preach', {});
-  else if (k === 'c') onAction('center', {});
-  else if (k === '+' || k === '=') cam.zoom = Math.min(ZOOM_MAX, cam.zoom * 1.15);
-  else if (k === '-') cam.zoom = Math.max(ZOOM_MIN, cam.zoom / 1.15);
-  else if (k === 'escape') onAction('close-panel', {});
-  else if (k === '1') castOrTarget('vision');
-  else if (k === '2') castOrTarget('zeichen');
-  else if (k === '3') castOrTarget('zorn');
-}
-
-const tol0 = (c) => 14 / c.zoom;
-
-// Offenbarung wirkt sofort, die anderen Wunder brauchen ein Ziel.
-function castOrTarget(id) {
-  const check = canUse(state, PLAYER, id);
-  if (!check.ok) { hud.toast(check.reason, 'bad'); return; }
-  if (id === 'vision') { usePower(state, PLAYER, id); clearSelection(); return; }
-  const L = state.cults[PLAYER].leader;
-  clearSelection();
-  ui.target = { id, x: L.x, y: L.y - Math.min(200, POWERS[id].range * 0.5) };
-}
-
-// Effekte der Logik: Ton, Banner, Meldungen
-function handleFx() {
-  for (const e of state.fx) {
-    if (e.type === 'toast') { hud.toast(e.text, e.kind); if (e.kind === 'bad') sfx.play('bad'); }
-    else if (e.type === 'convert' && e.cid === PLAYER) sfx.play('convert');
-    else if (e.type === 'preach' && e.cid === PLAYER) sfx.play('preach');
-    else if (e.type === 'build' && e.cid === PLAYER) sfx.play('build');
-    else if (e.type === 'power') {
-      sfx.play(e.id);
-      if (e.cid === PLAYER && e.gained >= 0.5) {
-        hud.toast(`${EPOCHS[state.epoch].powers[e.id].name}: +${Math.round(e.gained)} Anhänger${e.boosted ? ' (Zuschauer-Bonus ×1,5)' : ''}`, 'good');
-      }
-    }
-    else if (e.type === 'destroy') sfx.play('destroy');
-    else if (e.type === 'event') sfx.play('event');
-    else if (e.type === 'betray' && e.target === PLAYER) sfx.play('bad');
-    else if (e.type === 'schism') sfx.play('bad');
-    else if (e.type === 'ascend' && e.cid === PLAYER) {
-      sfx.play('ascend');
-      const tier = TIERS[e.tier];
-      const names = Object.keys(POWERS).filter((k) => POWERS[k].tier === e.tier).map((k) => EPOCHS[state.epoch].powers[k].name);
-      const news = names.length ? [`${names.length > 1 ? 'Neue Wunder' : 'Neues Wunder'}: ${names.join(' und ')}`] : [];
-      if (e.tier === DUEL.minTier) news.push('Duelle möglich');
-      hud.banner(tier.name, news.join(' · '));
-    } else if (e.type === 'death' && e.cid === PLAYER) {
-      sfx.play('hurt');
-    } else if (e.type === 'defeat') {
-      sfx.play('bad');
-      clearSave();
-      showDefeat(e.reason);
-    } else if (e.type === 'victory') {
-      sfx.play('victory');
-      showVictory();
-    }
-  }
-}
-
-// Antippen der Anzeigen oben erklärt sie
-const EXPLAIN = {
-  followers: 'Anhänger: Menschen, die an dich glauben. Mehr Anhänger bringen Opfergaben, Einfluss, Macht im Duell und den Aufstieg.',
-  offerings: 'Opfergaben: Damit baust du Heiligtümer und stattest sie aus. Sie kommen von deinen Anhängern und Tempeln.',
-  influence: 'Einfluss: Bezahlt Wunder und Pakte. Er wächst mit gläubigen Anhängern und Statuen.',
-  lives: 'Seelenfunken: Fällst du im Duell, verbrennt einer und du kehrst zurück. Ohne Seelenfunken ist ein Tod das Ende.',
+  // ---------- Vollbilder ----------
+  showTitle() { g.page = null; g.hud.overlay(titleScreen(g.resumable && !g.state.outcome ? g.state : null, g.meta, (g.draft = loadDraft())), { cls: 'full', cult: titleCult() }); },
+  showFounding() { g.page = null; document.body.dataset.epoch = g.draft.epoch; g.hud.overlay([foundStep1, foundStep2, foundStep3][g.step - 1](g.draft, g.meta), { cls: 'night' }); },
+  showPage(id) {
+    g.page = id;
+    const inGame = g.started && !g.state.outcome && id === 'einstellungen';
+    g.hud.overlay(id === 'segen' ? blessingsPage(g.meta) : id === 'pruefungen' ? trialsPage(g.meta) : id === 'buch' ? hallPage(g.meta) : settingsPage(g.sound, g.prefs, g.meta, inGame), { cls: 'night' });
+  },
+  showDuel(clash) { g.hud.overlay(duelScreen(g.state, clash), { cls: 'fight' }); },
+  pause() { if (!g.hud.overlayOpen) g.wasPaused = g.ui.paused; g.page = null; g.hud.overlay(pauseScreen(g.state), { cls: 'dim' }); g.persist(); },
+  resume() { g.ui.paused = !!g.wasPaused; g.hud.closeOverlay(); },
+  continueGame() { g.hud.closeOverlay(); g.started = true; g.ui.paused = false; document.body.dataset.epoch = g.state.epoch; },
+  // Rundenende: Reliquien, Prüfungen, Buch der Götter, dann die Schlussszene
+  finish(how) {
+    const before = g.state.relicsAwarded || 0, run = finishRun(g.state, g.meta);
+    g.saveMeta();
+    if (how.won) g.persist(); else if (!g.test) clearSave();   // nach einem Sieg sofort sichern, damit Neuladen ihn nicht wiederholt
+    g.hud.overlay(endScreen(g.state, g.meta, run, before, how), { cls: 'night' });
+  },
 };
+const titleCult = () => { const c = g.resumable ? g.state.cults[0] : g.draft.cult; return { color: c.color, doctrine: g.resumable ? c.doctrine : g.draft.doctrine, sigil: c.sigil }; };
 
-function preachAt(sid) {
-  if (state.cults[PLAYER].leader.dead > 0) hud.toast('Du kehrst erst zurück, dann kannst du predigen.', 'warn');
-  else if (!commandPreach(state, PLAYER, sid)) hud.toast('Hier hat dein Paktpartner die Mehrheit. Der Pakt verbietet dir das Predigen.', 'warn');
+// ---------- Karte antippen ----------
+function onTap(sx, sy) {
+  if (g.hud.overlayOpen || pausesGame(g.state)) return;
+  const { state, cam, ui } = g, [x, y] = toWorld(cam, sx, sy), near = (o, r) => Math.hypot(o.x - x, o.y - y) <= r + 18 / cam.zoom;
+  g.sound.play('tap');
+  if (ui.build || ui.target) { Object.assign(ui.build || ui.target, { x, y }); refresh(); return; }
+  const s = state.settlements.filter((o) => near(o, RADIUS[o.size])).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+  const b = state.buildings.filter((o) => near(o, o.type === 'tempel' || o.type === 'thron' ? 38 : 20)).sort((a, c) => Math.hypot(a.x - x, a.y - y) - Math.hypot(c.x - x, c.y - y))[0];
+  if (ui.send !== null) {
+    const to = b?.type === 'thron' && b.cid === PLAYER ? b.id : s?.id;
+    if (to === undefined) g.say('Tippe auf einen Ort oder deinen Thron.', 'warn'); else g.act('send', { did: ui.send, sid: to });
+    return;
+  }
+  const rival = state.cults.find((c) => !c.isPlayer && c.alive && c.leader.dead <= 0 && near(c.leader, 14));
+  const again = s && ui.selected === s.id;
+  clearSelection(ui);
+  if (rival) ui.selLeader = rival.id;
+  else if (b) ui.selBuilding = b.id;
+  else if (s) { ui.selected = s.id; if (again) preachAt(g, s.id); }
+  else { commandMove(state, PLAYER, x, y); g.renderer.marker = { x, y, t: performance.now() / 1000 }; }
+  refresh();
+  // Verdeckt die Karte das Angetippte, rückt es ins freie Feld
+  const o = rival?.leader || b || s;
+  if (o) { const a = g.hud.freeArea(), px = (o.x - cam.x) * cam.zoom + cam.w / 2, py = (o.y - cam.y) * cam.zoom + cam.h / 2; if (py > a.y1 - 50 || py < a.y0 + 20 || px > a.x1 - 30 || px < a.x0 + 20) g.focus(o.x, o.y); }
 }
 
-function pauseMenu() {
-  hud.overlay(`<div class="card sheet"><h2>Pause</h2>
-    <p>Seed der Karte: <b>${state.seed}</b></p>
-    <div class="row"><button class="btn primary" data-act="resume">Weiter</button></div>
-    <div class="row"><button class="btn" data-act="mute">Ton: ${sfx.muted ? 'aus' : 'an'}</button>
-    <button class="btn" data-act="tips">Tipps: ${meta.tipsOff ? 'aus' : 'an'}</button></div>
-    <div class="row"><button class="btn" data-act="menu-new">Neues Spiel</button></div>
-    <p class="fine">Das Spiel speichert automatisch.</p>
-    <p class="fine keys">Tastatur: Ziehen oder WASD bewegt die Karte, Mausrad zoomt · P predigen · C zum Anführer · 1/2/3 Wunder · Leertaste Pause · Esc schließen</p></div>`);
-  persist();
-}
-
-function endRun() {
-  const n = awardRelics(state, meta);
-  if (!testMode) saveMeta(meta);
-  persist();   // nach einem Sieg sofort, damit Neuladen ihn nicht wiederholt
-  return n > 0 ? `<p class="relics">+${n} Reliquien (jetzt ${meta.relics}). Im Hauptmenü kannst du dafür dauerhafte Segen erwerben.</p>` : '';
-}
-
-function showDefeat(reason) {
-  const me = state.cults[PLAYER];
-  const min = Math.floor(state.time / 60);
-  hud.overlay(`<div class="card sheet"><h1>Dein Kult ist erloschen</h1>
-    <p>${reason === 'duel' ? 'Du bist ohne Seelenfunken gefallen. Niemand ruft deinen Namen mehr.' : 'Deine letzten Anhänger haben sich abgewandt.'}</p>
-    <p>${min} Minuten, Stufe zuletzt: ${TIERS[me.tier].name}, ${Math.round(me.stats.converted)} Bekehrte, ${me.stats.gods} besiegte Götter.</p>
-    ${endRun()}
-    <div class="row"><button class="btn primary" data-act="restart">Neues Spiel</button></div></div>`);
-}
-
-function showVictory() {
-  const me = state.cults[PLAYER];
-  const min = Math.floor(state.time / 60);
-  hud.overlay(`<div class="card sheet"><h1>Du bist ein Gott!</h1>
-    <p>${Math.floor(me.followers)} Anhänger beten dich an. Nach ${min} Minuten ist dein Name in jedem Ort bekannt.</p>
-    ${endRun()}
-    <div class="row"><button class="btn primary" data-act="win-continue">Weiterspielen</button>
-    <button class="btn" data-act="menu-new">Neues Spiel</button></div></div>`);
-}
-
-// Das Infofeld zeigt, was gerade im Fokus ist (Bauvorschau vor Gebäude vor Ort).
-function refreshPanel() {
-  const selB = state.buildings.find((b) => b.id === ui.selBuilding);
-  hud.showOffer(state);
-  if (ui.target) hud.showPanel('target', targetPanel(state, ui.target));
-  else if (ui.cultsMenu) hud.showPanel('cults', cultsPanel(state));
-  else if (ui.selLeader !== null && state.cults[ui.selLeader].alive) hud.showPanel(`l${ui.selLeader}`, leaderPanel(state, state.cults[ui.selLeader]));
-  else if (ui.powersMenu) hud.showPanel('powers', powersPanel(state));
-  else if (ui.build) hud.showPanel('place', buildPlacePanel(state, ui.build));
-  else if (ui.buildMenu) hud.showPanel('buildmenu', buildMenuPanel(state));
-  else if (selB) hud.showPanel(`b${selB.id}`, buildingPanel(state, selB));
-  else if (ui.selected !== null) hud.showPanel(`s${ui.selected}`, settlementPanel(state, state.settlements[ui.selected]));
+// ---------- Oberfläche auffrischen ----------
+let held = false;   // Finger liegt auf einer Karte: nichts unter ihm austauschen
+function refresh() {
+  const { state, ui, hud } = g;
+  if (!state) return;
+  hud.update(state, ui); hud.showOffer(state); riseBar(state); showDecision(state, ui);
+  if (held) return;
+  const b = state.buildings.find((o) => o.id === ui.selBuilding), foe = ui.selLeader !== null && state.cults[ui.selLeader];
+  if (ui.target) hud.showPanel('target', targetStrip(state, ui.target));
+  else if (ui.build) hud.showPanel('place', placeStrip(state, ui.build));
+  else if (ui.send !== null) hud.showPanel('send', sendStrip(state, ui.send));
+  else if (ui.sheet === 'build') hud.showPanel('build', buildSheet(state, ui));
+  else if (ui.sheet === 'powers') hud.showPanel('powers', wonderSheet(state, ui));
+  else if (ui.sheet === 'cults') hud.showPanel('cults', cultsSheet(state));
+  else if (ui.sheet === 'me') hud.showPanel('me', meSheet(state, ui));
+  else if (foe && foe.alive) hud.showPanel(`l${foe.id}`, leaderCard(state, foe, ui));
+  else if (b) hud.showPanel(`b${b.id}`, buildingCard(state, b));
+  else if (ui.selected !== null) hud.showPanel(`s${ui.selected}`, townCard(state, state.settlements[ui.selected], ui));
   else hud.hidePanel();
 }
 
+function moveCamera(dt) {
+  const { cam } = g;
+  if (!g.glide && !cam.follow) return;
+  const p = cam.follow ? g.state.cults[PLAYER].leader : g.glide, a = g.area || (g.area = g.hud.freeArea()), k = Math.min(1, dt * 7);
+  const tx = p.x - ((a.x0 + a.x1) / 2 - cam.w / 2) / cam.zoom, ty = p.y - ((a.y0 + a.y1) / 2 - cam.h / 2) / cam.zoom, ox = cam.x, oy = cam.y;
+  cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; clampCamera(cam);
+  if (g.glide && Math.hypot(cam.x - ox, cam.y - oy) < 0.12) g.glide = null;
+}
+
 function init() {
-  hud = new Hud(onAction);
-  const panel = document.getElementById('panel');
-  panel.addEventListener('pointerdown', () => { panelHold = true; });
-  for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => { panelHold = false; });
+  mountIcons(); applyPrefs(g.prefs);
+  const { cam, renderer, sound, ui } = g;
+  const hud = (g.hud = new Hud((act, data, el) => (act === 'input' ? onInput(g, data) : g.act(act, data, el))));
+  for (const id of ['panel', 'decision']) $(id).addEventListener('pointerdown', () => { held = true; });
+  for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => { held = false; }, true);
   renderer.resize(cam);
-  window.addEventListener('resize', () => { renderer.resize(cam); clampCamera(cam); });
-  const updateKeys = attachInput(canvas, cam, { onTap, onKey, onInteract: () => sfx.unlock() });
-  window.addEventListener('keydown', () => sfx.unlock(), { once: true });
+  window.addEventListener('resize', () => { renderer.resize(cam); clampCamera(cam); g.area = null; });
+  const updateKeys = attachInput($('game'), cam, { onTap, onKey: (k, e) => onKey(g, k, e), onInteract: () => { g.glide = null; } });
+  for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => sound.unlock(), { capture: true });
   // Gespeichertes Spiel im Hintergrund zeigen, sonst eine ruhende Vorschau-Welt.
-  // ?start=<epoche> überspringt das Menü (für automatische Tests).
-  const quick = new URLSearchParams(location.search).get('start');
-  if (quick) {
-    testMode = true;
-    startGame({ epoch: EPOCH_IDS.includes(quick) ? quick : 'stamm', seed: 4242 });
-  } else {
-    let saved = loadGame();
-    resumable = !!saved;
-    try { setWorld(saved ?? newGame({ epoch: menu.epoch })); } catch {
+  // ?start=<epoche>[&lehre=<id>] überspringt das Menü (für automatische Tests).
+  const quick = query.get('start');
+  if (quick) { g.test = true; g.start({ epoch: EPOCH_IDS.includes(quick) ? quick : 'stamm', seed: 4242, doctrine: query.get('lehre') || 'wurzel' }); $('hud').classList.remove('hidden'); } else {
+    let saved = loadGame(), old = null;
+    if (saved?.legacy) { old = claimLegacy(g.meta); saved = null; }
+    g.resumable = !!saved;
+    try { g.setWorld(saved ?? newGame({ epoch: loadDraft().epoch })); } catch {
       // Unbrauchbarer Spielstand: verwerfen statt das Spiel dauerhaft zu blockieren
-      clearSave();
-      saved = null;
-      resumable = false;
-      setWorld(newGame({ epoch: menu.epoch }));
+      clearSave(); g.resumable = false; g.setWorld(newGame({}));
     }
-    hud.overlay(titleScreen(saved, meta));
+    $('hud').classList.remove('hidden');
+    if (old === null) g.showTitle(); else hud.overlay(legacyScreen(old), { cls: 'night' });
   }
-  let saveT = 0;
-  document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
-  window.addEventListener('pagehide', persist);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) g.persist(); });
+  window.addEventListener('pagehide', g.persist);
+  loop(updateKeys);
+}
 
-  let last = performance.now();
-  let acc = 0;
-  let uiT = 0;
+function loop(updateKeys) {
+  const { cam, renderer, hud, ui } = g;
+  let last = performance.now(), acc = 0, uiT = 1, saveT = 0, soundT = 0, trialT = 0, broken = 0;
   function frame(now) {
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
-    if (!ui.paused && !hud.overlayOpen) {
-      acc += dt * ui.speed;
-      while (acc >= SIM.dt) { step(state, SIM.dt); acc -= SIM.dt; }
-    }
-    // Effekte der Logik abholen
-    renderer.consumeFx(state);
-    handleFx();
-    state.fx.length = 0;
-
-    updateKeys(dt);
-    if (cam.follow) {
-      const L = state.cults[PLAYER].leader;
-      cam.x += (L.x - cam.x) * Math.min(1, dt * 6);
-      cam.y += (L.y - cam.y) * Math.min(1, dt * 6);
-      clampCamera(cam);
-    }
-    // Herausforderung einer KI: sofort als Dialog, das Spiel ruht solange
-    if (state.challenge && !hud.overlayOpen && !state.outcome) hud.overlay(duelPreview(state, state.challenge.from, true));
-    if (state.duel && !hud.overlayOpen) hud.overlay(duelScreen(state));
-    // Das Titelbild deckt alles ab: die Karte dahinter braucht dann keine Rechenzeit
-    if (!document.body.classList.contains('titled')) renderer.draw(state, cam, ui, now / 1000, dt);
-
-    saveT += dt;
-    if (saveT > SAVE_EVERY) { saveT = 0; if (!hud.overlayOpen) persist(); }
-    uiT += dt;
-    if (uiT > 0.2) {
-      uiT = 0;
-      hud.update(state, ui);
-      hud.coach(meta.tipsOff || hud.overlayOpen ? null : tutorialTick(state, ui));
-      if (!panelHold) refreshPanel();
-    }
     requestAnimationFrame(frame);
+    const dt = Math.min(0.1, (now - last) / 1000), { state } = g;
+    last = now;
+    if (!ui.paused && !hud.overlayOpen && !pausesGame(state)) {
+      acc += dt * ui.speed;
+      while (acc >= SIM.dt) { step(state, SIM.dt); acc -= SIM.dt; if (pausesGame(state)) { acc = 0; break; } }
+    }
+    renderer.consumeFx(state); handleFx(g); state.fx.length = 0;
+    updateKeys(dt); moveCamera(dt);
+    // Herausforderung und Duell melden sich sofort als Bühne, das Spiel ruht solange
+    if (!hud.overlayOpen && !state.outcome) { if (state.duel) g.showDuel(false); else if (state.challenge) { g.sound.play('decision'); hud.overlay(duelPreview(state, state.challenge.from, true), { cls: 'fight' }); } }
+    // Vollbilder decken die Karte ab: Sie braucht dann keine Rechenzeit
+    if (!document.body.classList.contains('titled')) { try { renderer.draw(state, cam, ui, now / 1000, dt); broken = 0; } catch (e) { if (!broken++) console.error('Zeichnen', e); } }
+    if (!hud.overlayOpen) g.coach.place(cam, g.area || (g.area = hud.freeArea()));
+
+    saveT += dt; uiT += dt; soundT += dt; trialT += dt;
+    if (saveT > SAVE_EVERY) { saveT = 0; if (!hud.overlayOpen) g.persist(); }
+    if (soundT > 0.5) { soundT = 0; feedSound(g, !g.started || document.body.classList.contains('titled'), nightness, terrainAt, T); }
+    if (uiT > 0.2) {
+      uiT = 0; refresh(); g.area = hud.freeArea();
+      g.coach.show(g.meta.tipsOff || hud.overlayOpen || pausesGame(state) || state.pactOffer ? null : tutorialTick(state, ui));
+      g.flags.update(state, cam, g.area);
+    }
+    if (trialT > 4 && g.started && !hud.overlayOpen) {
+      trialT = 0;
+      for (const t of checkTrials(state, g.meta)) { g.saveMeta(); g.say(`Prüfung bestanden: ${t.name}. +${t.relics} Reliquien`, 'good', 'pruefung'); g.sound.play('unlock'); }
+    }
   }
   requestAnimationFrame(frame);
 }
@@ -515,4 +213,4 @@ function init() {
 init();
 
 // Zugriff für automatische Browsertests (tools/shots.mjs)
-window.__game = { get state() { return state; }, cam, ui, renderer };
+window.__game = { get state() { return g.state; }, cam: g.cam, ui: g.ui, renderer: g.renderer, meta: g.meta, prefs: g.prefs, act: g.act, coach: g.coach };

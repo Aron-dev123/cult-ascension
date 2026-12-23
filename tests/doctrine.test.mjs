@@ -30,29 +30,32 @@ test('Wurzel: billiger bauen, langsamer gehen, geweihte Orte wehren halb ab', ()
   assert.equal(stealFactor(st, s, 0, 1), 0.5);
 });
 
-test('Glut: Predigt wirbt doppelt ab, Zorn billiger, Glaube sinkt schneller', () => {
+test('Glut: Predigt 10 % stärker und wirbt doppelt ab, Zorn billiger, Glaube sinkt schneller', () => {
   const steal = (d) => { const { st, s } = mixed({ doctrine: d }); return preachPlan(st, 0, s).steals[1]; };
-  assert.ok(near(steal('glut') / steal('wurzel'), 2));
+  assert.ok(near(steal('glut') / steal('wurzel'), 2.2));
   assert.equal(powerCost(mixed({ doctrine: 'glut' }).st, 0, 'zorn'), 126);
   const drop = (d) => { const { st, s } = mixed({ doctrine: d }, 30); s.faith[0] = 95; econ(st, 5); return 95 - s.faith[0]; };
-  assert.ok(near(drop('glut') / drop('weg'), 1.3));
+  assert.ok(near(drop('glut') / drop('weg'), 1.15));
 });
 
-test('Weg: Bekehrte Wanderer bringen genau einen Begleiter mit', () => {
+test('Weg: Etwa jeder zweite bekehrte Wanderer bringt genau einen Begleiter mit', () => {
   const { st } = mixed({ doctrine: 'weg' });
-  const w = { id: 5000, x: 1500, y: 1500, cid: null, target: 0, face: 1, kind: 'wanderer', n: 1, inn: null };
-  st.wanderers.push(w);
-  convertWanderer(st, 0, w);
-  assert.deepEqual(st.wanderers.map((o) => o.kind), ['wanderer', 'begleiter']);
+  for (let i = 0; i < 200; i++) {
+    const w = { id: 5000 + i, x: 1500, y: 1500, cid: null, target: 0, face: 1, kind: 'wanderer', n: 1, inn: null };
+    st.wanderers.push(w);
+    convertWanderer(st, 0, w);
+  }
+  const extra = st.wanderers.filter((o) => o.kind === 'begleiter').length;
+  assert.ok(extra > 70 && extra < 130, `${extra} Begleiter`);
   assert.ok(st.wanderers.every((o) => o.cid === 0));
 });
 
-test('Fest: nur mit der Lehre, Glaube +25, Ermüdung weg, doppelte Mundpropaganda', () => {
+test('Fest: nur mit der Lehre, Glaube +25, Ermüdung weg, mehr Mundpropaganda', () => {
   assert.equal(holdFeast(mixed({ doctrine: 'weg' }).st, 0, 18).ok, false);
   const { st, s, me } = mixed({ doctrine: 'fest' });
   me.offerings = 50; s.fatigue[0] = 3;
   assert.ok(holdFeast(st, 0, s.id).ok);
-  assert.equal(me.offerings, 20);
+  assert.equal(me.offerings, 25);
   assert.equal(s.faith[0], 65);
   assert.equal(s.fatigue[0], 0);
   assert.match(holdFeast(st, 0, s.id).reason, /gefeiert/);
@@ -61,21 +64,22 @@ test('Fest: nur mit der Lehre, Glaube +25, Ermüdung weg, doppelte Mundpropagand
 test('Schleier: niemand wirbt bei festem Glauben ab, Zahlen bleiben verborgen', () => {
   const { st, s } = mixed({ doctrine: 'schleier' });
   assert.equal(stealFactor(st, s, 0, 1), 1);
-  s.faith[0] = 45;
+  s.faith[0] = 65;
   assert.equal(stealFactor(st, s, 0, 1), 0);
   assert.equal(knowsNumbers(st, 1, 0), false);
   assert.equal(knowsNumbers(st, 0, 0), true);
 });
 
-test('Waage: Predigt stiehlt nicht, Pakte halb so teuer, doppelt so lang und einträglich', () => {
+test('Waage: Predigt stiehlt nur halb, Pakte halb so teuer, doppelt so lang und einträglich', () => {
   const { st, s, me } = mixed({ doctrine: 'waage' });
-  assert.deepEqual(preachPlan(st, 0, s).steals, {});
+  const plain = mixed({ doctrine: 'wurzel' });
+  assert.ok(near(preachPlan(st, 0, s).steals[1] / preachPlan(plain.st, 0, plain.s).steals[1], 0.5));
   assert.equal(pactCost(st, 0), 20);
   makePact(st, 0, 1);
   assert.equal(me.pacts[1], st.time + 360);
   s.f[0] = 0; s.f[1] = 0; me.offerings = st.cults[1].offerings = 0;
   econ(st, 10);
-  assert.ok(near(me.offerings, 3) && st.cults[1].offerings >= 2.99);
+  assert.ok(near(me.offerings, 5) && st.cults[1].offerings >= 4.99);
   assert.equal(proposePact(st, 0, 1), null, 'besteht schon');
 });
 

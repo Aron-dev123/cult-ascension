@@ -1,5 +1,6 @@
 // Befehle der Anführer und ihre unmittelbaren Wirkungen.
-import { PREACH, LEADER, EPOCH_RULES, META, WORLD } from './config.js';
+import { PREACH, LEADER, EPOCH_RULES, META, WORLD, DOCTRINE } from './config.js';
+import { rand } from './rng.js';
 import { addFollowers, addFaith, unaffiliated, nearestSettlement, tierOf, dominantCult } from './state.js';
 import { isNight } from './clock.js';
 import { mult, stealFactor } from './doctrine.js';
@@ -54,9 +55,11 @@ export function preachPower(state, cid, s) {
 // Was eine Predigt hier brächte, ohne etwas zu ändern: { free, steals: {cid: n}, total }
 export function preachPlan(state, cid, s, power = 1) {
   const cult = state.cults[cid];
-  const m = (power * preachPower(state, cid, s)) / (1 + (s.fatigue[cid] || 0));
+  const tired = 1 + (s.fatigue[cid] || 0);
+  const m = (power * preachPower(state, cid, s)) / tired;
   const un = unaffiliated(s);
-  const free = un > 0 ? Math.min(un, Math.max(power, un * PREACH.unaffiliatedRate * m)) : 0;
+  // Ausgeruhte Zuhörer: mindestens einer kommt mit
+  const free = un > 0 ? Math.min(un, Math.max((power * PREACH.atLeast) / tired, un * PREACH.unaffiliatedRate * m)) : 0;
   const steals = {};
   let total = free;
   const lure = mult(cult, 'preachSteal');
@@ -78,6 +81,7 @@ export function doPreach(state, cid, s, power = 1) {
   addFaith(s, cid, PREACH.faithGain * Math.min(1, power));
   s.fatigue[cid] = (s.fatigue[cid] || 0) + Math.min(1, power);
   cult.stats.converted += plan.total;
+  cult.stats.stolen = (cult.stats.stolen || 0) + stolen;
   if (stolen > 0) addScandal(state, cid, Math.min(EPOCH_RULES.scandalStealMax, stolen * EPOCH_RULES.scandalPerSteal));
   state.fx.push({ type: 'preach', x: s.x, y: s.y, cid });
   if (plan.total >= 0.5) state.fx.push({ type: 'convert', x: s.x, y: s.y, cid, n: plan.total });
@@ -92,8 +96,8 @@ export function convertWanderer(state, cid, w) {
   w.target = home.id;
   const n = w.n ?? 1;
   cult.stats.converted += n;
-  // Lehre des Weges: Jeder bringt einen Begleiter mit
-  if (cult.doctrine === 'weg' && w.kind !== 'begleiter') {
+  // Lehre des Weges: Jeder zweite bringt einen Begleiter mit
+  if (cult.doctrine === 'weg' && w.kind !== 'begleiter' && rand(state) < DOCTRINE.companion) {
     state.wanderers.push({ id: state.nextId++, x: w.x - 14, y: w.y + 10, cid, target: home.id, face: w.face, kind: 'begleiter', n: 1, inn: null });
     cult.stats.converted++;
   }

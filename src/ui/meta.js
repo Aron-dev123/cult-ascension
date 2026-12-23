@@ -1,0 +1,105 @@
+// Rahmen um die Runden: Titelmenü, Segen, Prüfungen, Buch der Götter, Einstellungen,
+// Pause, Sieg und Niederlage, Hinweis auf einen alten Spielstand.
+import { TIERS, META } from '../core/config.js';
+import { EPOCHS } from '../core/data/epochs.js';
+import { DOCTRINES } from '../core/data/doctrines.js';
+import { DIFFICULTY } from '../core/data/personalities.js';
+import { BLESSINGS, OMENS, TRIALS, relicsFor, omenFactor } from '../core/meta.js';
+import { esc, btn, mmss } from './dom.js';
+import { icon, win } from './icons.js';
+import { sigilSvg, cultSigil } from './sigil.js';
+import { figClass } from './figure.js';
+import { stageClass, glowClass } from './stage.js';
+import { cultName } from './founding.js';
+
+const relics = (n) => `<span class="relics">${icon('reliquie', 'ink')}${n}</span>`;
+
+export function titleScreen(save, meta, draft) {
+  const c = save?.cults[0];
+  return `<div class="titlebox" data-screen="titel"><canvas id="title-scene" data-keep role="img" aria-label="Cult Ascension"></canvas>
+    <div class="tmenu">${c ? `<button class="btn primary cont" data-act="continue"><span class="mini">${cultSigil(c, 0)}</span><span>Weiterspielen<small>${esc(c.name)}, ${TIERS[c.tier].name}, ${Math.floor(save.time / 60)} Min.</small></span><kbd>↵</kbd></button>` : ''}
+      <button class="btn ${c ? '' : 'primary'}" data-act="menu-new"><span>Neues Spiel${c ? '' : `<small>${esc(cultName(draft))}</small>`}</span></button>
+      <nav class="minis">${[['segen', 'segen', 'Segen'], ['pruefungen', 'pruefung', 'Prüfungen'], ['buch', 'buch', 'Götter'], ['einstellungen', 'einstellung', 'Optionen']].map(([id, ic, name]) => `<button data-act="page" data-page="${id}">${icon(ic)}<span>${name}</span></button>`).join('')}</nav>
+      <p class="fine">Alle Kulte, Götter und Zeichen sind frei erfunden.</p></div></div>`;
+}
+
+const PAGES = { segen: 'Segen', pruefungen: 'Prüfungen', buch: 'Buch der Götter', einstellungen: 'Optionen' };
+const book = (id, side, body, back = 'title') => `<div class="book" data-screen="${id}"><header class="bhead"><button class="back" data-act="${back}" aria-label="Zurück">${icon('zurueck')}</button><h2>${PAGES[id]}</h2>${side}</header><div class="bbody">${body}</div></div>`;
+
+export function blessingsPage(meta) {
+  const eq = meta.equipped;
+  return book('segen', relics(meta.relics), `<p class="lead">Segen gelten für jede neue Runde. Bis zu ${META.equipMax} kannst du zugleich anlegen.</p>
+    <div class="slots">${Array.from({ length: META.equipMax }, (_, k) => (eq[k] ? win(`b_${eq[k]}`, 'gold') : '<span class="win empty"></span>')).join('')}</div>
+    <div class="grid">${Object.entries(BLESSINGS).sort(([a], [b]) => meta.owned.includes(b) - meta.owned.includes(a)).map(([id, b]) => {
+    const own = meta.owned.includes(id), on = eq.includes(id), full = eq.length >= META.equipMax;
+    return `<article class="sheet item ${on ? 'sel' : ''}" data-k="${id}">${win(`b_${id}`, own ? 'gold' : 'dim')}<div class="body"><b>${b.name}</b><span>${b.desc}</span></div>${own ? btn('equip', on ? 'Ablegen' : 'Anlegen', { cls: `price${on ? '' : ' primary'}`, id, why: !on && full ? `Höchstens ${META.equipMax} Segen zugleich` : null })
+      : btn('buy-blessing', `<span class="cost">${b.cost}${icon('reliquie', 'ink')}</span>`, { cls: 'price primary', id, why: meta.relics < b.cost ? `Dir fehlen ${b.cost - meta.relics} Reliquien` : null })}</article>`;
+  }).join('')}</div>`);
+}
+
+export function trialsPage(meta) {
+  const ids = Object.keys(TRIALS).sort((a, b) => meta.trials.includes(a) - meta.trials.includes(b));
+  return book('pruefungen', `<span class="relics">${meta.trials.length} / ${ids.length}</span>`, `<p class="lead">Einmalige Ziele. Sie bringen Reliquien, und drei davon öffnen neue Lehren.</p><div class="grid">${ids.map((id) => {
+    const t = TRIALS[id], done = meta.trials.includes(id);
+    return `<article class="sheet item ${done ? 'done' : ''}" data-k="${id}">${win(done ? 'haken' : `t_${id}`, done ? 'gold' : '')}<div class="body"><b>${t.name}</b><span>${t.desc}${t.unlocks ? ` <i class="unlock">Öffnet die ${DOCTRINES[t.unlocks].name}.</i>` : ''}</span></div>${done ? '<span class="relics">bestanden</span>' : relics(t.relics)}</article>`;
+  }).join('')}</div>`);
+}
+
+export function hallPage(meta) {
+  const body = meta.hall.length ? `<div class="grid hall">${meta.hall.map((h, k) => `<article class="sheet god" data-k="${k}"><span class="halo ${glowClass()}">${sigilSvg(h.sigil, h.color, 3)}</span><div class="body"><b>${esc(h.god)}</b><span>${esc(h.name)}</span><span>${DOCTRINES[h.doctrine]?.name ?? ''}, ${EPOCHS[h.epoch]?.name ?? ''}, ${DIFFICULTY[h.difficulty]?.name ?? ''}</span><span>Erhoben nach ${mmss(h.time)} mit ${h.followers} Anhängern${h.omens?.length ? `, trotz ${h.omens.map((o) => OMENS[o]?.name).join(' und ')}` : ''}</span></div></article>`).join('')}</div>`
+    : `<div class="empty-page"><span class="halo ${glowClass()}">${sigilSvg({ shape: 2, rays: 7, rot: 0, ring: true }, '#8d8096', 1)}</span><p class="lead">Noch ist keine Seite beschrieben. Vollende eine Erhebung, dann steht dein Gott hier.</p></div>`;
+  return book('buch', '', body);
+}
+
+const sw = (act, id, name, sub, on, ic) => `<button class="sheet switch line2 ${on ? 'on' : ''}" role="switch" aria-checked="${on}" data-act="${act}" data-id="${id}">${win(ic, on ? 'gold' : 'dim')}<span><b>${name}</b><small>${sub}</small></span><i></i></button>`;
+export function settingsPage(sound, prefs, meta, inGame) {
+  const s = sound.settings, on = !sound.muted;
+  return book('einstellungen', '', `<div class="grid">${sw('sound', 'master', 'Ton', 'Alles auf einmal', on, on ? 'ton' : 'tonaus')}${sw('sound', 'music', 'Musik', 'Wächst mit deinem Rang', on && s.music, 'musik')}${sw('sound', 'ambience', 'Umgebung', 'Wind, Wasser, Vögel, Stadt', on && s.ambience, 'umgebung')}${sw('sound', 'sfx', 'Effekte', 'Papier, Holz und Wunder', on && s.sfx, 'effekt')}
+    ${sw('pref', 'vibration', 'Vibration', 'Bei wichtigen Momenten', prefs.vibration, 'vibration')}${sw('tips', 'tips', 'Hinweise', 'Kurze Tipps im passenden Moment', !meta.tipsOff, 'tipps')}${sw('pref', 'ruhig', 'Weniger Bewegung', 'Ohne Zierbewegungen', prefs.ruhig, 'ruhe')}</div>
+    <div class="sheet card keys"><h3>Tastatur</h3><dl><dt>1–8</dt><dd>Wunder wirken oder in der Liste wählen</dd><dt>P</dt><dd>Predigen</dd><dt>B, V, K, I</dt><dd>Bauen, Wunder, Kulte, Ich</dd><dt>N, F, H, J</dt><dd>Aktion der Epoche, Fest, Herzort, Jünger</dd><dt>C</dt><dd>Zum Anführer</dd><dt>WASD, Mausrad</dt><dd>Karte bewegen, zoomen</dd><dt>Leertaste, T</dt><dd>Pause, Tempo</dd><dt>↵, Esc</dt><dd>Bestätigen, schließen</dd></dl></div>`, inGame ? 'menu' : 'title');
+}
+
+export function pauseScreen(state) {
+  const me = state.cults[0], log = state.log.slice(-5).reverse();
+  return `<div class="sheet card pause" data-screen="pause"><header class="ph"><span class="mini">${cultSigil(me, me.tier)}</span><div><h3>Pause</h3><p>${esc(me.name)}, ${mmss(state.time)}</p></div></header><div class="scroll">
+    <div class="row">${btn('resume', 'Weiter', { cls: 'primary', key: 'Esc' })}</div>
+    <div class="row">${btn('page', 'Optionen', { ic: 'einstellung', page: 'einstellungen' })}${btn('to-title', 'Zum Titel', { ic: 'haus' })}</div>
+    <h4>${icon('chronik', 'ink')}Zuletzt geschehen</h4><ul class="log">${log.length ? log.map((l) => `<li><b>${mmss(l.t)}</b><span>${esc(l.text)}</span></li>`).join('') : '<li><span>Noch nichts. Das ändert sich gleich.</span></li>'}</ul>
+    <p class="fine">Gespeichert wird von selbst. Karte ${state.seed}${state.omens.length ? `, Omen: ${state.omens.map((o) => OMENS[o].name).join(', ')}` : ''}.</p></div></div>`;
+}
+
+// ---------- Ende einer Runde ----------
+// Womit kamen die Reliquien zusammen? Jede Zeile fragt die echte Formel mit nur einem Anteil.
+function relicRows(state, run, before) {
+  const c = state.cults[0], part = (o) => relicsFor({ followers: 0, tier: 0, ...o, stats: { gods: 0, ...o.stats } });
+  const rows = [[`${Math.floor(c.followers)} Anhänger`, part({ followers: c.followers })], [`Rang ${TIERS[c.tier].name}`, part({ tier: c.tier })], [`${c.stats.gods} besiegte Götter`, part({ stats: { gods: c.stats.gods } })]].filter(([, n]) => n > 0);
+  if (state.omens.length) rows.push([`Omen ×${omenFactor(state.omens)}`.replace('.', ','), null]);
+  if (before > 0) rows.push(['schon gutgeschrieben', -before]);
+  for (const t of run.trials) rows.push([`Prüfung „${t.name}"`, t.relics]);
+  return `<ul class="sum">${rows.map(([a, n]) => `<li><span>${a}</span><b>${n === null ? '' : `${n < 0 ? '−' : '+'}${Math.abs(n)}`}</b></li>`).join('')}<li class="all"><span>Reliquien</span><b>+${run.total}</b></li></ul>
+    ${run.trials.filter((t) => t.unlocks).map((t) => `<p class="unlock">${icon(`l_${t.unlocks}`, 'ink')} Neu: die ${DOCTRINES[t.unlocks].name}</p>`).join('')}`;
+}
+function nextGoal(meta) {
+  const buy = Object.entries(BLESSINGS).filter(([id]) => !meta.owned.includes(id)).sort((a, b) => a[1].cost - b[1].cost), can = buy.filter(([, b]) => b.cost <= meta.relics).pop();
+  if (can) return `<button class="goal" data-act="page" data-page="segen">${win(`b_${can[0]}`, 'gold')}<span><b>Jetzt möglich: ${can[1].name}</b><small>${can[1].desc}, ${can[1].cost} Reliquien</small></span>${icon('weiter', 'ink')}</button>`;
+  const t = Object.keys(TRIALS).find((id) => !meta.trials.includes(id));
+  return t ? `<button class="goal" data-act="page" data-page="pruefungen">${win(`t_${t}`)}<span><b>Nächste Prüfung: ${TRIALS[t].name}</b><small>${TRIALS[t].desc}</small></span>${icon('weiter', 'ink')}</button>` : '';
+}
+
+export function endScreen(state, meta, run, before, { won, reason, by = null }) {
+  const me = state.cults[0], foe = by !== null ? state.cults[by] : null, star = won ? me : foe ?? me;
+  const title = won ? 'Du bist ein Gott' : foe ? `${esc(foe.leaderName)} ist ein Gott` : reason === 'duel' ? 'Der letzte Funke ist aus' : 'Niemand hört mehr zu';
+  const text = won ? `${esc(me.god[0].toUpperCase() + me.god.slice(1))} steht am Himmel, und ${Math.floor(me.followers)} Menschen sehen hinauf. Nach ${mmss(state.wonAt)} ist die Welt aus deinem Papier.`
+    : foe ? 'Die Geschichte wird ohne dich erzählt. Du kommst darin vor, aber nur in einer Fußnote.' : reason === 'duel' ? 'Du bist ohne Seelenfunken gefallen. Deine Leute gehen nach Hause und reden nicht darüber.' : 'Deine letzten Anhänger haben sich abgewandt. Einer hat noch gewunken.';
+  return `<div class="end ${won ? 'won' : 'lost'}" data-screen="ende"><div class="stage ${stageClass(state.epoch, won ? 'sieg' : 'niederlage', star)}">
+      <div class="fighter solo"><i class="fig ${figClass({ epoch: state.epoch, cult: star, tier: won || foe ? 3 : 0, pose: won || foe ? 'goettlich' : 'faellt' })}"></i></div><h1>${title}</h1></div>
+    <div class="sheet card"><p>${text}</p>${relicRows(state, run, before)}${nextGoal(meta)}
+      <div class="row">${won ? btn('win-continue', 'Weiterspielen') : btn('title', 'Zum Titel')}${btn('menu-new', 'Neue Runde', { cls: 'primary' })}</div></div></div>`;
+}
+
+export function legacyScreen(n) {
+  return `<div class="sheet card pause" data-screen="alt"><header class="ph">${win('reliquie', 'gold')}<div><h3>Eine neue Welt</h3><p>Dein alter Spielstand</p></div></header><div class="scroll">
+    <p>Seit deinem letzten Besuch hat die Welt neue Regeln bekommen: Lehren, Jünger, Pilgernetze und die Erhebung. Deine alte Runde passt nicht mehr hinein.</p>
+    <p><b>Verloren ist nichts:</b> ${n > 0 ? `Sie war ${n} Reliquien wert, die liegen jetzt bei dir.` : 'Deine Reliquien waren schon gutgeschrieben.'} Alle Segen behältst du.</p>
+    <div class="row">${btn('page', 'Segen ansehen', { page: 'segen' })}${btn('title', 'Weiter', { cls: 'primary' })}</div></div></div>`;
+}

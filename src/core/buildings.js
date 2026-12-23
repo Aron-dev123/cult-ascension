@@ -65,11 +65,12 @@ const ownRuin = (state, cid, type, x, y) => state.scars.find((r) => r.kind === '
 
 const builderDiscount = (state, cid, x, y) => 1 - DISCIPLE.baumeister.cost * builderPower(state, cid, x, y);
 
-// Baukosten dieses Kults, mit Ort auch inklusive Baumeister und Ruine
+// Baukosten dieses Kults: Jedes weitere Gebäude desselben Typs wird teurer. Mit Ort auch inklusive Baumeister und Ruine
 export function buildCost(state, cid, type, x = null, y = null) {
   const cult = state.cults[cid];
   if (type === 'tempel' && hasBlessing(cult, 'grundstein') && !cult.freeTempleUsed) return 0;
-  let cost = BUILD[type].cost * mult(cult, 'buildCost');
+  const have = state.buildings.reduce((n, b) => n + (b.cid === cid && b.type === type ? 1 : 0), 0);
+  let cost = BUILD[type].cost * mult(cult, 'buildCost') * (1 + BUILD.costGrowth * have);
   if (x !== null) {
     cost *= builderDiscount(state, cid, x, y);
     if (hasBlessing(cult, 'narben') && ownRuin(state, cid, type, x, y)) cost *= BUILD.rebuildCost;

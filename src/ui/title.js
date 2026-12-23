@@ -3,8 +3,8 @@
 import { PALETTES, cultLight, rgba, tone } from '../render/palette.js';
 import { TAU, makeCanvas, texture, shadow, noShadow, P } from '../render/paper.js';
 import { disc, hole } from '../render/patterns.js';
-import { leaderArt, figure, HOUSE } from '../render/sprites.js';
-import { treeSprites } from '../render/decor.js';
+import { HOUSE, treeSprites } from './papertown.js';
+import { figureCanvas, folk, FIG } from './figure.js';
 import { hash2 } from '../core/rng.js';
 import { MAT } from './skin.js';
 
@@ -31,7 +31,8 @@ const CULT = { id: 0, color: '#ffcf4a', sigil: { rays: 5, shape: 0, rot: 0.2, ri
 let raf = 0;
 export function unmountTitle() { cancelAnimationFrame(raf); raf = 0; }
 
-export function mountTitle(cv, epoch) {
+// cult: der zuletzt gespielte Kult steht auf dem Hügel (Farbe, Lehre, Rang)
+export function mountTitle(cv, epoch, cult = null) {
   unmountTitle();
   const W = window.innerWidth, H = window.innerHeight, D = Math.min(2, window.devicePixelRatio || 1), pal = PALETTES[epoch], L = cultLight(CULT.color), M = MAT[epoch];
   cv.width = W * D; cv.height = H * D;
@@ -63,8 +64,8 @@ export function mountTitle(cv, epoch) {
   });
   const crowd = layer((g) => {
     sheet(g, hills(sun + 150 * u, 9, 0.026, 4.6, 3), '#a3464f', '#ff9f7a', 16, 0.55);
-    const f = figure(epoch, CULT.color, false), pts = []; for (let k = 0; k < 34; k++) pts.push([cx + (hash2(9, k, 1) - 0.5) * W * 0.92, sun + (158 + hash2(9, k, 2) * 46) * u]);
-    pts.sort((a, b) => a[1] - b[1]); for (const [x, y] of pts) if (Math.abs(x - cx) > 36 * u || y > sun + 186 * u) f.put(g, x, y, (1.25 + (y - sun - 150 * u) / (70 * u)) * u);
+    const pts = []; for (let k = 0; k < 34; k++) pts.push([cx + (hash2(9, k, 1) - 0.5) * W * 0.92, sun + (158 + hash2(9, k, 2) * 46) * u]);
+    pts.sort((a, b) => a[1] - b[1]); pts.forEach(([x, y], k) => { if (Math.abs(x - cx) > 36 * u || y > sun + 186 * u) folk(epoch, CULT.color, k).put(g, x, y, (1.25 + (y - sun - 150 * u) / (70 * u)) * u); });
   });
   const knoll = layer((g) => { sheet(g, P((p) => { p.moveTo(cx - 78 * u, sun + 175 * u); p.quadraticCurveTo(cx - 44 * u, sun + 92 * u, cx, sun + 90 * u); p.quadraticCurveTo(cx + 44 * u, sun + 92 * u, cx + 78 * u, sun + 175 * u); p.closePath(); }), '#b9574f', '#ffbd85', 12, 0.55); });
   const wing = layer((g) => {
@@ -92,7 +93,7 @@ export function mountTitle(cv, epoch) {
     // Lochborten im Rahmen
     const dots = new Path2D(); for (let x = 16; x < W - 10; x += 10) hole(dots, 'punkt', x, 17, x % 30 < 10 ? 2 : 1.2, 0); punchAll(g, dots, 5);
   });
-  const LAGEN = [[far, 0.8], [mid, 1.6], [crowd, 2.4]], art = leaderArt(epoch, CULT, 9);
+  const LAGEN = [[far, 0.8], [mid, 1.6], [crowd, 2.4]], art = figureCanvas({ epoch, cult: { ...CULT, doctrine: 'weg', ...cult, id: 0 }, tier: 0, pose: 'goettlich' }, 2), ak = 0.62 * u;
   const t0 = performance.now();
   let odd = false;
   function frameDraw(now) {
@@ -111,7 +112,7 @@ export function mountTitle(cv, epoch) {
     disc(CULT, 128, { inner: 0.66, k: 1.25, scale: 2, color: '#e58a3a' }).put(ctx, 0, 0, t * 0.05); disc(CULT, 90, { inner: 0.42, k: 1, scale: 2, color: '#f7ad3f' }).put(ctx, 0, 0, -t * 0.09);
     ctx.restore(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     put(LAGEN[0][0], LAGEN[0][1]); put(LAGEN[1][0], LAGEN[1][1]); put(knoll, 1.8);
-    ctx.setTransform(D, 0, 0, D, 0, 0); art.put(ctx, cx + sway * 1.8, sun + 56 * u, 3 * u); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.setTransform(D, 0, 0, D, 0, 0); ctx.drawImage(art, cx + sway * 1.8 - (FIG.w / 2) * ak, sun + 100 * u - FIG.foot * ak, FIG.w * ak, FIG.h * ak); ctx.setTransform(1, 0, 0, 1, 0, 0);
     put(LAGEN[2][0], LAGEN[2][1]); put(wing, 3.6); put(mats, 5);
   }
   frameDraw(t0);

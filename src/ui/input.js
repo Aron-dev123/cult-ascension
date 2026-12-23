@@ -1,5 +1,5 @@
 // Eingabe: Tippen, Ziehen, Pinch-Zoom, Mausrad, Tastatur.
-import { zoomAt, clampCamera } from '../render/camera.js';
+import { zoomAt, clampCamera, ZOOM_MIN, ZOOM_MAX } from '../render/camera.js';
 
 const TAP_MOVE = 10;   // Pixel, ab denen ein Tippen als Ziehen gilt
 const TAP_TIME = 450;  // ms
@@ -70,7 +70,10 @@ export function attachInput(canvas, cam, handlers) {
   }
 
   window.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT') return;
+    if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === '+' || e.key === '=') { cam.zoom = Math.min(ZOOM_MAX, cam.zoom * 1.15); return; }
+    if (e.key === '-') { cam.zoom = Math.max(ZOOM_MIN, cam.zoom / 1.15); return; }
     keys.add(e.key.toLowerCase());
     handlers.onKey?.(e.key.toLowerCase(), e);
   });

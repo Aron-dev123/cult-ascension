@@ -3,7 +3,7 @@
 // Das nächste Ereignis steht schon fest (state.next), damit Schaden sich ankündigen kann.
 // state.forecast zeigt es, sobald es sichtbar sein darf.
 import { EVENTS, EVENT_WEIGHTS, SCENE, COMMANDMENT, DISCIPLE, WORLD } from './config.js';
-import { EVENT_TEXT, EVENT_NAME, DECISION_TEXT } from './data/events.js';
+import { EVENT_NAME, DECISION_TEXT } from './data/events.js';
 import { PERSONALITIES } from './data/personalities.js';
 import { terrainAt, T } from './world.js';
 import { rand, range, pick } from './rng.js';
@@ -15,6 +15,7 @@ import { hasAide, aidePower } from './disciples.js';
 import { hasDone, coverage } from './buildings.js';
 import { inPreachRange } from './actions.js';
 import { tournament, addFavour, updateCharter, addScandal } from './epochrules.js';
+import { variants, eventTexts, noteChoice } from './rumors.js';
 
 const HARMFUL = ['plague', 'duerre', 'aufstand', 'wolfswinter'];
 const EPOCH_EVENT = { stamm: 'wolfswinter', mittel: 'turnier', neu: 'trend' };
@@ -160,7 +161,7 @@ const WORLD_EVENT = {
 
 // Ereignis sofort auslösen (auch für Tests). n: vorbereiteter Ort {sid, x, y}
 export function fire(state, kind, n = null) {
-  if (WORLD_EVENT[kind]) WORLD_EVENT[kind](state, EVENT_TEXT[state.epoch], n?.sid != null ? state.settlements[n.sid] : null, n);
+  if (WORLD_EVENT[kind]) WORLD_EVENT[kind](state, eventTexts(state), n?.sid != null ? state.settlements[n.sid] : null, n);
   else if (SCENES[kind]) fireScene(state, kind);
 }
 
@@ -198,10 +199,10 @@ function tickRiot(state, s) {
   s.riotCid = null;
   if (calm) {
     addFaith(s, c.id, EVENTS.riotCalm);
-    if (c.isPlayer) logMsg(state, `Du sprichst mit den Leuten in ${s.name}. Die Mistgabeln sinken.`, 'good');
+    if (c.isPlayer) logMsg(state, variants('ruhe', state, { s: s.name }), 'good');
   } else if (s.f[c.id]) {
     s.f[c.id] *= 1 - EVENTS.riotLoss;
-    if (c.isPlayer) logMsg(state, `Der Aufstand in ${s.name} hat dich jeden fünften Anhänger dort gekostet.`, 'bad');
+    if (c.isPlayer) logMsg(state, variants('aufruhr', state, { s: s.name }), 'bad');
   }
 }
 
@@ -215,7 +216,7 @@ export function tickSpot(state) {
     if (p.kind === 'gaben') c.offerings += n; else c.influence += n;
     state.spot = null;
     state.fx.push({ type: 'spotTaken', cid: c.id, kind: p.kind, n, x: p.x, y: p.y });
-    logMsg(state, c.isPlayer ? `Gefunden: +${n} ${p.kind === 'gaben' ? 'Opfergaben' : 'Einfluss'}!` : `${c.leaderName} war zuerst am Fundort.`, c.isPlayer ? 'good' : 'info');
+    logMsg(state, variants(c.isPlayer ? 'fundDu' : 'fundAndere', state, { n, was: p.kind === 'gaben' ? 'Opfergaben' : 'Einfluss', wer: c.leaderName }), c.isPlayer ? 'good' : 'info');
     return;
   }
 }
@@ -352,6 +353,7 @@ function resolve(state, cid, kind, data, optionId) {
   c.offerings -= o.cost?.offerings || 0;
   c.influence -= o.cost?.influence || 0;
   o.run();
+  noteChoice(state, cid, kind, optionId, data.sid);
 }
 
 for (const kind in SCENES) OUTCOMES[kind] = (state, cid, d, optionId) => resolve(state, cid, kind, d.data, optionId);

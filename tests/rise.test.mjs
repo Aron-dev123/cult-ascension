@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { RISE } from '../src/core/config.js';
 import { riseClaim, riseStatus, canBuildThrone, buildThrone, canStartRise, startRise, throneOf, hitThrone } from '../src/core/rise.js';
 import { addDisciple } from '../src/core/disciples.js';
 import { usePower, powerCost } from '../src/core/powers.js';
@@ -46,21 +47,22 @@ test('Anspruch nennt, was fehlt; Thron nur auf Kraftort, mit Mitteln, einer je K
 test('Tempo: Hingabe ×0,6 bis ×1,4, Störer bremsen, ohne Wächter sinkt es, unter 60 % steht es', () => {
   const st = calm(), b = rising(st, 0), me = st.cults[0];
   away(st);
+  const base = 100 / RISE.time;
   const rate = () => riseStatus(st, 0).rate;
   const faith = (f) => { for (const s of st.settlements) if (s.f[0]) s.faith[0] = f; };
-  faith(95); assert.ok(near(rate(), 1.4 / 3));
-  faith(20); assert.ok(near(rate(), 0.6 / 3));
-  faith(65); assert.ok(near(rate(), 1 / 3));
+  faith(95); assert.ok(near(rate(), 1.4 * base, 0.001));
+  faith(20); assert.ok(near(rate(), 0.6 * base, 0.001));
+  faith(65); assert.ok(near(rate(), 1 * base, 0.001));
   Object.assign(st.cults[1].leader, { x: b.x, y: b.y });
-  assert.ok(near(rate(), 0.6 / 3));
+  assert.ok(near(rate(), 0.6 * base, 0.001));
   Object.assign(st.cults[2].leader, { x: b.x, y: b.y });
   Object.assign(st.cults[3].leader, { x: b.x, y: b.y });
-  assert.ok(near(rate(), 0.6 ** 3 / 3), 'drei Störer bremsen stark, aber nie ganz');
+  assert.ok(near(rate(), 0.6 ** 3 * base, 0.001), 'drei Störer bremsen stark, aber nie ganz');
   away(st);
   me.leader.x = b.x + 400;
   assert.ok(rate() < 0);
   const d = addDisciple(st, me, 'waechter'); d.bid = b.id;
-  assert.ok(near(rate(), 0.8 / 3));
+  assert.ok(near(rate(), 0.8 * base, 0.001));
   assert.equal(riseStatus(st, 0).held, 'disciple');
   me.followers = 250;
   assert.ok(riseStatus(st, 0).stalled);
@@ -84,17 +86,17 @@ test('Toter Anführer am Thron: Erhebung sinkt und erlischt schließlich', () =>
   assert.ok(throneOf(st, 0), 'der Thron bleibt stehen');
 });
 
-test('Zorn trifft den Thron: −12, er wird nie zerstört; ohne Erhebung nur Reparatur', () => {
+test('Zorn trifft den Thron: −10, danach schwächer, er wird nie zerstört; ohne Erhebung nur Reparatur', () => {
   const st = calm(), b = rising(st, 0), foe = st.cults[1];
   st.cults[0].rise.p = 50;
   foe.tier = 2; foe.influence = 999; foe.leader.x = b.x; foe.leader.y = b.y;
   assert.ok(usePower(st, 1, 'zorn', b));
-  assert.equal(st.cults[0].rise.p, 38);
+  assert.equal(st.cults[0].rise.p, 40);
   foe.cd = {};
   assert.equal(usePower(st, 1, 'zorn', b), false, 'der Thron bebt noch nach');
-  st.time += 61;
+  st.time += 81;
   assert.ok(usePower(st, 1, 'zorn', b));
-  assert.equal(st.cults[0].rise.p, 26);
+  assert.equal(st.cults[0].rise.p, 32);
   assert.ok(throneOf(st, 0));
   st.cults[0].rise = null;
   hitThrone(st, b, 1);

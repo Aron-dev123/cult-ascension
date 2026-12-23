@@ -17,12 +17,17 @@ import { power, startDuel, autoDuel } from './duel.js';
 
 // ---------- Anspruch und Thron ----------
 
-export const claimNeed = (cult) => Math.ceil(RISE.followers * mult(cult, 'claim'));
+// Anhänger für den Anspruch. In späten Runden sind alle des Wartens müde: Der Anspruch sinkt langsam,
+// damit keine Partie im Gleichstand stecken bleibt.
+export function claimNeed(cult, state = null) {
+  const late = state ? Math.max(0, state.time - RISE.easeFrom) / 60 : 0;
+  return Math.ceil(RISE.followers * mult(cult, 'claim') * Math.max(RISE.easeFloor, 1 - RISE.ease * late));
+}
 export const throneOf = (state, cid) => state.buildings.find((b) => b.type === 'thron' && b.cid === cid) || null;
 
 // Was fehlt noch zum Anspruch? { ok, reason, items: [{ id, label, have, need, ok }], throne: bid|null }
 export function riseClaim(state, cid) {
-  const c = state.cults[cid], need = claimNeed(c);
+  const c = state.cults[cid], need = claimNeed(c, state);
   const items = [
     { id: 'tier', label: `Stufe ${TIERS[2].name}`, have: c.tier, need: 2, ok: c.tier >= 2 },
     { id: 'followers', label: 'Anhänger', have: Math.floor(c.followers), need, ok: c.followers >= need },
@@ -129,7 +134,7 @@ export function riseStatus(state, cid) {
   const guard = throneGuard(c, r.bid);
   const held = leaderHolds(c, b) ? 'leader' : guard > 0 ? 'disciple' : null;
   const disturb = state.cults.filter((o) => o.alive && o !== c && o.leader.dead <= 0 && !hasPact(state, cid, o.id) && dist(o.leader, b) <= RISE.range).length;
-  const stalled = c.followers < claimNeed(c) * RISE.stallShare;
+  const stalled = c.followers < claimNeed(c, state) * RISE.stallShare;
   const dev = devotion(state, c);
   let rate = -RISE.sink;
   if (held) rate = stalled ? 0 : (100 / RISE.time) * dev * (held === 'leader' ? 1 : guard) * (1 - RISE.disturb) ** disturb;
@@ -240,8 +245,12 @@ export const throneShaken = (state, b) => b.type === 'thron' && (state.cults[b.c
 export function hitThrone(state, b, byCid) {
   const c = state.cults[b.cid];
   state.scars.push({ kind: 'zorn', x: b.x, y: b.y, cid: byCid, t: state.time, until: state.time + BUILD.ruinTime });
-  if (c.rise?.bid === b.id) { c.rise.safe = state.time + RISE.zornPause; riseSetback(state, c, RISE.zorn, byCid); }
-  else b.done = Math.max(b.done, state.time) + BUILD.thron.repair;
+  if (c.rise?.bid === b.id) {
+    // Jeder Treffer härtet den Thron ein wenig: Belagerungen enden irgendwann
+    c.rise.hits = (c.rise.hits || 0) + 1;
+    c.rise.safe = state.time + RISE.zornPause;
+    riseSetback(state, c, Math.round(RISE.zorn * RISE.zornFade ** (c.rise.hits - 1)), byCid);
+  } else b.done = Math.max(b.done, state.time) + BUILD.thron.repair;
   if (c.isPlayer) logMsg(state, `${state.cults[byCid].leaderName} trifft deinen Thron!`, 'bad');
 }
 

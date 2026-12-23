@@ -7,45 +7,50 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Cult Ascension</title>
+<link rel="preload" href="fonts/BarlowSemiCondensed-Medium.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/SairaStencilOne-Regular.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <canvas id="game"></canvas>
 
 <div id="hud" class="hidden">
-  <div id="top">
-    <div id="tier" data-act="explain" data-what="lives">
-      <canvas id="emblem"></canvas>
-      <div><div id="tier-label">Prediger</div><div id="tier-next"></div></div>
-    </div>
+  <div id="flags"></div>
+  <header id="top">
+    <button id="tier" data-act="me" aria-label="Dein Kult">
+      <span id="emblem"></span>
+      <span><b id="tier-label">Prediger</b><span id="tier-next"></span></span>
+    </button>
     <div id="sys">
-      <button id="b-speed" class="sysbtn" aria-label="Tempo"><i class="pi"></i></button>
-      <button id="b-menu" class="sysbtn" aria-label="Menü"><i class="pi pi-menue"></i></button>
+      <button id="b-clock" data-act="res" data-what="clock" aria-label="Tageszeit"></button>
+      <button id="b-speed" class="sysbtn" data-act="speed" aria-label="Tempo"></button>
+      <button id="b-menu" class="sysbtn" data-act="menu" aria-label="Menü"></button>
     </div>
     <div id="res">
-      <div class="chip" id="r-followers" title="Anhänger" data-act="explain" data-what="followers"><i class="pi pi-anhaenger"></i><b>0</b></div>
-      <div class="chip" id="r-offerings" title="Opfergaben" data-act="explain" data-what="offerings"><i class="pi pi-opfer"></i><b>0</b></div>
-      <div class="chip" id="r-influence" title="Einfluss" data-act="explain" data-what="influence"><i class="pi pi-einfluss"></i><b>0</b></div>
+      <button class="chip" id="r-followers" data-act="res" data-what="followers" aria-label="Anhänger"></button>
+      <button class="chip" id="r-offerings" data-act="res" data-what="offerings" aria-label="Opfergaben"></button>
+      <button class="chip" id="r-influence" data-act="res" data-what="influence" aria-label="Einfluss"></button>
     </div>
-  </div>
+  </header>
   <div id="topstack">
+    <div id="note" class="sheet hidden"></div>
+    <div id="risebar" class="hidden"></div>
     <div id="offer" class="sheet hidden"></div>
-    <div id="coach" class="sheet" hidden></div>
-    <div id="toasts"></div>
+    <div id="coach" class="sheet hidden"></div>
+    <div id="toasts" role="status"></div>
   </div>
-
-  <div id="panel" class="sheet hidden"></div>
-
-  <div id="bar">
-    <button id="b-center" class="act small" aria-label="Zum Anführer"><i class="pi pi-ich"></i><span>Ich</span></button>
-    <button id="b-preach" class="act" disabled><i class="pi pi-predigen"></i><span>Predigen</span></button>
-    <button id="b-build" class="act"><i class="pi pi-bauen"></i><span>Bauen</span></button>
-    <button id="b-powers" class="act"><i class="pi pi-wunder"></i><span>Wunder</span></button>
-    <button id="b-cults" class="act"><i class="pi pi-kulte"></i><span>Kulte</span></button>
-  </div>
+  <section id="panel" class="sheet hidden"></section>
+  <nav id="bar">
+    <button id="b-me" class="act" data-act="me"><svg class="ic" viewBox="0 0 32 32"><use class="r" href="#i-ich"/><use href="#i-ich"/></svg><span>Ich</span><kbd>I</kbd></button>
+    <button id="b-preach" class="act" data-act="preach"><svg class="ic" viewBox="0 0 32 32"><use class="r" href="#i-predigen"/><use href="#i-predigen"/></svg><span>Predigen</span><kbd>P</kbd></button>
+    <button id="b-build" class="act" data-act="build"><svg class="ic" viewBox="0 0 32 32"><use class="r" href="#i-bauen"/><use href="#i-bauen"/></svg><span>Bauen</span><kbd>B</kbd></button>
+    <button id="b-powers" class="act" data-act="powers"><svg class="ic" viewBox="0 0 32 32"><use class="r" href="#i-wunder"/><use href="#i-wunder"/></svg><span>Wunder</span><kbd>V</kbd></button>
+    <button id="b-cults" class="act" data-act="cults"><svg class="ic" viewBox="0 0 32 32"><use class="r" href="#i-kulte"/><use href="#i-kulte"/></svg><span>Kulte</span><kbd>K</kbd></button>
+  </nav>
+  <section id="decision" class="hidden" role="dialog" aria-label="Entscheidung"></section>
 </div>
-
-<div id="banner" class="hidden"></div>
+<div id="pointer" hidden></div>
+<div id="banner" class="hidden" role="status"></div>
 <div id="overlay" class="hidden"></div>
 
 <script type="module" src="src/main.js"></script>

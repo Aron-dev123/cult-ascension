@@ -47,6 +47,9 @@ export function intentText(state, cult) {
     case 'thron': return 'Strebt die Erhebung an';
     case 'erheben': return 'Hält den Thron';
     case 'stoeren': return `Will ${i.cid === 0 ? 'deine Erhebung' : `die Erhebung von ${who}`} stören`;
+    case 'angriff': return `Will ${who ?? 'einen Rivalen'}${place ? ` bei ${place}` : ''} mit einem Wunder treffen`;
+    case 'heilen': return `Eilt nach ${place}, um die Seuche zu heilen`;
+    case 'geschenk': return `Bringt dem Herrn von ${place} Geschenke`;
     case 'duell': return `Sucht das Duell gegen ${who}`;
     default: return 'Wartet ab';
   }

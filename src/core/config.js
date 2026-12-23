@@ -51,8 +51,9 @@ export const LEADER = {
 };
 
 export const PREACH = {
-  unaffiliatedRate: 0.04,
+  unaffiliatedRate: 0.022,
   stealRate: 0.04,
+  atLeast: 1,           // so viele bekehrt eine Predigt vor ausgeruhten Zuhörern mindestens
   faithGain: 15,
   fatigueDecayPerSec: 1 / 60,
 };
@@ -68,12 +69,12 @@ export const FAITH = {
 };
 
 export const SPREAD = {
-  wordOfMouth: 0.001,   // Mundpropaganda je Sekunde
+  wordOfMouth: 0.0006,   // Mundpropaganda je Sekunde
 };
 
 export const INCOME = {
-  offeringsPerFollower: 0.011,  // je Sekunde bei Glaube 100
-  influencePerFollower: 0.008,
+  offeringsPerFollower: 0.007,  // je Sekunde bei Glaube 100
+  influencePerFollower: 0.0022,
   baseInfluence: 0.3,
   netOfferings: 1.25,           // Opfergaben aus Orten im Pilgernetz
 };
@@ -106,8 +107,8 @@ export const HOLY = {
 
 export const BUILD = {
   altar: { at: 0, cost: 25, time: 8, radius: 170, faith: 20, wordOfMouth: 1.5 },
-  tempel: { at: 0, cost: 80, time: 12, radius: 250, convert: 0.0015, faith: 25, offerings: 0.15 },
-  statue: { at: 20, cost: 60, time: 10, radius: 220, influence: 0.6, perFollower: 0.025, shield: 0.5 },
+  tempel: { at: 0, cost: 80, time: 12, radius: 250, convert: 0.0007, faith: 25, offerings: 0.1 },
+  statue: { at: 20, cost: 60, time: 10, radius: 220, influence: 0.18, perFollower: 0.003, shield: 0.5 },
   herberge: { at: 60, cost: 70, time: 12, radius: 420, capBonus: 0.2 },
   heilhaus: { at: 60, cost: 65, time: 12, radius: 260, fatigue: 2 },
   warte: { at: 40, cost: 75, time: 14, radius: 300, sight: 1000, cooldown: 120 },
@@ -115,6 +116,7 @@ export const BUILD = {
   schule: { at: 180, cost: 110, time: 20, radius: 260, aide: 1.5 },
   thron: { cost: 150, costInfluence: 120, time: 20, radius: 160, supportRange: 600, minDist: 40, repair: 20 },
   upgradeCost: [60, 120],
+  costGrowth: 0.3,    // jedes weitere eigene Gebäude desselben Typs kostet so viel mehr (Anteil des Grundpreises)
   levelMult: [1, 1.5, 2],
   levelRadius: [1, 1.15, 1.3],
   faithBonusMax: 45,
@@ -134,11 +136,11 @@ export const BUILD = {
 
 export const POWERS = {
   vision: { at: 40, tier: 1, cost: 30, cd: 30, radius: 240, faith: 25, convert: 0.06 },
-  fuelle: { at: 90, tier: 1, cost: 45, cd: 60, range: 600, radius: 110, time: 60, offerings: 3, pop: 0.08 },
+  fuelle: { at: 90, tier: 1, cost: 45, cd: 60, range: 600, radius: 110, time: 60, offerings: 3, pop: 0.08, popMax: 1.35 },
   schleier: { at: 150, tier: 1, cost: 50, cd: 75, range: 700, radius: 110, time: 60 },
   zeichen: { at: 260, tier: 2, cost: 80, cd: 45, range: 450, radius: 200, convert: 0.1, steal: 0.05, faith: 15 },
   zorn: { at: 260, tier: 2, cost: 180, cd: 60, range: 600, radius: 110, steal: 0.25 },
-  ruf: { at: 330, tier: 2, cost: 90, cd: 90, range: 700, radius: 110, area: 700, move: 0.06 },
+  ruf: { at: 330, tier: 2, cost: 70, cd: 90, range: 700, radius: 110, area: 700, move: 0.1 },
   zwietracht: { at: 390, tier: 2, cost: 120, cd: 75, range: 600, radius: 110, faith: 35, heresyFrom: 60 },
   wegbruch: { at: 450, tier: 2, cost: 100, cd: 75, range: 800, radius: 130, time: 90, slow: 0.45, slowRange: 160 },
   spectatorRange: 320,
@@ -153,18 +155,19 @@ export const POWERS = {
 
 export const DOCTRINE_MODS = {
   wurzel: { buildCost: 0.8, leaderSpeed: 0.88 },
-  glut: { preachSteal: 2, zornCost: 0.7, faithLoss: 1.3 },
-  weg: { leaderSpeed: 1.25, templeConvert: 0.6 },
-  fest: { offerings: 0.9 },
+  glut: { preach: 1.1, preachSteal: 2, zornCost: 0.7, faithLoss: 1.15 },
+  weg: { leaderSpeed: 1.2, templeConvert: 0.5 },
+  fest: { offerings: 0.95 },
   schleier: { wordOfMouth: 0.65 },
-  waage: { preachSteal: 0, pactCost: 0.5, pactTime: 2 },
+  waage: { preachSteal: 0.5, pactCost: 0.5, pactTime: 2 },
 };
 
 export const DOCTRINE = {
   rootShield: 0.5,       // Wurzel: geweihte Orte halbieren Abwerbung
-  veilFaith: 45,         // Schleier: ab diesem Glauben wirbt dir niemand jemanden ab
-  feast: { cost: 30, faith: 25, time: 60, wordOfMouth: 2 },
-  pactOfferings: 0.3,    // Waage: Opfergaben/s für beide Partner
+  veilFaith: 65,         // Schleier: ab diesem Glauben wirbt dir niemand jemanden ab
+  feast: { cost: 25, faith: 25, time: 60, wordOfMouth: 4 },
+  companion: 0.5,        // Weg: Chance, dass ein bekehrter Wanderer jemanden mitbringt
+  pactOfferings: 0.5,    // Waage: Opfergaben/s für beide Partner
 };
 
 export const COMMANDMENT_MODS = {
@@ -210,15 +213,17 @@ export const DISCIPLE = {
 
 export const RISE = {
   followers: 420, places: 4,
+  easeFrom: 30 * 60, ease: 0.03, easeFloor: 0.5,   // ab dann sinkt der Anspruch je Minute um 3 %, höchstens auf die Hälfte
   range: 160,
-  time: 300,             // Sekunden von 0 auf 100 beim Grundtempo
+  time: 330,             // Sekunden von 0 auf 100 beim Grundtempo
   devotion: [0.6, 1.4],  // Tempo bei niedriger und hoher Hingabe im Netz …
   devotionFaith: [40, 90], // … gemessen am mittleren Glauben dort
   disturb: 0.4,          // Bremse je fremdem Anführer am Thron (0,6 · 0,6 · …: steht nie ganz still)
   sink: 0.12,            // Punkte/s, wenn niemand den Thron hält
   stallShare: 0.6,       // unter diesem Anteil des Anspruchs steht alles still
-  zorn: 12, duel: 35,
-  zornPause: 60,         // danach bebt der Thron nach: So lange prallt weiterer Zorn ab
+  zorn: 10, duel: 35,
+  zornFade: 0.8,         // jeder weitere Treffer derselben Erhebung wirkt nur noch so stark
+  zornPause: 80,         // danach bebt der Thron nach: So lange prallt weiterer Zorn ab
   acts: [0, 33, 66],
   standAt: 90,           // Letztes Aufbegehren
   standTime: 25,         // Bedenkzeit für das Letzte Aufbegehren
@@ -305,6 +310,7 @@ export const HERESY = {
   minFollowers: 30,
   faithBelow: 32,
   time: 25,
+  maxSplinters: 2,      // so viele Abtrünnige gibt es höchstens zugleich
 };
 
 export const DUEL = {
@@ -325,6 +331,21 @@ export const DUEL = {
   // Tod des Spielers
   deathTaken: 0.5, deathLost: 0.15, martyrFaith: 20, respawn: 20,
   lives: 2,
+};
+
+// ---------- KI der Rivalen ----------
+// Persönlichkeit und Schwierigkeit stehen in data/personalities.js.
+
+export const AI = {
+  grace: 240,           // so lange greift dich niemand gezielt an
+  reach: 700,           // Neuland weiter weg vom Herzort reizt deutlich weniger
+  camp: 25,             // Sekunden, die ein Anführer einem Ort treu bleibt
+  plotTime: 5,          // Angriffe mit Wundern stehen vorher so lange als Absicht fest
+  warnGap: 150, warnPause: 40,   // Drohungen: je Rivale, und Pause nach der eines anderen
+  feastEvery: 18000,    // geteilt durch Anhänger und Freigiebigkeit: Sekunden zwischen zwei Festen
+  offerPause: 60,       // Pause zwischen zwei Paktangeboten an dich
+  saveFrom: 0.85,       // ab diesem Anteil des Anspruchs wird für den Thron gespart
+  disturbChance: 0.1, disturbTime: 50, disturbRest: 60,
 };
 
 // ---------- Rahmen: Segen, Omen, Reliquien ----------

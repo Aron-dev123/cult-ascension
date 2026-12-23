@@ -71,12 +71,12 @@ test('Ruf: Menschen und Wanderer ziehen in den Zielort, niemand geht verloren', 
   assert.ok(s.pop > pop + 5, `${pop} → ${s.pop}`);
 });
 
-test('Zwietracht: Glaube −35, große Gemeinde spaltet sich sofort', () => {
+test('Zwietracht: Glaube −35, große Gemeinde mit wankendem Glauben spaltet sich sofort', () => {
   const { st, s } = god();
-  s.f[1] = 70; s.faith[1] = 80;
+  s.f[1] = 70; s.faith[1] = 60;
   const n = st.cults.length;
   assert.ok(usePower(st, 0, 'zwietracht', s));
-  assert.equal(s.faith[1], 45);
+  assert.equal(s.faith[1], 25);
   assert.equal(st.cults.length, n + 1);
   assert.ok(near(s.f[1], 35));
 });
@@ -151,7 +151,7 @@ test('Speicher zahlt je Ort im Netz, der zweite nur halb; Segen Grundstein und N
   let b = null;
   for (let a = 0; a < 6.3 && !b; a += 0.2) b = build(st, 0, 'tempel', s.x + Math.cos(a) * 85, s.y + Math.sin(a) * 85);
   assert.equal(me.offerings, 5000);
-  assert.equal(buildCost(st, 0, 'tempel'), 80);
+  assert.equal(buildCost(st, 0, 'tempel'), 104, 'der zweite Tempel kostet 30 % mehr');
   destroyBuilding(st, b, 1);
   assert.equal(buildCost(st, 0, 'tempel', b.x, b.y), 40);
   build(st, 0, 'tempel', b.x, b.y);

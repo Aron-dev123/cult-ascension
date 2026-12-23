@@ -18,6 +18,7 @@ import { tickFaith, tickHeresy } from './faith.js';
 import { tickNetwork, inNet } from './network.js';
 import { tickEpoch, winterNight } from './epochrules.js';
 import { tickRise, endRise, leaveBunds } from './rise.js';
+import { tickTales } from './rumors.js';
 import { POWER_IDS } from './powers.js';
 
 const WANDER_SPEED = 45;
@@ -164,6 +165,7 @@ export function econTick(state, dt) {
   tickEpoch(state, dt);
   tickRise(state, dt);
   if (state.scars.some((r) => r.until <= state.time)) state.scars = state.scars.filter((r) => r.until > state.time);
+  tickTales(state, dt);
 }
 
 function tickSettlement(state, s, cover, income, dt) {

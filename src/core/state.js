@@ -8,7 +8,8 @@
 //   gift cid sid x y · charter cid|null sid x y · broadcast cid sid x y · scandal cid x y · feast cid sid x y · fire cid sid x y
 //   spot kind x y · spotTaken cid kind n x y · eclipse until · rise cid bid x y · riseAct cid act · riseHit cid x y loss by
 //   riseEnd cid won reason x y · victory · defeat reason cid?
-import { WORLD, START, FAITH, TIERS, DUEL, META, OMEN } from './config.js';
+//   rumor text cid? sid? · say cid group text · epithet cid text name · wonder/wonderEnd kind x y text (good) · path rid x y sid sid2 until · pathEnd rid x y
+import { WORLD, START, FAITH, TIERS, DUEL, META, OMEN, HERESY } from './config.js';
 import { generateWorld, makeRoads } from './world.js';
 import { rand, int, pick, shuffle, seedFromString } from './rng.js';
 import { EPOCHS, PLAYER_CULT } from './data/epochs.js';
@@ -73,7 +74,7 @@ export function makeCult(st, id, opts) {
     rise: null,
     pilgrimT: 0,          // Gebot „wandern"
     // Zähler für Prüfungen und Rückblick
-    stats: { converted: 0, gods: 0, duels: 0, peak: 0, deaths: 0, built: 0, pacts: 0, broken: 0, stopped: 0, maxNet: 0, maxDisciples: 0, feasts: 0, broadcasts: 0, gifts: 0, powers: {} },
+    stats: { converted: 0, stolen: 0, gods: 0, duels: 0, peak: 0, deaths: 0, built: 0, pacts: 0, broken: 0, stopped: 0, maxNet: 0, maxDisciples: 0, feasts: 0, broadcasts: 0, gifts: 0, powers: {} },
     leader: { x: opts.x, y: opts.y, task: null, channel: 0, dead: 0, face: 1 },
   };
 }
@@ -128,6 +129,9 @@ export function newGame({ seed = Date.now() >>> 0, epoch = 'stamm', difficulty =
     winter: 0,
     trend: 0,
     duel: null, challenge: null, pactOffer: null,
+    deeds: [], rumors: [],   // Taten und Gerüchte, siehe legend.js und rumors.js
+    wonder: null,        // Überraschung auf der Karte, siehe surprises.js
+    tale: null,          // Notizen der Geschichten, legt legend.js an
     log: [],
     fx: [],
     outcome: null,
@@ -213,7 +217,7 @@ const minDist = (s, list) => Math.min(...list.map((o) => Math.hypot(o.x - s.x, o
 // Ketzerei: ein Teil der Anhänger spaltet sich als eigener KI-Kult ab.
 export function createSplinter(state, parent, s) {
   const color = freeColor(state);
-  if (!color) return null;
+  if (!color || state.cults.filter((c) => c.alive && c.splinter).length >= HERESY.maxSplinters) return null;
   const ep = EPOCHS[state.epoch];
   const leaderName = pick(state, ep.leaders.filter((n) => !state.cults.some((c) => c.leaderName === n))) || 'Abtrünniger';
   const personality = pick(state, ['eiferer', 'intrigant', 'spiegel']);
@@ -223,6 +227,7 @@ export function createSplinter(state, parent, s) {
     leaderName, color, personality, doctrine: PERSONALITIES[personality].doctrine,
     incomeMult: DIFFICULTY[state.difficulty].income, heart: s.id, x: s.x + 30, y: s.y + 30,
   });
+  cult.splinter = true;
   state.cults.push(cult);
   const moved = s.f[parent.id] * 0.5;
   s.f[parent.id] -= moved;

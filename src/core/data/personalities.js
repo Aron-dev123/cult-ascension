@@ -155,9 +155,10 @@ export const PERSONALITIES = {
 
 export const PERSONALITY_IDS = Object.keys(PERSONALITIES);
 
-// riseFrom: ab dieser Spielsekunde streben KI-Kulte die Erhebung an
+// think: Sekunden zwischen zwei Gedanken; riseFrom: ab dieser Spielsekunde streben KI-Kulte die Erhebung an
+// gang: so viele Rivalen haben es höchstens zugleich auf dich abgesehen; disturbers: so viele stören zugleich eine Erhebung
 export const DIFFICULTY = {
-  leicht: { name: 'Leicht', rivals: 2, income: 0.8, think: 2.2, aiLives: 0, riseFrom: 26 * 60 },
-  normal: { name: 'Normal', rivals: 3, income: 1.0, think: 1.5, aiLives: 1, riseFrom: 20 * 60 },
-  schwer: { name: 'Schwer', rivals: 4, income: 1.25, think: 1.0, aiLives: 1, riseFrom: 16 * 60 },
+  leicht: { name: 'Leicht', rivals: 2, income: 0.6, think: 3.5, aiLives: 0, riseFrom: 28 * 60, gang: 1, disturbers: 1 },
+  normal: { name: 'Normal', rivals: 3, income: 0.8, think: 3.2, aiLives: 1, riseFrom: 26 * 60, gang: 2, disturbers: 2 },
+  schwer: { name: 'Schwer', rivals: 4, income: 1.25, think: 1.5, aiLives: 1, riseFrom: 18 * 60, gang: 3, disturbers: 2 },
 };

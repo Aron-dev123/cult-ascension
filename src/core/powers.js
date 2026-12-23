@@ -125,8 +125,8 @@ const EFFECT = {
   },
 
   fuelle(state, cid, x, y, p, { s }) {
-    s.pop *= 1 + p.pop;
-    s.cap = Math.max(s.cap, Math.round(s.pop));
+    // Mehr Bewohner, aber kein Ort wächst dadurch grenzenlos
+    s.pop = Math.max(s.pop, Math.min(s.pop * (1 + p.pop), s.cap * p.popMax));
     s.bounty = state.time + p.time;
     s.bountyBy = cid;
   },
@@ -193,7 +193,7 @@ const EFFECT = {
 
   zwietracht(state, cid, x, y, p, { s, victim }) {
     addFaith(s, victim, -p.faith);
-    if (s.f[victim] >= p.heresyFrom) split(state, state.cults[victim], s);
+    if (s.f[victim] >= p.heresyFrom && s.faith[victim] < HERESY.faithBelow) split(state, state.cults[victim], s);
     else s.heresy[victim] = Math.max(s.heresy[victim] || 0, HERESY.time * 0.5);
     if (victim === 0) logMsg(state, `Jemand sät Zwietracht in ${s.name}! Glaube −${p.faith}.`, 'bad');
   },

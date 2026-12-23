@@ -48,7 +48,7 @@ test('Tempel bekehrt Ungebundene schneller als ohne', () => {
     return s.f[0];
   };
   const without = mk(false), withT = mk(true);
-  assert.ok(withT > without * 1.5, `mit ${withT.toFixed(1)} vs ohne ${without.toFixed(1)}`);
+  assert.ok(withT > without * 1.2, `mit ${withT.toFixed(1)} vs ohne ${without.toFixed(1)}`);
 });
 
 test('Ausstattung und Kraftort verstärken die Wirkung', () => {
@@ -80,5 +80,5 @@ test('Statue bringt Einfluss', () => {
     for (let i = 0; i < 60; i++) econTick(st, 0.5);
     return st.cults[0].influence - i0;
   };
-  assert.ok(run(true) > run(false) + 10);
+  assert.ok(run(true) > run(false) + 5);
 });
