@@ -15,7 +15,7 @@ function spotNear(st, s, dist = 80) {
 }
 
 test('Bauen kostet Opfergaben und scheitert ohne genug', () => {
-  const st = newGame({ seed: 11 });
+  const st = newGame({ seed: 11, doctrine: 'glut' });
   const s = st.settlements[st.startSettlement];
   const [x, y] = spotNear(st, s);
   st.cults[0].offerings = 100;
@@ -43,7 +43,7 @@ test('Tempel bekehrt Ungebundene schneller als ohne', () => {
     const s = st.settlements[st.startSettlement];
     st.wanderers.length = 0;
     st.cults[0].offerings = 100;
-    if (withTemple) build(st, 0, 'tempel', ...spotNear(st, s, 60));
+    if (withTemple) build(st, 0, 'tempel', ...spotNear(st, s, 60)).done = 0;
     for (let i = 0; i < 240; i++) econTick(st, 0.5);
     return s.f[0];
   };
@@ -56,6 +56,9 @@ test('Ausstattung und Kraftort verstärken die Wirkung', () => {
   const s = st.settlements[st.startSettlement];
   st.cults[0].offerings = 999;
   const b = build(st, 0, 'altar', ...spotNear(st, s, 60));
+  assert.equal(coverage(st)[s.id][0], undefined, 'im Bau wirkt noch nichts');
+  assert.equal(upgrade(st, 0, b), false, 'im Bau kein Ausbau');
+  b.done = 0;
   const w0 = coverage(st)[s.id][0].altar;
   assert.ok(upgrade(st, 0, b));
   const w1 = coverage(st)[s.id][0].altar;
@@ -71,7 +74,8 @@ test('Statue bringt Einfluss', () => {
     const st = newGame({ seed: 15 });
     const s = st.settlements[st.startSettlement];
     st.cults[0].offerings = 100;
-    if (withStatue) build(st, 0, 'statue', ...spotNear(st, s, 60));
+    st.cults[0].unlocked.buildings.push('statue');
+    if (withStatue) build(st, 0, 'statue', ...spotNear(st, s, 60)).done = 0;
     const i0 = st.cults[0].influence;
     for (let i = 0; i < 60; i++) econTick(st, 0.5);
     return st.cults[0].influence - i0;

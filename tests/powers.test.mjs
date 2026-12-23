@@ -17,7 +17,7 @@ const setup = (tier, influence = 500) => {
 
 test('Fähigkeiten sind an Stufe, Einfluss und Abklingzeit gebunden', () => {
   const { st } = setup(0);
-  assert.equal(canUse(st, 0, 'vision').reason, 'Stufe zu niedrig');
+  assert.equal(canUse(st, 0, 'vision').reason, 'Erst ab 40 Anhängern');
   st.cults[0].tier = 1; st.cults[0].influence = 5;
   assert.equal(canUse(st, 0, 'vision').reason, 'Zu wenig Einfluss');
   st.cults[0].influence = 100;
@@ -48,28 +48,32 @@ test('Zorn zerstört ein fremdes Gebäude', () => {
   st.cults.push({ ...st.cults[0], id: 1, isPlayer: false, pacts: {}, cd: {}, leader: { ...st.cults[0].leader } });
   s.f[1] = 5;
   st.cults[1].offerings = 100;
+  st.cults[1].unlocked = { buildings: ['statue'], powers: [] };
   let spot = null;
   for (let a = 0; a < 6.3 && !spot; a += 0.3) { const x = s.x + Math.cos(a) * 80, y = s.y + Math.sin(a) * 80; if (siteInfo(st, x, y, 1).ok) spot = { x, y }; }
   const b = build(st, 1, 'statue', spot.x, spot.y);
   assert.ok(b);
   assert.ok(usePower(st, 0, 'zorn', spot));
   assert.equal(st.buildings.length, 0);
+  assert.equal(st.scars.filter((r) => r.kind === 'ruin').length, 1, 'eine Ruine bleibt');
 });
 
-test('Aufstieg bei Schwelle, Sieg bei Gott', () => {
+test('Aufstieg bei Schwelle bis Halbgott, Gott nie über Anhänger allein', () => {
   const { st, s } = setup(0, 0);
   s.pop = 1000; s.cap = 1000; s.f[0] = 45;
   econTick(st, 0.5);
   assert.equal(st.cults[0].tier, 1);
+  assert.equal(st.decision.kind, 'gebot');
+  assert.equal(st.decision.options.length, 3);
   s.f[0] = 800;
   econTick(st, 0.5); econTick(st, 0.5);
-  assert.equal(st.cults[0].tier, 3);
-  assert.equal(st.won, true);
+  assert.equal(st.cults[0].tier, 2);
+  assert.equal(st.won, false);
 });
 
 test('Seuche lässt die Bevölkerung schrumpfen', () => {
   const st = newGame({ seed: 22 });
-  st.time = 1; st.nextEvent = 9999;
+  st.time = 1; st.next = { kind: 'komet', at: 9999, ready: true, sid: null };
   fire(st, 'plague');
   const s = st.settlements.find((o) => o.plague > 0);
   const pop0 = s.pop;

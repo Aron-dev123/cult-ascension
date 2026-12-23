@@ -163,7 +163,7 @@ export const DOCTRINE_MODS = {
 export const DOCTRINE = {
   rootShield: 0.5,       // Wurzel: geweihte Orte halbieren Abwerbung
   veilFaith: 45,         // Schleier: ab diesem Glauben wirbt dir niemand jemanden ab
-  feast: { cost: 30, faith: 25, time: 60, wordOfMouth: 2, cd: 20 },
+  feast: { cost: 30, faith: 25, time: 60, wordOfMouth: 2 },
   pactOfferings: 0.3,    // Waage: Opfergaben/s für beide Partner
 };
 
@@ -214,10 +214,11 @@ export const RISE = {
   time: 300,             // Sekunden von 0 auf 100 beim Grundtempo
   devotion: [0.6, 1.4],  // Tempo bei niedriger und hoher Hingabe im Netz …
   devotionFaith: [40, 90], // … gemessen am mittleren Glauben dort
-  disturb: 0.4,          // Bremse je fremdem Anführer am Thron
+  disturb: 0.4,          // Bremse je fremdem Anführer am Thron (0,6 · 0,6 · …: steht nie ganz still)
   sink: 0.12,            // Punkte/s, wenn niemand den Thron hält
   stallShare: 0.6,       // unter diesem Anteil des Anspruchs steht alles still
   zorn: 12, duel: 35,
+  zornPause: 60,         // danach bebt der Thron nach: So lange prallt weiterer Zorn ab
   acts: [0, 33, 66],
   standAt: 90,           // Letztes Aufbegehren
   standTime: 25,         // Bedenkzeit für das Letzte Aufbegehren
@@ -270,6 +271,23 @@ export const EVENTS = {
   riotFaith: 40, riotTime: 40, riotLoss: 0.2, riotCalm: 10,
   winterTime: 240, winterLoss: 0.0008,
   trendTime: 60, trendMult: 2,
+};
+
+// Wie oft welches Ereignis gezogen wird; epoche = wolfswinter/turnier/trend, wahl = eine Entscheidung
+export const EVENT_WEIGHTS = { plague: 3, fest: 2, pilger: 2, komet: 1, duerre: 1, finsternis: 1.5, fund: 2.5, aufstand: 2, epoche: 2, wahl: 9 };
+
+// Folgen der Entscheidungen. Glaube in Punkten, win = Anteil der Ungebundenen am Ort.
+// Der letzte Block ist jeweils der dritte Weg der Lehre der Waage.
+export const SCENE = {
+  findelkind: { offerings: 20, faith: 18, refuse: 5, waage: { offerings: 10, faith: 10, influence: 10 } },
+  streit: { influence: 15, faith: 14, win: 0.08, lose: 8, waage: { win: 0.04, faith: 5 } },
+  falscher: { influence: 25, faith: 8, win: 0.08, lose: 10, dulden: 0.05, waage: { offerings: 20, win: 0.08 } },
+  fluechtlinge: { offerings: 25, people: 10, refuse: 6, waage: { offerings: 12, people: 6 } },
+  ueberlaeufer: { take: 0.06, influence: 25, waage: { influence: 10, spy: 180 } },
+  traum: { influence: 35, doubt: 4, faith: 8, waage: { influence: 15, faith: 4 } },
+  rat: { offerings: 25, win: 0.06, places: 3, refuse: 5, waage: { offerings: 12, win: 0.04 } },
+  ratsherr: { offerings: 30, favour: 22, refuse: 8, waage: { influence: 15, favour: 12 } },
+  talkshow: { win: 0.08, places: 3, scandal: 18, calm: 15, waage: { win: 0.04, scandal: 4 } },
 };
 
 // ---------- Diplomatie, Ketzerei, Duell ----------

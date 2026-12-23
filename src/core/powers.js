@@ -1,22 +1,40 @@
-// Wunder und Fähigkeiten: Kosten, Abklingzeit, Wirkung.
-import { POWERS } from './config.js';
-import { unaffiliated, addFollowers, logMsg } from './state.js';
-import { destroyBuilding } from './buildings.js';
+// Wunder: Freischaltung, Kosten, Ziel, Abklingzeit, Wirkung.
+import { POWERS, HERESY, EPOCH_RULES, COMMANDMENT } from './config.js';
+import { unaffiliated, addFollowers, addFaith, addFaithEverywhere, dist, logMsg } from './state.js';
+import { destroyBuilding, isUnlocked, intercept, wardedByFaith } from './buildings.js';
 import { convertWanderer } from './actions.js';
+import { mult, hasCommandment, stealFactor, veiledFor, buildingName } from './doctrine.js';
+import { roadDistance } from './world.js';
+import { cutPoint } from './movement.js';
+import { darkHours } from './clock.js';
+import { addScandal } from './epochrules.js';
+import { hitThrone, throneShaken } from './rise.js';
+import { split } from './faith.js';
+import { updateNet } from './network.js';
 
-export const POWER_IDS = ['vision', 'zeichen', 'zorn'];
+export const POWER_IDS = ['vision', 'fuelle', 'schleier', 'zeichen', 'zorn', 'ruf', 'zwietracht', 'wegbruch'];
+const ATTACKS = ['zorn', 'zwietracht', 'wegbruch'];
 
 export function cooldownLeft(state, cult, id) {
   return Math.max(0, (cult.cd[id] || 0) - state.time);
 }
 
+// Kosten in Einfluss, mit Lehre, Geboten und dunklen Stunden
+export function powerCost(state, cid, id) {
+  const cult = state.cults[cid];
+  let cost = POWERS[id].cost;
+  if (id === 'zorn') cost *= mult(cult, 'zornCost');
+  if (ATTACKS.includes(id)) cost *= mult(cult, 'dreadCost');
+  if (darkHours(state)) cost *= POWERS.darkCost;
+  return Math.round(cost);
+}
+
 export function canUse(state, cid, id) {
   const cult = state.cults[cid];
-  const p = POWERS[id];
-  if (cult.tier < p.tier) return { ok: false, reason: 'Stufe zu niedrig' };
+  if (!isUnlocked(cult, 'powers', id)) return { ok: false, reason: `Erst ab ${POWERS[id].at} Anhängern` };
   if (cult.leader.dead > 0) return { ok: false, reason: 'Du bist tot' };
   if (cooldownLeft(state, cult, id) > 0) return { ok: false, reason: 'Lädt noch' };
-  if (cult.influence < p.cost) return { ok: false, reason: 'Zu wenig Einfluss' };
+  if (cult.influence < powerCost(state, cid, id)) return { ok: false, reason: 'Zu wenig Einfluss' };
   return { ok: true };
 }
 
@@ -25,87 +43,188 @@ export function inRange(cult, id, x, y) {
   return !r || Math.hypot(cult.leader.x - x, cult.leader.y - y) <= r;
 }
 
+// ---------- Zielen ----------
+
+const foe = (state, cid, o) => o !== cid && !((state.cults[cid].pacts[o] || 0) > state.time);
+
+function nearestOf(list, x, y, radius) {
+  let best = null, bd = radius;
+  for (const o of list) { const d = Math.hypot(o.x - x, o.y - y); if (d <= bd) { bd = d; best = o; } }
+  return best;
+}
+
+// Stärkster fremder Kult am Ort, den ein Angriff träfe (kein Pakt, kein Schleier)
+function victimAt(state, cid, s) {
+  let best = null;
+  for (const k in s.f) if (s.f[k] >= 1 && foe(state, cid, +k) && !veiledFor(state, s, +k) && (best === null || s.f[k] > s.f[best])) best = +k;
+  return best;
+}
+
+// Trifft das Wunder bei (x, y) etwas? { ok, reason, s?: Ort, b?: Gebäude, r?: Straße, victim?: cid }
+export function aim(state, cid, id, x, y) {
+  const p = POWERS[id];
+  if (!inRange(state.cults[cid], id, x, y)) return { ok: false, reason: 'Zu weit weg von dir' };
+  if (id === 'vision' || id === 'zeichen') return { ok: true };
+  if (id === 'wegbruch') {
+    let r = null, bd = p.radius;
+    for (const o of state.roads) { if (o.cut > state.time) continue; const d = roadDistance(o, x, y); if (d <= bd) { bd = d; r = o; } }
+    return r ? { ok: true, r } : { ok: false, reason: 'Hier führt kein Weg vorbei' };
+  }
+  if (id === 'zorn') {
+    const b = nearestOf(state.buildings.filter((o) => foe(state, cid, o.cid)), x, y, p.radius);
+    if (b && throneShaken(state, b)) return { ok: false, reason: 'Der Thron bebt noch vom letzten Treffer, Zorn prallt ab' };
+    if (b) return { ok: true, b };
+  }
+  if (id === 'zorn' || id === 'zwietracht') {
+    const s = nearestOf(state.settlements.filter((o) => victimAt(state, cid, o) !== null), x, y, p.radius + 20);
+    return s ? { ok: true, s, victim: victimAt(state, cid, s) } : { ok: false, reason: 'Hier gibt es keine Rivalen zu treffen' };
+  }
+  const s = nearestOf(state.settlements, x, y, p.radius);
+  if (!s) return { ok: false, reason: 'Wähle einen Ort' };
+  if (id !== 'ruf' && !((s.f[cid] || 0) >= 1)) return { ok: false, reason: 'Dort hast du keine Anhänger' };
+  return { ok: true, s };
+}
+
 // Zuschauer: eigene Anhänger im Umkreis verstärken das Wunder und beten an.
 function spectate(state, cid, x, y) {
   let n = 0;
   for (const s of state.settlements) {
     if (Math.hypot(s.x - x, s.y - y) > POWERS.spectatorRange || !s.f[cid]) continue;
     n += s.f[cid];
-    s.faith[cid] = Math.min(100, s.faith[cid] + POWERS.worshipFaith);
+    addFaith(s, cid, POWERS.worshipFaith);
   }
   return n >= POWERS.spectatorMin ? POWERS.spectatorMult : 1;
 }
 
-function convertIn(state, cid, s, freeRate, stealRate, faithBelow = 50) {
-  const free = unaffiliated(s);
-  let gained = free * freeRate;
-  if (gained > 0) addFollowers(s, cid, gained);
-  for (const k in s.f) {
-    if (+k === cid || (state.cults[cid].pacts[k] || 0) > state.time) continue;
-    if ((s.faith[k] ?? 50) >= faithBelow) continue;
-    const steal = s.f[k] * stealRate;
-    if (steal <= 0) continue;
-    s.f[k] -= steal; addFollowers(s, cid, steal); gained += steal;
-  }
-  state.cults[cid].stats.converted += gained;
-  if (gained >= 0.5) state.fx.push({ type: 'convert', x: s.x, y: s.y, cid, n: gained });
-  return gained;
+function gain(state, cid, s, n) {
+  state.cults[cid].stats.converted += n;
+  if (n >= 0.5) state.fx.push({ type: 'convert', x: s.x, y: s.y, cid, n });
+  return n;
 }
 
-// target: {x, y} für Zeichen, {x, y} nahe Gebäude/Ort für Zorn. Rückgabe: Erfolg.
-export function usePower(state, cid, id, target = null) {
-  const check = canUse(state, cid, id);
-  if (!check.ok) return false;
-  const cult = state.cults[cid];
-  const L = cult.leader;
-  const p = POWERS[id];
-  let x = L.x, y = L.y;
-  if (target) { x = target.x; y = target.y; }
-  if (!inRange(cult, id, x, y)) return false;
-  let gained = 0, mult = 1;
+function convertFree(state, cid, s, rate) {
+  const n = unaffiliated(s) * rate;
+  if (n > 0) addFollowers(s, cid, n);
+  return Math.max(0, n);
+}
 
-  if (id === 'vision') {
-    mult = spectate(state, cid, x, y);
+// ---------- Wirkung ----------
+// Jede Funktion bekommt das Ziel aus aim() und gibt { gained, boosted } zurück.
+
+const EFFECT = {
+  vision(state, cid, x, y, p) {
+    const m = spectate(state, cid, x, y);
+    let gained = 0;
     for (const s of state.settlements) {
       if (Math.hypot(s.x - x, s.y - y) > p.radius) continue;
-      gained += convertIn(state, cid, s, p.convert * mult, 0);
-      if (s.f[cid]) s.faith[cid] = Math.min(100, s.faith[cid] + p.faith);
+      gained += gain(state, cid, s, convertFree(state, cid, s, p.convert * m));
+      if (s.f[cid]) addFaith(s, cid, p.faith);
     }
-    for (const w of state.wanderers) if (w.cid === null && Math.hypot(w.x - x, w.y - y) <= p.radius) convertWanderer(state, cid, w);
-  } else if (id === 'zeichen') {
-    mult = spectate(state, cid, x, y);
+    for (const w of [...state.wanderers]) if (w.cid === null && Math.hypot(w.x - x, w.y - y) <= p.radius) convertWanderer(state, cid, w);
+    return { gained, boosted: m > 1 };
+  },
+
+  fuelle(state, cid, x, y, p, { s }) {
+    s.pop *= 1 + p.pop;
+    s.cap = Math.max(s.cap, Math.round(s.pop));
+    s.bounty = state.time + p.time;
+    s.bountyBy = cid;
+  },
+
+  schleier(state, cid, x, y, p, { s }) { s.veil = { cid, until: state.time + p.time }; },
+
+  zeichen(state, cid, x, y, p) {
+    const m = spectate(state, cid, x, y);
+    let gained = 0;
     for (const s of state.settlements) {
       if (Math.hypot(s.x - x, s.y - y) > p.radius) continue;
       const healed = s.plague > 0;
       s.plague = 0;
-      gained += convertIn(state, cid, s, p.convert * mult * (healed ? 2 : 1), p.steal * mult);
-      if (s.f[cid]) s.faith[cid] = Math.min(100, s.faith[cid] + p.faith);
+      let n = convertFree(state, cid, s, p.convert * m * (healed ? 2 : 1));
+      for (const k in s.f) {
+        if (+k === cid || (s.faith[k] ?? 50) >= 50) continue;   // nur Zweifler
+        const steal = s.f[k] * p.steal * m * stealFactor(state, s, +k, cid);
+        if (steal > 0) { s.f[k] -= steal; addFollowers(s, cid, steal); n += steal; }
+      }
+      gained += gain(state, cid, s, n);
+      if (s.f[cid]) addFaith(s, cid, p.faith);
       if (healed && cid === 0) logMsg(state, `${s.name} ist geheilt. Die Menschen jubeln dir zu!`, 'good');
     }
-  } else if (id === 'zorn') {
-    const b = state.buildings
-      .filter((o) => o.cid !== cid && !((cult.pacts[o.cid] || 0) > state.time))
-      .sort((a, c) => Math.hypot(a.x - x, a.y - y) - Math.hypot(c.x - x, c.y - y))[0];
-    if (b && Math.hypot(b.x - x, b.y - y) <= p.radius) {
-      destroyBuilding(state, b, cid);
-    } else {
-      const s = zornSettlement(state, cid, x, y);
-      if (!s) return false;
-      mult = spectate(state, cid, s.x, s.y);
-      gained = convertIn(state, cid, s, 0, p.steal * mult, 101);
-    }
-  }
-  cult.influence -= p.cost;
-  cult.cd[id] = state.time + p.cd;
-  state.fx.push({ type: 'power', id, x, y, cid, radius: p.radius, gained, boosted: mult > 1 });
-  return true;
-}
+    return { gained, boosted: m > 1 };
+  },
 
-// Ort im Zorn-Radius mit fremden (nicht verbündeten) Anhängern
-function zornSettlement(state, cid, x, y) {
-  const cult = state.cults[cid];
-  return state.settlements
-    .filter((o) => Math.hypot(o.x - x, o.y - y) <= POWERS.zorn.radius + 20 &&
-      Object.keys(o.f).some((k) => +k !== cid && o.f[k] >= 1 && !((cult.pacts[k] || 0) > state.time)))
-    .sort((a, c) => Math.hypot(a.x - x, a.y - y) - Math.hypot(c.x - x, c.y - y))[0] || null;
+  // Gewalt statt Werben: Lehren und Wächter schützen hier nicht, nur Pakt, Schleier und Warte.
+  zorn(state, cid, x, y, p, { s, b }) {
+    if (b) {
+      if (intercept(state, [b.cid], b.x, b.y)) return { blocked: true };
+      if (b.type === 'thron') { hitThrone(state, b, cid); return {}; }
+      if (wardedByFaith(state, b)) {
+        b.warded = true;
+        if (b.cid === 0) logMsg(state, `Deine Wachen retten: ${buildingName(state, b.type)} steht noch.`, 'good');
+        return { blocked: true };
+      }
+      destroyBuilding(state, b, cid);
+      return {};
+    }
+    const victims = Object.keys(s.f).map(Number).filter((k) => s.f[k] > 0 && foe(state, cid, k) && !veiledFor(state, s, k));
+    if (intercept(state, victims, s.x, s.y)) return { blocked: true };
+    const m = spectate(state, cid, s.x, s.y);
+    let gained = 0;
+    for (const k of victims) { const n = s.f[k] * p.steal * m; s.f[k] -= n; addFollowers(s, cid, n); gained += n; }
+    state.scars.push({ kind: 'zorn', x: s.x, y: s.y, cid, t: state.time, until: state.time + 90 });
+    return { gained: gain(state, cid, s, gained), boosted: m > 1 };
+  },
+
+  // Aus 700 Umkreis ziehen 6 % der Bewohner jeder Gruppe als Pilgerzug in den Zielort.
+  ruf(state, cid, x, y, p, { s }) {
+    for (const o of state.settlements) {
+      if (o === s || dist(o, s) > p.area) continue;
+      const leave = (n, who) => {
+        if (n < 0.5) return;
+        o.pop -= n;
+        if (who !== null) o.f[who] -= n;
+        state.wanderers.push({ id: state.nextId++, x: o.x, y: o.y, cid: who, target: s.id, face: 1, kind: 'pilger', n, inn: null, settle: true });
+      };
+      leave(unaffiliated(o) * p.move, null);
+      for (const k in o.f) leave(o.f[k] * p.move, +k);
+    }
+    for (const w of state.wanderers) if (w.cid === null && !w.settle && dist(w, s) <= p.area) { w.target = s.id; w.inn = null; w.settle = true; }
+  },
+
+  zwietracht(state, cid, x, y, p, { s, victim }) {
+    addFaith(s, victim, -p.faith);
+    if (s.f[victim] >= p.heresyFrom) split(state, state.cults[victim], s);
+    else s.heresy[victim] = Math.max(s.heresy[victim] || 0, HERESY.time * 0.5);
+    if (victim === 0) logMsg(state, `Jemand sät Zwietracht in ${s.name}! Glaube −${p.faith}.`, 'bad');
+  },
+
+  wegbruch(state, cid, x, y, p, { r }) {
+    const c = cutPoint(r);
+    const others = state.cults.filter((o) => o.alive && foe(state, cid, o.id)).map((o) => o.id);
+    if (intercept(state, others, c.x, c.y)) return { blocked: true };
+    r.cut = state.time + p.time;
+    state.scars.push({ kind: 'beben', x: c.x, y: c.y, cid, t: state.time, until: r.cut });
+    state.fx.push({ type: 'cut', rid: r.id, x: c.x, y: c.y, cid, until: r.cut });
+    for (const o of state.cults) if (o.alive) updateNet(state, o);
+  },
+};
+
+// target: {x, y}; ohne Ziel wirkt das Wunder beim Anführer. Rückgabe: Erfolg.
+// Warum es nicht geht, sagen canUse (Mittel) und aim (Ziel).
+export function usePower(state, cid, id, target = null) {
+  if (!EFFECT[id] || !canUse(state, cid, id).ok) return false;
+  const cult = state.cults[cid], p = POWERS[id];
+  const { x, y } = target || cult.leader;
+  const hit = aim(state, cid, id, x, y);
+  if (!hit.ok) return false;
+  cult.influence -= powerCost(state, cid, id);
+  cult.cd[id] = state.time + p.cd;
+  cult.stats.powers[id] = (cult.stats.powers[id] || 0) + 1;
+  const r = EFFECT[id](state, cid, x, y, p, hit) || {};
+  if (ATTACKS.includes(id)) {
+    addScandal(state, cid, EPOCH_RULES.scandalAttack);
+    if (hasCommandment(cult, 'fuerchten')) addFaithEverywhere(state, cid, -COMMANDMENT.dreadFaith);
+  }
+  state.fx.push({ type: 'power', id, x, y, cid, radius: p.radius, gained: r.gained || 0, boosted: !!r.boosted, blocked: !!r.blocked });
+  return true;
 }

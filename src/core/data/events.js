@@ -2,7 +2,7 @@
 
 export const EVENT_TEXT = {
   stamm: {
-    plague: (s) => `Fieber geht um in ${s}! Ein Regenzauber könnte heilen.`,
+    plague: (s) => `Fieber geht um in ${s}! Ein Wolkenruf könnte heilen.`,
     fest: (s) => `In ${s} wird das Erntefeuer entzündet. Die Herzen sind offen.`,
     pilger: 'Eine Sippe auf Wanderschaft zieht durchs Land.',
     komet: 'Ein Feuerstern zieht über den Himmel!',
@@ -32,7 +32,7 @@ export const EVENT_TEXT = {
     finsternis: 'Sonnenfinsternis, live auf allen Kanälen! Solange kosten Wunder die Hälfte.',
     fund: 'Ein herrenloser Geldkoffer geht viral. Wer zuerst da ist, dem gehört er.',
     aufstand: (s) => `Protest in ${s}! Man fordert ein Gespräch mit der Leitung.`,
-    trend: 'Du trendest! Eine Minute lang zählt jede Sendung doppelt, und Skandal prallt ab.',
+    trend: 'Erleuchtung liegt im Trend! Eine Minute lang zählt jede Sendung doppelt, und Skandal prallt ab.',
   },
 };
 
