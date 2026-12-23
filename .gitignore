@@ -2,3 +2,4 @@ node_modules/
 test-results/
 shots/
 .claude/settings.local.json
+.claude/settings.json
