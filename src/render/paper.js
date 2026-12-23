@@ -123,6 +123,19 @@ export function shadow(ctx, S, dx, dy, blur, color, a) {
 }
 export function noShadow(ctx) { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetX = ctx.shadowOffsetY = 0; }
 
+// Weicher Schlagschatten großer Pfade: in Viertelauflösung gemalt und vergrößert, rund viermal so
+// schnell wie shadowBlur auf voller Fläche. Kasten (x0, y0, w, h) in Welteinheiten, ctx in Weltkoordinaten.
+let soft = null;
+export function castShadow(ctx, S, path, dx, dy, blur, color, a, x0, y0, w, h) {
+  const q = S / 4, W = Math.ceil(w * q) + 2, H = Math.ceil(h * q) + 2, far = 6000;
+  if (!soft || soft.width < W || soft.height < H) soft = makeCanvas(Math.max(W, soft?.width || 0), Math.max(H, soft?.height || 0));
+  const g = soft.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+  // der Pfad liegt links außerhalb, nur sein Schatten fällt in die Fläche
+  g.setTransform(q, 0, 0, q, -(x0 + far) * q + 1, -y0 * q + 1); shadow(g, q, dx + far, dy, blur, color, a);
+  g.fillStyle = '#000'; g.fill(path); noShadow(g);
+  ctx.drawImage(soft, 0, 0, W, H, x0 - 1 / q, y0 - 1 / q, W / q, H / q);
+}
+
 // Ein ausgeschnittenes Papierteil: Schlagschatten, dunkle Schnittkante unten rechts,
 // helle Kante oben links, Fläche. path = Path2D.
 export function piece(ctx, S, path, color, { lift = 2, shade = '#2b2436', a = 0.42, edge = 0.45, light = null, dark = null, tex = null } = {}) {

@@ -19,8 +19,8 @@ export function tone(a, b, t) {
   return c;
 }
 
-// Bögen von unten nach oben. relief = dieselben Bögen als helles Transparent,
-// durch das die Kultfarbe scheint (mehr Lagen = dunkler).
+// Bögen von unten nach oben. night/nightA = Nachtbogen über allem Unbeleuchteten;
+// er lässt Wege und Schnittkanten schwach durch.
 export const PALETTES = {
   stamm: {
     deep: '#3f7387', water1: '#5b94a2', water2: '#8dbdbd', sand: '#f1e8d9',
@@ -29,7 +29,7 @@ export const PALETTES = {
     core: '#fffaf0', edge: '#75655a', shade: '#2a2342', road: '#f3e9d8', roadMark: '#b8a78f',
     trees: ['#6f8573', '#7f9076', '#5f7a70', '#8d9478'], rock: '#9a9089',
     house: '#d9cfc1', house2: '#c3b5a5', plaza: '#cfc4b5', ink: '#2c2430', paper: '#f6efe3',
-    night: '#15132f', nightA: 0.84, fire: '#ff9a3c',
+    night: '#15132f', nightA: 0.76, fire: '#ff9a3c',
   },
   mittel: {
     deep: '#44628a', water1: '#5b7ea3', water2: '#83a4bb', sand: '#e6dfcf',
@@ -38,7 +38,7 @@ export const PALETTES = {
     core: '#fdfaf2', edge: '#7c7568', shade: '#262a45', road: '#efe8d8', roadMark: '#b9ac90',
     trees: ['#5f8574', '#4f7568', '#7a9672', '#6b8a80'], rock: '#aaa6a8',
     house: '#e9e1d2', house2: '#b8c0c6', plaza: '#dcd5c4', ink: '#262a3d', paper: '#fbf6ea',
-    night: '#141b3c', nightA: 0.8, fire: '#ffc45e', gilt: '#d2a23c',
+    night: '#141b3c', nightA: 0.74, fire: '#ffc45e', gilt: '#d2a23c',
   },
   neu: {
     deep: '#2f5d86', water1: '#40739c', water2: '#6796b4', sand: '#c9c9c6',
@@ -47,17 +47,11 @@ export const PALETTES = {
     core: '#e6d3b3', edge: '#6b5a45', shade: '#1b1f33', road: '#53565f', roadMark: '#e8e4d8',
     trees: ['#6d8f82', '#7f9c84', '#58807a', '#93a588'], rock: '#8f939b',
     house: '#d6bd98', house2: '#e4e1d8', plaza: '#8f929a', ink: '#1c2030', paper: '#f4f1e8',
-    night: '#10142e', nightA: 0.82, fire: '#ffe08a',
+    night: '#10142e', nightA: 0.76, fire: '#ffe08a',
   },
 };
 
-export const RELIEF = {
-  stamm: { deep: '#aeb0ae', water1: '#c2c2ba', water2: '#d8d5c8', sand: '#fffaf0', land0: '#fbf1e2', land1: '#f3e6d4', land2: '#eadbc8', land3: '#e0cfbb', land4: '#d6c4af', grass: '#e4e6c8', forest: '#c3d0ae', hill0: '#cfb8a4', hill1: '#bba18f', hill2: '#a48a80', peak: '#fff6ea', core: '#ffffff', edge: '#8d6a58', shade: '#5a2a2a' },
-  mittel: { deep: '#abaeb8', water1: '#c0c2c6', water2: '#d8d7d2', sand: '#ffffff', land0: '#fbf6e8', land1: '#f0eada', land2: '#e8e1d0', land3: '#ddd6c4', land4: '#d2cab8', grass: '#dcebcb', forest: '#a9cdb4', hill0: '#dcd2cc', hill1: '#c4b9bb', hill2: '#a9a0ac', peak: '#ffffff', core: '#ffffff', edge: '#86735c', shade: '#4a2a3a' },
-  neu: { deep: '#a4a8b4', water1: '#b9bcc4', water2: '#d2d2d0', sand: '#f4f4f0', land0: '#fbe7c8', land1: '#f1dcbc', land2: '#e6cfae', land3: '#dbc2a0', land4: '#cfb592', grass: '#dfeadb', forest: '#b2d0c2', hill0: '#dcdfe4', hill1: '#c2c6ce', hill2: '#a6abb8', peak: '#ffffff', core: '#fff3da', edge: '#7a6244', shade: '#3a2a3a' },
-};
-
-// Licht eines Kults: Kern (Loch), Papier (durchleuchtet), tief (Rand), Kante (Schnitt)
+// Licht eines Kults: Kern (Loch), Bogen und Papier (durchleuchtet), tief (Rand), Kante (Schnitt)
 const lightCache = new Map();
 export function cultLight(color) {
   let l = lightCache.get(color);
@@ -69,6 +63,7 @@ export function cultLight(color) {
       core: toHex(mix(c, w, 0.86)),
       warm: toHex(mix(c, w, 0.5)),
       paper: toHex(mix(c, deep, 0.45)),
+      sheet: toHex(mix(mix(c, deep, 0.48), [240, 230, 214], 0.1)),   // Gebietsbogen bei Tag
       deep: toHex(deep),
       dark: toHex(mix(deep, [30, 14, 34], 0.45)),
       cut: toHex(mix(deep, [24, 10, 30], 0.68)),
@@ -81,3 +76,6 @@ export function cultLight(color) {
 
 // Helles Lampenlicht ohne Kultfarbe (Kraftorte, freie Feuer)
 export const LIGHT = { core: '#fffbea', flame: '#ffd88a', ember: '#ff8a3c', lamp: '#ffe9b0' };
+
+// Papier der Spuren und Hilfsmittel: Klebeband, Ruß, Absperrung, Risslicht
+export const WEAR = { tape: '#efe6cf', tapeEdge: '#b9a98a', soot: '#1c1113', ash: '#3a2a2a', stripe: '#4a4152', ember: '#ff8a34', scrap: ['#f2ead9', '#d9cfbd', '#c9bba6', '#e4ddd0'] };

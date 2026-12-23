@@ -95,7 +95,7 @@ export const tuftSprites = (epoch) => once('g' + epoch, () => {
     const o = { lift: 1.5, shade: pal.shade, a: 0.42, edge: 0.28 };
     if (epoch === 'neu') {
       if (v % 2) { piece(c, sc, P((p) => p.rect(-4, -2.6, 8, 5.2)), v % 4 === 1 ? '#c79f6c' : '#e7e3d8', { ...o, lift: 2.6 }); c.strokeStyle = rgba(pal.shade, 0.4); c.lineWidth = 0.7; c.beginPath(); c.moveTo(-4, 0); c.lineTo(4, 0); c.stroke(); }
-      else { piece(c, sc, P((p) => p.arc(0, 0, 3.2, 0, TAU)), v % 4 ? '#d9a08c' : '#6f9cc0', o); c.fillStyle = pal.paper; c.beginPath(); c.arc(0, 0, 1.2, 0, TAU); c.fill(); }
+      else { piece(c, sc, P((p) => p.arc(0, 0, 3.2, 0, TAU)), v % 4 ? '#bdaea4' : '#a3a9ae', o); c.fillStyle = pal.paper; c.beginPath(); c.arc(0, 0, 1.2, 0, TAU); c.fill(); }
       return;
     }
     if (v % 4 === 3) { // Blüte
@@ -115,7 +115,7 @@ export const beastSprites = (epoch) => once('a' + epoch, () => {
     const f = v % 2 ? -1 : 1, o = { lift: 1.2, shade: pal.shade, a: 0.45, edge: 0.32 }, X = (pts) => P((p) => poly(p, pts.map(([x, y]) => [x * f, y])));
     c.fillStyle = rgba(pal.shade, 0.34); shadow(c, sc, 0, 0, 2, pal.shade, 0.4); c.beginPath(); c.ellipse(2.4, 7.2, 8, 2.2, 0.12, 0, TAU); c.fill(); noShadow(c);
     if (epoch === 'stamm') {
-      const col = ['#b98d63', '#a77c58', '#caa27a'][v % 3], dk = tone(col, pal.shade, 0.34);
+      const col = ['#ad9479', '#9b836c', '#bda68a'][v % 3], dk = tone(col, pal.shade, 0.34);
       for (const [x, d] of [[-4.4, dk], [3.2, dk], [-5.6, col], [4.4, col]]) piece(c, sc, X([[x - 0.9, 0], [x + 0.9, 0], [x + 0.5, 7], [x - 0.4, 7]]), d, { ...o, lift: 0 });
       piece(c, sc, X([[-7, -2.6], [-4, -4.6], [3.4, -3.8], [6, -1.4], [4.8, 1.6], [-5.6, 1.8]]), col, o);
       c.fillStyle = rgba('#fff8e8', 0.4); c.fill(X([[-6.4, -2.4], [-4, -4.2], [3.4, -3.4], [5.4, -1.6]]));
@@ -127,7 +127,7 @@ export const beastSprites = (epoch) => once('a' + epoch, () => {
       piece(c, sc, P((p) => { for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU; p.moveTo(Math.cos(a) * 4.4 + 2.6, -0.6 + Math.sin(a) * 2.6); p.arc(Math.cos(a) * 4.4, -0.6 + Math.sin(a) * 2.6, 2.6, 0, TAU); } p.rect(-4, -3, 8, 5); }), wool, o);
       piece(c, sc, X([[5, -4.4], [8.2, -4.2], [9.6, -1], [7.6, 0.6], [5.2, -1]]), '#4d4658', { ...o, lift: 0.8 });
     } else {
-      const col = ['#c9604e', '#5d8fb8', '#e6cf9d'][v % 3];
+      const col = ['#a98f86', '#8a949e', '#d8cdb4'][v % 3];
       piece(c, sc, X([[-9, 1], [-8.4, -2.6], [-4.6, -3], [-2.6, -7], [4, -7], [6, -3], [9.2, -2.2], [9.4, 1], [9.4, 4.6], [-9, 4.6]]), col, { ...o, lift: 2 });
       c.fillStyle = '#e9f3f6'; c.fill(X([[-3.4, -3], [-2, -6], [0.4, -6], [0.4, -3]])); c.fill(X([[1.4, -3], [1.4, -6], [3.6, -6], [4.8, -3]]));
       for (const x of [-5.2, 5.2]) { c.fillStyle = '#23252e'; c.beginPath(); c.arc(x, 4.8, 2.3, 0, TAU); c.fill(); c.fillStyle = '#cfd3da'; c.beginPath(); c.arc(x, 4.8, 0.9, 0, TAU); c.fill(); }

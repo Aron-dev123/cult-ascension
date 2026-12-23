@@ -1,16 +1,33 @@
 // Lochsprachen der Kulte. Jeder Kult stanzt sein eigenes Muster ins Papier; die Art folgt
-// aus der Kultnummer, Dichte und Drehung aus seinem Zeichen. Alles sind reine Pfade.
+// aus seinem Zeichen (Form und Ring), Dichte aus den Strahlen, Drehung aus rot.
+// assignPatterns sorgt je Partie dafür, dass nie zwei lebende Kulte dieselbe Sprache sprechen.
 import { hash2 } from '../core/rng.js';
 import { TAU, makeCanvas, shadow, noShadow, P } from './paper.js';
 import { cultLight, rgba, tone } from './palette.js';
 
-export const PATTERN_NAMES = ['strahlen', 'spirale', 'wellen', 'augen', 'dreiecke', 'schuppen'];
-export const patternOf = (cult) => cult.id % PATTERN_NAMES.length;
+export const PATTERN_NAMES = ['strahlen', 'spirale', 'wellen', 'augen', 'dreiecke', 'schuppen', 'doppelpunkte', 'blattpaare'];
+// Einzelnes Leitloch je Sprache (Schilder, Laternen, Fenster): hole(p, HOLE_KIND[patternOf(cult)], …)
+export const HOLE_KIND = ['keil', 'punkt', 'welle', 'auge', 'dreieck', 'sichel', 'doppel', 'blatt'];
+
+const N = PATTERN_NAMES.length, chosen = new WeakMap();
+const wish = (cult) => (((cult.sigil?.shape ?? 0) * 2 + (cult.sigil?.ring ? 1 : 0)) % N + N) % N;
+export function patternOf(cult) { return chosen.get(cult) ?? wish(cult); }
+// Vergibt die Sprachen in fester Reihenfolge (Kultnummer); wer zu spät kommt, nimmt die nächste freie.
+export function assignPatterns(cults) {
+  const used = new Set();
+  for (const c of cults) {
+    if (chosen.has(c)) { if (c.alive !== false) used.add(chosen.get(c)); continue; }
+  }
+  for (const c of cults) {
+    if (chosen.has(c)) continue;
+    let k = wish(c); for (let q = 0; q < N && used.has(k); q++) k = (k + 3) % N;
+    chosen.set(c, k); used.add(k);
+  }
+}
 
 // Ein Loch in Pfad p: Form, Ort, Größe, Drehung (rot zeigt nach außen)
 export function hole(p, kind, x, y, s, rot) {
   const c = Math.cos(rot), n = Math.sin(rot), at = (u, v) => [x + c * u - n * v, y + n * u + c * v];
-  if (kind === 'punkt') { p.moveTo(x + s, y); p.arc(x, y, s, 0, TAU); return; }
   if (kind === 'schlitz') {
     const [ax, ay] = at(-s * 1.7, 0), [bx, by] = at(s * 1.7, 0), w = s * 0.62;
     p.moveTo(...at(-s * 1.7, w)); p.arc(ax, ay, w, rot + Math.PI / 2, rot + Math.PI * 1.5); p.arc(bx, by, w, rot - Math.PI / 2, rot + Math.PI / 2); p.closePath(); return;
@@ -27,41 +44,52 @@ export function hole(p, kind, x, y, s, rot) {
   }
   if (kind === 'auge') {
     p.moveTo(...at(0, -s * 2.1)); p.quadraticCurveTo(...at(s * 2, 0), ...at(0, s * 2.1)); p.quadraticCurveTo(...at(-s * 2, 0), ...at(0, -s * 2.1)); p.closePath();
-    p.moveTo(x + s * 0.55, y); p.arc(x, y, s * 0.55, 0, TAU, true);
+    p.moveTo(x + s * 0.55, y); p.arc(x, y, s * 0.55, 0, TAU, true); return;
   }
+  if (kind === 'doppel') { for (const d of [-1.45, 1.45]) { const [u, v] = at(d * s, 0); p.moveTo(u + s, v); p.arc(u, v, s, 0, TAU); } return; }
+  if (kind === 'blatt') {  // zwei Blätter an einem Stiel, nach außen geöffnet
+    for (const d of [-1, 1]) { p.moveTo(...at(-s * 1.3, d * s * 0.25)); p.quadraticCurveTo(...at(s * 0.1, d * s * 2.3), ...at(s * 1.9, d * s * 1.7)); p.quadraticCurveTo(...at(s * 1.3, d * s * 0.25), ...at(-s * 1.3, d * s * 0.25)); p.closePath(); }
+    return;
+  }
+  p.moveTo(x + s, y); p.arc(x, y, s, 0, TAU);  // 'punkt' und Unbekanntes
 }
 
 // Läuft alle Löcher eines Musters zwischen r0 und r1 ab: emit(Form, Radius, Winkel, Größe, Drehung zur Außenrichtung)
 export function eachHole(cult, r0, r1, emit, k = 1) {
-  const g = cult.sigil, rot = g.rot;
+  const g = cult.sigil, rot = g.rot, dense = 0.92 + (g.rays % 4) * 0.055;  // Strahlenzahl des Zeichens → Dichte
+  const rings = (first, step, len, kind, size, twist = 0.5, turn = null) => {
+    for (let r = r0 + first * k, q = 0; r < r1; r += step * k, q++) {
+      const n = Math.max(6, Math.floor((TAU * r * dense) / (len * k)));
+      for (let i = 0; i < n; i++) emit(kind, r, rot + ((i + (q % 2) * twist) / n) * TAU, size * k, turn ? turn(i) : 0);
+    }
+  };
   switch (patternOf(cult)) {
     case 0: {  // Strahlen aus Keilschlitzen
-      const N = 16 + Math.round(g.rays / 2) * 2;
+      const n0 = 16 + Math.round(g.rays / 2) * 2;
       for (let q = 0, r = r0 + 9 * k; r < r1; r += 16 * k, q++) {
-        const dbl = r > 62 * k ? 2 : 1, n = N * dbl, dbl2 = r > 118 * k ? 2 : 1;
+        const dbl = r > 62 * k ? 2 : 1, n = n0 * dbl, dbl2 = r > 118 * k ? 2 : 1;
         for (let i = 0; i < n * dbl2; i++) emit('keil', r + (i % 2 ? 4 * k : 0), rot + (i / (n * dbl2)) * TAU, (i % (dbl * dbl2) ? 2.5 : 3.3) * k, 0);
       }
       break;
     }
-    case 1: {  // Spirale aus Punkten
-      const c = 6.7 * k;
-      for (let n = Math.floor((r0 / c) ** 2) + 2; c * Math.sqrt(n) < r1; n++) emit('punkt', c * Math.sqrt(n), rot + n * 2.39996, (2.3 + (n % 3 === 0 ? 1.1 : 0)) * k, 0);
+    case 1: {  // Spirale aus Punkten, nach außen wachsend
+      const c = 6.9 * k;
+      for (let n = Math.floor((r0 / c) ** 2) + 2; c * Math.sqrt(n) < r1; n++) emit('punkt', c * Math.sqrt(n), rot + n * 2.39996, (2 + (n % 3 === 0 ? 1.5 : 0)) * k, 0);
       break;
     }
-    case 2:  // Wellen
-      for (let r = r0 + 9 * k, q = 0; r < r1; r += 13 * k, q++) { const n = Math.max(6, Math.floor((TAU * r) / (27 * k))); for (let i = 0; i < n; i++) emit('welle', r, rot + ((i + (q % 2) / 2) / n) * TAU, 3 * k, 0); }
-      break;
-    case 3:  // Augen mit Punktreihen dazwischen
+    case 2: rings(9, 13, 22, 'welle', 3); break;  // Wellenbänder
+    case 3:  // Augen, dazwischen Punktreihen
       for (let r = r0 + 11 * k, q = 0; r < r1; r += 13 * k, q++) {
         const eye = q % 2 === 0, n = Math.max(6, Math.floor((TAU * r) / ((eye ? 25 : 12) * k)));
-        for (let i = 0; i < n; i++) emit(eye ? 'auge' : 'punkt', r, rot + ((i + (q % 4 === 2 ? 0.5 : 0)) / n) * TAU, (eye ? 4 : 1.7) * k, 0);
+        for (let i = 0; i < n; i++) emit(eye ? 'auge' : 'punkt', r, rot + ((i + (q % 4 === 2 ? 0.5 : 0)) / n) * TAU, (eye ? 4.2 : 1.6) * k, 0);
       }
       break;
-    case 4:  // Dreiecke, abwechselnd nach innen und außen
+    case 4:  // Dreieckskränze, abwechselnd nach innen und außen
       for (let r = r0 + 9 * k, q = 0; r < r1; r += 13.5 * k, q++) { const n = 2 * Math.max(4, Math.floor((TAU * r) / (26 * k))); for (let i = 0; i < n; i++) emit('dreieck', r, rot + ((i + (q % 2)) / n) * TAU, 3.9 * k, i % 2 ? Math.PI : 0); }
       break;
-    default:  // Schuppen
-      for (let r = r0 + 9 * k, q = 0; r < r1; r += 11 * k, q++) { const n = Math.max(6, Math.floor((TAU * r) / (17 * k))); for (let i = 0; i < n; i++) emit('sichel', r, rot + ((i + (q % 2) / 2) / n) * TAU, 4 * k, 0); }
+    case 5: rings(9, 10.5, 16, 'sichel', 4); break;  // Schuppen
+    case 6: rings(10, 16.5, 15, 'doppel', 2.3); break;  // Doppelpunkte: Paare in Reihen
+    default: rings(10, 14.5, 19, 'blatt', 2.9);  // Blattpaare
   }
 }
 
@@ -76,7 +104,7 @@ export function disc(cult, R, { inner = 0.3, k = 1, scale = 3, color = null, rim
   const L = cultLight(cult.color), h = R + 5, cv = makeCanvas(h * 2 * scale, h * 2 * scale), g = cv.getContext('2d');
   g.setTransform(scale, 0, 0, scale, h * scale, h * scale);
   // Randform je Muster: Strahlenzacken, Punktbogen, Wellen …
-  const kind = patternOf(cult), teeth = Math.round(R * (kind === 3 ? 0.5 : 0.7)) * 2;
+  const kind = patternOf(cult), teeth = Math.round(R * (kind === 3 || kind === 7 ? 0.5 : 0.7)) * 2;
   const edge = P((p) => {
     for (let i = 0; i <= 180; i++) {
       const a = (i / 180) * TAU, w = kind === 0 || kind === 4 ? Math.abs(((a / TAU) * teeth) % 2 - 1) : Math.abs(Math.sin((a * teeth) / 2));

@@ -1,224 +1,298 @@
-// Das Gebiet des Glaubens: Unter dem Papier ist Licht in der Kultfarbe an, und der Kult
-// stanzt sein Lochmuster hinein. Je Ort entsteht ein Bild (patch), das nur neu gebaut wird,
-// wenn sich Anteile, Glaube oder Gebäude merklich ändern: höchstens eines zugleich, in Scheiben.
+// Das Gebiet des Glaubens: ein farbiger Bogen, geschnitten nach Art der Epoche, vom Kult
+// mit seiner Lochsprache gestanzt. Je Ort entsteht ein Bild (patch) mit
+//   body   Bogen, Schnittkanten, Löcher, ausgesparte Straßen (Tag; nachts abgedunkelt)
+//   light  kleines, weiches Lichtbild (nur nachts, additiv)
+//   open   die offenen Löcher als Pfade (nachts hell nachgezogen)
+// Es wird nur neu gebaut, wenn sich Anteile, Glaube, Weihe oder Bauwerke merklich ändern:
+// höchstens eines zugleich, in Scheiben. Tag und Nacht teilen sich dasselbe Bild.
 import { hash2 } from '../core/rng.js';
-import { RELIEF, cultLight, rgba, tone } from './palette.js';
-import { TAU, makeCanvas, shadow, noShadow, P } from './paper.js';
+import { cultLight, rgba, tone, WEAR } from './palette.js';
+import { TAU, makeCanvas, shadow, noShadow, castShadow, P, poly, texture } from './paper.js';
 import { eachHole, hole, holeNoise } from './patterns.js';
 import { lodFor } from './terrain.js';
+import { holyOf, heartCults, shareSlots, veilOf } from './view.js';
 
-const RADIUS = [34, 46, 62];
-const PATCH_SCALE = [0.7, 1.6, 2.6];
-const MAX_PATCHES = 44;
-const LOBE = { altar: 40, tempel: 66, statue: 38 };
+export const TOWN_R = [34, 46, 62];
+const RING = 21;                          // Platz für den Anteilsring um den Ortsplatz
+const PATCH_SCALE = [0.75, 1.7, 2.6], LIGHT_SCALE = 0.35, COVER = 0.76;
+const MAX_PIXELS = 4.5e6;                 // alle Gebietsbilder zusammen (18 MB)
+const LOBE = { altar: 34, tempel: 58, statue: 36, thron: 78 };
+const mod = (a, m) => ((a % m) + m) % m;
 
-// Verteilung eines Orts auf Sektoren: [{cid, share, faith, a0, a1, r}], größter zuerst ausgerichtet
+// Verteilung eines Orts auf Sektoren: [{cid, share, faith, a0, a1, r, w, holy}].
+// parts[0] ist immer der Kult mit den meisten Anhängern; er hat den breitesten Winkel und den größten Radius.
 export function survey(state, s) {
-  const pop = Math.max(1, s.pop), parts = [];
+  const pop = Math.max(1, s.pop), parts = [], holy = holyOf(s);
   const near = state.buildings.filter((b) => Math.hypot(b.x - s.x, b.y - s.y) < 230);
   let sum = 0;
   for (const k in s.f) {
     const share = s.f[k] / pop;
     if (share < 0.03 || !state.cults[k]) continue;
-    const q = Math.max(0.05, Math.round(share * 20) / 20), faith = Math.round((s.faith[k] ?? 50) / 10) * 10;
-    parts.push({ cid: +k, share: q, faith, tear: (s.heresy?.[k] || 0) > 8 });
-    sum += q;
+    const q = Math.max(0.05, Math.round(share * 20) / 20), f = s.faith[k] ?? 50;
+    // grade: 0 = schwach (<30), 1 = wankend (<45), 2 = fest, 3 = tief (>75)
+    parts.push({ cid: +k, n: s.f[k], share: q, faith: Math.round(f / 10) * 10, grade: f < 30 ? 0 : f < 45 ? 1 : f <= 75 ? 2 : 3, holy: holy === +k, tear: (s.heresy?.[k] || 0) > 8 });
   }
+  parts.sort((a, b) => b.n - a.n);
+  if (parts.length > 1 && parts[0].share <= parts[1].share) parts[0].share = parts[1].share + 0.02;
+  for (const p of parts) sum += p.share;
   for (const p of parts) {
     let vx = Math.cos(p.cid * 2.4 + s.id) * 0.2, vy = Math.sin(p.cid * 2.4 + s.id) * 0.2;
     for (const b of near) if (b.cid === p.cid) { const d = Math.hypot(b.x - s.x, b.y - s.y) || 1; vx += (b.x - s.x) / d; vy += (b.y - s.y) / d; }
     p.dir = Math.atan2(vy, vx);
     p.w = p.share / sum;
     // Reichweite wächst mit Anteil und Glaube
-    p.r = RADIUS[s.size] + 20 + 92 * Math.sqrt(p.share) * (0.3 + 0.7 * p.faith / 100);
+    p.r = TOWN_R[s.size] + RING + 14 + 80 * Math.sqrt(Math.min(1, p.share)) * (0.3 + 0.7 * p.faith / 100);
   }
   if (parts.length) {
-    const first = parts.reduce((a, b) => (b.w > a.w ? b : a));
-    const turn = (a) => ((a - first.dir) % TAU + TAU) % TAU;
-    parts.sort((a, b) => (a === first ? -1 : b === first ? 1 : turn(a.dir) - turn(b.dir)));
+    const first = parts[0]; first.r = Math.max(...parts.map((p) => p.r));
+    const rest = parts.slice(1).sort((a, b) => mod(a.dir - first.dir, TAU) - mod(b.dir - first.dir, TAU));
+    parts.splice(1, parts.length, ...rest);
     let a = first.dir - first.w * Math.PI;
     for (const p of parts) { p.a0 = a; a += p.w * TAU; p.a1 = a; }
   }
   const lobes = near.filter((b) => !state.settlements.some((o) => o !== s && Math.hypot(o.x - b.x, o.y - b.y) < Math.hypot(s.x - b.x, s.y - b.y)))
-    .map((b) => ({ cid: b.cid, x: b.x - s.x, y: b.y - s.y, r: LOBE[b.type] * (1 + b.level * 0.12) }));
-  const sig = parts.map((p) => `${p.cid},${p.share},${p.faith},${p.tear ? 1 : 0}`).join('|') + '#' + lobes.map((b) => `${b.cid},${b.x | 0},${b.y | 0},${b.r | 0}`).join('|') + (s.plague > 0 ? '!' : '');
-  return { parts, lobes, sum, sig, plague: s.plague > 0 };
+    .map((b) => ({ cid: b.cid, x: b.x - s.x, y: b.y - s.y, r: (LOBE[b.type] ?? 44) * (1 + b.level * 0.06) }));
+  const sig = parts.map((p) => `${p.cid},${p.share},${p.faith},${p.grade}${p.tear ? 't' : ''}${p.holy ? 'h' : ''}`).join('|') + '#' + lobes.map((b) => `${b.cid},${b.x | 0},${b.y | 0},${b.r | 0}`).join('|') + (s.plague > 0 ? '!' : '');
+  return { parts, lobes, sum, sig, plague: s.plague > 0, r: parts.length ? parts[0].r : 0 };
 }
-export const sectorAt = (parts, ang) => parts.find((p) => { const d = ((ang - p.a0) % TAU + TAU) % TAU; return d < p.a1 - p.a0; }) ?? parts[0];
+export const sectorAt = (parts, ang) => parts.find((p) => mod(ang - p.a0, TAU) < p.a1 - p.a0) ?? parts[0];
 
-const seam = (seed, a, r) => a + Math.sin(r / 15 + seed) * 2.6 / (r + 14) + Math.sin(r / 6.3 + seed * 2) * 1.1 / (r + 14);
-function wedge(seed, a0, a1, R) {
-  return P((p) => {
-    p.moveTo(0, 0);
-    for (let r = 6; r < R; r += 5) p.lineTo(Math.cos(seam(seed, a0, r)) * r, Math.sin(seam(seed, a0, r)) * r);
-    const e0 = seam(seed, a0, R), e1 = seam(seed, a1, R), n = Math.max(3, Math.ceil((a1 - a0) / 0.2));
-    for (let k = 0; k <= n; k++) { const a = e0 + ((e1 - e0) * k) / n; p.lineTo(Math.cos(a) * R, Math.sin(a) * R); }
-    for (let r = R - 5; r > 4; r -= 5) p.lineTo(Math.cos(seam(seed, a1, r)) * r, Math.sin(seam(seed, a1, r)) * r);
-    p.closePath();
-  });
+// ---------- Kanten je Epoche ----------
+const rough = (seed, u) => { const i = Math.floor(u), f = u - i, a = hash2(seed, i, 1), b = hash2(seed, i + 1, 1); return a + (b - a) * f * f * (3 - 2 * f) - 0.5; };
+// Außenrand als Radius je Winkel
+function rim(ep, r, seed) {
+  if (ep === 'neu') { const q = TAU / 8, m = Math.cos(q / 2); return (a) => (r * (0.5 + m / 2)) / Math.cos(mod(a, q) - q / 2); }  // Laser: Achteck mit 45°-Ecken
+  if (ep === 'mittel') { const n = Math.round((TAU * r) / 46); return (a) => r * (1 + Math.sin(a * 3 + seed) * 0.03) + Math.sin(a * n + seed) * 2.6; }  // Schere: sanfte Bögen
+  return (a) => { const u = mod(a, TAU) * r; return r * (1 + Math.sin(a * 3 + seed) * 0.045 + Math.sin(a * 5 - seed * 2) * 0.03) + rough(seed * 7 | 0, u / 11) * 8 + (hash2(seed * 11 | 0, Math.round(u / 3.2), 2) - 0.5) * 2.4; };  // gerissen
 }
-const wobble = (seed, a) => 1 + Math.sin(a * 3 + seed) * 0.045 + Math.sin(a * 5 - seed * 2) * 0.035;
+// Trennfuge zwischen zwei Kulten als Winkelabweichung in Einheiten quer zur Fuge
+function seam(ep, seed) {
+  if (ep === 'neu') return (r) => (r > 92 ? 7 : r > 85 ? (r - 85) : 0);  // gerade mit 45°-Versatz
+  if (ep === 'mittel') return (r) => Math.sin(r / 13 + seed) * 2.6;
+  return (r) => rough(seed * 5 | 0, r / 9) * 9 + (hash2(seed * 3 | 0, Math.round(r / 4), 4) - 0.5) * 2;
+}
 
 export class Territory {
   constructor(terrain) { this.T = terrain; this.patches = new Map(); this.info = new Map(); this.job = null; this.dirty = []; }
 
-  // Zustand eines Orts, höchstens zweimal je Sekunde neu gelesen
-  look(state, s, now) {
+  base(state, s, now) {
     let i = this.info.get(s.id);
     if (!i || now - i.at > 0.5 || now < i.at) { i = { ...survey(state, s), at: now }; this.info.set(s.id, i); }
     return i;
   }
+  // Zustand eines Orts, höchstens zweimal je Sekunde neu gelesen. walls = Grenzen zu Nachbargebieten.
+  look(state, s, now) {
+    const i = this.base(state, s, now);
+    if (!i.walls) {
+      i.walls = [];
+      if (i.parts.length) for (const o of state.settlements) {
+        const dx = o.x - s.x, dy = o.y - s.y, D = Math.hypot(dx, dy); if (o === s || D > 380) continue;
+        const j = this.base(state, o, now); if (!j.parts.length || i.r + j.r < D - 6) continue;
+        i.walls.push({ a: Math.atan2(dy, dx), d: Math.round((D * i.r) / (i.r + j.r) / 6) * 6 - 2 });
+      }
+      i.sig += i.walls.map((w) => `/${w.d}`).join('');
+    }
+    return i;
+  }
 
-  // dark = Nachtfassung: tieferes Papier, gleißende Löcher
-  update(state, list, zoom, now, dark) {
-    const lod = lodFor(zoom), key = (s) => `${s.id}:${lod}:${dark ? 1 : 0}`;
-    this.dark = dark;
+  update(state, list, zoom, now) {
+    const lod = lodFor(zoom);
     if (this.job) return;
     let pick = null;
     for (const s of list) {
-      const i = this.look(state, s, now);
-      if (!i.parts.length && !i.lobes.length) { for (const l of [0, 1, 2]) for (const n of [0, 1]) { const q = this.patches.get(`${s.id}:${l}:${n}`); if (q) { this.dirty.push(q); this.patches.delete(`${s.id}:${l}:${n}`); } } continue; }
-      const p = this.patches.get(key(s));
+      const i = this.look(state, s, now), key = `${s.id}:${lod}`;
+      if (!i.parts.length && !i.lobes.length) { for (const l of [0, 1, 2]) this.drop(`${s.id}:${l}`); continue; }
+      const p = this.patches.get(key);
       if (!p) { pick = s; break; }
       if (p.sig !== i.sig && now - p.at > 1 && !pick) pick = s;
     }
-    if (pick) this.job = { gen: this.build(state, pick, lod, this.look(state, pick, now), now, dark) };
+    if (pick) this.job = this.build(state, pick, lod, this.look(state, pick, now), now);
   }
+  // Fehlende Übersichtsbilder auf Vorrat bauen, damit das Herauszoomen sofort alles zeigt
+  idle(state, now) {
+    for (const s of state.settlements) { if (this.patches.has(`${s.id}:0`)) continue; const i = this.look(state, s, now); if (i.parts.length || i.lobes.length) { this.job = this.build(state, s, 0, i, now, true); return; } }
+  }
+  drop(key) { const p = this.patches.get(key); if (p) { this.dirty.push(p); this.patches.delete(key); p.body.width = p.body.height = 0; } }
+  work(steps) { while (this.job && steps-- > 0) if (this.job.next().done) this.job = null; }
 
-  work(steps) { while (this.job && steps-- > 0) if (this.job.gen.next().done) this.job = null; }
-
-  *build(state, s, lod, info, now, dark) {
-    const S = PATCH_SCALE[lod], T = this.T, ep = T.epoch, rel = RELIEF[ep], pad = 46, seed = s.id * 1.7 + 0.3;
-    // Kasten um alle Sektoren und Gebäudelichter
+  *build(state, s, lod, info, now, quiet = false) {
+    const T = this.T, ep = T.epoch, pal = T.pal, S = PATCH_SCALE[lod], seed = s.id * 1.7 + 0.3, far = lod === 0, town = TOWN_R[s.size] + RING;
+    const { parts, lobes } = info, multi = parts.length > 1, cut = seam(ep, seed);
+    const wall = (a) => { let d = 1e9; for (const w of info.walls) { const c = Math.cos(a - w.a); if (c > 0.05) d = Math.min(d, w.d / c); } return d; };
+    const rims = new Map(parts.map((p) => { const f = rim(ep, p.r, seed + p.cid); return [p, (a) => Math.max(town - 6, Math.min(f(a), wall(a)))]; }));
+    // Vieleck eines Sektors, um ins nach innen versetzt
+    const step = ep === 'stamm' ? 3 : 4;
+    const outline = (p, ins) => {
+      const lim = rims.get(p), pts = [], j = (r) => ins * (ep === 'stamm' ? 0.55 + 0.9 * hash2(p.cid, Math.round(r), 5) : 1);
+      if (!multi) { const n = Math.ceil((TAU * p.r) / step); for (let k = 0; k < n; k++) { const a = (k / n) * TAU, r = lim(a) - j(k); pts.push([Math.cos(a) * r, Math.sin(a) * r]); } return pts; }
+      const side = (a, d) => { const out = [], R = lim(a) - ins; for (let r = 8; r < R; r += step) { const q = a + (cut(r) + d * (1.3 + j(r))) / Math.max(12, r); out.push([Math.cos(q) * r, Math.sin(q) * r]); } return out; };
+      pts.push(...side(p.a0, 1));
+      const u = (a, d) => a + (cut(lim(a)) + d * (1.3 + ins)) / lim(a), e0 = u(p.a0, 1), e1 = u(p.a1, -1), n = Math.max(2, Math.ceil(((e1 - e0) * p.r) / step));
+      for (let k = 0; k <= n; k++) { const a = e0 + ((e1 - e0) * k) / n, r = lim(a) - j(k); pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+      pts.push(...side(p.a1, -1).reverse());
+      return pts;
+    };
+    const lobePath = (q, b, ins) => { const r = b.r - ins, n = ep === 'neu' ? 8 : 40; for (let k = 0; k < n; k++) { const a = ((k + 0.5) / n) * TAU, d = r + (ep === 'stamm' ? (hash2(b.x | 0, k, 6) - 0.5) * 3 : ep === 'mittel' ? Math.sin(a * 10) * 1.2 : r * 0.05); const x = b.x + Math.cos(a) * d, y = b.y + Math.sin(a) * d; k ? q.lineTo(x, y) : q.moveTo(x, y); } q.closePath(); };
+    // Lichtinseln fremder oder außen liegender Bauwerke
+    const inside = (b) => { const p = parts.length ? sectorAt(parts, Math.atan2(b.y, b.x)) : null; return p && p.cid === b.cid && Math.hypot(b.x, b.y) + b.r * 0.6 < rims.get(p)(Math.atan2(b.y, b.x)); };
+    const own = lobes.filter((b) => !inside(b));
+    const cids = [...new Set([...parts.map((p) => p.cid), ...own.map((b) => b.cid)])];
+    const sheets = cids.map((cid) => {
+      const p = parts.find((q) => q.cid === cid), mine = own.filter((b) => b.cid === cid), L = cultLight(state.cults[cid].color);
+      const form = (ins) => P((q) => { if (p) poly(q, outline(p, ins)); for (const b of mine) lobePath(q, b, ins); });
+      const w = ep === 'stamm' ? 2.2 : ep === 'mittel' ? 1.7 : 1.9;
+      return { cid, p, mine, L, cult: state.cults[cid], faith: p ? p.faith / 100 : 0.5, grade: p ? p.grade : 2, outer: form(0), inner: form(far ? w * 1.4 : w), open: new Path2D() };
+    });
+    // Kasten um alles
     let x0 = -60, y0 = -60, x1 = 60, y1 = 60;
     const add = (x, y, r) => { x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); };
-    for (const p of info.parts) for (let a = p.a0; a <= p.a1 + 0.01; a += Math.min(0.3, (p.a1 - p.a0) / 2)) add(Math.cos(a) * p.r, Math.sin(a) * p.r, 10);
-    for (const b of info.lobes) add(b.x, b.y, b.r);
-    x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
-    const w = x1 - x0, h = y1 - y0;
-    const mk = () => { const c = makeCanvas(w * S, h * S), g = c.getContext('2d'); g.setTransform(S, 0, 0, S, -x0 * S, -y0 * S); return [c, g]; };
-    // 1. Dieselben Bögen als helles Transparentpapier
-    const [relief, rg] = mk();
-    rg.translate(-s.x, -s.y);
-    yield* T.paintGround(rg, s.x + x0, s.y + y0, w, h, S, rel, 0.75);
-    const [out, og] = mk(), [K, kg] = mk(), [M, mg] = mk();
-    const full = (g, img, op = 'source-over') => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = op; g.drawImage(img, 0, 0); g.restore(); };
-    const wipe = (g) => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w * S + 2, h * S + 2); g.restore(); };
-    const cults = [...new Set([...info.parts.map((p) => p.cid), ...info.lobes.map((b) => b.cid)])];
-    const multi = info.parts.length > 1;
-    const spots = [];
-    for (const cid of cults) {
-      const cult = state.cults[cid], L = cultLight(cult.color), p = info.parts.find((q) => q.cid === cid);
-      const lobes = info.lobes.filter((b) => b.cid === cid), faith = p ? p.faith / 100 : 0.4;
-      const lim = p ? (a) => p.r * wobble(seed + cid, a) : () => 0;
-      const shape = P((q) => {
-        if (p) { for (let k = 0; k <= 90; k++) { const a = (k / 90) * TAU, r = lim(a); k ? q.lineTo(Math.cos(a) * r, Math.sin(a) * r) : q.moveTo(r, 0); } q.closePath(); }
-      });
-      const lobePath = P((q) => { for (const b of lobes) { q.moveTo(b.x + b.r, b.y); q.arc(b.x, b.y, b.r, 0, TAU); } });
-      const cone = multi && p ? wedge(seed, p.a0, p.a1, 420) : null;
-      // Maske mit weichem Rand: Licht läuft unter dem Papier aus
-      const mask = (g, blur, color, alpha) => {
-        const far = 3000;
-        g.save();
-        if (lobes.length) { g.save(); shadow(g, 1, far * S, 0, blur * S, color, alpha); g.translate(-far, 0); g.fillStyle = '#000'; g.fill(lobePath); g.restore(); }
-        if (p) { if (cone) g.clip(cone); shadow(g, 1, far * S, 0, blur * S, color, alpha); g.translate(-far, 0); g.fillStyle = '#000'; g.fill(shape); }
-        g.restore();
-      };
-      // 2. Lichtschein auf den Nachbarbögen
-      mask(og, dark ? 58 : 44, L.deep, (dark ? 0.5 : 0.34) + 0.34 * faith);
-      wipe(mg); mask(mg, 15, '#000000', 0.42 + 0.58 * Math.min(1, faith * 1.15));
-      yield;
-      // 3. Papier in Kultfarbe durchleuchten: heiß über der Lampe, satt zum Rand
-      wipe(kg); full(kg, relief);
-      kg.globalCompositeOperation = 'multiply';
-      const R = p ? p.r : 60, lg = kg.createRadialGradient(0, 0, RADIUS[s.size] * 0.5, 0, 0, R * 1.05);
-      lg.addColorStop(0, dark ? L.paper : tone(L.warm, L.paper, 0.35)); lg.addColorStop(0.45, dark ? tone(L.deep, L.dark, 0.3) : L.paper); lg.addColorStop(1, dark ? tone(L.deep, L.dark, 0.95) : L.deep);
-      kg.fillStyle = lg; kg.fillRect(x0, y0, w, h);
-      kg.globalCompositeOperation = 'screen';
-      for (const b of [{ x: 0, y: 0, r: p ? R * 0.8 : 0 }, ...lobes]) {
-        if (!b.r) continue;
-        const q = kg.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r); q.addColorStop(0, rgba(dark ? L.paper : L.warm, 0.5 * (0.4 + 0.6 * faith))); q.addColorStop(1, rgba(L.warm, 0));
-        kg.fillStyle = q; kg.fillRect(b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
+    for (const p of parts) { const lim = rims.get(p), n = 24; for (let k = 0; k <= n; k++) { const a = p.a0 + ((p.a1 - p.a0) * k) / n, r = lim(a) + 4; add(Math.cos(a) * r, Math.sin(a) * r, 4); } }
+    for (const b of own) add(b.x, b.y, b.r + 4);
+    const pad = 12; x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+    const w = x1 - x0, h = y1 - y0, body = makeCanvas(w * S, h * S), g = body.getContext('2d');
+    g.setTransform(S, 0, 0, S, -x0 * S, -y0 * S); g.lineJoin = 'round';
+    yield;
+
+    // 1. Kontaktschatten und schmaler Lichtsaum, danach die Kanten freigeschnitten
+    for (const q of sheets) { castShadow(g, S, q.outer, 0, 0, 9, q.L.paper, 0.9, x0, y0, w, h); castShadow(g, S, q.outer, 1.6, 2.6, 4, pal.shade, 0.6, x0, y0, w, h); }
+    const erase = (path) => { g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.fill(path); g.globalCompositeOperation = 'source-over'; };
+    for (const q of sheets) erase(q.outer);
+    yield;
+    // 2. Papierkante, dann der durchleuchtete Bogen mit etwa drei Vierteln Deckung
+    for (const q of sheets) {
+      const { L } = q;
+      g.fillStyle = pal.core; g.fill(q.outer);
+      if (ep === 'mittel') { g.strokeStyle = pal.gilt; g.lineWidth = 0.9; g.stroke(q.outer); }
+      erase(q.inner);
+      const R = q.p ? q.p.r : 70, c = g.createRadialGradient(0, 0, town, 0, 0, R * 1.05);
+      c.addColorStop(0, tone(L.sheet, L.warm, 0.34)); c.addColorStop(0.5, L.sheet); c.addColorStop(1, tone(L.sheet, L.deep, 0.6));
+      g.save(); g.clip(q.inner); g.globalAlpha = COVER; g.fillStyle = c; g.fillRect(x0, y0, w, h);
+      g.globalAlpha = 0.6; g.fillStyle = texture(g, ep === 'stamm' ? 'faser' : ep === 'mittel' ? 'buetten' : 'raster', 0.4); g.fillRect(x0, y0, w, h);
+      // dunkler Falz innen an der Kante: der Bogen liegt eine Lage tiefer
+      g.globalAlpha = 0.3; g.strokeStyle = L.cut; g.lineWidth = 3.4; g.translate(-0.5, -0.8); g.stroke(q.inner); g.restore(); g.globalAlpha = 1;
+      if (ep === 'neu') { g.strokeStyle = rgba(L.cut, 0.75); g.lineWidth = far ? 1.2 : 0.7; g.stroke(q.inner); }
+    }
+    yield;
+    // 3. Straßen bleiben als Schneise frei
+    const rs = T.roads.near(s.x + x0, s.y + y0, s.x + x1, s.y + y1), clear = (x, y, d) => { const a = s.x + x, b = s.y + y; for (const r of rs) { if (a < r.x0 - 14 || a > r.x1 + 14 || b < r.y0 - 14 || b > r.y1 + 14) continue; for (const q of r.pts) if ((q[0] - a) ** 2 + (q[1] - b) ** 2 < d * d) return false; } return true; };
+    g.save(); g.translate(-s.x, -s.y);
+    g.globalCompositeOperation = 'source-atop'; for (const r of rs) { g.save(); g.translate(0.8, 1.1); g.fillStyle = rgba(pal.shade, 0.5); g.fill(r.laneRim); g.restore(); g.fillStyle = pal.core; g.fill(r.laneRim); }
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; for (const r of rs) g.fill(r.lane);
+    g.restore(); g.globalCompositeOperation = 'source-over';
+
+    // 4. Stanzen
+    const spots = [], lane = T.roads.w + 3, K = far ? 1.55 : 1;
+    for (const q of sheets) {
+      const { p, L, cult, faith, grade, open } = q, shut = new Path2D();
+      const free = (x, y, z) => clear(x, y, lane + z * 1.5) && !lobes.some((b) => Math.hypot(b.x - x, b.y - y) < b.r * (b.cid === q.cid ? 0.86 : 1.04) + z);
+      const edge = grade === 3 ? 19 : 12.5, dense = [0.2, 0.6, 0.97, 1][grade];
+      const wide = (a, r) => !multi || Math.min(mod(a - p.a0, TAU), mod(p.a1 - a, TAU)) * r;
+      if (p) {
+        const lim = rims.get(p); let n = 0;
+        eachHole(cult, town - 2, p.r * 1.12, (f, r, a, z, o) => {
+          n++;
+          if (r > lim(a) - edge * (far ? 1.25 : 1)) return;
+          if (multi && (sectorAt(parts, a) !== p || wide(a, r) < 9 * K)) return;
+          const x = Math.cos(a) * r, y = Math.sin(a) * r, u = z * (0.7 + 0.36 * faith);
+          if (!free(x, y, u) || T.sheetAt(s.x + x + u, s.y + y + u) !== T.sheetAt(s.x + x - u, s.y + y - u)) return;
+          const on = holeNoise(s.id + q.cid, n, 1) < dense;
+          hole(on ? open : shut, f, x, y, u, a + o);
+          if (on && !far && holeNoise(s.id, n, 2) < 0.06) spots.push(s.x + x, s.y + y);
+        }, K);
+        // Randkranz: schwach = Lücken, fest = feine Perforation, geweiht = geschlossener, kräftiger Kranz
+        const along = (ins, gap, size, keep) => { let i = 0; for (let a = p.a0 + (multi ? 0.05 : 0); a < p.a1 - (multi ? 0.03 : 0.02); i++) { const r = lim(a) - ins, x = Math.cos(a) * r, y = Math.sin(a) * r; if (keep(i) && (!multi || wide(a, r) > 4) && free(x, y, size)) hole(open, 'punkt', x, y, size, 0); a += gap / r; } };
+        if (p.holy) along(6.2, far ? 9.5 : 7.4, far ? 3.1 : 2.4, () => true);
+        else if (grade >= 2) along(5.6, far ? 11 : 7.2, far ? 1.9 : 1.25, () => true);
+        else if (grade === 1) along(5.6, far ? 11 : 7.2, far ? 1.7 : 1.1, (i) => i % 7 < 4);
+        if (grade === 3) along(12.6, far ? 8 : 4.6, far ? 1.2 : 0.8, () => true);
       }
-      kg.globalCompositeOperation = 'source-over';
-      yield;
-      // 4. Stanzen
-      const open = new Path2D(), shut = new Path2D(), town = RADIUS[s.size] + 7;
-      const density = Math.min(1, 0.16 + faith * 1.05);
-      const allowed = (x, y, sz) => {
-        const wx = s.x + x, wy = s.y + y, k = T.sheetAt(wx, wy);
-        const d = sz * 1.9;
-        if (T.sheetAt(wx + d, wy) !== k || T.sheetAt(wx - d, wy) !== k || T.sheetAt(wx, wy + d) !== k || T.sheetAt(wx, wy - d) !== k) return false;
-        return T.roadDist(wx, wy) > 7 + sz * 1.6;
-      };
-      let n = 0;
-      const punch = (cx, cy, r0, r1, inside, k) => eachHole(cult, r0, r1, (f, r, a, sz, o) => {
-        n++;
-        const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
-        if (!inside(x, y, r, a)) return;
-        const z = sz * (0.74 + 0.3 * faith);
-        if (!allowed(x, y, z)) return;
-        const on = holeNoise(s.id + cid, n, 1) < density;
-        hole(on ? open : shut, f, x, y, z, a + o);
-        if (on && lod && holeNoise(s.id, n, 2) < 0.07) spots.push(x, y);
-      }, k);
-      if (p) punch(0, 0, town, p.r * 1.1, (x, y, r, a) => {
-        if (r > lim(a) - 9) return false;
-        if (multi) { const q = sectorAt(info.parts, a); if (q !== p) return false; const da = Math.min(Math.abs(Math.sin((a - p.a0) / 2)), Math.abs(Math.sin((a - p.a1) / 2))) * 2 * r; if (da < 9) return false; }
-        return !info.lobes.some((b) => Math.hypot(b.x - x, b.y - y) < b.r * (b.cid === cid ? 0.62 : 1));
-      }, 1);
-      yield;
-      // Randperforation wie bei Briefmarken: scharfe Grenze des Gebiets
-      if (p) for (let a = p.a0 + 0.04; a < p.a1 - 0.03;) {
-        const r = lim(a) - 3; const x = Math.cos(a) * r, y = Math.sin(a) * r;
-        if (allowed(x, y, 1.2) && !info.lobes.some((b) => Math.hypot(b.x - x, b.y - y) < b.r)) hole(open, 'punkt', x, y, 1.25 + faith * 0.45, 0);
-        a += 7.5 / r;
+      for (const b of q.mine) for (let a = 0; a < TAU; a += (far ? 11 : 7) / b.r) { const x = b.x + Math.cos(a) * (b.r - 5.4), y = b.y + Math.sin(a) * (b.r - 5.4); if (Math.hypot(x, y) > town && clear(x, y, lane + 1)) hole(open, 'punkt', x, y, far ? 1.9 : 1.35, 0); }
+      g.strokeStyle = rgba(L.cut, 0.32); g.lineWidth = 0.8; g.stroke(shut);   // nur geprägt
+      g.strokeStyle = rgba(L.cut, 0.5); g.lineWidth = far ? 1.5 : 0.9; g.stroke(open); g.save(); g.translate(-0.75, -1.1); g.fillStyle = L.cut; g.fill(open); g.restore();
+      g.fillStyle = tone(L.core, '#ffffff', faith * 0.5); g.fill(open);
+      // zugeklebte Stellen bei schwachem Glauben
+      if (p && grade < 2) for (let k = 0; k < (grade ? 2 : 5); k++) {
+        const a = p.a0 + (p.a1 - p.a0) * (0.12 + 0.76 * hash2(s.id + q.cid, k, 21)), r = town + 6 + (rims.get(p)(a) - town - 20) * hash2(s.id + q.cid, k, 22), x = Math.cos(a) * r, y = Math.sin(a) * r;
+        if (r < town || !clear(x, y, lane + 10)) continue;
+        g.save(); g.translate(x, y); g.rotate(a + 0.6 * (hash2(k, s.id, 23) - 0.5)); const u = 11 + 7 * hash2(k, s.id, 24), v = 5.5 + 3 * hash2(k, s.id, 25);
+        g.fillStyle = rgba(pal.shade, 0.35); g.fillRect(-u + 1.2, -v + 1.8, u * 2, v * 2); g.fillStyle = pal.land1; g.fillRect(-u, -v, u * 2, v * 2); g.fillStyle = texture(g, ep === 'neu' ? 'zeitung' : 'faser', 0.3); g.fillRect(-u, -v, u * 2, v * 2);
+        g.fillStyle = WEAR.tape; for (const d of [-1, 1]) g.fillRect(d * u - 2.2, -v * 0.6, 4.4, v * 1.2); g.restore();
       }
-      for (const b of lobes) for (let a = 0; a < TAU; a += 7.5 / b.r) {
-        const x = b.x + Math.cos(a) * b.r, y = b.y + Math.sin(a) * b.r;
-        if (Math.hypot(x, y) > town && (!p || Math.hypot(x, y) > lim(Math.atan2(y, x)) - 2) && allowed(x, y, 1.2)) hole(open, 'punkt', x, y, 1.6, 0);
-      }
-      // geschlossene Löcher: nur noch als Prägung sichtbar
-      kg.strokeStyle = rgba(L.cut, 0.3); kg.lineWidth = 0.7; kg.stroke(shut);
-      kg.save(); kg.translate(-0.6, -0.85); kg.fillStyle = L.cut; kg.fill(open); kg.restore();
-      if (dark) { shadow(kg, S, 0, 0, 13, L.paper, 0.95 * faith); kg.fillStyle = L.warm; kg.fill(open); }
-      shadow(kg, S, 0, 0, dark ? 4 : 5.5, dark ? L.warm : L.core, 0.35 + faith * 0.6); kg.fillStyle = tone(L.paper, L.core, Math.min(1, 0.55 + faith * 0.5)); kg.fill(open); noShadow(kg);
-      yield;
-      full(kg, M, 'destination-in');
-      full(og, K);
       yield;
     }
-    // 5. Schnittfuge zwischen zwei Kulten
-    if (multi) for (const p of info.parts) {
-      // Schere: offener Schnitt, der nach außen spitz zuläuft, eine Lippe hell aufgebogen
-      const slit = (w0, side) => P((q) => { const A = [], B = [], R = p.r * 1.02; for (let r = RADIUS[s.size] * 0.9; r < R; r += 4) { const a = seam(seed, p.a0, r), w = w0 * (1 - r / R) + 0.5, c = Math.cos(a), n = Math.sin(a); A.push([c * r - n * w, n * r + c * w]); B.unshift([c * r + n * w * side, n * r - c * w * side]); } [...A, ...B].forEach((v, k) => (k ? q.lineTo(...v) : q.moveTo(...v))); q.closePath(); });
-      og.fillStyle = T.pal.core; og.fill(slit(5.4, 0.9)); og.fillStyle = T.pal.shade; og.fill(slit(3, 1));
-    }
-    // Ketzerei: das Papier reißt quer durch das Gebiet
-    for (const p of info.parts) if (p.tear) {
-      const a = (p.a0 + p.a1) / 2, c = Math.cos(a), q = Math.sin(a), up = [], dn = [];
-      for (let k = 0; k <= 16; k++) { const r = RADIUS[s.size] * 0.7 + (k / 16) * p.r * 0.6, d = (hash2(s.id, k, 6) - 0.5) * 11, g = Math.sin((k / 16) * Math.PI) * 6; up.push([c * r - q * (d + g), q * r + c * (d + g)]); dn.unshift([c * r - q * (d - g), q * r + c * (d - g)]); }
-      const tear = P((t) => { [...up, ...dn].forEach((v, k) => (k ? t.lineTo(...v) : t.moveTo(...v))); t.closePath(); });
-      og.lineJoin = 'round'; og.strokeStyle = T.pal.core; og.lineWidth = 6; og.stroke(tear); og.fillStyle = T.pal.shade; og.fill(tear);
+    // Ketzerei: das Papier reißt quer durch den Sektor
+    for (const p of parts) if (p.tear) {
+      const a = (p.a0 + p.a1) / 2, c = Math.cos(a), q = Math.sin(a), up = [], dn = [], len = rims.get(p)(a) - town + 6;
+      for (let k = 0; k <= 16; k++) { const r = town - 8 + (k / 16) * len, d = (hash2(s.id, k, 6) - 0.5) * 11, z = Math.sin((k / 16) * Math.PI) * 5; up.push([c * r - q * (d + z), q * r + c * (d + z)]); dn.unshift([c * r - q * (d - z), q * r + c * (d - z)]); }
+      const tear = P((t) => poly(t, [...up, ...dn])); g.strokeStyle = pal.core; g.lineWidth = 5; g.stroke(tear); g.fillStyle = pal.shade; g.fill(tear);
     }
     // Seuche: Stockflecken fressen das Papier
-    if (info.plague) for (let k = 0; k < 22; k++) {
-      const a = hash2(s.id, k, 8) * TAU, r = (RADIUS[s.size] * 0.9 + Math.sqrt(hash2(s.id, k, 9)) * 60), z = 2.5 + hash2(s.id, k, 11) * 6, x = Math.cos(a) * r, y = Math.sin(a) * r;
-      const rot = (q) => P((p) => { for (let i = 0; i < 9; i++) { const b = (i / 9) * TAU, d = q * (0.7 + hash2(k, i, 12) * 0.5); i ? p.lineTo(x + Math.cos(b) * d, y + Math.sin(b) * d) : p.moveTo(x + Math.cos(b) * d, y + Math.sin(b) * d); } p.closePath(); });
-      og.fillStyle = rgba('#4d5a2c', 0.4); og.fill(rot(z * 1.9)); og.fillStyle = '#a9b06a'; og.fill(rot(z * 1.18)); og.fillStyle = '#2a2f22'; og.fill(rot(z));
+    if (info.plague) for (let k = 0; k < 20; k++) {
+      const a = hash2(s.id, k, 8) * TAU, r = town + Math.sqrt(hash2(s.id, k, 9)) * 50, z = 2.5 + hash2(s.id, k, 11) * 5.5, x = Math.cos(a) * r, y = Math.sin(a) * r;
+      const rot = (q) => P((p) => poly(p, Array.from({ length: 9 }, (_, i) => { const b = (i / 9) * TAU, d = q * (0.7 + hash2(k, i, 12) * 0.5); return [x + Math.cos(b) * d, y + Math.sin(b) * d]; })));
+      g.fillStyle = rgba('#4d5a2c', 0.4); g.fill(rot(z * 1.9)); g.fillStyle = '#a9b06a'; g.fill(rot(z * 1.18)); g.fillStyle = '#2a2f22'; g.fill(rot(z));
     }
-    const key = `${s.id}:${lod}:${dark ? 1 : 0}`;
-    const old = this.patch(s.id, lod); if (old) this.dirty.push(old);
-    this.patches.delete(key);
-    this.patches.set(key, { sig: info.sig, cv: out, x: s.x + x0, y: s.y + y0, w, h, at: now, spots: spots.map((v, k) => v + (k % 2 ? s.y : s.x)), faith: Math.max(0, ...info.parts.map((p) => p.faith)) });
-    if (this.patches.size > MAX_PATCHES) this.patches.delete(this.patches.keys().next().value);
-    this.dirty.push(this.patches.get(key));
+    // 5. Lichtbild für die Nacht: weicher Hof und Schein der Löcher, klein und billig
+    const LS = LIGHT_SCALE, m = 30, light = makeCanvas((w + m * 2) * LS, (h + m * 2) * LS), l = light.getContext('2d'), off = 4000;
+    l.setTransform(LS, 0, 0, LS, (m - x0) * LS, (m - y0) * LS);
+    const cast = (path, blur, col, a) => { shadow(l, LS, off, 0, blur, col, a); l.save(); l.translate(-off, 0); l.fillStyle = '#000'; l.fill(path); l.restore(); noShadow(l); };
+    for (const q of sheets) cast(q.outer, 34, q.L.deep, 0.5 + 0.35 * q.faith);
+    l.globalCompositeOperation = 'destination-out'; l.fillStyle = 'rgba(0,0,0,0.86)'; for (const q of sheets) l.fill(q.outer); l.globalCompositeOperation = 'source-over';
+    for (const q of sheets) cast(q.open, 7, q.L.deep, 0.25 + 0.45 * q.faith);
+
+    const key = `${s.id}:${lod}`, old = this.patch(s.id, lod); if (old && !quiet) this.dirty.push(old);
+    const patch = { sig: info.sig, body, light, m, at: now, x: s.x + x0, y: s.y + y0, w, h, ox: s.x, oy: s.y, r: info.r, town, spots, sheets: sheets.map((q) => ({ inner: q.inner, open: q.open, L: q.L, faith: q.faith })), faith: parts.length ? parts[0].faith : 0 };
+    this.patches.delete(key); this.patches.set(key, patch);
+    let sum = 0; for (const p of this.patches.values()) sum += p.body.width * p.body.height;
+    for (const [k, p] of this.patches) { if (sum < MAX_PIXELS) break; if (k === key || now - p.used < 2 || k.endsWith(':0')) continue; sum -= p.body.width * p.body.height; this.patches.delete(k); p.body.width = p.body.height = 0; }
+    if (!quiet) this.dirty.push(patch);
   }
 
   // In Weltkoordinaten. Fehlt die passende Detailstufe noch, hilft eine andere aus.
-  patch(id, lod) { const n = this.dark ? 1 : 0; for (const m of [n, 1 - n]) for (const l of [lod, 1, 0, 2]) { const p = this.patches.get(`${id}:${l}:${m}`); if (p) return p; } }
-  draw(ctx, list, zoom) {
-    const lod = lodFor(zoom);
-    for (const s of list) { const p = this.patch(s.id, lod); if (p) ctx.drawImage(p.cv, p.x, p.y, p.w, p.h); }
+  patch(id, lod) { for (const l of [lod, 1, 0, 2]) { const p = this.patches.get(`${id}:${l}`); if (p) return p; } }
+
+  // Gebiete ins Standbild; night 0 oder 1
+  draw(ctx, state, list, lod, night, now) {
+    const pal = this.T.pal;
+    for (const s of list) {
+      const p = this.patch(s.id, lod);
+      if (p) {
+        p.used = now;
+        ctx.drawImage(p.body, p.x, p.y, p.w, p.h);
+        if (night) {
+          ctx.save(); ctx.translate(p.ox, p.oy);
+          for (const q of p.sheets) { const c = ctx.createRadialGradient(0, 0, p.town * 0.6, 0, 0, p.r * 1.05), d = tone(q.L.dark, pal.night, 0.35); c.addColorStop(0, rgba(d, 0.4)); c.addColorStop(0.45, rgba(d, 0.66)); c.addColorStop(1, rgba(d, 0.84)); ctx.fillStyle = c; ctx.fill(q.inner); }
+          ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(p.light, p.x - p.ox - p.m, p.y - p.oy - p.m, p.w + p.m * 2, p.h + p.m * 2); ctx.globalCompositeOperation = 'source-over';
+          for (const q of p.sheets) { ctx.fillStyle = tone(q.L.warm, q.L.core, 0.35 + q.faith * 0.6); ctx.fill(q.open); }
+          ctx.restore();
+        }
+      }
+      this.ring(ctx, state, s, lod, night);
+    }
   }
+
+  // ---------- Gestanzter Anteilsring um den Ortsplatz ----------
+  ringSig(state, s) { return shareSlots(s, 36).join('|') + '~' + heartCults(state, s.id).map((c) => c.id).join() + '~' + (veilOf(state, s) ?? ''); }
+  ring(ctx, state, s, lod, night) {
+    const n = lod ? 36 : 24, slots = shareSlots(s, n); if (!slots.length) return;
+    const pal = this.T.pal, ep = this.T.epoch, r0 = TOWN_R[s.size] + (ep === 'neu' ? 9.5 : 8.5), wide = lod ? 8.6 : 12.5, r1 = r0 + wide, gap = lod ? 0.9 : 1.1;
+    const hearts = heartCults(state, s.id);
+    ctx.save(); ctx.translate(s.x, s.y);
+    const band = (a, b) => P((p) => { p.arc(0, 0, b, 0, TAU); p.moveTo(a, 0); p.arc(0, 0, a, 0, TAU, true); });
+    ctx.fillStyle = rgba(pal.shade, night ? 0.5 : 0.35); ctx.save(); ctx.translate(1.3, 2); ctx.fill(band(r0 - 2, r1 + 2.4)); ctx.restore();
+    ctx.fillStyle = night ? tone(pal.paper, pal.night, 0.45) : pal.core; ctx.fill(band(r0 - 2, r1 + 2.2));
+    ctx.fillStyle = tone(pal.shade, pal.night, 0.4); ctx.fill(band(r0 - 0.8, r1 + 0.8));
+    // Felder ab oben im Uhrzeigersinn: größter Kult zuerst, Ungebundene in Papierweiß
+    let k = 0; const u = TAU / n;
+    for (const [cid, f] of slots) {
+      const p = new Path2D(), L = cid === null ? null : cultLight(state.cults[cid].color);
+      for (let i = 0; i < f; i++, k++) { const a = -Math.PI / 2 + k * u, d0 = gap / r0, d1 = gap / r1; p.moveTo(Math.cos(a + d0) * r0, Math.sin(a + d0) * r0); p.arc(0, 0, r1, a + d1, a + u - d1); p.arc(0, 0, r0, a + u - d0, a + d0, true); p.closePath(); }
+      ctx.fillStyle = L ? tone(L.color, L.core, night ? 0.3 : 0.12) : night ? tone(pal.paper, pal.night, 0.4) : '#fffdf5'; ctx.fill(p);
+    }
+    // Herzort: zweiter, gezackter Kranz außen
+    hearts.forEach((c, i) => { const L = cultLight(c.color), r = r1 + 6.5 + i * 5, m = Math.round((TAU * r) / 9), p = new Path2D(); for (let q = 0; q < m; q++) hole(p, 'dreieck', Math.cos((q / m) * TAU) * r, Math.sin((q / m) * TAU) * r, lod ? 2.1 : 2.8, (q / m) * TAU); ctx.lineWidth = 1.8; ctx.lineJoin = 'round'; ctx.strokeStyle = L.cut; ctx.stroke(p); ctx.fillStyle = L.core; ctx.fill(p); });
+    ctx.restore();
+  }
+  bytes() { let n = 0; for (const p of this.patches.values()) n += p.body.width * p.body.height + p.light.width * p.light.height; return n * 4; }
+  free() { this.job = null; for (const p of this.patches.values()) p.body.width = p.body.height = 0; this.patches.clear(); this.info.clear(); this.dirty.length = 0; }
 }

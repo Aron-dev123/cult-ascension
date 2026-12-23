@@ -4,26 +4,50 @@
 Auftrag: neuer eigenständiger Stil, ausgebaute Spielregeln, sehr viel mehr Details. Alter Stand: Tag `vor-dem-umbau`.
 Freigaben des Nutzers: Commits, Push von Branch/Tag, am Ende Übernahme in `main` und Live-Gang (nur bei fehlerfreien Tests), bis zu zwei OFL-Schriften (≤ 400 KB), Kontingent ausschöpfen. Ton nie abspielen.
 
+**PAUSIERT auf Wunsch des Nutzers am 2026-12-23, 20:07 Uhr.** Erst weitermachen, wenn der Nutzer es sagt. Es laufen keine Subagents, nichts ist geplant.
+Alles liegt lokal auf dem Branch `grosser-umbau`. Alle Commits ab `46fdcb6` (einschließlich) sind **nicht gepusht** (Nutzer: „Nichts veröffentlichen"). Das Live-Spiel auf `main` ist unverändert.
+
 | Phase | Stand |
 |---|---|
 | 0 Freigaben | fertig |
 | 1 Ausgangslage | fertig |
-| 2 Stil-Wettbewerb | fertig: Leuchtkasten (DECISIONS.md) |
-| 3 Regeln und Inhalte | PLAN.md fertig, Logik in Arbeit |
-| 4 Stil umsetzen | offen |
-| 5 Details | offen |
+| 2 Stil-Wettbewerb | fertig: Leuchtkasten (DECISIONS.md, Bilder in `docs/stil/`) |
+| 3 Regeln und Inhalte | **halb fertig**: Regeln und KI gebaut, Balancing offen |
+| 4 Stil umsetzen | **aktuelle Phase, halb fertig**: Grafik, Oberfläche, Klang gebaut und zusammengeführt, nicht abgenommen |
+| 5 Details | vorbereitet: DETAILS.md (91 Einträge, noch keiner abgehakt), Geschichten-Logik fertig |
 | 6 Prüfrunden | offen |
 | 7 Live-Gang | offen |
 
-### Hier weitermachen
-1. **Logik (Subagent Opus „Neue Spiellogik bauen")** arbeitet an `src/core/**` und `tests/**` nach PLAN.md. Stand prüfen: `npm test`. Falls abgebrochen: denselben Agent fortsetzen oder neu beauftragen (Umfang: PLAN.md 1–4 ohne schlaue KI).
-2. Danach **KI und Balancing** (Opus): `src/core/ai.js`, `tools/bot.mjs`, Ziele in PLAN.md 6.
-3. **STYLE.md neu schreiben** (Leuchtkasten; Jury-Schwächen in DECISIONS.md), kulturell heikle Namen ersetzen.
-4. **Grafik-Grundstil** auf zwei Agents: A `territory, patterns, terrain, contours, renderer, light, palette, paper, particles`; B `sprites, structures, decor, birds`. Prototyp-Code liegt schon in `src/render` und `src/ui`.
-5. **Oberfläche** (`src/ui`, `main.js`, `index.html`, `style.css`): Kultgründung, Gebote, Jünger, Erhebungsleiste, Entscheidungen, Omen, Prüfungen, Buch der Götter, Duell, Tutorial. **Klang**: `audio.js` und neue `music.js`, nie abspielen.
-6. Phase 5 (DETAILS.md), Phase 6, Live-Gang wie im Auftrag. `gallery.html` ist zurzeit defekt und wird neu gebaut.
+### Fertig
+- `PLAN.md` (Regeln und Datenvertrag), `STYLE.md` (Stilbibel), `DETAILS.md`, `docs/RECHERCHE.md`, Schriften in `fonts/`.
+- **Logik** `src/core`: Lehren, Gebote, Weihe und Pilgernetz, Jünger, Erhebung, Epochenregeln, 9 Gebäude, 8 Wunder, 18 Ereignisse, Segen, Prüfungen, Omen, Spielstand v2.
+- **KI** `src/core/ai/*`: alle Systeme eingebaut, 7 Persönlichkeiten. **Bot** `tools/bot.mjs` (Profile aktiv, normal, passiv).
+- **Geschichten** `src/core/{rumors,legend,surprises}.js`, `data/{stories,rumors}.js`: Logik und Texte für S1–S7.
+- **Klang** `src/ui/{audio,music,ambience}.js`: nur rechnerisch geprüft, niemand hat ihn gehört.
+- **Grafik** `src/render`: erste vollständige Fassung von Gebieten, Anteilsring, Straßen, Spuren, Erhebung, Gebäuden, Anführern, Menschen (aus der Werkstatt `proto/licht` übernommen; `proto/` ist nicht im Git und wird nicht mehr gebraucht).
+- `npm test`: 158 von 158 grün, wenn nichts anderes läuft (unter Last scheitern einzelne Dauerläufe am Zeitlimit).
 
-Höchstens vier Subagents zugleich, nie zwei an derselben Datei, Modelle Opus/Sonnet. Jeder Prototyp-Agent kostete viel Kontingent (vier zusammen etwa 80 % eines 5-Stunden-Fensters): Aufträge klein und gezielt halten.
+### Halb fertig (WIP)
+- **Balancing** (aktiver Bot, Normal, 144 Runden, Tuning-Seeds): Siege Stamm 60 %, Mittel 60 %, Neu 52 %, Median 28–30 min. Rivalen gewinnen 41 % (Ziel 15–35). Lehren von `waage` 21 % bis `weg` 79 % (Ziel: höchstens Faktor 1,4). Leicht und Schwer ungemessen, Schlussmessung mit frischen Seeds fehlt.
+- **Oberfläche** `src/ui`, `src/game`, `src/main.js`: startet. Nur einmal bei 375×812 angesehen: Symbole, Kopfzeile, Ortskarte, Bauen, Wunder, Gebotskarte. Bilder ungesehen: Gründung, Segen, Prüfungen, Buch der Götter, Optionen, Sieg, Niederlage, Duell. Ungeprüft: Erhebungsband, Klang-Anbindung, Randfahnen, Jünger entsenden, Altstand-Hinweis, Pause, Tastatur, 375×667, Desktop, Querformat. Tutorial halb.
+- **Szenarien: 8 von 20 Läufen grün** (basic, duel, epochs, rivals). Rot wegen alter Abläufe: menu, duelreload, tutorial (Knopfnamen), powers (Gebotskarte liegt davor), build (Ausbau erst nach der Bauzeit). Rot: longplay mit 22–25 FPS unter Last, Ursache ungeklärt.
+- **Leistung**: 45 FPS nicht belegt. Bester Lauf in der Werkstatt Tag 50, Nacht 55, Nacht weit 42, Kamera 38; nach dem Zusammenführen nicht gemessen.
+
+### Was die Subagents offen haben
+- **Welt und Licht:** in Ruhe messen (`EPOCH=… node tools/shots.mjs fps mobil`), sonst `build`-Schritte in `renderer.draw` senken; `core/clock.js` per `useClock` (view.js) einhängen; Finsternis und neue fx-Namen im Bild prüfen.
+- **Figuren und Gebäude:** in `renderer.js` anschließen: `drawBuildingLive(…, t, night)`, `buildingSig` in `watch`, `drawDisciple` je Jünger (Jünger sind im Spiel noch unsichtbar), `drawRuin` in `scars.js`, `{ lazy: true }`. Bauten wirken nachts zu grau, Lichtkegel nachts fast weiß. `STUFF`-Farben aus `works.js` nach `palette.js`.
+- **KI und Balancing:** `waage` stärken, `weg` schwächen, Rivalen auf Normal etwas bremsen (`think`/`riseFrom` in `personalities.js`), Tests für Signaturen und KI-Erhebung, Leicht/Schwer, Schlussmessung.
+- **Oberfläche:** Bilder `shots/_rahmen-mobil-*`, `shots/_buehne-mobil-*` ansehen und korrigieren; rote Szenarien anpassen; sieben neue Szenarien (kult, juenger, entscheidung, erhebung, epochenregeln, altstand, einstellungen); Wegwerf-Szenarien `_blick`, `_buehne`, `_rahmen` löschen. Wunsch an die Logik: `incomeOf(state, cid)`.
+- **Geschichten:** Anzeige fehlt ganz (`rumor`, `say`, `epithet` in `src/game/fx.js`; `state.wonder` und `landmarkOf` zeichnen; Legende bei Sieg und Niederlage). Texte für `geweiht`, `entweiht`, `geheilt`, `zwietracht`, `rueckkehr` sind noch nicht verdrahtet. Schnittweg des Kindes (`roads` mit `cutout`) wird nicht gezeichnet.
+- **Galerie:** `gallery.html` ist defekt und wird neu gebaut; `objekte.html` ist der Musterbogen der Figuren und Gebäude.
+
+### Genauer nächster Schritt
+1. In `src/render/renderer.js` die fünf Anschlüsse von „Figuren und Gebäude" und `useClock` einbauen, Nachtfarben der Bauten korrigieren.
+2. `EPOCH=stamm node tools/shots.mjs proto mobil` ansehen und `fps` ohne andere Last messen, je Epoche.
+3. Danach parallel: Oberfläche fertigstellen (Agent, Dateien `src/ui`, `src/game`, `src/main.js`, Szenarien) und Balancing abschließen (Agent, `src/core/ai*`, `config.js`, `data/personalities.js`, `tools/bot*`).
+4. `code-review` mit Stufe high, dann Phase 5 nach DETAILS.md.
+
+Höchstens vier Subagents zugleich, nie zwei an derselben Datei, Modelle Opus/Sonnet. Ein großer Auftrag kostet etwa 10–20 % eines 5-Stunden-Fensters.
 
 ### Ausgangswerte (Tag `vor-dem-umbau`)
 - Tests: 38 von 38 grün; alle 11 Szenarien in beiden Ansichten in Ordnung.
@@ -74,3 +98,6 @@ Höchstens vier Subagents zugleich, nie zwei an derselben Datei, Modelle Opus/So
 | Umbau 2 | Stil-Prototypen Rohton und Glasur, Gewebe, Kultur, Leuchtkasten (je 21 Bilder, spielbar) | 4 × Opus |
 | Umbau 2 | Unabhängige, anonyme Stilbewertung (Sieger Leuchtkasten, 8 Schwächen, heikle Zeichen benannt) | Opus |
 | Umbau 3 | Neue Spiellogik nach PLAN.md | Opus |
+| Umbau 3 | KI, Bot, Balancing (angehalten, halb fertig) | Opus |
+| Umbau 4 | Welt und Licht; Figuren und Gebäude; Klang; Oberfläche (Welt und Oberfläche angehalten) | 4 × Opus |
+| Umbau 5 | Geschichten, Gerüchte, Überraschungen (Logik fertig, Anzeige offen) | Opus |
