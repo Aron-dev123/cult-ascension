@@ -54,3 +54,24 @@ gleich, und gespeicherte Spielstände brauchen kein neues Feld (die Tageszeit fo
 ## Sparmodus statt Qualitätsmenü
 Nebel und Laternenschein kosten am meisten. Statt einer Einstellung schaltet das Spiel
 sie selbst ab, wenn es 4 Sekunden lang zäh läuft (bis zum Neuladen).
+
+---
+
+# Großer Umbau (ab 2026-12-23)
+
+## Freigaben und Rahmen
+Der Nutzer hat freigegeben: Commits, Push von `grosser-umbau` und Tag `vor-dem-umbau`, Übernahme in
+`main` samt Live-Gang bei fehlerfreien Tests, bis zu zwei OFL-Schriften. Bis zu vier Subagents zugleich
+(ersetzt die alte Grenze von zwei). Laufende alte Partien enden mit Hinweis und werden in Reliquien umgerechnet.
+
+## Acht Stilideen, vier Prototypen
+| Idee | Bezug zum Spiel | Weiter? |
+|---|---|---|
+| **Rohton und Glasur**: Die Welt ist ungebrannter Ton. Glaube brennt und glasiert sie, jeder Kult mit eigener Glasur. Zerstörtes wird mit Gold gekittet. | Götter formen Menschen aus Ton; Glaube ist sichtbar als Glanz | ja |
+| **Gewebe**: Die Welt ist rohes Leinen, jeder Kult webt sein Muster hinein, Zweifel lässt es ausfransen. | Glaube hält die Fäden zusammen | ja |
+| **Kultur**: Kulte wachsen wie Kulturen unter der Lupe eines Gottes: Flechten, Korallen, Pilzgeflecht. | Wortspiel Kult/Kultur, Glaube wächst wirklich | ja |
+| **Leuchtkasten**: Geschichtetes Scherenschnitt-Papier. Glaube ist das Licht dahinter, jeder Kult stanzt sein Lochmuster. | Unglaube ist dunkel, Nacht wird zum Höhepunkt | ja |
+| **Glasfenster**: Orte als Scheiben, die Glaube von hinten beleuchtet. | stark, aber zu nah an echten Gotteshäusern | nein |
+| **Blechspielzeug**: Anhänger sind Aufziehfiguren, Predigen zieht sie auf. | witzig, trägt aber Landschaft und Wetter schlecht | nein |
+| **Marmorpapier**: Kulte sind Tinten, deren Grenzen ineinander schlieren. | schöne Grenzen, aber Häuser und Menschen gehen unter | nein |
+| **Sternbilder**: Seelen als Lichter, Glaube zieht Linien und zeichnet deinen Gott über die Karte. | gute Zusatzidee, als ganzer Stil zu leer | nein (Idee des wachsenden Gottesbilds bleibt vorgemerkt) |

@@ -3,3 +3,4 @@ test-results/
 shots/
 .claude/settings.local.json
 .claude/settings.json
+proto/

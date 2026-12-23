@@ -1,5 +1,27 @@
 # Status
 
+## Großer Umbau (Branch `grosser-umbau`, begonnen 2026-12-23)
+Auftrag: neuer eigenständiger Stil, ausgebaute Spielregeln, sehr viel mehr Details. Alter Stand: Tag `vor-dem-umbau`.
+Freigaben des Nutzers: Commits, Push von Branch/Tag, am Ende Übernahme in `main` und Live-Gang (nur bei fehlerfreien Tests), bis zu zwei OFL-Schriften (≤ 400 KB), Kontingent ausschöpfen. Ton nie abspielen.
+
+| Phase | Stand |
+|---|---|
+| 0 Freigaben | fertig |
+| 1 Ausgangslage | fertig |
+| 2 Stil-Wettbewerb | läuft |
+| 3 Regeln und Inhalte | offen |
+| 4 Stil umsetzen | offen |
+| 5 Details | offen |
+| 6 Prüfrunden | offen |
+| 7 Live-Gang | offen |
+
+### Ausgangswerte (Tag `vor-dem-umbau`)
+- Tests: 38 von 38 grün; alle 11 Szenarien in beiden Ansichten in Ordnung.
+- Leistung (CPU 4-fach gedrosselt, Software-Grafik): Mittag 61 / 55 / 59 FPS bei Zoom 1,1 / 0,6 / 0,3; wandernde Kamera 32; Morgennebel 33; Abend 60; **Nacht 27**.
+- Balancing (aktiver Bot `tools/bot.mjs`, Normal, 8 Seeds je Epoche, 60 min): Stamm 2/8 Siege (18, 19 min), Mittelalter 2/8 (19, 23 min), Neuzeit 2/8 (23, 44 min). Rivalen können nicht gewinnen; der stärkste hatte am Ende 343–919 Anhänger.
+- Vorher-Bilder: `EPOCH=stamm node tools/shots.mjs compare` am Tag, abgelegt in `shots/vorher/`.
+
+
 **Aktuell:** M1–M7 fertig, Grafik im Holzschnitt-Stil überarbeitet (STYLE.md, gallery.html). Wartet auf Rückmeldung aus echtem Spielen. Spielbar: https://aron-dev123.github.io/cult-ascension/
 
 ## Fertig

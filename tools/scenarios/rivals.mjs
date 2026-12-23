@@ -1,9 +1,14 @@
-// M4: Rivalen laufen 90 s (dreifaches Tempo), Kulte-Panel, Paktangebot.
+// M4: Rivalen spielen 90 s (vorgespult, die letzten Sekunden live), Kulte-Panel, Paktangebot.
 import { press } from './lib.mjs';
 
 export default async function (page, v, shot) {
-  await page.evaluate(() => { window.__game.ui.speed = 3; });
-  await page.waitForTimeout(30000);
+  await page.evaluate(async () => {
+    const { step } = await import('./src/core/sim.js');
+    const g = window.__game;
+    for (let i = 0; i < 30 * 82; i++) { step(g.state, 1 / 30); g.state.fx.length = 0; }
+    g.ui.speed = 3;
+  });
+  await page.waitForTimeout(2700);
   await page.evaluate(() => { const g = window.__game; g.cam.zoom = 0.3; g.ui.speed = 1; });
   await page.waitForTimeout(500);
   await shot('1-karte');

@@ -1,6 +1,6 @@
 // Headless-Test: startet einen statischen Server, lädt das Spiel im Handy- und
 // Desktop-Format, sammelt Konsolenfehler und macht Screenshots nach shots/.
-// Aufruf: node tools/shots.mjs [szenario]
+// Aufruf: node tools/shots.mjs [szenario] [mobil|desktop]
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
@@ -24,9 +24,10 @@ const views = [
   { name: 'mobil', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
   { name: 'desktop', viewport: { width: 1280, height: 800 } },
 ];
+const only = process.argv[3];
 const browser = await chromium.launch();
 let failed = false;
-for (const v of views) {
+for (const v of views.filter((o) => !only || o.name === only)) {
   const ctx = await browser.newContext(v);
   const page = await ctx.newPage();
   const errors = [];

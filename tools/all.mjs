@@ -1,0 +1,28 @@
+// Startet mehrere Browser-Szenarien nebeneinander (je Ansicht ein Auftrag, höchstens 7 zugleich).
+// Aufruf: node tools/all.mjs [szenario ...]   (ohne Angabe: alle außer perf und compare)
+import { spawn } from 'node:child_process';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+const dir = import.meta.dirname;
+const skip = new Set(['lib', 'perf', 'compare', 'proto']);
+const names = process.argv.slice(2).length ? process.argv.slice(2)
+  : readdirSync(join(dir, 'scenarios')).map((f) => f.replace('.mjs', '')).filter((n) => !skip.has(n) && !n.startsWith('_'));
+const t0 = Date.now(); let bad = 0;
+const run = ([n, view]) => new Promise((res) => {
+  let out = ''; const s = Date.now();
+  const p = spawn(process.execPath, [join(dir, 'shots.mjs'), n, view], { env: process.env });
+  p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
+  const timer = setTimeout(() => { out += 'ZEITÜBERSCHREITUNG\n'; p.kill(); }, 170000);
+  p.on('close', (code) => {
+    clearTimeout(timer);
+    const fail = code !== 0 || /FEHLGESCHLAGEN|LANGSAM|ZEITÜBER/.test(out);
+    if (fail) bad++;
+    console.log(`${fail ? '✗' : '✓'} ${n} (${((Date.now() - s) / 1000).toFixed(0)} s)\n` + out.trim().split('\n').map((l) => '    ' + l).join('\n'));
+    res();
+  });
+});
+const queue = names.flatMap((n) => [[n, 'mobil'], [n, 'desktop']]);
+const total = queue.length;
+await Promise.all(Array.from({ length: 7 }, async () => { while (queue.length) await run(queue.shift()); }));
+console.log(`${total - bad}/${total} Läufe in Ordnung, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+process.exit(bad ? 1 : 0);
