@@ -194,7 +194,10 @@ export class Renderer {
     this.built = now;
   }
 
-  draw(state, cam, ui, t, dt) {
+  draw(state0, cam, ui, t, dt) {
+    // Übergang: neue Gebäudearten leihen sich eine alte Form, bis der neue Zeichner eingebaut ist
+    const ALT = { herberge: 'tempel', heilhaus: 'altar', warte: 'statue', speicher: 'altar', schule: 'tempel', thron: 'tempel' };
+    const state = { ...state0, buildings: state0.buildings.map((b) => (ALT[b.type] ? { ...b, type: ALT[b.type] } : b)) };
     const { ctx, dpr, pal } = this, z = cam.zoom, lod = lodFor(z), k = dpr * z;
     this.particles.update(dt);
     const ds = dayState(state.time), night = Math.round(ds.night * 16) / 16, dusk = Math.round(ds.dusk * 6) / 6;
