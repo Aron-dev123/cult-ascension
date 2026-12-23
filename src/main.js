@@ -386,7 +386,7 @@ function preachAt(sid) {
 }
 
 function pauseMenu() {
-  hud.overlay(`<div class="card"><h2>Pause</h2>
+  hud.overlay(`<div class="card sheet"><h2>Pause</h2>
     <p>Seed der Karte: <b>${state.seed}</b></p>
     <div class="row"><button class="btn primary" data-act="resume">Weiter</button></div>
     <div class="row"><button class="btn" data-act="mute">Ton: ${sfx.muted ? 'aus' : 'an'}</button>
@@ -407,7 +407,7 @@ function endRun() {
 function showDefeat(reason) {
   const me = state.cults[PLAYER];
   const min = Math.floor(state.time / 60);
-  hud.overlay(`<div class="card"><h1>Dein Kult ist erloschen</h1>
+  hud.overlay(`<div class="card sheet"><h1>Dein Kult ist erloschen</h1>
     <p>${reason === 'duel' ? 'Du bist ohne Seelenfunken gefallen. Niemand ruft deinen Namen mehr.' : 'Deine letzten Anhänger haben sich abgewandt.'}</p>
     <p>${min} Minuten, Stufe zuletzt: ${TIERS[me.tier].name}, ${Math.round(me.stats.converted)} Bekehrte, ${me.stats.gods} besiegte Götter.</p>
     ${endRun()}
@@ -417,7 +417,7 @@ function showDefeat(reason) {
 function showVictory() {
   const me = state.cults[PLAYER];
   const min = Math.floor(state.time / 60);
-  hud.overlay(`<div class="card"><h1>Du bist ein Gott!</h1>
+  hud.overlay(`<div class="card sheet"><h1>Du bist ein Gott!</h1>
     <p>${Math.floor(me.followers)} Anhänger beten dich an. Nach ${min} Minuten ist dein Name in jedem Ort bekannt.</p>
     ${endRun()}
     <div class="row"><button class="btn primary" data-act="win-continue">Weiterspielen</button>
@@ -495,7 +495,8 @@ function init() {
     // Herausforderung einer KI: sofort als Dialog, das Spiel ruht solange
     if (state.challenge && !hud.overlayOpen && !state.outcome) hud.overlay(duelPreview(state, state.challenge.from, true));
     if (state.duel && !hud.overlayOpen) hud.overlay(duelScreen(state));
-    renderer.draw(state, cam, ui, now / 1000, dt);
+    // Das Titelbild deckt alles ab: die Karte dahinter braucht dann keine Rechenzeit
+    if (!document.body.classList.contains('titled')) renderer.draw(state, cam, ui, now / 1000, dt);
 
     saveT += dt;
     if (saveT > SAVE_EVERY) { saveT = 0; if (!hud.overlayOpen) persist(); }

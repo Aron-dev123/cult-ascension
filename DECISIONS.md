@@ -75,3 +75,16 @@ Der Nutzer hat freigegeben: Commits, Push von `grosser-umbau` und Tag `vor-dem-u
 | **Blechspielzeug**: Anhänger sind Aufziehfiguren, Predigen zieht sie auf. | witzig, trägt aber Landschaft und Wetter schlecht | nein |
 | **Marmorpapier**: Kulte sind Tinten, deren Grenzen ineinander schlieren. | schöne Grenzen, aber Häuser und Menschen gehen unter | nein |
 | **Sternbilder**: Seelen als Lichter, Glaube zieht Linien und zeichnet deinen Gott über die Karte. | gute Zusatzidee, als ganzer Stil zu leer | nein (Idee des wachsenden Gottesbilds bleibt vorgemerkt) |
+
+## Stilwahl: Leuchtkasten
+Vier Prototypen im Spiel (Bilder in `docs/stil/`), anonym bewertet von einem unabhängigen Prüfer. Punkte von 90:
+Leuchtkasten 73, Kultur 64, Gewebe 63, Rohton und Glasur 58. Meine eigene Wahl vor der Jury war dieselbe.
+Gründe: Besitz am klarsten lesbar, stärkste Nacht, unbeleuchtetes Papier bleibt ruhig und verträgt daher am meisten Details,
+neue Dinge entstehen schnell als Schnittformen, und die Idee trägt das Spiel: **Glaube ist das Licht hinter dem Papier, jeder Kult stanzt sein Muster in die Welt.**
+Messung (Tag / Nacht / Nacht weit / Kamera nachts, 4-fach gedrosselt): Licht 49/33/50/44, Ton 60/41/26/47, Kultur 39/22/5/33, Gewebe 34/28/17/32 FPS.
+
+Zu beheben laut Jury: Lichtrand wirkt wie Airbrush (besser gerissene/perforierte Kante, Schein nur nachts); Gelb auf Gelb (Gebäude neutral, Kultfarbe nur Akzent);
+Anführer verdeckt den Ort; Rang und Gebäudestufe fehlen; Fläche und Mehrheit müssen in der Fernsicht übereinstimmen; Wunder überstrahlt alles;
+Nacht verschluckt Straßen (Wege als Lichtperforation); Neuzeit-Häuser in Blau/Rot lesen sich als fremder Besitz.
+Übernommene Informations-Ideen (ohne Stilmischung): Straßen werden im Gebiet ausgespart, ein gestanzter Ring zeigt die Anteile samt Ungebundenen, gepunktete Lichtlinien zeigen das Pilgernetz.
+Kulturell heikel und zu ersetzen: Totempfahl, totenschädelartige Masken, Hörner, afrikanisch klingende Ortsnamen, „Regenzauber". Neu: „Klangmast" statt Totem, „Wolkenruf" statt Regenzauber, erfundene Silben für Orte und Namen.

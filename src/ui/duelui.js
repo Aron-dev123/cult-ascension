@@ -34,7 +34,7 @@ function side(c, hp, label) {
 export function duelPreview(state, rivalId, incoming) {
   const me = state.cults[0], r = state.cults[rivalId];
   const p = chanceOf(state, 0, rivalId);
-  return `<div class="card duel">
+  return `<div class="card sheet duel">
     <h2>${incoming ? `${esc(r.leaderName)} fordert dich heraus!` : `Duell gegen ${esc(r.leaderName)}`}</h2>
     <p>Geschätzte Siegchance: <b style="color:${p >= 0.5 ? 'var(--good)' : 'var(--bad)'}">${pctTxt(p)}</b>.
     Macht ${Math.round(power(state, me))} gegen ${Math.round(power(state, r))}. Macht wächst mit Anhängern, Glaube und Stufe.</p>
@@ -71,7 +71,7 @@ export function duelScreen(state) {
     : `<div class="dtell">${TELL[d.tell.shown](esc(r.leaderName))}</div>
        <div class="dmoves">${Object.entries(MOVE).map(([id, m]) =>
          `<button class="dmove" data-act="duel-move" data-move="${id}"><span class="glyph">${m.glyph}</span><b>${m.name}</b><small>${m.beats}</small></button>`).join('')}</div>`;
-  return `<div class="card duel">
+  return `<div class="card sheet duel">
     <div class="dhead"><span>Runde ${Math.min(d.round + 1, DUEL.maxRounds)} / ${DUEL.maxRounds}</span></div>
     <div class="dsides">${side(me, d.hp[d.a], 'Du')}<div class="vs">gegen</div>${side(r, d.hp[d.b], r.leaderName)}</div>
     ${result}

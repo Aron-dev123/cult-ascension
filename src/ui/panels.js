@@ -24,7 +24,7 @@ export function sharesHtml(state, s) {
     parts.push(`<div style="width:${(s.f[k] / pop) * 100}%;background:${c.color}"></div>`);
     legend.push(`<span style="--c:${c.color}">${c.isPlayer ? 'Du' : esc(c.leaderName)} ${Math.floor(s.f[k])}</span>`);
   }
-  legend.push(`<span style="--c:rgba(255,255,255,0.35)">Ungebunden ${Math.floor(unaffiliated(s))}</span>`);
+  legend.push(`<span style="--c:#a79c94">Ungebunden ${Math.floor(unaffiliated(s))}</span>`);
   return `<div class="shares">${parts.join('')}</div><div class="legend">${legend.join('')}</div>`;
 }
 
@@ -57,7 +57,7 @@ export function buildMenuPanel(state) {
   const names = EPOCHS[state.epoch].buildings;
   const rows = BUILDING_TYPES.map((type) => {
     const cost = BUILD[type].cost;
-    return `<div class="bitem">
+    return `<div class="bitem"><i class="bico" style="background-image:var(--b-${type})"></i>
       <div><b>${names[type].name}</b> <span class="cost">${cost} Opfergaben</span>
       <div class="note">${names[type].desc} ${effectText(type)}. Radius ${BUILD[type].radius}.</div></div>
       <button class="btn primary" data-act="build-pick" data-type="${type}" ${me.offerings < cost ? 'disabled' : ''}>Wählen</button>

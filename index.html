@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#14100c">
+<meta name="theme-color" content="#2b2036">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Cult Ascension</title>
@@ -14,35 +14,34 @@
 
 <div id="hud" class="hidden">
   <div id="top">
-    <div id="tier">
-      <div id="tier-name"><span id="tier-label">Prediger</span> <span id="lives" title="Seelenfunken" data-act="explain" data-what="lives"></span></div>
-      <div id="tier-bar"><div id="tier-fill"></div></div>
-      <div id="tier-next"></div>
-    </div>
-    <div id="res">
-      <div class="chip" id="r-followers" title="Anhänger" data-act="explain" data-what="followers"><i class="ico ico-f"></i><b>0</b></div>
-      <div class="chip" id="r-offerings" title="Opfergaben" data-act="explain" data-what="offerings"><i class="ico ico-o"></i><b>0</b></div>
-      <div class="chip" id="r-influence" title="Einfluss" data-act="explain" data-what="influence"><i class="ico ico-i"></i><b>0</b></div>
+    <div id="tier" data-act="explain" data-what="lives">
+      <canvas id="emblem"></canvas>
+      <div><div id="tier-label">Prediger</div><div id="tier-next"></div></div>
     </div>
     <div id="sys">
-      <button id="b-speed" class="sysbtn" aria-label="Tempo">1×</button>
-      <button id="b-menu" class="sysbtn" aria-label="Menü">≡</button>
+      <button id="b-speed" class="sysbtn" aria-label="Tempo"><i class="pi"></i></button>
+      <button id="b-menu" class="sysbtn" aria-label="Menü"><i class="pi pi-menue"></i></button>
+    </div>
+    <div id="res">
+      <div class="chip" id="r-followers" title="Anhänger" data-act="explain" data-what="followers"><i class="pi pi-anhaenger"></i><b>0</b></div>
+      <div class="chip" id="r-offerings" title="Opfergaben" data-act="explain" data-what="offerings"><i class="pi pi-opfer"></i><b>0</b></div>
+      <div class="chip" id="r-influence" title="Einfluss" data-act="explain" data-what="influence"><i class="pi pi-einfluss"></i><b>0</b></div>
     </div>
   </div>
   <div id="topstack">
-    <div id="coach" hidden></div>
+    <div id="offer" class="sheet hidden"></div>
+    <div id="coach" class="sheet" hidden></div>
     <div id="toasts"></div>
   </div>
-  <div id="offer" class="hidden"></div>
 
-  <div id="panel" class="hidden"></div>
+  <div id="panel" class="sheet hidden"></div>
 
   <div id="bar">
-    <button id="b-center" class="act small" aria-label="Zum Anführer"><span class="glyph">◎</span><span>Ich</span></button>
-    <button id="b-preach" class="act" disabled><span class="glyph">✺</span><span>Predigen</span></button>
-    <button id="b-build" class="act"><span class="glyph">▲</span><span>Bauen</span></button>
-    <button id="b-powers" class="act"><span class="glyph">✦</span><span>Wunder</span></button>
-    <button id="b-cults" class="act"><span class="glyph">☍</span><span>Kulte</span></button>
+    <button id="b-center" class="act small" aria-label="Zum Anführer"><i class="pi pi-ich"></i><span>Ich</span></button>
+    <button id="b-preach" class="act" disabled><i class="pi pi-predigen"></i><span>Predigen</span></button>
+    <button id="b-build" class="act"><i class="pi pi-bauen"></i><span>Bauen</span></button>
+    <button id="b-powers" class="act"><i class="pi pi-wunder"></i><span>Wunder</span></button>
+    <button id="b-cults" class="act"><i class="pi pi-kulte"></i><span>Kulte</span></button>
   </div>
 </div>
 

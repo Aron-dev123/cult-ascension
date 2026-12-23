@@ -1,9 +1,14 @@
 // DOM-Oberfläche: Kopfzeile, Meldungen, Infofeld, Vollbild-Ebenen.
 import { TIERS } from '../core/config.js';
+import { applySkin, drawEmblem } from './skin.js';
+import { mountTitle, unmountTitle } from './title.js';
 
 const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const fmt = (n) => (n >= 10000 ? `${(n / 1000).toFixed(0)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${Math.floor(n)}`);
+
+// Oberfläche leuchtet immer in der Farbe des Spielerkults
+const SKIN_CULT = { id: 0, color: '#ffcf4a', sigil: { rays: 5, shape: 0, rot: 0.2, ring: true } };
 
 export class Hud {
   constructor(onAction) {
@@ -39,24 +44,24 @@ export class Hud {
     this.setChip('r-offerings', me.offerings);
     this.setChip('r-influence', me.influence);
     const tier = TIERS[me.tier], next = TIERS[me.tier + 1];
+    applySkin(state.epoch, SKIN_CULT);
     $('tier-label').textContent = tier.name;
+    const k = next ? Math.max(0, Math.min(1, (me.followers - tier.at) / (next.at - tier.at))) : 1, ek = `${Math.round(k * 24)}|${me.lives}|${me.color}`;
+    if (this.last.emblem !== ek) { this.last.emblem = ek; drawEmblem($('emblem'), me, k, me.lives); }
     if (next) {
-      const k = (me.followers - tier.at) / (next.at - tier.at);
-      $('tier-fill').style.width = `${Math.max(0, Math.min(1, k)) * 100}%`;
       $('tier-next').textContent = me.leader.dead > 0 ? `Wiederkehr in ${Math.ceil(me.leader.dead)} s` : `${next.name} ab ${next.at}`;
     } else {
-      $('tier-fill').style.width = '100%';
       $('tier-next').textContent = 'Höchste Stufe';
     }
-    $('lives').textContent = '●'.repeat(me.lives);
-    $('b-speed').textContent = ui.paused ? '❚❚' : `${ui.speed}×`;
+    $('b-speed').firstElementChild.className = `pi pi-${ui.paused ? 'pause' : `tempo${ui.speed}`}`;
+    for (const [id, on] of [['b-build', ui.buildMenu || ui.build], ['b-powers', ui.powersMenu || ui.target], ['b-cults', ui.cultsMenu]]) $(id).classList.toggle('on', !!on);
     $('b-preach').disabled = me.leader.dead > 0;
     $('b-powers').classList.toggle('locked', me.tier < 1);
   }
 
   banner(big, small) {
     const el = $('banner');
-    el.innerHTML = `<div class="big">${esc(big)}</div><div class="small">${esc(small)}</div>`;
+    el.innerHTML = `<div class="band"></div><div class="big">${esc(big)}</div><div class="small">${esc(small)}</div>`;
     el.classList.remove('hidden', 'show'); void el.offsetWidth; el.classList.add('show');
   }
 
@@ -69,14 +74,14 @@ export class Hud {
     document.querySelectorAll('.act.hint').forEach((b) => b.classList.remove('hint'));
     el.hidden = !tip;
     if (!tip) return;
-    el.innerHTML = `<div>${tip.text}</div><button data-act="tips-off" aria-label="Tipps ausblenden">✕</button>`;
+    el.innerHTML = `<div>${tip.text}</div><button data-act="tips-off" aria-label="Tipps ausblenden"><i class="pi pi-zu"></i></button>`;
     if (tip.target) $(tip.target).classList.add('hint');
   }
 
   toast(text, kind = 'info') {
     const box = $('toasts');
     const el = document.createElement('div');
-    el.className = `toast ${kind}`;
+    el.className = `toast sheet ${kind}`;
     el.textContent = text;
     box.appendChild(el);
     while (box.children.length > 3) box.firstChild.remove();
@@ -88,7 +93,7 @@ export class Hud {
     const p = $('panel');
     if (this.panelKey === key && p.dataset.html === html) return;
     p.dataset.html = html;
-    p.innerHTML = `<button class="close" data-act="close-panel" aria-label="Schließen">×</button>${html}`;
+    p.innerHTML = `<button class="close" data-act="close-panel" aria-label="Schließen"><i class="pi pi-zu"></i></button><div class="scroll">${html}</div>`;
     p.classList.remove('hidden');
     this.panelKey = key;
   }
@@ -115,9 +120,14 @@ export class Hud {
     const o = $('overlay');
     o.innerHTML = html;
     o.classList.remove('hidden');
+    applySkin(document.body.dataset.epoch, SKIN_CULT);
+    const scene = $('title-scene');
+    o.classList.toggle('full', !!scene);
+    document.body.classList.toggle('titled', !!scene);
+    if (scene) mountTitle(scene, document.body.dataset.epoch); else unmountTitle();
   }
 
-  closeOverlay() { $('overlay').classList.add('hidden'); }
+  closeOverlay() { $('overlay').classList.add('hidden'); document.body.classList.remove('titled'); unmountTitle(); }
 
   get overlayOpen() { return !$('overlay').classList.contains('hidden'); }
 }

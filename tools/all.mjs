@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 const dir = import.meta.dirname;
-const skip = new Set(['lib', 'perf', 'compare', 'proto']);
+const skip = new Set(['lib', 'perf', 'compare', 'proto', 'fps']);
 const names = process.argv.slice(2).length ? process.argv.slice(2)
   : readdirSync(join(dir, 'scenarios')).map((f) => f.replace('.mjs', '')).filter((n) => !skip.has(n) && !n.startsWith('_'));
 const t0 = Date.now(); let bad = 0;

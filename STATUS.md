@@ -8,12 +8,22 @@ Freigaben des Nutzers: Commits, Push von Branch/Tag, am Ende Übernahme in `main
 |---|---|
 | 0 Freigaben | fertig |
 | 1 Ausgangslage | fertig |
-| 2 Stil-Wettbewerb | läuft |
-| 3 Regeln und Inhalte | offen |
+| 2 Stil-Wettbewerb | fertig: Leuchtkasten (DECISIONS.md) |
+| 3 Regeln und Inhalte | PLAN.md fertig, Logik in Arbeit |
 | 4 Stil umsetzen | offen |
 | 5 Details | offen |
 | 6 Prüfrunden | offen |
 | 7 Live-Gang | offen |
+
+### Hier weitermachen
+1. **Logik (Subagent Opus „Neue Spiellogik bauen")** arbeitet an `src/core/**` und `tests/**` nach PLAN.md. Stand prüfen: `npm test`. Falls abgebrochen: denselben Agent fortsetzen oder neu beauftragen (Umfang: PLAN.md 1–4 ohne schlaue KI).
+2. Danach **KI und Balancing** (Opus): `src/core/ai.js`, `tools/bot.mjs`, Ziele in PLAN.md 6.
+3. **STYLE.md neu schreiben** (Leuchtkasten; Jury-Schwächen in DECISIONS.md), kulturell heikle Namen ersetzen.
+4. **Grafik-Grundstil** auf zwei Agents: A `territory, patterns, terrain, contours, renderer, light, palette, paper, particles`; B `sprites, structures, decor, birds`. Prototyp-Code liegt schon in `src/render` und `src/ui`.
+5. **Oberfläche** (`src/ui`, `main.js`, `index.html`, `style.css`): Kultgründung, Gebote, Jünger, Erhebungsleiste, Entscheidungen, Omen, Prüfungen, Buch der Götter, Duell, Tutorial. **Klang**: `audio.js` und neue `music.js`, nie abspielen.
+6. Phase 5 (DETAILS.md), Phase 6, Live-Gang wie im Auftrag. `gallery.html` ist zurzeit defekt und wird neu gebaut.
+
+Höchstens vier Subagents zugleich, nie zwei an derselben Datei, Modelle Opus/Sonnet. Jeder Prototyp-Agent kostete viel Kontingent (vier zusammen etwa 80 % eines 5-Stunden-Fensters): Aufträge klein und gezielt halten.
 
 ### Ausgangswerte (Tag `vor-dem-umbau`)
 - Tests: 38 von 38 grün; alle 11 Szenarien in beiden Ansichten in Ordnung.
@@ -61,3 +71,6 @@ Freigaben des Nutzers: Commits, Push von Branch/Tag, am Ende Übernahme in `main
 | M6 | Review Menü/Speichern/Meta (12 Funde, behoben u. a.: Vorschau-Welt wurde als Spielstand gespeichert, Escape schloss das Titelbild, Reliquien bei Neuladen nach Sieg doppelt, Testzugang überschrieb echten Spielstand, Wege je Kachel komplett gezeichnet) | Sonnet |
 | Abschluss | Gesamt-Review gegen alle Anforderungen (11 Funde, alle behoben; wichtigster: Neuladen im tödlichen Duell entkam dem Tod) | Opus |
 | Grafik | Stil-Review aller Galerie- und Spielbilder gegen STYLE.md (15 Funde; behoben: Tusche-Rand der Effekte und Ringe beim Herauszoomen zu dünn, Regen ohne Tusche-Unterlage, Aufstiegs-Banner überdeckte Ortsnamen, Schattenregel in STYLE.md an Säulen angepasst; nicht bestätigt: dünne Mittelalter-Konturen, Verlauf an der Lichtsäule, fehlende Laternen) | Sonnet |
+| Umbau 2 | Stil-Prototypen Rohton und Glasur, Gewebe, Kultur, Leuchtkasten (je 21 Bilder, spielbar) | 4 × Opus |
+| Umbau 2 | Unabhängige, anonyme Stilbewertung (Sieger Leuchtkasten, 8 Schwächen, heikle Zeichen benannt) | Opus |
+| Umbau 3 | Neue Spiellogik nach PLAN.md | Opus |

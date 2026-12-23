@@ -39,7 +39,7 @@ const STEPS = [
   },
   {
     when: (st) => st.cults[0].tier >= 2,
-    text: () => `Als ${TIERS[2].name} kannst du andere Götter zum Duell fordern: Tippe ihren Anführer an. Verlierst du, kostet es einen Seelenfunken (● oben links).`,
+    text: () => `Als ${TIERS[2].name} kannst du andere Götter zum Duell fordern: Tippe ihren Anführer an. Verlierst du, kostet es einen Seelenfunken (Flammen oben links).`,
     done: (st) => st.cults[0].duelReady > 0,
     timeout: 40,
   },
