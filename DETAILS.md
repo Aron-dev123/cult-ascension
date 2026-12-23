@@ -1,0 +1,114 @@
+# DETAILS.md – Kleinigkeiten, die die Welt lebendig machen
+
+Wirkung: **A** = sofort spürbar, **B** = fällt beim Spielen auf, **C** = Freude beim genauen Hinsehen.
+**Z** = verrät etwas über den Spielzustand oder reagiert auf den Spieler. Abgehakt wird erst, was im Spiel ist und im Bild oder Test geprüft wurde.
+Zoom: w = weit, m = mittel, n = nah.
+
+## Orte (Datei `src/render/villages.js`)
+- [ ] O1 A Z m: Jeder Ort hat einen eigenen Grundriss (Ring, Straßendorf, Hang, Hafen, Kreuzung) passend zu Straßen und Ufer.
+- [ ] O2 A Z w/m: Jeder Ort hat ein eigenes Wahrzeichen (aus 10 je Epoche), das auch auf dem Ortsschild als kleines Zeichen steht.
+- [ ] O3 A Z m: Der Ort wächst sichtbar mit der Bevölkerung: mehr Häuser, zweiter Ring, Vorstadt.
+- [ ] O4 B Z m: Felder oder Gärten am Rand, deren Reife der Tageszeit und den Opfergaben folgt; bei Dürre braun und eingerollt.
+- [ ] O5 B Z n: Vorratsstapel wachsen mit dem Einkommen des Orts, bei Wunder „Fülle" quellen sie über.
+- [ ] O6 A Z m: Seuche: grünliche Tücher vor den Türen, Rauchfähnchen, leere Plätze.
+- [ ] O7 A Z m: Fest: Girlanden zwischen den Häusern, Lampions, Tanzkreis.
+- [ ] O8 A Z m: Der herrschende Kult hängt sein Zeichen auf: Banner am Platz, Lochfenster in Kultform, Bodenrosette.
+- [ ] O9 B Z m: Umkämpfter Ort: zwei Bannerfarben, abgerissene Plakate, Kreidestriche auf dem Platz.
+- [ ] O10 B Z m: Glaube unter 30: dunkle Fenster, schiefe Fensterläden, zugeklebte Löcher.
+- [ ] O11 B Z m: Aufstand: umgestürzte Karren, Fackeln, geballte Menschengruppe.
+- [ ] O12 C n: Wäscheleinen, Zäune, Brunnen, Holzstapel, Karren, Bänke, Hühner je nach Epoche.
+- [ ] O13 B Z n: Fenster gehen abends nacheinander an, nachts aus, in hellen Orten bleiben sie an.
+- [ ] O14 B Z m: Mittelalter: Sitz der Herrin mit Fahne in der Farbe des Freibriefs.
+- [ ] O15 B Z m: Herzort: Laternenkranz und doppelter Rand.
+
+## Menschen (`src/render/people.js`)
+- [ ] M1 A m: Menschen gehen zwischen Häusern, Feldern und Platz, statt zu stehen.
+- [ ] M2 A Z m: Bei einer Predigt sammeln sie sich im Halbkreis um den Anführer, umso mehr, je besser sie wirkt.
+- [ ] M3 A Z m: Bei Wundern reißen sie die Arme hoch, laufen herbei oder weichen zurück (Zorn).
+- [ ] M4 B Z m: Gläubige verneigen sich vor Heiligtümern; bei hohem Glauben öfter.
+- [ ] M5 B Z m: Pilgerzüge mit Laternen wandern auf den Straßen des Netzes zum Herzort.
+- [ ] M6 B Z m: Anhänger verschiedener Kulte streiten: Zeigefinger, Papierkugeln, kleine Sprechblasen mit Lochzeichen.
+- [ ] M7 B Z m: Bei Seuche, Aufstand und Zorn fliehen Menschen aus dem Ort.
+- [ ] M8 B m: Arbeiten: hacken, tragen, fischen, hämmern, fegen, telefonieren je nach Epoche.
+- [ ] M9 C n: Kinder rennen, lassen Drachen steigen oder folgen dem Anführer.
+- [ ] M10 B Z m: Wanderer tragen Bündel, Pilger Laternen, Flüchtlinge Karren.
+- [ ] M11 B Z m: Neu Bekehrte klappen ihren Umhang um: Papier wird hell, Kragen in Kultfarbe.
+- [ ] M12 B Z m: Nachts schlafen die meisten; in hellen Orten sitzen sie ums Licht.
+- [ ] M13 C Z n: Wer den eigenen Anführer sieht, winkt; Rivalenanhänger drehen sich weg.
+
+## Landschaft (`src/render/wildlife.js`, `src/render/scenery.js`, `src/render/weather.js`)
+- [ ] L1 A m: Tiere je Epoche: Langhalsherden und Wildschweine / Schafe, Störche / Tauben, Stadtfüchse, Hunde.
+- [ ] L2 B Z m: Tiere weichen Anführern aus und fliehen vor Wundern.
+- [ ] L3 A m: Boote: Einbaum / Kahn mit Segel / Fähre und Ausflugsboot, mit Kielwelle.
+- [ ] L4 A m: Bewegtes Wasser: wandernde Wellenbögen, Glitzern, Schaum am Ufer.
+- [ ] L5 B w: Brücken aus Papierbögen, wo Straßen Wasser queren.
+- [ ] L6 B m: Ruinen und alte Papierlagen früherer Kulte, je Epoche anders.
+- [ ] L7 B m: Besondere Bäume und Felsen als Landmarken (Riesenbaum, Balancierfelsen, Blitzbaum).
+- [ ] L8 A Z w/m: Wetter: Papierregen, Wind mit Schnipseln, Schnee bei Wolfswinter; Dürre lässt Wiesen vergilben.
+- [ ] L9 B m: Wolkenbögen ziehen mit Schatten über die Karte.
+- [ ] L10 B m: Vogelschwärme steigen auf, wenn jemand vorbeiläuft.
+- [ ] L11 B Z m: Kraftorte summen: schwebende Steine drehen sich schneller, wenn ein Gebäude sie nutzt.
+- [ ] L12 C n: Blumen, Pilze, Schilf, Zeitungsblätter, Glühwürmchen in der Nacht.
+- [ ] L13 B Z m: Verkehr auf Straßen: Träger / Händlerkarren / Autos und Busse; stockt bei Wegbruch.
+- [ ] L14 B Z m: Unterbrochene Straße: Riss mit Absperrung, geflickt mit Klebestreifen, wenn sie heilt.
+- [ ] L15 C w: Kartenrand als Leuchtkasten-Rahmen mit Schrauben und Lagenkanten.
+- [ ] L16 C m: Jahreszeitliche Farbdrift der Wälder im Lauf der Partie.
+
+## Gebäude (`src/render/structures.js`, `src/render/works.js`)
+- [ ] G1 A Z m: Drei Ausbaustufen mit klar anderer Silhouette.
+- [ ] G2 A Z m: Bauphase in drei Klappschritten mit Bauleuten.
+- [ ] G3 A Z m: Zerstörung: Gebäude brennt vom Rand her ein, Ruine mit Rauch bleibt.
+- [ ] G4 B Z m: Besucher gehen ein und aus, mehr bei hohem Glauben.
+- [ ] G5 B m: Eigene Bewegung je Typ: Flamme, drehende Scheibe, Fahnen, Klappdeckel, blätternde Seiten, Lichtschlitz.
+- [ ] G6 B Z m: Speicher füllt sich sichtbar; Schule zeigt die Zahl der Jünger als Plätze.
+- [ ] G7 B Z m: Warte: Lichtschlitz zeigt auf den nächsten Rivalen; abgewehrter Zorn lässt einen Papierschild aufklappen.
+- [ ] G8 B Z m: Gebäude auf Kraftorten schweben eine Lage höher und haben Goldkante.
+- [ ] G9 B Z w: Thron wächst mit dem Fortschritt, Lichtsäule von weit sichtbar.
+- [ ] G10 C Z n: Eroberte Gebäude tragen noch einen Fetzen der alten Kultfarbe.
+- [ ] G11 C n: Kleinkram am Bau: Leiter, Eimer, Blumenkübel, Fahrräder.
+
+## Anführer und Jünger (`src/render/leaders.js`)
+- [ ] A1 A Z m: Rang an Scheiben, Größe und Schweben erkennbar.
+- [ ] A2 A Z m: Lehre an Umhang und Beigabe erkennbar.
+- [ ] A3 B Z m: Persönlichkeit an Haltung und Gefolge erkennbar.
+- [ ] A4 A Z m: Spur in der Welt: kurz leuchtende Lochtritte in Kultform.
+- [ ] A5 B m: Laufbewegung: Umhang schwingt, Stab tippt, im Wasser Papierboot.
+- [ ] A6 B Z m: Absicht der Rivalen als kleines Zeichen über dem Kopf (wenn Späher oder Warte sie sieht).
+- [ ] A7 B Z m: Erschöpft nach Duell: geknickter Umhang, langsames Atmen.
+- [ ] A8 B Z m: Tod und Wiederkehr: Figur faltet sich zusammen, Laterne bleibt; entfaltet sich am Herzort.
+- [ ] A9 B Z m: Jünger mit Gegenstand der Begabung und eigener Tätigkeit am Ort.
+- [ ] A10 C Z n: Sprüche in kleinen Papierblasen, passend zu Persönlichkeit und Lage.
+
+## Wunder und Duelle (`src/render/miracles.js`, `src/ui/duelui.js`)
+- [ ] W1 A Z m: Alle 8 Wunder mit Ankündigung, Höhepunkt, Nachwirkung.
+- [ ] W2 A Z m: Spuren: Brandloch, Riss, Flicken, blühender Kreis, Schleierbahn, Zwietracht-Zickzack.
+- [ ] W3 A Z: Duell als Bühne im Leuchtkasten mit beiden Göttern, Haltung sichtbar statt nur im Text.
+- [ ] W4 B Z: Treffer reißen Papierlagen aus der Figur; Lebenspunkte sind Lagen.
+- [ ] W5 B Z: Göttlicher Zug mit eigener kurzer Szene je Lehre.
+- [ ] W6 B Z m: Nach einem Duell bleibt ein Kampfplatz mit Schnipseln.
+- [ ] W7 A Z w: Akt 2 der Erhebung: Lochzeichnung des Gottes über der Karte.
+- [ ] W8 B Z m: Finsternis und Komet als Papierscheiben am oberen Rand mit Schatten auf dem Land.
+- [ ] W9 B Z: Zuschauer-Bonus: Lichter der Zuschauer steigen auf.
+
+## Oberfläche und Klang (`src/ui/**`)
+- [ ] K1 A: Eigener Satz gestanzter Symbole für alle Gebäude, Wunder, Jünger, Gebote, Ereignisse.
+- [ ] K2 A: Karten klappen auf, Knöpfe drücken ein, Zahlen falten um.
+- [ ] K3 A Z: Jede Berührung antwortet: Lochwelle am Finger, passender Klang, Vibration (abschaltbar).
+- [ ] K4 A Z: Musik wächst mit Rang, Epoche, Nacht und Erhebung.
+- [ ] K5 A Z: Umgebungsklang je Landschaft, Epoche und Tageszeit.
+- [ ] K6 B Z: Kopfzeile zeigt Tageszeit als wandernde Lochscheibe.
+- [ ] K7 B Z: Rang-Emblem oben links ist dein eigenes Kultzeichen und bekommt je Rang eine Lage dazu.
+- [ ] K8 B Z: Wichtige Ereignisse außerhalb des Bildes zeigen eine Papierfahne am Rand mit Richtung.
+- [ ] K9 B Z: Sieg und Niederlage als eigene Leuchtkasten-Szenen mit deinem Gott.
+- [ ] K10 B Z: Titelbild zeigt den zuletzt gespielten Gott und die Tageszeit.
+
+## Geschichten (`src/core/data/stories.js`, `src/core/rumors.js`)
+- [ ] S1 B Z: Jeder Ort hat eine zweizeilige Geschichte aus Bausteinen, passend zu Lage und Wahrzeichen.
+- [ ] S2 A Z: Gerüchte über dich und Rivalen, die sich auf echte Taten beziehen (Zorn, Verrat, Fest, Sieg).
+- [ ] S3 B Z: Meldungen in mehreren Fassungen, damit sich nichts sofort wiederholt.
+- [ ] S4 B Z: Rivalen kommentieren deine Taten in ihrer Art.
+- [ ] S5 B Z: Seltene Überraschungen: wandernde Riesenschildkröte, Papierwal, verlorener Brief, singender Stein, Doppelgänger, Kind mit Schere. Mindestens 6, jede mit kleiner Wirkung.
+- [ ] S6 C Z: Am Ende einer Runde eine kurze Legende deines Kults aus den echten Ereignissen.
+- [ ] S7 C Z: Beinamen für Anführer nach Taten („der Dreimalgefallene", „die mit den vollen Scheunen").
+
+Summe: 91 Details, davon 71 mit Bezug zum Spielzustand.

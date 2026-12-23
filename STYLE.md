@@ -1,100 +1,100 @@
-# STYLE.md – Art Direction „Holzschnitt"
+# STYLE.md – „Leuchtkasten"
 
-Die Welt ist ein Blatt aus einem erfundenen heiligen Buch: in Holz geschnitten, in wenigen Farben gedruckt, von oben gesehen. Jede Form ist von Hand geschnitzt, nichts ist glatt oder glänzend. Was du baust und bekehrst, wird ins Blatt gedruckt.
+**Leitidee:** Die Welt ist ein Stapel geschnittener Papierbögen auf einem Leuchttisch. Land ohne Glauben ist unbeleuchtetes Papier: matt, kühl, still.
+**Glaube ist das Licht hinter dem Papier.** Wo ein Kult Anhänger hat, geht das Licht an, und der Kult stanzt sein eigenes Lochmuster in die Bögen.
+Götter schneiden, stanzen, reißen und flicken die Welt. Alles, was im Spiel geschieht, geschieht mit Papier und Licht.
 
-Gilt für alles, was auf der Karte gezeichnet wird (Canvas). Die Bedienoberfläche (HTML) übernimmt Farben und Schrift, bleibt aber schlicht.
+Gilt überall: Karte, Figuren, Gebäude, Wunder, Duelle, Titelbild, Menüs, Knöpfe, Symbole, Tutorial, Sieg und Niederlage, Galerie.
 
-## 1. Grundregeln
+## 1. Die sieben Gesetze
+1. **Papier oder Licht, nichts Drittes.** Jedes Ding ist ein geschnittenes, gefaltetes, gestapeltes Papierteil oder Licht, das durch Papier fällt.
+2. **Tiefe entsteht durch Lagen.** Jede Lage hat eine helle Schnittkante oben links und einen weichen Kontaktschatten unten rechts. Höhere Dinge haben mehr Lagen und einen weiteren Schatten. Licht kommt von oben links.
+3. **Kultfarbe = Licht.** Volle, satte Farbe gibt es nur, wo ein Kult leuchtet. Neutrales Papier bleibt gedämpft. Häuser, Bäume, Tiere und Straßen tragen nie eine Kultfarbe als Fläche, höchstens ein beleuchtetes Fenster oder Banner.
+4. **Löcher sind Sprache.** Jeder Kult hat genau eine Lochform und eine Anordnung (Abschnitt 4). Sie taucht überall auf, wo der Kult ist: Gebiet, Heiligenschein, Laternen, Wunder, Duell, Buch der Götter.
+5. **Ruhe vor Reichtum.** Orte, Besitz, Anführer und Knöpfe sind bei 375 px sofort erkennbar. Details sind unbeleuchtet, klein und leise. Was stört, fliegt raus.
+6. **Kanten sind geschnitten.** Gebiete enden an gerissenen oder perforierten Kanten, nie in weichem Sprühnebel. Weicher Lichtschein ist nachts erlaubt und tagsüber höchstens 10 Einheiten breit.
+7. **Jede Bewegung ist eine Papierbewegung:** klappen, falten, drehen, rutschen, flattern, reißen. Nichts zerfließt, nichts wabert.
 
-1. **Flächen statt Verläufe.** Objekte bestehen aus flachen Farbflächen. Farbverläufe sind nur für Licht erlaubt (Feuer, Glanz von Wundern, Lampen bei Nacht).
-2. **Tuschekontur um jedes Ding.** Siehe Kontur-Regel.
-3. **Schraffur statt Schatten.** Schatten sind diagonale Tuschelinien (45°, von links unten nach rechts oben), nie dunkle, weiche Flecken.
-4. **Licht kommt von oben links.** Schatten fallen nach rechts unten. Jedes Objekt hat genau eine helle Kante oben links, als eigene flache Fläche.
-5. **Geschnitzte Formen.** Kreise sind leicht unregelmäßige Vielecke (8–12 Ecken, ±8 % Radius-Abweichung, aus dem Seed, also stabil). Gerade Kanten dürfen leicht schief sein, außer in der Neuzeit.
-6. **Kultfarben sind Sonderfarben.** Kultfarben erscheinen nur auf Dingen, die einem Kult gehören (Anhänger, Gebäude-Akzente, Banner, Ringe). Gelände und Neutrales nie in Kultfarbe.
-7. **Wenige Farben.** Jede Epoche hat genau 8 Grundfarben. Zwischentöne entstehen nur durch Mischen zweier Grundfarben in festen Stufen 25 / 50 / 75 %. Dazu kommen die Lichtfarben und die Kultfarben.
+## 2. Material je Epoche
+| | Stammeszeit | Mittelalter | Neuzeit |
+|---|---|---|---|
+| Papier | grobes Faserpapier, Rinde, Bast | Büttenpapier mit Rippung, Goldschnitt | Graupappe, Millimeterpapier, Zeitung, Fahrscheine, Rasterfolie |
+| Kante | gerissen, faserig | mit der Schere, sanft geschwungen | mit dem Laser, gerade, 45°-Ecken |
+| Wasser | gewelltes Seidenpapier | geschichtete blaue Bögen, Wellenscheren | Blaupause mit Raster |
+| Häuser | Kegel- und Kuppeldächer aus Streifen | Faltdächer mit First, kleine Türme | Schachteln, Lochfassaden, Dachaufbauten |
+| Verbindung | Bast, Holzdorn | Siegel, Nadelstich | Klammer, Klebeband, Büroklammer |
+| Stimmung | morgenwarm, erdig | klar, luftig, Garten | trocken, städtisch, leicht komisch |
 
-## 2. Kontur-Regel
+Neuzeit-Häuser sind grau, creme und kartonbraun. Blau und Rot sind dort für Kulte reserviert (Ausnahme: winzige Autos in entsättigten Tönen).
 
-| Was | Stärke (Welteinheiten) |
+## 3. Farben
+Alle Farben stehen in `src/render/palette.js` (`PALETTES` je Epoche, `LIGHT`, `cultLight(farbe)`). Neue Farben nur dort.
+- **Unbeleuchtetes Papier:** Sättigung unter 25 %, Helligkeit nach Höhe gestaffelt (höher = dunkler, Gipfel hell).
+- **Kultlicht:** aus jeder Kultfarbe entstehen `core` (fast weiß), `warm`, `sheet` (durchleuchtetes Papier), `deep`, `cut` (Schnittkante). Tagsüber sind Gebiete ein gut lesbarer, aber nicht greller Ton (Deckung etwa 75 %), nachts leuchten sie voll.
+- **Figur auf Grund:** Im eigenen Gebiet stehen Menschen, Häuser und Gebäude auf einem hellen, neutralen Papierplatz mit eigener Schnittkante, damit nie Gelb auf Gelb steht.
+- **Nacht:** `night` als Bogen über allem Unbeleuchteten; Kultlicht, Fenster, Laternen und Lochwege stechen durch.
+- **Oberfläche:** tiefes Auberginen-/Nachtpapier als Passepartout, cremefarbene Karten, Gold nur für „jetzt möglich" und Göttliches.
+
+## 4. Lochsprachen der Kulte
+Form und Anordnung kommen aus `sigil` (Form, Strahlen, Ring, Drehung) und der Kultnummer, nie zwei gleiche in einer Partie: Schlitzstrahlen, Punktspirale, Schuppen, Wellenbänder, Dreieckskränze, Augen, Doppelpunkte, Blattpaare.
+**Glaube** steuert Zahl, Größe und Schärfe der Löcher: unter 30 wenige, flackernde Löcher mit zugeklebten Stellen; ab 45 volles Muster; geweiht zusätzlich ein geschlossener Lochkranz am Rand; über 75 ein zweiter, feiner Kranz.
+**Anteile:** Umkämpfte Gebiete teilen sich in Sektoren mit gerissener Fuge. Um den Ortsplatz liegt ein **gestanzter Anteilsring** mit allen Kulten und dem ungebundenen Rest in Papierweiß. Der größte Sektor hat dieselbe Farbe wie das Namensschild.
+**Straßen** sind im Gebiet ausgespart. Gehören sie zum Pilgernetz, tragen sie eine Punktlinie aus Licht, deren Punkte langsam zum Herzort wandern. Der Herzort trägt ein doppeltes Schild und eine kleine Laterne am Namen.
+
+## 5. Figuren
+- **Menschen:** kleine gefaltete Papierfiguren schräg von oben: Umhang (Trapez oder Kegel), Kopfscheibe, Schatten. Ungebunden: neutrales Papier. Gläubig: heller Umhang mit Kultlicht im Inneren und Kragen in Kultfarbe. Klar menschlich, nie gesichtslos gruselig: Kopfbedeckung statt Totenkopf-Maske.
+- **Anführer:** etwa 2,2-mal so groß, eigener heller Standbogen, damit er nichts verdeckt; steht am Ortsrand, nie mitten auf Häusern. **Rang** auf einen Blick: Prediger ohne Schein; Prophet eine gelochte Scheibe; Halbgott zwei gegenläufig drehende Scheiben mit Zackenrand; Gott eine große Laternensonne mit schwebenden Bögen. Höchstens 34 Einheiten Radius (Gott 46).
+- **Lehre** bestimmt Umhang und Beigabe: Wurzel (breiter Mantel, Zweig), Glut (kurzer Umhang, Fackel), Weg (Reiseumhang, Stab mit Fähnchen), Fest (Girlande, Trommel), Schleier (Kapuze, Schleierbahn), Waage (zweifarbiger Umhang, zwei Schalen).
+- **Persönlichkeit** bestimmt Haltung und Gefolge (2–4 Begleiter).
+- **Jünger:** 1,4-fache Größe, Schärpe in Kultfarbe, Gegenstand der Begabung.
+
+## 6. Gebäude
+Papierarchitektur aus neutralem Papier, von innen in Kultfarbe beleuchtet; Kultfarbe nie als Außenwand.
+**Ausbaustufe** an der Silhouette: Stufe 1 niedrig, ein Bogen; Stufe 2 zweite Lage, Fähnchen, mehr Löcher; Stufe 3 hoch, dritte Lage, goldene Schnittkante, drehende Lochscheibe. **Bauphase:** Bogen liegt flach mit Falzlinien, klappt in drei Schritten auf, Bleistiftriss und Klammern. **Ruine:** verkohlter Rand, eingerissene Lagen, Klebestreifen.
+
+| Typ | Grundform (Silhouette unverwechselbar) |
 |---|---|
-| Große Formen: Gebäude, Bäume, Anführer, Totems | 1,8 |
-| Kleine Formen: Anhänger, Steine, Felsen, Kleinteile | 1,3 |
-| Innenlinien: Dachfirst, Strohbündel, Gesicht | 1,0 |
-| Gelände: Küste, Höhenlinien | ca. 1,5 (im Kachelbild) |
+| altar | kleine offene Laterne mit Flamme / Schrein mit Dächlein / Kiosk mit Markise |
+| tempel | Ring aus Steinbögen um Lochscheibe / Kuppelhalle / Halle mit Bühnendach |
+| statue | hoher schlanker Mast: Klangmast mit Papierfahnen / Standbild / Leuchtsäule, wirft Lichtkegel |
+| herberge | langes Dach mit vielen kleinen Fenstern, Vordach, Bänke |
+| heilhaus | Zelt mit großen Blättern / Haus mit Garten / Klinik mit Dachkreis (kein Kreuz) |
+| warte | Turm mit Ausguck, drehender Lichtschlitz |
+| speicher | runder Bauch mit Klappdeckel / Scheune / Tresorschachtel |
+| schule | offener Halbkreis mit Sitzstufen und Seiten, die umblättern |
+| thron | große Treppe aus gestapelten Bögen auf dem Kraftort, wächst mit dem Fortschritt der Erhebung |
 
-- Kontur immer in der Tuschefarbe der Epoche, voll deckend.
-- Lichteffekte (Glanz, Funken, Lampenschein) haben **keine** Kontur. Daran erkennt man, was Licht ist und was Ding.
-- Feste Effektformen (Strahlen, Ringe, Blitz) bekommen eine Tusche-Unterlage: erst breiter Tuschestrich, darauf der Farbstrich.
-- Ab Zoom < 0,45 (Übersicht) entfallen Innenlinien und Schraffur; Außenkonturen bleiben.
+## 7. Licht, Zeit, Wunder
+- Tag, Dämmerung, Nacht folgen `core/clock.js`. Finsternis und lange Nacht sehen gleich dunkel aus, mit heller Scheibenkante am oberen Bildrand.
+- **Jedes Wunder hat drei Takte:** Ankündigung (0,4–0,8 s: Papier spannt sich, Löcher deuten sich an), Höhepunkt (Bögen klappen, Licht bricht durch), Nachwirkung (Spur für 30–180 s: Brandloch, Flicken, neue Triebe, Riss). Helligkeit begrenzen: Figuren und Ort bleiben immer als Silhouette sichtbar.
+- **Erhebung:** Der Thron wächst Bogen für Bogen; Akt 1 Lichtwege aus allen Orten, Akt 2 das Bild des Gottes erscheint als Lochzeichnung über der Karte, Akt 3 Nacht, nur Kulte leuchten.
 
-## 3. Paletten (je 8 Grundfarben)
+## 8. Schrift
+- **Fließtext und Zahlen:** Barlow Semi Condensed (Medium, Bold). **Titel und Zahlen im Großformat:** Saira Stencil One (sieht gestanzt aus). Beide OFL, in `fonts/`. Reserve: `system-ui`.
+- Mindestens 13 px, auf Knöpfen 13,5 px fett. Kontrast mindestens 4,5:1. Keine Großbuchstaben-Wüsten.
 
-Rollen: **Tusche** (Konturen, Schrift) · **Papier** (Lichtkanten, Gipfel, Wellenkämme) · **Boden hell** · **Boden grün** · **Wald** · **Wasser** · **Akzent** (Dächer, Feuerstellen) · **Stein**.
+## 9. Bewegung
+Kurz und mit Gewicht: Karten klappen in 180–260 ms auf, Knöpfe drücken sich 2 px ins Papier, Zahlen springen um eine Falz. Dauerbewegung nur bei Licht, Fahnen, Wasser, Tieren, Menschen. `prefers-reduced-motion` schaltet Zierbewegung ab.
 
-### Stammeszeit – „Erde und Glut"
-| Tusche | Papier | Ocker | Oliv | Wald | Wasser | Rost | Stein |
-|---|---|---|---|---|---|---|---|
-| `#1f1a15` | `#ecdcb0` | `#c79b4b` | `#7c8a3b` | `#4d6b2e` | `#2f5f5e` | `#b4532a` | `#8f8878` |
+## 10. Klang
+Papier, Holz und Luft: Rascheln, Falten, Stanzen, Zupfen, Spieluhr, gedämpfte Trommel. Musik wird erzeugt (Web Audio): je Epoche eigene Skala und Instrumente, wächst mit Rang, Nacht und Erhebung um Stimmen. Umgebung: Wind, Wasser, Vögel, Grillen, Stadtbrummen je nach Epoche, Ort und Zeit. Musik, Umgebung und Effekte einzeln abschaltbar.
 
-Warm, sonnig, trocken. Runde Hütten mit Strohkegel, Steinkreise, Totems aus Holz.
+## 11. Oberfläche
+Oben und unten rahmt ein Passepartout aus Nachtpapier das Bild. Knöpfe sind Laschen mit gestanztem, hinterleuchtetem Symbol: hell = möglich, matt = gesperrt, Gold = empfohlen. Infofelder sind cremefarbene Karten mit Perforationskante, Meldungen sind Papierstreifen (höchstens zwei zugleich, unter der Kopfzeile). Eigene Symbole (keine Emojis, keine Schriftzeichen als Ersatz). Rollbalken im Papierstil. Tippflächen mindestens 44 px.
 
-### Mittelalter – „Pergament und Krapp"
-| Tusche | Papier | Weizen | Salbei | Wald | Wasser | Krapp | Kalk |
-|---|---|---|---|---|---|---|---|
-| `#231d19` | `#f1e6c8` | `#d4bb7a` | `#93a067` | `#56703f` | `#4f6a78` | `#a33a2c` | `#b9b2a0` |
+## 12. Drei Zoomstufen
+| Stufe | Zoom | Zeigt |
+|---|---|---|
+| weit | < 0,45 | Höhenbögen, Gebiete mit Randkranz, Schilder, Pilgernetz, Anführer als Scheibe, Thron. Keine Menschen, keine Kleinteile |
+| mittel | 0,45–1,15 | Orte, Häuser, Gruppen von Menschen, Gebäude, Tiere, Boote, Wetter |
+| nah | > 1,15 | Kleinteile: Wäsche, Werkzeug, Vorräte, Fensterlicht, Gesten, Lochstaub |
 
-Hell, gemäßigt, Felder. Rechteckige Häuser mit Satteldach (Firstlinie, helle und dunkle Dachhälfte), Hallen mit Rundturm, Standbilder auf Sockeln.
+## 13. Verbote
+Tuschekonturen und Holzschnitt-Schraffur, Pixelart, Pergament-Fantasy, beliebiges Neon, Glanzplastik, Verlaufs-Knöpfe, Emojis. Totempfähle, Masken mit Totenschädel, Hörner, Tipis, Kreuze, Halbmonde, Sterne mit fünf oder sechs Zacken als Zeichen, Räder mit acht Speichen und andere echte Glaubenszeichen. Kein Blut.
 
-### Neuzeit – „Druckerschwärze und Signal"
-| Tusche | Papier | Beton | Moos | Wald | Wasser | Signal | Chrom |
-|---|---|---|---|---|---|---|---|
-| `#16161c` | `#e9e4d8` | `#a9a69c` | `#6d8560` | `#3d5545` | `#3f5f7a` | `#d6452f` | `#c9ccd1` |
+## 14. Leistung
+Ziel: mindestens 45 Bilder/s mit 4-fach gedrosselter CPU, auch nachts (`node tools/shots.mjs fps mobil`).
+Ruhendes liegt im **Standbild** (`renderer.still`) und wird nur in geänderten Rechtecken neu gemalt; Bewegtes wird als fertiges Bildchen kopiert, nur im Sichtfeld, mit Obergrenzen (Menschen 90, Tiere 24, Partikel 160). Kein `shadowBlur` und kein `ctx.filter` pro Bild, nur beim einmaligen Backen. Bauarbeit in Zeitscheiben, höchstens 4 ms je Bild. Alle Zwischenspeicher haben Obergrenzen; Ziel unter 80 MB.
 
-Kühl, städtisch. Exakte rechte Winkel, Flachdächer mit Oberlichtern, Raster, Straßen mit Mittelstreifen.
-
-### Lichtfarben (alle Epochen, nur ohne Kontur)
-`#fff3c8` Glanzkern · `#f6d36b` Flamme · `#e8742c` Glut · Neuzeit zusätzlich `#ffe08a` Lampe.
-
-### Kultfarben
-Die Kultfarben aus `src/core/state.js` (`CULT_COLORS`) gelten als Druckfarben. Sie stehen immer mit Tuschekontur da und sind dadurch auf jedem Boden lesbar.
-
-## 4. Formensprache je Element
-
-- **Gebäude:** von oben gesehen, Grundriss + Dach. Höhe zeigt sich nur über die Länge der Schraffur-Schatten (flach 2, Haus 4, Tempel 5, Statuen und Säulen lang 25–46; die Lichtsäule der Neuzeit ist das höchste Bauwerk und wirft den längsten Schatten).
-- **Siedlungen:** ein getretener Platz in hellem Bodenton mit gestrichelter Tuschekante; Häuser darauf; in der Mitte das Feuer (Stamm), der Brunnen (Mittel) oder der Platz mit Lampe (Neu).
-- **Figuren:** Spielfiguren-Prinzip: Körperscheibe in Kult- oder Papierfarbe, Kopf als kleinere Scheibe, beides mit Kontur. Epochen-Merkmal: Stamm rund, Mittel mit Kapuzenspitze, Neu mit kantigen Schultern. Anhänger stehen in kleinen Gruppen (2–5) beieinander, nicht als Streusel.
-- **Anführer:** doppelt so groß wie Anhänger, mit Stab, Ring in Kultfarbe. Stufe sichtbar: Prophet = Ring, Halbgott = Ring + 8 Strahlen, Gott = Ring + 16 Strahlen.
-- **Bäume:** geschnitzte Blattballen (Vieleck) mit heller Kappe oben links und schraffiertem Schatten.
-- **Gelände:** Posterisiert in harte Farbflächen. Küste als Tuschelinie, Hügel mit Höhenlinien, Wasser mit waagerechten Papier-Wellenlinien, Sand gesprenkelt, Papierkorn über allem.
-
-## 5. Licht und Stimmung
-
-- **Tageslicht:** Grundzustand. Keine Tönung.
-- **Tag und Nacht:** ein Zyklus von 6 Spielminuten (nur Darstellung, keine Spielwirkung; das Spiel beginnt am Morgen). Nachts liegt eine Lasur in der Nachtfarbe über der Karte (Stamm `#3d3a66`, Mittel `#3b4566`, Neu `#262c4d`, höchstens 50 % Deckung), in der Dämmerung eine warme Lasur `#e9a66e` (höchstens 22 %). Lichtquellen stechen durch: Ortsmitten, Gebäude (Tempel in Kultfarbe), Kraftorte, Laternen der Neuzeit, Anführer (Götter leuchten am weitesten).
-- **Glanz bei Wundern:** weiche Lichtsprites in Lichtfarbe plus Kultfarbe, zusätzlich die geschnitzte Effektform (Strahlen, Ringe, Splitter) mit Tusche-Unterlage. Nachts stärker.
-- **Nebel:** Lasur in Papierfarbe, die langsam über die Karte zieht; am Morgen dicht (bis 42 %), tagsüber keiner, nachts leicht.
-- **Effektlinien** (Ringe, Strahlen, Blitz, Regen) behalten am Bildschirm ihre Breite und ihren Tusche-Rand, auch weit herausgezoomt.
-- **Lesbarkeit geht vor:** Ortsnamen, Bauvorschau und Zielhilfe liegen über Lasur und Nebel.
-- **Erlaubte weiche Dinge:** nur Licht und Nebel. Alles andere ist hart geschnitten.
-
-## 6. Schrift
-
-- Ortsnamen: Serifenschrift (Georgia), fett, Tusche mit Papier-Rand. Neuzeit: Trebuchet MS fett.
-- Zahlen über Köpfen (+3): Kultfarbe mit Tusche-Rand.
-
-## 7. Leistung (Handy)
-
-- Gelände wird einmal pro Kachel gerechnet und gemerkt; nie pro Bild.
-- Statische Teile der Siedlungen (Platz, Häuser) werden als Bild gemerkt und nur neu gezeichnet, wenn sich die Häuserzahl ändert.
-- Lichtsprites und Schraffurmuster werden einmal vorgerendert.
-- Gebäude werden als Bild gemerkt; lebendig gezeichnet werden nur Flammen, Figuren, Ringe und Effekte.
-- Geländekacheln entstehen zeilenweise über mehrere Bilder (4 ms je Bild), höchstens 24 bleiben im Speicher. Ruht die Kamera, wird das Gelände nur noch kopiert.
-- Nebel wird klein gerendert (128 Pixel breit) und vergrößert; Tageszeit-Lasur ist eine einfache Fläche, keine Multiplikation.
-- **Sparmodus:** Läuft das Spiel 4 Sekunden lang unter etwa 33 Bildern/s, entfallen Nebel und Laternenschein für den Rest der Sitzung.
-- Kein `filter: blur`, keine Schatten-Unschärfe (`shadowBlur`) im Spiel.
-- Messung: `node tools/shots.mjs perf` (Handy-Format, CPU 4-fach gedrosselt, Software-Grafik). Vor der Überarbeitung: 26–42 FPS ruhend, 27–35 mit wandernder Kamera. Ziel: nicht langsamer.
-
-## 8. Prüfen
-
-`gallery.html` zeigt alle Gebäude, Figuren, Wunder-Effekte und einen Kartenausschnitt je Epoche nebeneinander, gezeichnet mit dem echten Spielcode. Jede Änderung an der Grafik wird dort und im Handy-Format gegen diese Datei geprüft.
+## 15. Prüfen
+`gallery.html` zeigt alles je Epoche mit echtem Spielcode. Jede Änderung wird dort, im Handy-Format (375 px) und in allen drei Zoomstufen geprüft.
