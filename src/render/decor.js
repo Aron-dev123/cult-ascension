@@ -72,7 +72,7 @@ export const treeSprites = (epoch, stage = 1) => once(`t${epoch}${stage}`, () =>
       if (epoch === 'stamm') { if (v % 3 === 0) stack(c, sc, r, col, pal, seed); else if (v % 3 === 1) rosette(c, sc, r, 9 + (v % 4), col, pal, seed); else leafStar(c, sc, r * 1.12, 7, col, pal, seed); }
       else if (epoch === 'mittel') stack(c, sc, r, col, pal, seed, v % 2 ? 'stern' : 'bogen');
       else if (v % 4 === 3) rosette(c, sc, r, 12, col, pal, seed, 'zack'); else slotTree(c, sc, r * 0.92, col, pal, seed);
-      if (stage === 0 && v % 3 === 1) dots(c, seed, r, ['#f4ded4', '#fff6e2'][v % 2], 13, 1.5);
+      if (stage === 0 && v % 3 === 1) blossom(c, seed, r, ['#ecd3c8', '#f1e8d2'][v % 2]);   // Blütentupfer, klein und ungleich, damit sie nie wie ein Lochmuster aussehen
       if (stage === SNOWY) { // Schneehaube aus Seidenpapier, liegt nur auf dem Baum
         c.globalCompositeOperation = 'source-atop'; const cap = blobPath(-2, -3, r * 0.74, v + 60, 10, 0.2); shadow(c, sc, 1.2, 1.8, 2.2, pal.shade, 0.5); c.fillStyle = '#f3f6f8'; c.fill(cap); noShadow(c); c.fillStyle = rgba('#c3d0dc', 0.7); c.save(); c.clip(cap); c.fill(blobPath(3, 4, r * 0.6, v + 61, 9, 0.2)); c.restore(); c.globalCompositeOperation = 'source-over';
       }
@@ -80,7 +80,7 @@ export const treeSprites = (epoch, stage = 1) => once(`t${epoch}${stage}`, () =>
   }
   return out;
 });
-function dots(c, seed, r, col, n, s) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = col; for (let k = 0; k < n; k++) { const a = k * 2.4 + seed, d = r * 0.86 * Math.sqrt((k + 0.5) / n); c.beginPath(); c.arc(Math.cos(a) * d - 1, Math.sin(a) * d - 1.4, s, 0, TAU); c.fill(); } c.globalCompositeOperation = 'source-over'; }
+function blossom(c, seed, r, col, n = 17) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = col; for (let k = 0; k < n; k++) { const a = k * 2.4 + seed, d = r * (0.3 + 0.62 * hash2(k, seed * 9, 5)), q = 0.55 + hash2(k, seed * 9, 6) * 0.55; c.beginPath(); c.ellipse(Math.cos(a) * d - 1, Math.sin(a) * d - 1.4, q * 1.3, q, a, 0, TAU); c.fill(); } c.globalCompositeOperation = 'source-over'; }
 
 export const rockSprites = (epoch) => once('r' + epoch, () => {
   const pal = PALETTES[epoch];

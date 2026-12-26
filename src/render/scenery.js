@@ -279,12 +279,12 @@ class Water {
   draw(c, state, info, r) {
     const { view: v, t, epoch: ep, level } = info, n = info.night > 0.5, far = level === 'weit', B = 300;
     if (!far && !info.lowFx) {
-      const crests = [0, 1, 2].map((q) => crest(ep, n, q)), push = land.calm ? 0 : 1, speed = 0.05 + land.wind * 0.05; let left = 44, foam = 40;
+      const crests = [0, 1, 2].map((q) => crest(ep, n, q)), foams = (this.foams ??= [[], []])[n ? 1 : 0], push = land.calm ? 0 : 1, speed = 0.05 + land.wind * 0.05; let left = 44, foam = 40;
       // Gebiete liegen über dem Wasser: dort keine Wellen
       const lids = (this.lids ??= []); lids.length = 0; for (const s of state.settlements) if (inBox(v, s.x, s.y, 170)) { const i = r.territory.look(state, s, r.t); if (i.parts.length) lids.push(s.x, s.y, (i.r + 4) ** 2); } const dry = (x, y) => { for (let k = 0; k < lids.length; k += 3) if ((lids[k] - x) ** 2 + (lids[k + 1] - y) ** 2 < lids[k + 2]) return true; return false; };
       for (let bj = Math.max(0, Math.floor(v.y0 / B)); bj <= Math.min(9, Math.floor(v.y1 / B)); bj++) for (let bi = Math.max(0, Math.floor(v.x0 / B)); bi <= Math.min(9, Math.floor(v.x1 / B)); bi++) {
         for (const w of this.waves(bi, bj)) { if (left <= 0) break; if (!inBox(v, w.x, w.y, -52) || dry(w.x, w.y)) continue; const u = (t * speed * push + w.ph) % 1; left--; c.globalAlpha = Math.sin(u * Math.PI) * (0.5 + land.wind * 0.35); crests[w.v].put(c, w.x + (u - 0.5) * 26 * land.dir, w.y + (u - 0.5) * 5, 0.75 + u * 0.3); }
-        for (const w of this.shore.get(bi * 100 + bj) ?? []) { if (foam <= 0) break; if (!inBox(v, w.x, w.y, -56) || dry(w.x, w.y)) continue; const u = Math.sin(t * (0.7 + land.wind * 0.5) * push + w.ph), d = 7.5 + u * 3.6; foam--; c.globalAlpha = 0.35 + (1 - u) * 0.24; froth(ep, n, w.dir).put(c, w.x + w.c * d, w.y + w.s * d); }
+        for (const w of this.shore.get(bi * 100 + bj) ?? []) { if (foam <= 0) break; if (!inBox(v, w.x, w.y, -56) || dry(w.x, w.y)) continue; const u = Math.sin(t * (0.7 + land.wind * 0.5) * push + w.ph), d = 7.5 + u * 3.6; foam--; c.globalAlpha = 0.35 + (1 - u) * 0.24; (foams[w.dir] ??= froth(ep, n, w.dir)).put(c, w.x + w.c * d, w.y + w.s * d); }
       }
       c.globalAlpha = 1;
     }
@@ -301,7 +301,7 @@ class Water {
 
 // ---------- Glühwürmchen: über Wiese und Wald, weichen aus, sammeln sich bei Festen ----------
 function fireflies(c, state, info, T) {
-  if (info.night < 0.35 || info.level === 'weit' || info.lowFx || land.rain > 0.4 || land.snow > 0.2) return; const { view: v, t } = info, g = 62; let left = 30; c.globalCompositeOperation = 'lighter';
+  if (info.night < 0.35 || info.level === 'weit' || info.lowFx || land.rain > 0.4 || land.snow > 0.2) return; const { view: v, t } = info, g = 46; let left = 34; c.globalCompositeOperation = 'lighter';
   for (let j = Math.floor(v.y0 / g); j <= v.y1 / g; j++) for (let i = Math.floor(v.x0 / g); i <= v.x1 / g && left > 0; i++) {
     const h = hash2(T.seed + 301, i, j); if (h > 0.5) continue; const x = (i + 0.2 + hash2(T.seed + 302, i, j) * 0.6) * g, y = (j + 0.2 + hash2(T.seed + 303, i, j) * 0.6) * g, k = T.sheetAt(x, y); if (k !== 8 && k !== 9 && !(k === 3 && h < 0.1)) continue;
     left--; const a = h * 40, b = Math.sin(t * (0.9 + h) + a); if (b < -0.2) continue; glow(c, x + Math.sin(t * 0.5 + a) * 13 + Math.sin(t * 1.3 + a * 2) * 4, y + Math.cos(t * 0.43 + a) * 9, 5.6, '#ffe88a', (b + 0.2) * 0.8 * info.night);
@@ -336,7 +336,7 @@ const bloomArt = (ep, night, v, dry) => stamp(`saum${v}${dry ? 'd' : ''}`, ep, n
 function hem(c, state, info, r, T) {
   if (!info.lod) return; const n = info.night > 0.5;
   for (const s of state.settlements) {
-    if (!inBox(info.view, s.x, s.y, 230)) continue; const b = bloomOf(r, state, s); if (!b || !(b.rich || b.poor)) continue; const list = []; const m = b.rich * 3 + b.poor * 4;
+    if (!inBox(info.view, s.x, s.y, 230)) continue; const b = bloomOf(r, state, s); if (!b || !(b.rich || b.poor)) continue; const list = []; const m = b.rich * 3 + b.poor * 6;
     for (let k = 0; k < m; k++) { const a = k * 2.39996 + s.id, d = b.r + 9 + hash2(s.id, k, 61) ** 1.6 * 26, x = s.x + Math.cos(a) * d, y = s.y + Math.sin(a) * d; if (T.sheetAt(x, y) < 3 || T.roadDist(x, y) < 13 || T.avoid.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + 6) || T.marks.some((o) => Math.hypot(o.x - x, o.y - y) < o.r) || state.settlements.some((o) => o !== s && Math.hypot(o.x - x, o.y - y) < TOWN[o.size] + 62)) continue; list.push([x, y, k % 4]); }
     for (const [x, y, v] of list.sort((p, q) => p[1] - q[1])) if (inBox(info.view, x, y, 14)) bloomArt(info.epoch, n, v, !b.rich).put(c, x, y, 0.95);
   }
@@ -355,8 +355,10 @@ function frame(c, info) {
 }
 
 // ---------- Einbau ----------
+// renderer.kraftSpin(i) → Drehung der schwebenden Steine am Kraftort i in rad/s (für Prüfungen)
 export function installScenery(renderer) {
   let T = null, water = null, spin = {}, top = null, look = -1, nets = new Map(), blooms = new Map();
+  renderer.kraftSpin = (i) => spin[i]?.v ?? 0;
   const fresh = () => { if (T === renderer.terrain) return; T = renderer.terrain; water = new Water(T); spin = {}; top = null; look = -1; nets = new Map(); blooms = new Map(); store.clear(); land.alarms.length = 0; };
   listen(renderer, (e, state) => {
     const now = renderer.t ?? 0, at = placeOf(state, e); if (!at) return; const r = e.type === 'power' ? { zorn: 460, fuelle: 0, schleier: 150 }[e.id] ?? 270 : { death: 320, ruin: 260, destroy: 260, rise: 520, riseAct: 620, riseEnd: 520, schism: 200, scandal: 260, cut: 210, ascend: 260 }[e.type]; if (!r) return;

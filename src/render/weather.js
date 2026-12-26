@@ -54,7 +54,7 @@ class Clouds {
   move(state, info, cover) {
     this.drift += info.dt * land.dir * (3 + land.wind * 26); const L = state.cults.filter((c) => c.alive), soft = (d) => { const u = clamp01((d - 158) / 48); return u * u * (3 - 2 * u); };
     this.list.forEach((c, i) => {
-      c.px = mod(c.x + this.drift * c.s, WORLD.size + 500) - 250; const want = clamp01(cover * 16 - i); c.a += (want - c.a) * Math.min(1, info.dt * 0.8); c.see = inBox(info.view, c.px, c.y, 100); c.dim = 1; if (!c.see) return;
+      c.px = mod(c.x + this.drift * c.s, WORLD.size + 500) - 250; const want = clamp01(cover * 16 - i) * clamp01((Math.min(c.px, WORLD.size - c.px) - 90) / 110); c.a += (want - c.a) * Math.min(1, info.dt * 0.8); c.see = inBox(info.view, c.px, c.y, 100); c.dim = 1; if (!c.see) return;
       // über Orten und Anführern wird das Papier dünn, damit nichts verdeckt ist
       const q = info.zoom < 0.45 ? 0.75 : 1; for (const s of state.settlements) c.dim = Math.min(c.dim, soft(Math.hypot(s.x - c.px, (s.y - c.y + 18) * 1.25) * q)); for (const o of L) c.dim = Math.min(c.dim, soft(Math.hypot(o.leader.x - c.px, (o.leader.y - c.y) * 1.25) * q));
     });

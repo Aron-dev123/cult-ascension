@@ -37,22 +37,26 @@ Zoom: w = weit, m = mittel, n = nah.
 - [ ] M13 C Z n: Wer den eigenen Anführer sieht, winkt; Rivalenanhänger drehen sich weg.
 
 ## Landschaft (`src/render/wildlife.js`, `scenery.js`, `weather.js`, alle neu anlegen)
-- [ ] L1 A m: Tiere je Epoche: Langhalsherden und Wildschweine / Schafe, Störche / Tauben, Stadtfüchse, Hunde.
-- [ ] L2 B Z m: Tiere weichen Anführern aus und fliehen vor Wundern.
-- [ ] L3 A m: Boote: Einbaum / Kahn mit Segel / Fähre und Ausflugsboot, mit Kielwelle.
-- [ ] L4 A m: Bewegtes Wasser: wandernde Wellenbögen, Glitzern, Schaum am Ufer.
-- [ ] L5 B w: Brücken aus Papierbögen, wo Straßen Wasser queren.
-- [ ] L6 B m: Ruinen und alte Papierlagen früherer Kulte, je Epoche anders.
-- [ ] L7 B m: Besondere Bäume und Felsen als Landmarken (Riesenbaum, Balancierfelsen, Blitzbaum).
-- [ ] L8 A Z w/m: Wetter: Papierregen, Wind mit Schnipseln, Schnee bei Wolfswinter; Dürre lässt Wiesen vergilben.
-- [ ] L9 B m: Wolkenbögen ziehen mit Schatten über die Karte.
-- [ ] L10 B m: Vogelschwärme steigen auf, wenn jemand vorbeiläuft.
-- [ ] L11 B Z m: Kraftorte summen: schwebende Steine drehen sich schneller, wenn ein Gebäude sie nutzt.
-- [ ] L12 C n: Blumen, Pilze, Schilf, Zeitungsblätter, Glühwürmchen in der Nacht.
-- [ ] L13 B Z m: Verkehr auf Straßen: Träger / Händlerkarren / Autos und Busse; stockt bei Wegbruch.
-- [ ] L14 B Z m: Unterbrochene Straße: Riss mit Absperrung, geflickt mit Klebestreifen, wenn sie heilt.
-- [ ] L15 C w: Kartenrand als Leuchtkasten-Rahmen mit Schrauben und Lagenkanten.
-- [ ] L16 C m: Jahreszeitliche Farbdrift der Wälder im Lauf der Partie.
+- [x] L1 A m: Tiere je Epoche: Langhalsherden und Wildschweine / Schafe, Störche / Tauben, Stadtfüchse, Hunde. *Stamm: Langhälse, Bachen mit Frischlingen, Großohr-Antilopen. Mittel: Schafe mit Hund, Störche, Gänsemarsch. Neu: Füchse, Hunde. Enten überall, Tauben in `birds.js`.*
+- [x] L2 B Z m: Tiere weichen Anführern aus und fliehen vor Wundern. *Ausnahme: Einem Propheten der Wurzel laufen Tiere nach. Herdensegen lockt sie zum Ort.*
+- [x] L3 A m: Boote: Einbaum / Kahn mit Segel / Fähre und Ausflugsboot, mit Kielwelle. *Dazu Floß, Fischerkahn, Tretschwan. Wimpel in der Farbe des nächsten Hafenorts, Segel gerefft bei Sturm.*
+- [x] L4 A m: Bewegtes Wasser: wandernde Wellenbögen, Glitzern, Schaum am Ufer.
+- [x] L5 B w: Brücken aus Papierbögen, wo Straßen Wasser queren. *Bastseile und Laternen / Tortürme / Schrägseile an Pylonen; im Pilgernetz leuchten die Laternen in Kultfarbe.*
+- [x] L6 B m: Ruinen und alte Papierlagen früherer Kulte, je Epoche anders. *Urtiere / Reste der Stammeszeit / eingezäunte Reste des Mittelalters. Das alte Lochmuster leuchtet auf, wenn ein Anführer vorbeikommt.*
+- [x] L7 B m: Besondere Bäume und Felsen als Landmarken (Riesenbaum, Balancierfelsen, Blitzbaum). *Dazu Geysir (bricht bei Wundern aus), Windmühle und Windrad (zeigen den Wind), Plakatwand (zeigt den größten Kult).*
+- [x] L8 A Z w/m: Wetter: Papierregen, Wind mit Schnipseln, Schnee bei Wolfswinter; Dürre lässt Wiesen vergilben. *Wechselt nach Seed, folgt Vorzeichen und Ereignissen; Schnee bleibt nur, wo kein Glaube leuchtet.*
+- [x] L9 B m: Wolkenbögen ziehen mit Schatten über die Karte. *Werden über Orten und Anführern durchsichtig.*
+- [x] L10 B m: Vogelschwärme steigen auf, wenn jemand vorbeiläuft. *Auch bei Wundern; über Festen kreisen helle Vögel, über Seuchen Krähen.*
+- [x] L11 B Z m: Kraftorte summen: schwebende Steine drehen sich schneller, wenn ein Gebäude sie nutzt. *Und leuchten dann in Kultfarbe.*
+- [x] L12 C n: Blumen, Pilze, Schilf, Zeitungsblätter, Glühwürmchen in der Nacht.
+- [x] L13 B Z m: Verkehr auf Straßen: Träger / Händlerkarren / Autos und Busse; stockt bei Wegbruch. *Dichte nach Einwohnerzahl, Wimpel im Pilgernetz, nachts Scheinwerfer.*
+- [x] L14 B Z m: Unterbrochene Straße: Riss mit Absperrung, geflickt mit Klebestreifen, wenn sie heilt. *Riss und Flicken in `roads.js`; neu: Fackeln oder Blinklichter, Umleitung, Arbeiter, die flicken.*
+- [x] L15 C w: Kartenrand als Leuchtkasten-Rahmen mit Schrauben und Lagenkanten. *Nachts leuchtet die Fuge.*
+- [x] L16 C m: Jahreszeitliche Farbdrift der Wälder im Lauf der Partie. *Frühling bis Spätherbst in 28 Minuten, jeder Baum zu seiner Zeit; im Spätherbst Flocken (Mittelalter, Neuzeit).*
+- [x] L17 A Z w/m: Kultlicht spiegelt sich nachts als Schlitze auf dem Wasser, am Tag nur ein Hauch.
+- [x] L18 B Z m: Blütensaum um Orte mit festem Glauben, dürres Laub, wo Zweifel herrscht.
+- [x] L19 A Z m: Wolfswinter: Nachts schleichen Wölfe um jeden Ort, in dem kein Feuer brennt.
+- [x] L20 B Z m: Erhebung ab Akt 2: Papierschnipsel wirbeln um den Thron.
 
 ## Gebäude (`src/render/structures.js`, `src/render/works.js`)
 - [ ] G1 A Z m: Drei Ausbaustufen mit klar anderer Silhouette.

@@ -1,5 +1,5 @@
 // Landschaft: Landmarken, Wasser, Boote, Tiere, Verkehr, Vögel, Wetter, Jahreszeiten in allen Zoomstufen.
-//   EPOCH=stamm|mittel|neu   TEIL=karte,marken,tiere,wunder,sparsam,wege,wetter,zeit (Standard: alles, dauert etwa 4 min)
+//   EPOCH=stamm|mittel|neu   TEIL=karte,marken,tiere,wunder,netz,sparsam,wege,wetter,zeit (Standard: alles, etwa 5 min)
 //   TEIL=bogen zeigt alle Einzelbilder
 // Wirft einen Fehler, wenn etwas fehlt, und misst die eigene Rechenzeit je Bild (ohne Drossel).
 const ep = process.env.EPOCH || 'stamm', only = process.env.TEIL ? process.env.TEIL.split(',') : null, want = (t) => (only ? only.includes(t) : t !== 'bogen');
@@ -57,6 +57,16 @@ export default async function (page, v, shot) {
     await ev(() => { const g = window.__game, st = g.state; window.__home.bounty = st.time + 60; window.__look(window.__home.x, window.__home.y, 0.8, 0.25); }); await wait(11000); await shot(`${ep}-61-segen`); await ev(() => { window.__home.bounty = 0; });
     await ev(() => { const g = window.__game, st = g.state, h = window.__home, c = st.cults[0]; st.buildings.push({ id: 7778, cid: 0, type: 'thron', x: h.x + 150, y: h.y + 40, level: 0, kraft: false, hill: false, born: 0, done: 0, guard: 0 }); c.rise = { bid: 7778, p: 50, act: 1, held: 'leader', disturb: 0, since: 0 }; window.__look(h.x + 120, h.y + 20, 0.9, 0.25); }); await wait(2500); await shot(`${ep}-62-erhebung`); await ev(() => { const st = window.__game.state; st.buildings = st.buildings.filter((b) => b.id !== 7778); st.cults[0].rise = null; });
     const ruin = near(world.marks.filter((m) => ['steinring', 'klangmast', 'kuppel', 'sockel', 'muschel', 'rippen'].includes(m.kind))); await ev(async ([x, y]) => { const L = window.__game.state.cults[0].leader; window.__at = [L.x, L.y]; L.x = x + 78; L.y = y + 24; window.__look(x + 20, y, 1.2, 0.72); }, [ruin.x, ruin.y]); await wait(3600); await shot(`${ep}-63-ruine-wacht`); await ev(() => { const L = window.__game.state.cults[0].leader; [L.x, L.y] = window.__at; });
+  }
+  if (want('netz')) {
+    // Pilgernetz über die Brücke: Laternen und Wimpel in Kultfarbe. Zweifel: dürres Laub. Sturm: Segel gerefft. Geysir, Kartenrand bei Nacht
+    const b = near(world.spans); await ev((id) => { const st = window.__game.state, r = st.roads.find((q) => q.id === id), c = st.cults[0]; window.__net = [c.net, c.heart]; c.net = [r.a, r.b]; c.heart = r.a; }, b.id); await look(b.x, b.y, 1.1, 0.25, 9000); await shot(`${ep}-80-netz`); await look(b.x, b.y, 1.1, 0.75, 3000); await shot(`${ep}-81-netz-nacht`); await ev(() => { const c = window.__game.state.cults[0]; [c.net, c.heart] = window.__net; });
+    await ev(() => { window.__home.faith[0] = 20; window.__home.holy = null; }); await look(H.x + 40, H.y + 60, 1.1, 0.25, 4000); await shot(`${ep}-82-zweifel`); await ev(() => { window.__home.faith[0] = 88; window.__home.holy = 0; });
+    const lake = near(world.loops), t0 = await ev(() => window.__game.state.time); await ev(() => window.__wetter('sturm')); await look(lake.x, lake.y, 0.8, 0.25, 3500); await shot(`${ep}-83-sturm-see`); await ev((t) => { window.__game.state.time = t; }, t0);
+    if (ep === 'stamm') { const q = near(world.marks.filter((m) => m.kind === 'geysir')); await look(q.x, q.y - 30, 1.2); await ev(([x, y]) => { window.__game.state.fx.push({ type: 'power', id: 'vision', cid: 0, x: x + 150, y }); }, [q.x, q.y]); await wait(2600); await shot(`${ep}-84-geysir`); }
+    await look(330, 330, 0.55, 0.75, 3000); await shot(`${ep}-85-rand-nacht`);
+    // Dreht sich der Kraftort schneller, wenn ein Bauwerk ihn nutzt?
+    const spin = await ev(async () => { const g = window.__game, st = g.state, k = st.kraftorte[0], R = g.renderer, wait = (t) => new Promise((r) => setTimeout(r, t)); window.__look(k.x, k.y, 1, 0.25); await wait(1200); const idle = R.kraftSpin(0); st.buildings.push({ id: 7779, cid: 0, type: 'altar', x: k.x, y: k.y + 40, level: 0, kraft: true, hill: false, born: 0, done: 0, guard: 0 }); await wait(4000); const used = R.kraftSpin(0); st.buildings = st.buildings.filter((b) => b.id !== 7779); return [idle, used]; }); out.push(`Kraftort dreht ${spin[0].toFixed(2)} → ${spin[1].toFixed(2)} rad/s`); if (spin[1] < spin[0] * 3) missing.push('Kraftort dreht schneller');
   }
   if (want('sparsam')) {
     // Sparmodus und ruhige Darstellung: nichts wirft Fehler, die Zierde fehlt, Boote und Tiere bleiben
