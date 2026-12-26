@@ -9,10 +9,11 @@ KI-Kulte, Duelle zwischen Göttern, drei Epochen.
 Alle Kulte, Götter und Zeichen sind erfunden; das Spiel bezieht sich auf keine reale Religion.
 
 ## Entwickeln
+- **Weiterarbeiten (auch mit einer neuen Claude-Sitzung): zuerst [UEBERGABE.md](UEBERGABE.md) lesen**, der Auftrag steht in [AUFTRAG.md](AUFTRAG.md)
 - Kein Build-Schritt: `npm run serve`, dann http://localhost:5180
 - Logik-Tests: `npm test`
 - Browser-Tests mit Screenshots (Handy + Desktop): `node tools/shots.mjs <szenario>`
   (Szenarien in `tools/scenarios/`, Bilder landen in `shots/`)
-- Balancing-Simulation: `node tools/balance.mjs <minuten> <seeds> <leicht|normal|schwer>`
+- Balancing-Simulation: `node tools/bot.mjs [Epochen] [Seeds] [leicht|normal|schwer] [aktiv|normal|passiv]`
 
 Aufbau, Zahlen und Entscheidungen: [PLAN.md](PLAN.md), [DECISIONS.md](DECISIONS.md), [STATUS.md](STATUS.md).
