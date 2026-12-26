@@ -12,7 +12,7 @@ Verlauf und Subagent-Liste stehen in [STATUS.md](STATUS.md).
   `git push origin grosser-umbau`. Je Subagent eine Zeile in STATUS.md.
 
 ## 2. Genauer nächster Schritt
-1. **Seit 26.12., 17:45 Uhr laufen vier Opus-Subagents: 5A, 5B, 5D und 5E** (Aufträge in Abschnitt 5). Sie committen und pushen selbst.
+1. **Seit 26.12., 17:35 Uhr laufen vier Opus-Subagents: 5A, 5B, 5D und 5E** (Aufträge in Abschnitt 5). Sie committen und pushen selbst.
    Kennst du diese Sitzung nicht, laufen sie für dich nicht mehr: `git log --oneline -15` lesen, Fehlendes mit dem Auftrag aus Abschnitt 5 neu starten.
 2. Danach **5C**, dann Skill `code-review` mit Stufe high und beheben, dann Phase 5.
 
