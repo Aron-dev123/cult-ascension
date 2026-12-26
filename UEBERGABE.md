@@ -5,14 +5,14 @@ Verlauf und Subagent-Liste stehen in [STATUS.md](STATUS.md).
 
 ## 1. Wo wir stehen
 - **26.12.2026 · Branch `grosser-umbau`.** Nie auf `main` pushen: Das ist die Live-Seite mit dem alten Stand.
-- **Letzter inhaltlicher Commit:** `8411986` (Überraschungen gezeichnet; davor `4b61b5d`: warme Nacht, Leistungsmessung).
-- **Phase 4 von 6**, halb fertig. Abnahme: 5A bis 5D fertig, Szenarien grün, Funde aus `code-review` (high) behoben.
+- **Letzter inhaltlicher Commit:** `882cf1c` (Galerie fertig, Schilder, Fundort, Wunder neu gestaltet; dazu Zwischenstände von 5A, 5B, 5E).
+- **Phase 4 von 6**, halb fertig. Abnahme: 5A bis 5C fertig, Szenarien grün, Funde aus `code-review` (high) behoben.
 - Phasen 0 bis 2 fertig, Phase 3 bis auf Balancing. Phase 6 und Live-Gang offen.
 - **Pflicht nach jedem Schritt:** Ein Sonnet-Subagent schreibt diese Datei neu, du prüfst sie, committest (Unfertiges als „WIP") und pushst mit
   `git push origin grosser-umbau`. Je Subagent eine Zeile in STATUS.md.
 
 ## 2. Genauer nächster Schritt
-1. **Seit 26.12., 17:35 Uhr laufen vier Opus-Subagents: 5A, 5B, 5D und 5E** (Aufträge in Abschnitt 5). Sie committen und pushen selbst.
+1. **Seit 26.12., 17:35 Uhr laufen Opus-Subagents an 5A, 5B und 5E; 5D ist fertig** (Aufträge in Abschnitt 5). Sie committen und pushen selbst.
    Kennst du diese Sitzung nicht, laufen sie für dich nicht mehr: `git log --oneline -15` lesen, Fehlendes mit dem Auftrag aus Abschnitt 5 neu starten.
 2. Danach **5C**, dann Skill `code-review` mit Stufe high und beheben, dann Phase 5.
 
@@ -20,16 +20,18 @@ Beispiel (Bash): `EPOCH=stamm node tools/shots.mjs proto mobil` (auch `mittel`, 
 In PowerShell: `$env:EPOCH='stamm'; node …`.
 
 ## 3. Fertig und geprüft
-- **Logik `src/core`** mit 158 Tests: Lehren, Gebote, Weihe und Pilgernetz, Jünger, Erhebung als Finale (auch für Rivalen), Epochenregeln,
+- **Logik `src/core`** mit 169 Tests: Lehren, Gebote, Weihe und Pilgernetz, Jünger, Erhebung als Finale (auch für Rivalen), Epochenregeln,
   8 Gebäude und Thron, 8 Wunder, 18 Ereignisse, 7 Persönlichkeiten, 14 Segen, Prüfungen, Omen, Spielstand v2.
 - **Grafikkorrekturen** (in allen drei Epochen angesehen): warme Nacht, gedämpfte Lichtkegel, Jünger im Bogen hinter dem Anführer,
   Farben `STUFF` in `palette.js`.
 - **Seltene Überraschungen** (`src/render/marvels.js`): alle zehn gezeichnet und angesehen (`EPOCH=… node tools/shots.mjs wunderlinge mobil`).
+- **Galerie** (`gallery.html`, Szenario `gallery`): 540 Felder in drei Epochen, grün. Schilder weichen einander aus, Fundort hat ein Zeichen,
+  jedes Wunder eigene Ankündigung, Höhepunkt, Nachwirkung (`labels.js`, `marks.js`, `props.js`, `effects.js` in `src/render/`).
 - **Werkzeuge** in `tools/`: `bot.mjs` (Balancing), `all.mjs` (alle Szenarien), `shots.mjs` (eines), `sheet.mjs` (Kontaktbogen).
 
 ## 4. Halb fertig
-- **Grafik** (`src/render/`). Geht: Karte, Gebiete, Bauten, Ruinen, Figuren, Nacht. Fehlt (5D): Namensschild des Anführers liegt am Ort über dem
-  Ortsschild (`drawLeaderTag`, `drawSettlementLabel` in `sprites.js`); Finsternis und neue Effekte nie im Bild geprüft.
+- **Grafik** (`src/render/`). Geht: Karte, Gebiete, Bauten, Ruinen, Figuren, Nacht. Schwach: Geschenk und Bekehrung blass auf Gold,
+  Zorn und Wegbruch je Epoche fast gleich, Finsternisscheibe wuchtig, Wagen fahren über den Kraftort (`wildlife.js`).
 - **Oberfläche** (`src/ui/`, `src/game/`). Geht: Start, Kopfzeile, Orts-, Gebots-, Jüngerkarte, Bauen, Wunder. Fehlt: 5A.
 - **Balancing** (`src/core/`). Geht: KI nutzt alle Systeme, Bot misst. Fehlt: 5B.
 - **Geschichten** (`src/core/{rumors,legend,surprises}.js`). Logik und Texte da, Anzeige fehlt (5C).
@@ -38,21 +40,19 @@ In PowerShell: `$env:EPOCH='stamm'; node …`.
 ## 5. Offene Aufgaben (Subagents)
 Höchstens vier zugleich, nie zwei an derselben Datei. Jeder liest zuerst PLAN.md und STYLE.md.
 
-**5A Oberfläche.** Dateien: `index.html`, `style.css`, `src/main.js`, `src/ui/`, `src/game/`, `tools/scenarios/` (außer `gallery`, `welt`, `licht`,
-`objekte`, `proto`, `profil`, `fps`, `compare`, `wunderlinge`). Jeden Bildschirm ansehen und korrigieren: Gründung, Segen, Prüfungen, Buch der Götter, Optionen,
+**5A Oberfläche.** Dateien: `index.html`, `style.css`, `src/main.js`, `src/ui/`, `src/game/`, `tools/scenarios/` (außer `gallery`, `welt`, `proto`,
+`profil`, `fps`, `compare`, `wunderlinge`, `landschaft`). Jeden Bildschirm ansehen und korrigieren: Gründung, Segen, Prüfungen, Buch der Götter, Optionen,
 Sieg, Niederlage, Duell, Erhebungsband, Randfahnen, Jünger entsenden, Hinweis bei altem Spielstand, Pause, Tastatur; in 375×667, 390×844,
 Querformat, Desktop. Tutorial fertigstellen. Rote Szenarien anpassen; neu: `kult`, `juenger`, `entscheidung`, `erhebung`, `epochenregeln`, `altstand`,
 `einstellungen`; `tools/scenarios/_*.mjs` löschen. Im Bild prüfen: Duell-Hinweis richtig geschrieben, „Prophet ab …" lesbar, keine weiße Scrollleiste.
-Wunsch an 5B: `incomeOf(state, cid)` in `src/core/info.js` (Einkommen je Sekunde für die Kopfzeile), gibt es noch nicht.
-*Fertig:* `node tools/all.mjs` grün (`gallery` erst nach 5D).
+`incomeOf(state, cid)` in `src/core/info.js` liefert das Einkommen je Sekunde.
+Kopfzeile: „noch 402 bis zum Anspruch" stößt bei 375 px an den Tag/Nacht-Knopf (`src/ui/hud.js:72`).
+*Fertig:* `node tools/all.mjs` grün.
 
-**5B Balancing.** Dateien: `src/core/` (alles), `tools/bot*`, `tests/`. `incomeOf` liefern; Lehre `waage` stärken, `weg` schwächen, Rivalen auf Normal
+**5B Balancing.** Dateien: `src/core/` (alles), `tools/bot*`, `tests/`. Lehre `waage` stärken, `weg` schwächen, Rivalen auf Normal
 bremsen (`think`, `riseFrom` in `data/personalities.js`), Tests für die KI-Erhebung, Leicht und Schwer messen.
 `node tools/bot.mjs stamm,mittel,neu 48 normal aktiv` (`--ab=` erster Seed, am Ende frische Seeds).
 *Fertig:* Ziele aus PLAN.md Abschnitt 6 gemessen: Sieg im Median nach 25–40 min, Rivalen gewinnen 15–35 %, Lehren höchstens Faktor 1,4 auseinander.
-
-**5D Galerie und Grafikprüfung.** Dateien: `src/render/`, `gallery.html`, `objekte.html`, die in 5A ausgenommenen Szenarien.
-Galerie (Szenario `gallery`, defekt) neu bauen: Gebäude mit Stufen, Figuren, Wunder, Spuren, Karte je Epoche. Offene Grafikpunkte aus Abschnitt 4.
 
 **5C Geschichten anzeigen** (nach 5A): `src/game/fx.js` behandelt `rumor`, `say`, `epithet` aus `state.fx` noch nicht; die Wahrzeichen aus `landmarkOf`
 zeichnen (`LANDMARKS` in `src/render/villages.js`); Legende bei Sieg und Niederlage; Textfassungen `geweiht`, `entweiht`, `geheilt`, `zwietracht`,
@@ -73,10 +73,10 @@ Nachher-Bilder, Übernahme in `main`, Live-Prüfung, Abschlussbericht (AUFTRAG.m
 
 ## 7. Messwerte, Fehler, Fehlversuche
 - Läuft nebenher anderes, mit `KERNE=3` vor `all.mjs` und `bot.mjs` die Last begrenzen.
-- **Tests** 26.12.: 158 von 158 grün. Unter Last scheitern `fuzz`-Läufe am Zeitlimit, dann allein wiederholen.
+- **Tests** 26.12.: 169 von 169 grün. Unter Last scheitern `fuzz`-Läufe am Zeitlimit, dann allein wiederholen.
 - **Szenarien** 23.12., seither kein Gesamtlauf: 8 von 20 Läufen grün (`basic`, `duel`, `epochs`, `rivals`). Rot: `menu`, `duelreload`, `tutorial`
-  (alte Knopfnamen), `powers` (Karte liegt davor), `build` (Bauzeit), `longplay` (22–25 FPS unter Last, Ursache unklar), `gallery` (defekt).
-  Nie im Gesamtlauf: `welt`, `licht`, `objekte`, `profil`, `klang`.
+  (alte Knopfnamen), `powers` (Karte liegt davor), `build` (Bauzeit), `longplay` (22–25 FPS unter Last, Ursache unklar).
+  Nie im Gesamtlauf: `welt`, `profil`, `klang`. `gallery` und `landschaft` sind neu.
 - **FPS** 26.12., 4-fach gedrosselt, Handy (`EPOCH=stamm node tools/shots.mjs fps mobil`), ruhig, Ziel ≥ 45, Werte schwanken um etwa ±5:
 
   Reihenfolge: Tag/Tag nah/Tag weit/Abend/Nacht/Nacht nah/Nacht weit/Kamera nachts.
