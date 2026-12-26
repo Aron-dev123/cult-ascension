@@ -5,14 +5,14 @@ Verlauf und Subagent-Liste stehen in [STATUS.md](STATUS.md).
 
 ## 1. Wo wir stehen
 - **26.12.2026 · Branch `grosser-umbau`.** Nie auf `main` pushen: Das ist die Live-Seite mit dem alten Stand.
-- **Letzter inhaltlicher Commit:** `882cf1c` (Galerie fertig, Schilder, Fundort, Wunder neu gestaltet; dazu Zwischenstände von 5A, 5B, 5E).
+- **Letzter inhaltlicher Commit:** `c0de241` (Landschaft fertig; davor `de84726` und `c1aebf7`: Zwischenstände von 5A und 5B).
 - **Phase 4 von 6**, halb fertig. Abnahme: 5A bis 5C fertig, Szenarien grün, Funde aus `code-review` (high) behoben.
 - Phasen 0 bis 2 fertig, Phase 3 bis auf Balancing. Phase 6 und Live-Gang offen.
 - **Pflicht nach jedem Schritt:** Ein Sonnet-Subagent schreibt diese Datei neu, du prüfst sie, committest (Unfertiges als „WIP") und pushst mit
   `git push origin grosser-umbau`. Je Subagent eine Zeile in STATUS.md.
 
 ## 2. Genauer nächster Schritt
-1. **Seit 26.12., 17:35 Uhr laufen Opus-Subagents an 5A, 5B und 5E; 5D ist fertig** (Aufträge in Abschnitt 5). Sie committen und pushen selbst.
+1. **Seit 26.12., 17:35 Uhr laufen Opus-Subagents an 5A und 5B; 5D und 5E sind fertig** (Aufträge in Abschnitt 5). Sie committen und pushen selbst.
    Kennst du diese Sitzung nicht, laufen sie für dich nicht mehr: `git log --oneline -15` lesen, Fehlendes mit dem Auftrag aus Abschnitt 5 neu starten.
 2. Danach **5C**, dann Skill `code-review` mit Stufe high und beheben, dann Phase 5.
 
@@ -20,13 +20,14 @@ Beispiel (Bash): `EPOCH=stamm node tools/shots.mjs proto mobil` (auch `mittel`, 
 In PowerShell: `$env:EPOCH='stamm'; node …`.
 
 ## 3. Fertig und geprüft
-- **Logik `src/core`** mit 169 Tests: Lehren, Gebote, Weihe und Pilgernetz, Jünger, Erhebung als Finale (auch für Rivalen), Epochenregeln,
+- **Logik `src/core`** mit 170 Tests: Lehren, Gebote, Weihe und Pilgernetz, Jünger, Erhebung als Finale (auch für Rivalen), Epochenregeln,
   8 Gebäude und Thron, 8 Wunder, 18 Ereignisse, 7 Persönlichkeiten, 14 Segen, Prüfungen, Omen, Spielstand v2.
 - **Grafikkorrekturen** (in allen drei Epochen angesehen): warme Nacht, gedämpfte Lichtkegel, Jünger im Bogen hinter dem Anführer,
   Farben `STUFF` in `palette.js`.
 - **Seltene Überraschungen** (`src/render/marvels.js`): alle zehn gezeichnet und angesehen (`EPOCH=… node tools/shots.mjs wunderlinge mobil`).
 - **Galerie** (`gallery.html`, Szenario `gallery`): 540 Felder in drei Epochen, grün. Schilder weichen einander aus, Fundort hat ein Zeichen,
   jedes Wunder eigene Ankündigung, Höhepunkt, Nachwirkung (`labels.js`, `marks.js`, `props.js`, `effects.js` in `src/render/`).
+- **Landschaft** (`scenery.js`, `wildlife.js`, `weather.js`): L1 bis L20 im Bild geprüft, `EPOCH=neu TEIL=wetter node tools/shots.mjs landschaft mobil`.
 - **Werkzeuge** in `tools/`: `bot.mjs` (Balancing), `all.mjs` (alle Szenarien), `shots.mjs` (eines), `sheet.mjs` (Kontaktbogen).
 
 ## 4. Halb fertig
@@ -58,22 +59,22 @@ bremsen (`think`, `riseFrom` in `data/personalities.js`), Tests für die KI-Erhe
 zeichnen (`LANDMARKS` in `src/render/villages.js`); Legende bei Sieg und Niederlage; Textfassungen `geweiht`, `entweiht`, `geheilt`, `zwietracht`,
 `rueckkehr` aus `stories.js` statt fester Sätze.
 
-**5E Landschaft** (Phase 5, vorgezogen). Dateien: neu `src/render/{wildlife,scenery,weather}.js`, dazu `decor.js`, `birds.js`, `terrain.js`, Szenario `landschaft`.
-Alle L-Einträge aus DETAILS.md umsetzen, einhängen wie `marvels.js`, höchstens 1,5 ms je Bild, erst nach Ansehen abhaken.
+**5F Orte** (`src/render/villages.js`, `marks.js`, O-Einträge) und **5G Menschen** (neu `src/render/people.js`, `figures.js`, M-Einträge aus DETAILS.md):
+noch nicht gestartet, zwei Opus-Subagents gleichzeitig. Erst abhaken, was im Bild gesehen wurde.
 
 **Danach:** Phase 5 (≥ 60 Einträge aus DETAILS.md, `simplify`, `code-review`), Feinschliff Leistung, Phase 6 (≥ 2 Prüfrunden mit `code-review`), README,
 Nachher-Bilder, Übernahme in `main`, Live-Prüfung, Abschlussbericht (AUFTRAG.md, „ABSCHLUSS").
 
 ## 6. Stil und Entscheidungen
 - **„Leuchtkasten"** ([STYLE.md](STYLE.md)): Die Welt ist geschnittenes Papier, Glaube ist das Licht dahinter, jeder Kult stanzt sein Lochmuster. Nichts anderes einmischen.
-- Regeln: [PLAN.md](PLAN.md) (Datenvertrag Abschnitt 4). Details: [DETAILS.md](DETAILS.md) (keines abgehakt). Gründe: [DECISIONS.md](DECISIONS.md).
+- Regeln: [PLAN.md](PLAN.md) (Datenvertrag Abschnitt 4). Details: [DETAILS.md](DETAILS.md) (20 abgehakt). Gründe: [DECISIONS.md](DECISIONS.md).
 - Ruhendes liegt in einem Standbild (`paint`, erneuert über `invalidate`), Bewegtes nur im Sichtfeld; Zusätze über `renderer.layers`.
 - Tag und Nacht folgen `state.phase` (0,25 Mittag, 0,75 Mitternacht), nicht `state.time`.
 - Feinschliff an der Leistung erst nach Phase 5, mit allen Details.
 
 ## 7. Messwerte, Fehler, Fehlversuche
 - Läuft nebenher anderes, mit `KERNE=3` vor `all.mjs` und `bot.mjs` die Last begrenzen.
-- **Tests** 26.12.: 169 von 169 grün. Unter Last scheitern `fuzz`-Läufe am Zeitlimit, dann allein wiederholen.
+- **Tests** 26.12.: 170 von 170 grün. Unter Last scheitern `fuzz`-Läufe am Zeitlimit, dann allein wiederholen.
 - **Szenarien** 23.12., seither kein Gesamtlauf: 8 von 20 Läufen grün (`basic`, `duel`, `epochs`, `rivals`). Rot: `menu`, `duelreload`, `tutorial`
   (alte Knopfnamen), `powers` (Karte liegt davor), `build` (Bauzeit), `longplay` (22–25 FPS unter Last, Ursache unklar).
   Nie im Gesamtlauf: `welt`, `profil`, `klang`. `gallery` und `landschaft` sind neu.
