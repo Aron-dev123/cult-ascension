@@ -2,7 +2,8 @@
 import { icon } from './icons.js';
 
 export const $ = (id) => document.getElementById(id);
-export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Maskiert Text für HTML und setzt nebenbei deutsche Schlusszeichen: „so“
+export const esc = (s) => String(s).replace(/„([^"“”]*)"/g, '„$1“').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const fmt = (n) => (n >= 10000 ? `${(n / 1000).toFixed(0)}k` : n >= 1000 ? `${(n / 1000).toFixed(1).replace('.', ',')}k` : `${Math.floor(n)}`);
 export const dec = (n, d = 1) => n.toFixed(d).replace(/\.0+$/, '').replace('.', ',');
 export const pct = (v) => `${Math.round(v * 100)} %`;

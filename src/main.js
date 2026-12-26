@@ -28,7 +28,8 @@ import { duelPreview, duelScreen } from './ui/duelui.js';
 import { loadDraft, foundStep1, foundStep2, foundStep3, toOptions } from './ui/founding.js';
 import { titleScreen, blessingsPage, trialsPage, hallPage, settingsPage, pauseScreen, endScreen, legacyScreen } from './ui/meta.js';
 import { tutorialTick } from './ui/tutorial.js';
-import { loadPrefs, applyPrefs } from './ui/prefs.js';
+import { loadPrefs, applyPrefs, savePrefs } from './ui/prefs.js';
+import { cultSigil } from './ui/sigil.js';
 import { COMMANDS, clearSelection, preachAt, onKey, onInput } from './game/commands.js';
 import { handleFx, feedSound } from './game/fx.js';
 
@@ -66,7 +67,19 @@ const g = {
     Object.assign(g.cam, { x: L.x, y: L.y, zoom: window.innerWidth < 700 ? 0.75 : 0.9, follow: false }); g.glide = null;
     clampCamera(g.cam); g.hud.hidePanel();
   },
-  startDraft() { const o = toOptions(g.draft, g.meta); g.hud.closeOverlay(); g.start(o); g.sound.play('ascend'); },
+  startDraft() {
+    const o = toOptions(g.draft, g.meta); g.hud.closeOverlay(); g.start(o); g.sound.play('ascend');
+    const me = g.state.cults[PLAYER];
+    g.hud.banner(me.name, 'Drei Leute glauben dir. Mach mehr daraus, bis du ein Gott bist.', cultSigil(me, 0, { spin: true }));
+  },
+  // Nächster Hinweis des Tutorials. Gelernt ist, was einmal zu sehen war oder getan wurde (nicht im Testzugang).
+  hint() {
+    const { state, ui, hud, prefs } = g, off = g.meta.tipsOff || !g.started || hud.overlayOpen || hud.banners.length > 0 || pausesGame(state) || state.pactOffer;
+    if (off) return null;
+    const learned = g.test ? null : prefs.learned, n = learned && Object.keys(learned).length, tip = tutorialTick(state, ui, { learned, visible: !!g.coach.tip });
+    if (learned && Object.keys(learned).length !== n) savePrefs(prefs);
+    return tip;
+  },
 
   // ---------- Vollbilder ----------
   showTitle() { g.page = null; g.hud.overlay(titleScreen(g.resumable && !g.state.outcome ? g.state : null, g.meta, (g.draft = loadDraft())), { cls: 'full', cult: titleCult() }); },
@@ -121,7 +134,7 @@ let held = false;   // Finger liegt auf einer Karte: nichts unter ihm austausche
 function refresh() {
   const { state, ui, hud } = g;
   if (!state) return;
-  hud.update(state, ui); hud.showOffer(state); riseBar(state); showDecision(state, ui);
+  hud.update(state, ui); hud.showOffer(state); riseBar(state); showDecision(state, ui, hud.banners.length > 0);
   if (held) return;
   const b = state.buildings.find((o) => o.id === ui.selBuilding), foe = ui.selLeader !== null && state.cults[ui.selLeader];
   if (ui.target) hud.showPanel('target', targetStrip(state, ui.target));
@@ -155,7 +168,7 @@ function init() {
   renderer.resize(cam);
   window.addEventListener('resize', () => { renderer.resize(cam); clampCamera(cam); g.area = null; });
   const updateKeys = attachInput($('game'), cam, { onTap, onKey: (k, e) => onKey(g, k, e), onInteract: () => { g.glide = null; } });
-  for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => sound.unlock(), { capture: true });
+  for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => { sound.unlock(); hud.skipBanner(); }, { capture: true });
   // Gespeichertes Spiel im Hintergrund zeigen, sonst eine ruhende Vorschau-Welt.
   // ?start=<epoche>[&lehre=<id>] überspringt das Menü (für automatische Tests).
   const quick = query.get('start');
@@ -199,8 +212,8 @@ function loop(updateKeys) {
     if (soundT > 0.5) { soundT = 0; feedSound(g, !g.started || document.body.classList.contains('titled'), nightness, terrainAt, T); }
     if (uiT > 0.2) {
       uiT = 0; refresh(); g.area = hud.freeArea();
-      g.coach.show(g.meta.tipsOff || hud.overlayOpen || pausesGame(state) || state.pactOffer ? null : tutorialTick(state, ui));
-      g.flags.update(state, cam, g.area);
+      g.coach.show(g.hint(), hud.shown.length > 0);
+      const t = g.coach.tip; g.flags.update(state, cam, g.area, t?.at && !g.coach.el ? t.at : null, g.coach.stack, ui.selected);
     }
     if (trialT > 4 && g.started && !hud.overlayOpen) {
       trialT = 0;
@@ -213,4 +226,4 @@ function loop(updateKeys) {
 init();
 
 // Zugriff für automatische Browsertests (tools/shots.mjs)
-window.__game = { get state() { return g.state; }, cam: g.cam, ui: g.ui, renderer: g.renderer, meta: g.meta, prefs: g.prefs, act: g.act, coach: g.coach };
+window.__game = { get state() { return g.state; }, cam: g.cam, ui: g.ui, renderer: g.renderer, meta: g.meta, prefs: g.prefs, act: g.act, coach: g.coach, sound: g.sound, hud: g.hud };

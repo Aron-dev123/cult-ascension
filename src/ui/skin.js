@@ -68,6 +68,13 @@ function clip(epoch, seed) {
   return `polygon(${[...top, ...right, ...bottom, ...left].join(',')})`;
 }
 
+// Kopfleiste einer Karte: nur die Oberkante ist geschnitten, damit an den Seiten nichts Helles durchblitzt
+function head(epoch) {
+  if (epoch === 'stamm') return `polygon(${Array.from({ length: 27 }, (_, k) => `${((k / 26) * 100).toFixed(1)}% ${(hash2(21, k, 1) * 3.6).toFixed(1)}px`).join(',')}, 100% 100%, 0 100%)`;
+  if (epoch === 'mittel') return `polygon(${[0, 1].flatMap((right) => Array.from({ length: 7 }, (_, k) => { const a = ((right ? 6 - k : k) / 6) * Math.PI / 2, x = Math.sin(a) * 9.5, y = Math.cos(a) * 9.5; return right ? `calc(100% - ${x.toFixed(1)}px) ${y.toFixed(1)}px` : `${x.toFixed(1)}px ${y.toFixed(1)}px`; })).join(',')}, 100% 100%, 0 100%)`;
+  return 'none';
+}
+
 // Bild je Epoche für die Auswahl: drei Bögen, Häuser, Lochlicht
 function epochStrip(epoch, cult) {
   const w = 330, h = 78, [c, g] = surface(w, h), pal = PALETTES[epoch], L = cultLight(cult.color);
@@ -91,7 +98,8 @@ export function applySkin(epoch) {
   current = key;
   const root = document.documentElement.style, L = cultLight(LAMP.color), M = MAT[epoch], pal = PALETTES[epoch], set = (k, v) => root.setProperty(k, v);
   // Passepartout: drei Bögen, der hinterste fängt das Licht. Im Querformat flacher Kopf und Leiste links.
-  { const h = flat ? 56 : 84, k = h - 84, [c, g] = surface(W, h); matSheet(g, epoch, W, h, 73 + k, M.back, 3, false, L.core); matSheet(g, epoch, W, h, 65 + k, M.mid, 5, false, L.warm); matSheet(g, epoch, W, h, 57 + k, M.front, 8, false, L.warm); set('--top-bg', bg(c)); }
+  // Der vordere Bogen reicht bis unter die Schrift, damit sie nie auf einer Kante steht.
+  { const h = flat ? 64 : 84, y = flat ? [58, 53, 48] : [73, 65, 57], [c, g] = surface(W, h); matSheet(g, epoch, W, h, y[0], M.back, 3, false, L.core); matSheet(g, epoch, W, h, y[1], M.mid, 5, false, L.warm); matSheet(g, epoch, W, h, y[2], M.front, 8, false, L.warm); set('--top-bg', bg(c)); }
   if (flat) {
     const w = 104, [c, g] = surface(w, H); g.translate(w, 0); g.rotate(Math.PI / 2);
     for (const [y, col, q, l] of [[8, M.back, 11, L.core], [15, M.mid, 13, L.warm], [22, M.front, 17, L.warm]]) matSheet(g, epoch, H, w, y, col, q, true, l);
@@ -103,7 +111,10 @@ export function applySkin(epoch) {
   }
   set('--tag', bg(tab(94, 40, epoch, 9, L, false, false)));
   const tex = makeCanvas(256, 256), tg = tex.getContext('2d'); tg.fillStyle = texture(tg, M.tex, 1); tg.fillRect(0, 0, 256, 256); set('--tex', bg(tex));
+  // Helle Karten tragen eine leisere Faser als dunkle Bögen: Schrift geht vor Papier
+  const soft = makeCanvas(256, 256), sg = soft.getContext('2d'); sg.globalAlpha = epoch === 'neu' ? 0.34 : 0.8; sg.fillStyle = texture(sg, M.tex, 1); sg.fillRect(0, 0, 256, 256); set('--soft', bg(soft));
   ['a', 'b', 'c'].forEach((k, i) => set(`--cut-${k}`, clip(epoch, 21 + i)));
+  set('--cut-h', head(epoch));
   set('--front', M.front); set('--mid', M.mid); set('--back', M.back); set('--sheet', pal.paper); set('--sheet2', tone(pal.paper, pal.land2, 0.4)); set('--ink', pal.ink); set('--ink2', tone(pal.ink, pal.paper, 0.2));
 }
 

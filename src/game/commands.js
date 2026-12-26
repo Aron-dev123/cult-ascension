@@ -95,7 +95,7 @@ export const COMMANDS = {
   toggle: (g, d) => { const o = g.ui.open; if (o.has(d.id)) o.delete(d.id); else o.add(d.id); g.sound.play('tap'); },
   'close-panel': (g) => { clearSelection(g.ui); g.ui.fresh.buildings.clear(); g.ui.fresh.powers.clear(); },
   goto: (g, d) => { g.focus(+d.x, +d.y); g.sound.play('tap'); },
-  'coach-x': (g) => { dismissHint(g.state); g.sound.play('page'); },
+  'coach-x': (g) => { if (dismissHint(g.state, g.test ? null : g.prefs.learned)) g.say('Hinweis weggelegt. Alle abschalten kannst du unter Menü, Optionen.', 'info', 'tipps'); savePrefs(g.prefs); g.sound.play('page'); },
   'coach-go': (g) => { const t = g.coach.tip; if (t?.at && !g.coach.el) g.focus(t.at.x, t.at.y); },
 
   // Ort
@@ -209,9 +209,13 @@ export const COMMANDS = {
     if (!fail(g, r)) { g.saveMeta(); g.sound.play('press'); }
     if (g.page) g.showPage(g.page); else g.showFounding();
   },
-  sound: (g, d) => { const s = g.sound; if (d.id === 'master') s.setMuted(!s.muted); else { if (s.muted) s.setMuted(false); s.setSetting(d.id, !s.settings[d.id]); } s.play('press'); g.showPage('einstellungen'); },
+  sound: (g, d) => { const s = g.sound; if (d.id === 'master') s.setMuted(!s.muted); else if (s.muted) {   // alles steht sichtbar auf aus: Nur das Angetippte geht an
+      for (const k of ['music', 'ambience', 'sfx']) s.setSetting(k, k === d.id); s.setMuted(false);
+    } else s.setSetting(d.id, !s.settings[d.id]);
+    s.play('press'); g.showPage('einstellungen'); },
   pref: (g, d) => { g.prefs[d.id] = !g.prefs[d.id]; savePrefs(g.prefs); buzz(g.prefs, 30); g.sound.play('press'); g.showPage('einstellungen'); },
-  tips: (g) => { g.meta.tipsOff = !g.meta.tipsOff; g.saveMeta(); g.sound.play('press'); g.showPage('einstellungen'); },
+  // Wieder eingeschaltet, beginnen die Hinweise von vorn (Erledigtes überspringen sie selbst)
+  tips: (g) => { g.meta.tipsOff = !g.meta.tipsOff; if (!g.meta.tipsOff) { g.prefs.learned = {}; savePrefs(g.prefs); if (g.started) g.state.tut = null; } g.saveMeta(); g.sound.play('press'); g.showPage('einstellungen'); },
 };
 
 // Texteingaben der Gründung

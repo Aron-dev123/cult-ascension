@@ -34,7 +34,7 @@ export function leaderCard(state, c, ui) {
   const r = riseStatus(state, c.id), open = ui.open.has('lehre');
   const say = P.sayings[r ? 'erhebung' : pact ? 'pakt' : c.stats.deaths ? 'verlust' : state.time > 240 ? 'drohung' : 'start'];
   return `${head(esc(c.leaderName), `${TIERS[c.tier].name}, ${number(state, c)} Anhänger`, `<span class="mini">${cultSigil(c, c.tier)}</span>`)}<div class="scroll">
-    <p class="say">„${esc(say)}"</p>
+    <p class="say">„${esc(say)}“</p>
     <p><b>${P.name}.</b> ${P.desc}</p>
     <div class="line">${icon('absicht', 'ink')}<span>${sees ? `${intentText(state, c)}.` : `Was ${esc(c.leaderName)} vorhat, verrät dir eine Warte oder ein Späher.`}</span></div>
     <button class="line tap" data-act="toggle" data-id="lehre" aria-expanded="${open}">${icon(`l_${c.doctrine}`, 'ink')}<span><b>${D.name}</b>${open ? `<br>${D.rule} ${D.drawback}` : ''}</span>${icon('auf', `ink chev${open ? ' up' : ''}`)}</button>

@@ -80,8 +80,9 @@ export function townActions(state, s) {
 export function townCard(state, s, ui) {
   const top = dominantCult(s), c = top === null ? NEUTRAL : state.cults[top];
   if (ui.pickFor === s.id) return discipleChoice(state, s);
+  const [preach, ...more] = townActions(state, s);   // Predigen steht immer im Blick, der Rest darunter
   return `${head(esc(s.name), `${SIZE_NAMES[s.size]} mit ${Math.floor(s.pop)} Bewohnern`, `<span class="mini">${cultSigil(c, top === null ? 0 : c.tier)}</span>`)}
-    <div class="scroll">${sharesHtml(state, s)}${chips(state, s)}${faithHtml(state, s, ui.open.has('faith'))}${lordHtml(state, s)}<div class="tiles">${townActions(state, s).join('')}</div></div>`;
+    <div class="scroll">${sharesHtml(state, s)}<div class="tiles one">${preach}</div>${chips(state, s)}${faithHtml(state, s, ui.open.has('faith'))}${lordHtml(state, s)}${more.length ? `<div class="tiles">${more.join('')}</div>` : ''}</div>`;
 }
 
 // Wen schickst du hierher?

@@ -42,7 +42,7 @@ export function saveDraft(d) { try { localStorage.setItem(KEY, JSON.stringify(d)
 
 const std = (d) => PLAYER_CULT[d.epoch];
 const godOf = (d) => d.cult.god || std(d).god;
-const genOf = (d) => (d.cult.god ? d.cult.godGen || `„${d.cult.god}"` : std(d).godGen);
+const genOf = (d) => (d.cult.god ? d.cult.godGen || `„${d.cult.god}“` : std(d).godGen);
 export const cultName = (d) => d.cult.name || `Kult ${genOf(d)}`;
 export const seedOf = (d) => { const v = d.seed.trim(); return v === '' ? d.roll : Number.isFinite(+v) ? +v >>> 0 : seedFromString(v); };
 
@@ -97,7 +97,7 @@ export function foundStep3(d, meta) {
   const free = unlockedDoctrines(meta), day = d.daily ? dailyProphecy() : null, omens = day ? day.omens : d.omens;
   const cards = DOCTRINE_IDS.map((id) => {
     const D = DOCTRINES[id], t = doctrineTrial(id), ok = free.includes(id), sel = ok && d.doctrine === id;
-    return `<button class="sheet doc ${sel ? 'sel' : ''}${ok ? '' : ' locked'}" data-act="pick-doc" data-doc="${id}"${ok ? '' : ` data-why="Prüfung „${esc(TRIALS[t].name)}": ${esc(TRIALS[t].desc)}"`}>${win(ok ? `l_${id}` : 'schloss', ok ? '' : 'dim')}<span><b>${D.name}</b><small>${ok ? D.rule : `Prüfung „${TRIALS[t].name}": ${TRIALS[t].desc}`}</small>${sel ? `<small class="bad">${D.drawback}</small><small>${icon(`d_${D.move.id}`, 'ink')}<b>${D.move.name}</b> im Duell: ${D.move.desc}</small>` : ''}</span></button>`;
+    return `<button class="sheet doc ${sel ? 'sel' : ''}${ok ? '' : ' locked'}" data-act="pick-doc" data-doc="${id}"${ok ? '' : ` data-why="Prüfung „${esc(TRIALS[t].name)}“: ${esc(TRIALS[t].desc)}"`}>${win(ok ? `l_${id}` : 'schloss', ok ? '' : 'dim')}<span><b>${D.name}</b><small>${ok ? D.rule : `Prüfung „${TRIALS[t].name}“: ${TRIALS[t].desc}`}</small>${sel ? `<small class="bad">${D.drawback}</small><small>${icon(`d_${D.move.id}`, 'ink')}<b>${D.move.name}</b> im Duell: ${D.move.desc}</small>` : ''}</span></button>`;
   }).join('');
   const eq = meta.equipped, slots = Array.from({ length: META.equipMax }, (_, k) => (eq[k] ? win(`b_${eq[k]}`, 'gold') : '<span class="win empty"></span>')).join('');
   const bless = meta.owned.length ? `<div class="chips">${meta.owned.map((id) => `<button class="chipb ${eq.includes(id) ? 'sel' : ''}" data-act="equip" data-id="${id}">${icon(`b_${id}`, 'ink')}<span><b>${BLESSINGS[id].name}</b><small>${BLESSINGS[id].desc}</small></span></button>`).join('')}</div>` : '<p class="fine">Noch hast du keinen Segen. Für Reliquien nach jeder Runde bekommst du welche.</p>';
@@ -110,8 +110,10 @@ export function foundStep3(d, meta) {
 // Segen „Gute Ankunft": drei Orte auf einer kleinen Papierkarte
 function startHtml(d) {
   const o = d.daily ? dailyProphecy() : { seed: seedOf(d), epoch: d.epoch }, list = startChoices({ seed: o.seed, epoch: o.epoch }), sel = list.some((s) => s.sid === d.startSid) ? d.startSid : list[0].sid;
-  const at = (v) => `${((v / WORLD.size) * 100).toFixed(1)}%`;
-  return `<div class="sheet card start"><h3>Startort</h3><div class="startmap ${imageClass(`karte|${o.seed}|${o.epoch}`, () => miniMap(o.seed, o.epoch))}">${list.map((s, k) => `<button class="pin ${s.sid === sel ? 'sel' : ''}" style="left:${at(s.x)};top:${at(s.y)}" data-act="start-sid" data-sid="${s.sid}" aria-label="${esc(s.name)}">${k + 1}</button>`).join('')}</div>
+  // Nadeln, die sich verdecken würden, rücken auseinander
+  const at = (v) => `${v.toFixed(1)}%`, pins = list.map((s) => ({ x: (s.x / WORLD.size) * 100, y: (s.y / WORLD.size) * 100 }));
+  for (let n = 0; n < 12; n++) pins.forEach((p, i) => pins.forEach((q, j) => { const dx = q.x - p.x || 0.1, dy = q.y - p.y, d = Math.hypot(dx, dy); if (j <= i || d >= 17) return; const k = (17 - d) / 2 / d; p.x -= dx * k; p.y -= dy * k; q.x += dx * k; q.y += dy * k; }));
+  return `<div class="sheet card start"><h3>Startort</h3><div class="startmap ${imageClass(`karte|${o.seed}|${o.epoch}`, () => miniMap(o.seed, o.epoch))}">${list.map((s, k) => `<button class="pin ${s.sid === sel ? 'sel' : ''}" style="left:${at(pins[k].x)};top:${at(pins[k].y)}" data-act="start-sid" data-sid="${s.sid}" aria-label="${esc(s.name)}">${k + 1}</button>`).join('')}</div>
     <div class="chips">${list.map((s, k) => `<button class="chipb ${s.sid === sel ? 'sel' : ''}" data-act="start-sid" data-sid="${s.sid}"><em>${k + 1}</em><span><b>${esc(s.name)}</b><small>${s.pop} Bewohner, ${s.roads} ${s.roads === 1 ? 'Weg' : 'Wege'}, Kraftort ${s.kraftort < 400 ? 'nah' : s.kraftort < 800 ? 'mittel' : 'fern'}</small></span></button>`).join('')}</div></div>`;
 }
 function miniMap(seed, epoch) {

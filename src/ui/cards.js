@@ -19,8 +19,9 @@ function options(state, d) {
   }).join('');
 }
 
-export function showDecision(state, ui) {
-  const el = $('decision'), d = state.decision, big = pausesGame(state), slim = !!d && !big && ui.slim === d.id;
+// wait = eine große Ansage läuft noch: Erst danach klappt die Karte auf
+export function showDecision(state, ui, wait = false) {
+  const el = $('decision'), d = wait && ui.cardId !== state.decision?.id ? null : state.decision, big = !!d && pausesGame(state), slim = !!d && !big && ui.slim === d.id;
   document.body.classList.toggle('deciding', !!d && !slim);
   document.body.classList.toggle('choosing', big);
   el.classList.toggle('hidden', !d);

@@ -52,20 +52,22 @@ export function hallPage(meta) {
 }
 
 const sw = (act, id, name, sub, on, ic) => `<button class="sheet switch line2 ${on ? 'on' : ''}" role="switch" aria-checked="${on}" data-act="${act}" data-id="${id}">${win(ic, on ? 'gold' : 'dim')}<span><b>${name}</b><small>${sub}</small></span><i></i></button>`;
+// Tastaturhilfe, nur mit Maus und Tastatur sichtbar
+const KEYS = [['1–8', 'Wunder wirken oder aus der offenen Liste wählen'], ['P', 'Predigen'], ['B, V, K, I', 'Bauen, Wunder, Kulte, Ich'], ['N, F', 'Nachtfeuer, Geschenk oder Senden; Fest'], ['H, J', 'Herzort setzen, Jünger entsenden'], ['U, X, E', 'Ausbauen, Duell fordern, Erhebung beginnen'], ['C', 'Kamera zum Anführer'], ['WASD, Mausrad', 'Karte bewegen, zoomen'], ['Leertaste, T', 'Pause, Tempo'], ['↵, Esc', 'Bestätigen, schließen']];
 export function settingsPage(sound, prefs, meta, inGame) {
   const s = sound.settings, on = !sound.muted;
   return book('einstellungen', '', `<div class="grid">${sw('sound', 'master', 'Ton', 'Alles auf einmal', on, on ? 'ton' : 'tonaus')}${sw('sound', 'music', 'Musik', 'Wächst mit deinem Rang', on && s.music, 'musik')}${sw('sound', 'ambience', 'Umgebung', 'Wind, Wasser, Vögel, Stadt', on && s.ambience, 'umgebung')}${sw('sound', 'sfx', 'Effekte', 'Papier, Holz und Wunder', on && s.sfx, 'effekt')}
     ${sw('pref', 'vibration', 'Vibration', 'Bei wichtigen Momenten', prefs.vibration, 'vibration')}${sw('tips', 'tips', 'Hinweise', 'Kurze Tipps im passenden Moment', !meta.tipsOff, 'tipps')}${sw('pref', 'ruhig', 'Weniger Bewegung', 'Ohne Zierbewegungen', prefs.ruhig, 'ruhe')}</div>
-    <div class="sheet card keys"><h3>Tastatur</h3><dl><dt>1–8</dt><dd>Wunder wirken oder in der Liste wählen</dd><dt>P</dt><dd>Predigen</dd><dt>B, V, K, I</dt><dd>Bauen, Wunder, Kulte, Ich</dd><dt>N, F, H, J</dt><dd>Aktion der Epoche, Fest, Herzort, Jünger</dd><dt>C</dt><dd>Zum Anführer</dd><dt>WASD, Mausrad</dt><dd>Karte bewegen, zoomen</dd><dt>Leertaste, T</dt><dd>Pause, Tempo</dd><dt>↵, Esc</dt><dd>Bestätigen, schließen</dd></dl></div>`, inGame ? 'menu' : 'title');
+    <div class="sheet card keys"><h3>Tastatur</h3><dl>${KEYS.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl></div>`, inGame ? 'menu' : 'title');
 }
 
 export function pauseScreen(state) {
   const me = state.cults[0], log = state.log.slice(-5).reverse();
-  return `<div class="sheet card pause" data-screen="pause"><header class="ph"><span class="mini">${cultSigil(me, me.tier)}</span><div><h3>Pause</h3><p>${esc(me.name)}, ${mmss(state.time)}</p></div></header><div class="scroll">
+  return `<div class="sheet card pause" data-screen="pause"><header class="ph"><span class="mini">${cultSigil(me, me.tier)}</span><div><h3>Pause</h3><p>${esc(me.name)}, ${mmss(state.time)}</p></div></header><div class="scroll"><div>
     <div class="row">${btn('resume', 'Weiter', { cls: 'primary', key: 'Esc' })}</div>
-    <div class="row">${btn('page', 'Optionen', { ic: 'einstellung', page: 'einstellungen' })}${btn('to-title', 'Zum Titel', { ic: 'haus' })}</div>
-    <h4>${icon('chronik', 'ink')}Zuletzt geschehen</h4><ul class="log">${log.length ? log.map((l) => `<li><b>${mmss(l.t)}</b><span>${esc(l.text)}</span></li>`).join('') : '<li><span>Noch nichts. Das ändert sich gleich.</span></li>'}</ul>
-    <p class="fine">Gespeichert wird von selbst. Karte ${state.seed}${state.omens.length ? `, Omen: ${state.omens.map((o) => OMENS[o].name).join(', ')}` : ''}.</p></div></div>`;
+    <div class="row">${btn('page', 'Optionen', { ic: 'einstellung', page: 'einstellungen' })}${btn('to-title', 'Zum Titel', { ic: 'haus' })}</div></div>
+    <div><h4>${icon('chronik', 'ink')}Zuletzt geschehen</h4><ul class="log">${log.length ? log.map((l) => `<li><b>${mmss(l.t)}</b><span>${esc(l.text)}</span></li>`).join('') : '<li><span>Noch nichts. Das ändert sich gleich.</span></li>'}</ul>
+    <p class="fine">Gespeichert wird von selbst. Karte ${state.seed}${state.omens.length ? `, Omen: ${state.omens.map((o) => OMENS[o].name).join(', ')}` : ''}.</p></div></div></div>`;
 }
 
 // ---------- Ende einer Runde ----------
@@ -75,7 +77,7 @@ function relicRows(state, run, before) {
   const rows = [[`${Math.floor(c.followers)} Anhänger`, part({ followers: c.followers })], [`Rang ${TIERS[c.tier].name}`, part({ tier: c.tier })], [`${c.stats.gods} besiegte Götter`, part({ stats: { gods: c.stats.gods } })]].filter(([, n]) => n > 0);
   if (state.omens.length) rows.push([`Omen ×${omenFactor(state.omens)}`.replace('.', ','), null]);
   if (before > 0) rows.push(['schon gutgeschrieben', -before]);
-  for (const t of run.trials) rows.push([`Prüfung „${t.name}"`, t.relics]);
+  for (const t of run.trials) rows.push([`Prüfung „${t.name}“`, t.relics]);
   return `<ul class="sum">${rows.map(([a, n]) => `<li><span>${a}</span><b>${n === null ? '' : `${n < 0 ? '−' : '+'}${Math.abs(n)}`}</b></li>`).join('')}<li class="all"><span>Reliquien</span><b>+${run.total}</b></li></ul>
     ${run.trials.filter((t) => t.unlocks).map((t) => `<p class="unlock">${icon(`l_${t.unlocks}`, 'ink')} Neu: die ${DOCTRINES[t.unlocks].name}</p>`).join('')}`;
 }

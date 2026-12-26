@@ -92,11 +92,11 @@ function wrath(state, b) {
 
 export const ACTS = ['Der Ruf', 'Die Zeichen', 'Die lange Nacht'];
 function throneCard(state, b, top) {
-  const mine = b.cid === 0, own = state.cults[b.cid], r = riseStatus(state, b.cid);
+  const mine = b.cid === 0, own = state.cults[b.cid], r = riseStatus(state, b.cid), L = state.cults[0].leader, here = L.dead <= 0 && Math.hypot(L.x - b.x, L.y - b.y) <= RISE.range;
   if (r) {
     return `${top}<div class="scroll"><p>${mine ? 'Bleib in seinem Lichtkreis, bis die Erhebung vollendet ist.' : `${esc(own.leaderName)} erhebt sich hier. Wer im Lichtkreis steht, bremst um ${pct(RISE.disturb)}.`}</p>
       <div class="tags">${tag('thron', `${Math.floor(r.p)} von 100`, 'gold')}${tag('uhr', ACTS[r.act])}${r.held ? tag('haken', r.held === 'leader' ? 'gehalten' : 'ein Jünger hält ihn') : tag('zu', 'unbewacht', 'bad')}${r.disturb ? tag('zorn', `${r.disturb} Störer`, 'bad') : ''}</div>
-      <div class="row">${btn('go-throne', mine ? 'Hingehen' : 'Hingehen und stören', { ic: 'gehen', cls: 'primary', id: b.id })}</div>${mine ? guardRow(state, b) : wrath(state, b)}</div>`;
+      ${here ? `<p class="fine">${icon('ich', 'ink')} ${mine ? 'Du stehst im Lichtkreis.' : 'Du stehst im Lichtkreis und bremst.'}</p>` : `<div class="row">${btn('go-throne', mine ? 'Hingehen' : 'Hingehen und stören', { ic: 'gehen', cls: 'primary', id: b.id })}</div>`}${mine ? guardRow(state, b) : wrath(state, b)}</div>`;
   }
   if (!mine) return `${top}<div class="scroll"><p>Hier will ${esc(own.leaderName)} zum Gott aufsteigen. Noch schweigt der Thron.</p>${wrath(state, b)}</div>`;
   const c = canStartRise(state, 0), claim = riseClaim(state, 0), left = b.done - state.time;

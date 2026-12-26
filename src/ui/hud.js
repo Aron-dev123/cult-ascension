@@ -43,7 +43,7 @@ export class Hud {
     $('b-menu').innerHTML = icon('menue');
     $('b-clock').innerHTML = `<svg viewBox="-24 -24 48 48" aria-hidden="true"><path d="M-21 6A21 21 0 0 1 21 6z" fill="#120a22"/><g class="disc"><circle r="19.5" fill="#241a3a"/><path d="M-19.5 0A19.5 19.5 0 0 1 19.5 0z" fill="#ffc436"/>
       <circle cy="-10" r="5.4" fill="#fffdf0"/>${Array.from({ length: 7 }, (_, k) => { const a = Math.PI + (k + 0.5) / 7 * Math.PI; return `<path d="M${Math.cos(a) * 14.6} ${Math.sin(a) * 14.6}L${Math.cos(a) * 18} ${Math.sin(a) * 18}" stroke="#fffdf0" stroke-width="2"/>`; }).join('')}
-      <circle cy="10" r="5.4" fill="#e8e4ff"/><circle cx="-1.6" cy="9" r="1.2" fill="#241a3a"/><circle cx="1.8" cy="11.6" r="1.6" fill="#241a3a"/>${[[-9, 7], [-13, 3.4], [9, 6], [13, 4], [-6, 15], [7, 14.6]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".9" fill="#fff3c4"/>`).join('')}</g>
+      <circle cy="10" r="5.4" fill="#e8e4ff"/><circle cx="2.4" cy="8.2" r="1.7" fill="#b9b2dc"/><circle cx="-2.6" cy="12.6" r=".9" fill="#b9b2dc"/>${[[-9, 7], [-13, 3.4], [9, 6], [13, 4], [-6, 15], [7, 14.6]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".9" fill="#fff3c4"/>`).join('')}</g>
       <path d="M-24 -24H24V24H-24zM-20 5A20 20 0 0 1 20 5z" fill="var(--mid)" fill-rule="evenodd"/><path d="M-20 5A20 20 0 0 1 20 5z" fill="none" stroke="#120a22" stroke-width="1.6"/><path d="M-20 5.8H20" stroke="var(--warm)" stroke-width="1.2" stroke-dasharray="1.4 2.6"/></svg><span id="clock-t"></span>`;
     for (const k in RES) $(`r-${k}`).innerHTML = `${icon(RES[k][0])}<b>0</b>`;
   }
@@ -101,7 +101,7 @@ export class Hud {
       morph(el, `<b>${dark ? 'Dunkelheit' : night ? 'Nacht' : 'Tag'}</b><span class="num">${longNight(state) ? '' : `noch ${mmss(dark && isEclipse(state) ? state.eclipse - state.time : left)}`}</span><p>${dark ? 'Solange es dunkel ist, kosten Wunder die Hälfte.' : rule}</p>`);
     } else {
       const [ic, name, text] = RES[what], r = this.rates.perMinute(what);
-      morph(el, `${icon(ic, 'ink')}<b>${name}</b><span class="num ${r < -0.05 ? 'bad' : 'good'}">${sign(Math.abs(r) < 10 ? r : Math.round(r))} je Minute</span><p>${text}</p>`);
+      morph(el, `${icon(ic, 'ink')}<b>${name}</b><span class="num ${r < -0.05 ? 'bad' : r > 0.05 ? 'good' : ''}">${Math.abs(r) <= 0.05 ? 'bleibt gleich' : `${sign(Math.abs(r) < 10 ? r : Math.round(r))} je Minute`}</span><p>${text}</p>`);
     }
     el.classList.remove('hidden');
     clearTimeout(this.noteT); this.noteT = setTimeout(() => this.showNote(state, null), 6000);
@@ -112,7 +112,7 @@ export class Hud {
   toast(text, kind = 'info', ic = '') {
     const same = [...this.shown, ...this.queue].find((t) => t.text === text);
     if (same) { same.n++; if (same.el) { same.el.querySelector('em').textContent = `×${same.n}`; same.until += 800; } return; }
-    this.queue.push({ text, kind, ic, n: 1 });
+    this.queue.push({ text, kind, ic, n: 1, over: this.overlayOpen });
     // Bei Andrang zählt das Wichtige: Nebensachen fallen heraus
     while (this.queue.length > 4) { const i = this.queue.findIndex((t) => t.kind === 'info'); this.queue.splice(i < 0 ? 0 : i, 1); }
     this.tickToasts();
@@ -120,8 +120,12 @@ export class Hud {
   tickToasts() {
     const now = performance.now(), room = document.querySelector('#coach:not(.hidden), #offer:not(.hidden)') && !isWide() ? 1 : 2;
     for (const t of this.shown) if (now > t.until && !t.out) { t.out = true; t.el.classList.add('out'); setTimeout(() => { t.el.remove(); this.shown = this.shown.filter((o) => o !== t); }, 260); }
-    while (this.queue.length && this.shown.length < room) {
-      const t = this.queue.shift();
+    // Über einem Vollbild erscheint nur, was dort ausgelöst wurde. Der Rest wartet, bis die Karte wieder zu sehen ist.
+    const over = this.overlayOpen;
+    for (const t of this.shown) if (t.over !== over && !t.out) { t.el.remove(); this.shown = this.shown.filter((o) => o !== t); if (!t.over) this.queue.unshift(t); }
+    while (this.shown.length < room) {
+      const i = this.queue.findIndex((t) => t.over === over); if (i < 0) break;
+      const [t] = this.queue.splice(i, 1);
       t.el = document.createElement('div');
       t.el.className = `toast sheet ${t.kind}`;
       t.el.innerHTML = `${t.ic ? icon(t.ic, 'ink') : ''}<span>${esc(t.text)}</span><em>${t.n > 1 ? `×${t.n}` : ''}</em>`;
@@ -138,24 +142,33 @@ export class Hud {
   }
   nextBanner() {
     const el = $('banner'), b = this.banners[0];
+    clearTimeout(this.bannerT); this.bannerAt = performance.now();
     if (!b) { el.className = 'hidden'; return; }
     el.innerHTML = `<div class="band"></div>${b.art}<div><div class="big">${esc(b.big)}</div>${b.small ? `<div class="small">${esc(b.small)}</div>` : ''}</div>`;
     el.className = b.cls; void el.offsetWidth; el.classList.add('show');
-    setTimeout(() => { this.banners.shift(); this.nextBanner(); }, this.banners.length > 1 ? 2400 : 3400);
+    this.bannerT = setTimeout(() => this.endBanner(), this.banners.length > 1 ? 2400 : 3400);
   }
+  endBanner() { this.banners.shift(); this.nextBanner(); }
+  // Wer weitertippt, hat gelesen
+  skipBanner() { if (this.banners.length && performance.now() - this.bannerAt > 700) this.endBanner(); }
 
   // ---------- Infofeld ----------
   showPanel(key, html) {
     const p = $('panel');
     if (this.panelKey !== key) {
       this.panelKey = key; p._html = null; p.innerHTML = '';
-      p.classList.remove('hidden', 'unfold'); void p.offsetWidth; p.classList.add('unfold');
+      clearTimeout(this.panelT); p.classList.remove('hidden', 'unfold', 'fold'); void p.offsetWidth; p.classList.add('unfold');
       document.body.classList.add('paneled');
     }
     p.classList.toggle('low', /class="place"/.test(html));
     morph(p, `<button class="close" data-act="close-panel" aria-label="Schließen">${icon('zu')}</button>${html}`);
   }
-  hidePanel() { if (!this.panelKey) return; $('panel').classList.add('hidden'); document.body.classList.remove('paneled'); this.panelKey = null; }
+  hidePanel() {
+    if (!this.panelKey) return;
+    const p = $('panel'); this.panelKey = null; document.body.classList.remove('paneled');
+    p.classList.remove('unfold'); p.classList.add('fold');   // klappt weg und ist sofort nicht mehr antippbar
+    clearTimeout(this.panelT); this.panelT = setTimeout(() => p.classList.add('hidden'), 150);
+  }
 
   // Paktangebot eines Rivalen: schmaler Streifen oben
   showOffer(state) {
@@ -170,11 +183,12 @@ export class Hud {
 
   // Freie Kartenfläche in Bildschirmpunkten: dort soll das Wichtige stehen
   freeArea() {
-    const W = window.innerWidth, H = window.innerHeight, a = { x0: 0, y0: $('top').offsetHeight, x1: W, y1: H };
+    const W = window.innerWidth, H = window.innerHeight, a = { x0: 0, y0: $('top').offsetHeight, x1: W, y1: H }, rise = H > W ? $('risebar').offsetHeight : 0;
+    a.y0 += rise;
     const bar = $('bar').getBoundingClientRect();
     if (bar.height > bar.width) a.x0 = bar.right; else a.y1 = bar.top + 28;
     for (const id of ['panel', 'decision']) {
-      const el = $(id); if (el.classList.contains('hidden')) continue;
+      const el = $(id); if (el.classList.contains('hidden') || el.classList.contains('fold')) continue;
       const r = el.getBoundingClientRect(); if (!r.width) continue;
       if (r.left > W * 0.4) a.x1 = Math.min(a.x1, r.left); else if (r.top > H * 0.3) a.y1 = Math.min(a.y1, r.top);
     }
