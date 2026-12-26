@@ -1,82 +1,79 @@
 # Übergabe
 
-Für jemanden, der nur dieses Repo kennt. Reihenfolge zum Lesen: diese Datei, [AUFTRAG.md](AUFTRAG.md) (Abschnitt 0, dann 1), danach nach Bedarf
-PLAN, STYLE, DETAILS, DECISIONS. Diese Datei zeigt immer nur den **aktuellen** Stand; Verlauf und Subagent-Liste stehen in [STATUS.md](STATUS.md).
+Für jemanden, der nur dieses Repo kennt. Zuerst diese Datei, dann [AUFTRAG.md](AUFTRAG.md) Abschnitt 0 und 1. Hier steht nur der **aktuelle** Stand;
+Verlauf, Ausgangswerte und Subagent-Liste stehen in [STATUS.md](STATUS.md).
 
 ## 1. Wo wir stehen
-- **Datum:** 26.12.2026 · **Branch:** `grosser-umbau` (nie auf `main` pushen, das ist die Live-Seite)
-- **Letzter inhaltlicher Commit:** `33cd6d9` „WIP Umbau Phase 4: neue Grafik zusammengeführt"
-- **Phase 4 von 6**, halb fertig: Logik, Grafik, Oberfläche und Klang sind gebaut und zusammengeführt, aber nicht abgenommen.
-- Phasen 0, 1, 2 fertig. Phase 3: Regeln gebaut, Balancing offen. Phase 5: nur Liste und Geschichten-Logik. Phase 6 und Live-Gang offen.
+- **26.12.2026 · Branch `grosser-umbau`.** Nie auf `main` pushen: Das ist die Live-Seite und zeigt noch den alten Stand.
+- **Letzter inhaltlicher Commit:** `716d439` (Jünger, Ruinen, Bauphase und Uhr der Logik an die Grafik angeschlossen).
+- **Phase 4 von 6**, halb fertig. Abgenommen ist sie, wenn 5A bis 5D fertig, alle Szenarien grün und die Funde aus `code-review` (high) behoben sind.
+- Phasen 0 bis 2 fertig. Phase 3: nur Balancing offen. Phase 5: Liste und Geschichten-Logik da. Phase 6 und Live-Gang offen.
+- **Pflicht nach jedem Schritt:** Ein Sonnet-Subagent schreibt diese Datei neu, du prüfst sie, committest (Unfertiges als „WIP") und pushst mit
+  `git push origin grosser-umbau`. Jeder Subagent bekommt eine Zeile in STATUS.md.
 
 ## 2. Genauer nächster Schritt
-1. **Grafik anschließen** in `src/render/renderer.js` (Zeichner sind fertig, werden aber nicht oder alt aufgerufen):
-   `drawBuildingLive(…, t, night)` und `buildingSig(state, b)` aus `structures.js`, letzteres in `watch`, damit Bauten sich bei Ausbau und Schaden neu zeichnen;
-   `drawDisciple` je Jünger (Jünger sind sonst unsichtbar); `drawRuin` in `scars.js`; `{ lazy: true }` für aufgeschobenes Backen;
-   `useClock` aus `view.js` mit `src/core/clock.js`. Dazu Bauten nachts wärmer (jetzt zu grau), Lichtkegel nachts weniger weiß,
-   `STUFF`-Farben aus `works.js` nach `palette.js`.
-2. **Ansehen:** `EPOCH=stamm node tools/shots.mjs proto mobil` (ebenso `mittel`, `neu`), Bilder in `shots/`.
-3. **Leistung messen, ohne dass etwas anderes läuft:** `EPOCH=stamm node tools/shots.mjs fps mobil`, je Epoche. Ziel ≥ 45 FPS, auch nachts.
-4. Danach die drei Aufgaben aus Abschnitt 5 parallel vergeben, dann `code-review` (Stufe high), dann Phase 5.
+Befehle in Bash; in PowerShell `$env:EPOCH='stamm'; node …`.
+1. **Bildkorrekturen, selbst machen:** Häuser und Bauten nachts zu grau (`nightTone` in `figures.js`, `dim` in `villages.js:93` und in `kit` in `works.js`);
+   Lichtkegel nachts zu weiß (`beam`, `drawBeam` in `structures.js`); Jünger verdecken sich am Anführer (`drawDisciples` in `renderer.js`);
+   Farben `STUFF` aus `works.js` nach `palette.js`.
+2. **Ansehen:** `EPOCH=stamm node tools/shots.mjs proto mobil`, ebenso `mittel` und `neu`. Bilder in `shots/`.
+3. **Leistung messen, wenn sonst nichts läuft:** `EPOCH=stamm node tools/shots.mjs fps mobil`, je Epoche. Ziel ≥ 45 FPS, auch nachts.
+4. **5A, 5B, 5D** parallel an drei Opus-Subagents, **5C** nach 5A. Dann `code-review` (high), dann Phase 5.
 
 ## 3. Fertig und geprüft
-- **Logik `src/core`** (ohne DOM): Lehren, Gebote, Weihe und Pilgernetz, Jünger, Erhebung als Finale (auch für Rivalen), Epochenregeln, 8 Gebäude und der Thron,
-  8 Wunder, 18 Ereignisse, 7 Persönlichkeiten, 14 Segen, Prüfungen, Omen, Spielstand v2. Geprüft mit 158 Tests.
-- **Dokumente:** PLAN.md (Regeln, Datenvertrag Abschnitt 4), STYLE.md, DETAILS.md, `docs/RECHERCHE.md`; zwei freie Schriften in `fonts/`.
-- **Werkzeuge:** `tools/bot.mjs` (Balancing), `tools/all.mjs` (Szenarien parallel), `tools/shots.mjs` (ein Szenario), `tools/sheet.mjs` (Kontaktbogen).
+- **Logik `src/core`** mit 158 Tests: Lehren, Gebote, Weihe und Pilgernetz, Jünger, Erhebung als Finale (auch für Rivalen), Epochenregeln,
+  8 Gebäude und Thron, 8 Wunder, 18 Ereignisse, 7 Persönlichkeiten, 14 Segen, Prüfungen, Omen, Spielstand v2.
+- **Dokumente** PLAN, STYLE, DETAILS, `docs/`; zwei freie Schriften in `fonts/`.
+- **Werkzeuge:** `tools/bot.mjs` (Balancing), `all.mjs` (alle Szenarien), `shots.mjs` (eines), `sheet.mjs` (Kontaktbogen).
 
 ## 4. Halb fertig
 | Teil | Funktioniert | Fehlt | Dateien |
 |---|---|---|---|
-| Grafik | Karte, Gebiete, Straßen, Bauten, Anführer, Menschen, Nacht | Abschnitt 2; Finsternis und neue Effekte nie im Bild geprüft | `src/render/` |
-| Oberfläche | Startet; Kopfzeile, Ortskarte, Bauen, Wunder, Gebotskarte bei 375×812 angesehen | siehe 5A | `src/ui/`, `src/game/`, `src/main.js`, `style.css` |
-| Balancing | KI nutzt alle Systeme, Bot misst | siehe 5B | `src/core/ai*`, `src/core/data/personalities.js`, `config.js` |
-| Geschichten | Logik und Texte für Gerüchte, Ortsgeschichten, Überraschungen, Legende | siehe 5C | `src/core/{rumors,legend,surprises}.js`, `src/core/data/{stories,rumors}.js` |
-| Klang | Musik, Umgebung, Effekte rechnerisch geprüft | Anbindung an die Oberfläche prüfen; niemand hat ihn gehört | `src/ui/{audio,music,ambience}.js` |
-| Galerie | `objekte.html` (Musterbogen) | `gallery.html` ist defekt, neu bauen | `gallery.html` |
+| Grafik | Karte, Gebiete, Bauten, Ruinen, Anführer, Jünger, Menschen, Nacht | Abschnitt 2; Finsternis und neue Effekte nie im Bild geprüft | `src/render/` |
+| Oberfläche | Startet; Kopfzeile, Orts-, Gebots-, Jüngerkarte, Bauen, Wunder angesehen | 5A | `src/ui/`, `src/game/`, `src/main.js`, `style.css` |
+| Balancing | KI nutzt alle Systeme, Bot misst | 5B | `src/core/ai*`, `config.js`, `data/personalities.js` |
+| Geschichten | Logik und Texte | Anzeige, 5C | `src/core/{rumors,legend,surprises}.js`, `data/{stories,rumors}.js` |
+| Klang | rechnerisch geprüft, von niemandem gehört | Anbindung prüfen (5A) | `src/ui/{audio,music,ambience}.js` |
 
-## 5. Offene Aufgaben zum Neustarten (zurzeit läuft kein Subagent)
-Höchstens vier zugleich, nie zwei an derselben Datei, Modell Opus für Umsetzung, Sonnet für Tests. Jeder liest zuerst PLAN.md, STYLE.md und diese Datei.
+## 5. Offene Aufgaben (zurzeit läuft kein Subagent)
+Höchstens vier zugleich, nie zwei an derselben Datei. Jeder liest zuerst PLAN.md, STYLE.md und diese Datei.
 
-**5A Oberfläche** (`src/ui`, `src/game`, `src/main.js`, `index.html`, `style.css`, `tools/scenarios`). Jeden Bildschirm ansehen und korrigieren:
-Gründung, Segen, Prüfungen, Buch der Götter, Optionen, Sieg, Niederlage, Duell, Erhebungsband, Randfahnen, Jünger entsenden, Hinweis bei altem Spielstand,
-Pause, Tastatur; Größen 375×667, 390×844, Querformat, Desktop. Tutorial fertigstellen. Rote Szenarien an neue Abläufe anpassen.
-Neu: Szenarien `kult`, `juenger`, `entscheidung`, `erhebung`, `epochenregeln`, `altstand`, `einstellungen`. `tools/scenarios/_*.mjs` löschen.
-Aus dem Auftrag: Duell-Hinweis nicht mehr klein schreiben, „Prophet ab …" gut lesbar, keine weiße Scrollleiste.
-*Fertig, wenn* `node tools/all.mjs` komplett grün ist und alle Bildschirme angesehen sind.
+**5A Oberfläche** (Dateien siehe oben, `tools/scenarios`): Jeden Bildschirm ansehen und korrigieren: Gründung, Segen, Prüfungen, Buch der Götter, Optionen,
+Sieg, Niederlage, Duell, Erhebungsband, Randfahnen, Jünger entsenden, Hinweis bei altem Spielstand, Pause, Tastatur; in 375×667, 390×844, Querformat, Desktop.
+Tutorial fertigstellen. Rote Szenarien anpassen, neu: `kult`, `juenger`, `entscheidung`, `erhebung`, `epochenregeln`, `altstand`, `einstellungen`;
+`tools/scenarios/_*.mjs` löschen. Im Bild prüfen: Duell-Hinweis richtig geschrieben, „Prophet ab …" lesbar, keine weiße Scrollleiste.
+*Fertig:* `node tools/all.mjs` grün (`gallery` erst nach 5D).
 
-**5B Balancing** (`src/core/ai*`, `src/core/data/personalities.js`, Zahlen in `config.js`, `tools/bot*`, `tests/ai.test.mjs`).
-Lehre `waage` stärken, `weg` schwächen, Rivalen auf Normal bremsen (`think`, `riseFrom`), Tests für KI-Erhebung, Leicht und Schwer messen.
-Messen: `node tools/bot.mjs stamm,mittel,neu 48 normal aktiv` (Seeds ab `--ab=`; fürs Ende frische Seeds nehmen).
-*Fertig, wenn* der aktive Bot in jeder Epoche in 25–40 min (Median) gewinnt, Rivalen 15–35 % holen und die Lehren höchstens Faktor 1,4 auseinanderliegen.
+**5B Balancing** (Dateien siehe oben, `tools/bot*`, `tests/ai.test.mjs`): Lehre `waage` stärken, `weg` schwächen, Rivalen auf Normal bremsen (`think`, `riseFrom`),
+Tests für die KI-Erhebung, Leicht und Schwer messen. `node tools/bot.mjs stamm,mittel,neu 48 normal aktiv` (`--ab=` erster Seed, am Ende frische Seeds).
+*Fertig:* Ziele aus PLAN.md Abschnitt 6 gemessen: Sieg im Median nach 25–40 min, Rivalen gewinnen 15–35 %, Lehren höchstens Faktor 1,4 auseinander.
 
-**5C Geschichten anzeigen** (nach 5A, teilt sich Dateien): `rumor`, `say`, `epithet` in `src/game/fx.js`; `state.wonder` und `landmarkOf` als neues Modul
-über `renderer.layers`; Legende bei Sieg und Niederlage; Texte `geweiht`, `entweiht`, `geheilt`, `zwietracht`, `rueckkehr` verdrahten.
+**5C Geschichten anzeigen:** `src/game/fx.js` behandelt `rumor`, `say`, `epithet` aus `state.fx` noch nicht; `state.wonder` und `landmarkOf` als neues Modul
+über `renderer.layers` zeichnen; Legende bei Sieg und Niederlage; Textfassungen `geweiht`, `entweiht`, `geheilt`, `zwietracht`, `rueckkehr` aus `stories.js`
+statt fester Sätze (z. B. `src/core/network.js:28,35`).
 
-**Danach:** Phase 5 (≥ 60 Einträge aus DETAILS.md, dann `simplify`, `code-review`), Phase 6 (≥ 2 Prüfrunden), Galerie, README,
-Vorher-Nachher-Bilder, Übernahme in `main`, Live-Prüfung, Abschlussbericht (Inhalt siehe AUFTRAG.md, „ABSCHLUSS").
+**5D Galerie** (`gallery.html`, `objekte.html`, Szenario `gallery`): defekt, neu bauen: Gebäude mit Stufen, Figuren, Wunder, Spuren, Karte je Epoche.
+
+**Danach:** Phase 5 (≥ 60 Einträge aus DETAILS.md, `simplify`, `code-review`), Phase 6 (≥ 2 Prüfrunden mit `code-review`), README, Nachher-Bilder,
+Übernahme in `main`, Live-Prüfung, Abschlussbericht (AUFTRAG.md, „ABSCHLUSS").
 
 ## 6. Stil und Entscheidungen
-- **Stil „Leuchtkasten"** ([STYLE.md](STYLE.md)): Die Welt ist geschnittenes Papier, Glaube ist das Licht dahinter, jeder Kult stanzt sein Lochmuster.
-  Gewählt aus vier Prototypen (Jury 73 von 90, nächster 64). Andere Stile nicht einmischen.
-- Regeln und Zahlen: [PLAN.md](PLAN.md). Details: [DETAILS.md](DETAILS.md) (91 Einträge, noch keiner abgehakt). Begründungen: [DECISIONS.md](DECISIONS.md).
-- Zeichnen: Ruhendes liegt in einem Standbild (`renderer.layers.still`, `invalidate`), Bewegtes nur im Sichtfeld. Schnittstellen im Kopf von `renderer.js`.
-- Alte Partien enden mit Hinweis und werden zu Reliquien. Kein Build, Zufall nur über `rng.js`, Zahlen in `config.js`.
+- **„Leuchtkasten"** ([STYLE.md](STYLE.md)): Die Welt ist geschnittenes Papier, Glaube ist das Licht dahinter, jeder Kult stanzt sein Lochmuster. Nichts anderes einmischen.
+- Regeln: [PLAN.md](PLAN.md) (Datenvertrag Abschnitt 4). Details: [DETAILS.md](DETAILS.md) (91, keines abgehakt). Gründe: [DECISIONS.md](DECISIONS.md).
+- Ruhendes liegt in einem Standbild (`paint`, erneuert über `invalidate`), Bewegtes nur im Sichtfeld; Zusätze über `renderer.layers`.
+- Tag und Nacht folgen `state.phase` (0,25 Mittag, 0,75 Mitternacht), nicht `state.time`.
 
 ## 7. Messwerte, Fehler, Fehlversuche
-- **Tests** (26.12., allein gelaufen): 158 von 158 grün. Unter Last scheitern einzelne `fuzz`-Läufe am Zeitlimit, dann allein wiederholen.
-- **Szenarien** (23.12.): 8 von 20 Läufen grün (`basic`, `duel`, `epochs`, `rivals`). Rot: `menu`, `duelreload`, `tutorial` (alte Knopfnamen),
-  `powers` (Gebotskarte liegt davor), `build` (Ausbau erst nach der Bauzeit), `longplay` (22–25 FPS unter Last, Ursache ungeklärt).
-- **Leistung:** nach dem Zusammenführen nicht in Ruhe gemessen. Bester Stand davor: Tag 50, Nacht 55, Nacht weit 42, Kamera 38 FPS. Alter Stand: Nacht 27.
-- **Balancing** (aktiver Bot, Normal, 144 Runden): Siege Stamm 60 %, Mittel 60 %, Neu 52 %, Median 28–30 min; Rivalen siegen in 41 %;
-  Lehren von 21 % (`waage`) bis 79 % (`weg`); Profil passiv 0 von 18, normal 5 von 18.
-- **Verworfen:** Stile Ton, Gewebe, Kultur (Nacht oder Fernsicht zu langsam, Besitz schlechter lesbar). FPS-Messung neben anderen Läufen ist wertlos.
+- **Tests** 26.12.: 158 von 158 grün. Unter Last scheitern `fuzz`-Läufe am Zeitlimit, dann allein wiederholen.
+- **Szenarien** 23.12.: 8 von 20 Läufen grün (`basic`, `duel`, `epochs`, `rivals`). Rot: `menu`, `duelreload`, `tutorial` (alte Knopfnamen), `powers` (Karte liegt davor),
+  `build` (Bauzeit), `longplay` (22–25 FPS unter Last, Ursache unklar), `gallery` (defekt). Nie im Gesamtlauf: `welt`, `licht`, `objekte`, `profil`, `klang`.
+- **FPS** seit dem Zusammenführen nicht gemessen. Davor bestenfalls Tag 50, Nacht 55, Nacht weit 42, Kamera 38. Spiel vor dem Umbau: Nacht 27.
+- **Balancing** (aktiver Bot, Normal, 144 Runden): Siege Stamm 60, Mittel 60, Neu 52 %, Median 28–30 min; Rivalen 41 %; Lehren 21 % (`waage`) bis 79 % (`weg`).
+- **Verworfen:** Stile Ton, Gewebe, Kultur (zu langsam oder Besitz schlecht lesbar). FPS neben anderen Läufen zu messen ist wertlos.
 
 ## 8. Einrichtung auf einem neuen Account
-1. Repo klonen, `git switch grosser-umbau`, `npm install`, `npx playwright install chromium`. Node 26 und Python 3 (für `npm run serve`) waren im Einsatz.
-2. GitHub-Zugang mit Schreibrecht auf das Repo; der Nutzer meldet ihn selbst an.
-3. `.claude/settings.json` ist nicht im Git. Die 17 freigegebenen Regeln stehen in AUFTRAG.md, Abschnitt 2; vor dem Eintragen den Nutzer bestätigen lassen.
-4. Nur lokal und entbehrlich: `shots/` (Bilder) und `proto/` (alte Werkstatt). Die Vorher-Bilder für den Vergleich liegen verkleinert in `docs/vergleich/`;
-   die passenden Nachher-Bilder macht `EPOCH=stamm|mittel|neu node tools/shots.mjs compare` (gleiche Karte, drei Zoomstufen).
-5. Skills laut Auftrag: `run`, `code-review` (high), `simplify`. Fehlt einer, ohne ihn arbeiten.
-6. **Ton nie abspielen.** Die Freigaben des Nutzers (AUFTRAG.md, Abschnitt 2) gelten für das Projekt weiter; Werkzeug-Nachfragen kann es trotzdem geben.
+1. Klonen, **`git switch grosser-umbau`**, `npm install`, `npx playwright install chromium`. Bisher Node 26 und Python 3 (`npm run serve`).
+2. GitHub-Schreibrecht meldet der Nutzer selbst an.
+3. `.claude/settings.json` ist nicht im Git. Die 17 Regeln stehen in AUFTRAG.md Abschnitt 2; vor dem Eintragen den Nutzer fragen.
+4. Vorher-Bilder: `docs/vergleich/`. Nachher-Bilder: `EPOCH=… node tools/shots.mjs compare`. `shots/` und `proto/` sind lokal und entbehrlich.
+5. Skills `run`, `code-review`, `simplify`; fehlt einer, ohne ihn arbeiten. **Ton nie abspielen.**

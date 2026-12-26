@@ -41,6 +41,7 @@ Verlauf: 23.12. abends auf Wunsch des Nutzers pausiert, 26.12. weiter mit fester
 | Umbau 3 | KI, Bot, Balancing (angehalten, halb fertig) | Opus |
 | Umbau 4 | Welt und Licht; Figuren und Gebäude; Klang; Oberfläche (Welt und Oberfläche angehalten) | 4 × Opus |
 | Umbau 5 | Geschichten, Gerüchte, Überraschungen (Logik fertig, Anzeige offen) | Opus |
+| Übergabe | Frischer Blick nur auf das Repo: nächster Schritt richtig erkannt, 15 Ungenauigkeiten und Lücken gefunden, behoben | Sonnet |
 
 ## Vorgeschichte: Stand vor dem Umbau (20.12.2026)
 - Repo, PLAN.md, DECISIONS.md

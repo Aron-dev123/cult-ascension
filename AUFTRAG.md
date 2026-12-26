@@ -1,7 +1,7 @@
 # Auftrag
 
 Der vollständige Auftrag des Nutzers im Wortlaut, mit allen Ergänzungen und den Antworten aus Phase 0.
-Ersetzt wurden nur lokale Pfade (`<lokaler Pfad>`) und der Name eines anderen Repos (`<anderes Repo>`),
+Ersetzt oder gekürzt wurden nur lokale Pfade (`<lokaler Pfad>`), der Name eines anderen Repos (`<anderes Repo>`) und Angaben zum Nutzungskonto,
 weil dieses Repo öffentlich ist. Den aktuellen Arbeitsstand zeigt [UEBERGABE.md](UEBERGABE.md).
 
 ## 0. Was gilt gerade (Kurzfassung)
@@ -207,7 +207,7 @@ Ich habe Dokumente und Code gelesen und bis auf die Prüfungen noch nichts gemac
 | 5 | Dein Claude-Kontingent dafür ausschöpfen | Siehe unten | Ja |
 | 6 | Die Regeln unten eintragen | Weniger Nachfragen | Ja |
 
-**Zum Kontingent:** Du hast den Pro-Tarif. Verbraucht sind 7 % des 5-Stunden-Limits und 33 % des Wochenlimits, das am 25.12. um 2 Uhr neu startet. Der Umbau wird sehr wahrscheinlich mehrmals ans Limit stoßen, und in der Zeit fehlt es dir auch für andere Projekte. Kosten entstehen keine, weil die Zusatznutzung aus ist. Bleibt die Arbeit am Limit stehen, schreib danach einfach „weiter“. Wenn du etwas übrig behalten willst, nenn mir eine Grenze, zum Beispiel 80 % der Woche.
+**Zum Kontingent:** [Angaben zu Tarif und Verbrauch gekürzt] Der Umbau wird sehr wahrscheinlich mehrmals ans Limit stoßen. Kosten entstehen keine, weil die Zusatznutzung aus ist. Bleibt die Arbeit am Limit stehen, schreib danach einfach „weiter“.
 
 ## Regeln für `.claude/settings.json`
 
