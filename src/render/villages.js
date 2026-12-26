@@ -90,7 +90,9 @@ export const PROPS = {
 
 // Zeichnet einen ganzen Ort um (0, 0). info = Anteile aus territory.look; seat = { holy, contested }
 export function drawVillage(ctx, S, state, s, info, night, detail = 2) {
-  const ep = state.epoch, pal = PALETTES[ep], R = SETTLEMENT_RADIUS[s.size], N = night ? (c, k = 0.72) => nightTone(pal, c, k) : (c) => c, light = (p) => cultLight(state.cults[p.cid].color), main = info.parts[0], K = kit(ctx, S, ep, main ? light(main) : cultLight('#ffcf4a'), { night, lit: !!main, dim: 0.58 });
+  const ep = state.epoch, pal = PALETTES[ep], R = SETTLEMENT_RADIUS[s.size], light = (p) => cultLight(state.cults[p.cid].color), main = info.parts[0], own = main ? light(main) : cultLight('#ffcf4a');
+  // Nachts wärmt das Licht der Gläubigen den Platz, je mehr glauben, desto stärker
+  const warm = main ? 0.12 + 0.24 * Math.min(1, info.sum) : 0, N = night ? (c, k = 0.68) => tone(nightTone(pal, c, k), own.paper, warm) : (c) => c, K = kit(ctx, S, ep, own, { night, lit: !!main, dim: 0.55, warm });
   const holy = s.holy != null && state.cults[s.holy] ? cultLight(state.cults[s.holy].color) : null;
   // Platz: heller Bogen mit eigener Schnittkante; geweiht = Goldkante mit feinem Lochkranz. Den Anteilsring legt territory.js darum
   const rim = sheetPath(ep, 0, 0, R + 7.6, R + 7.6, s.id + 1); piece(ctx, S, rim, N(ep === 'neu' ? '#f6f5f0' : '#fffaf0'), { lift: 2, shade: pal.shade, edge: 0.7, light: N('#ffffff', 0.5), dark: holy ? N('#8d6420', 0.4) : null, tex: K.tex(0.3, ep === 'neu' ? 'raster' : K.M.tex) });

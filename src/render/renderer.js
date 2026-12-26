@@ -344,8 +344,11 @@ export class Renderer {
     for (const c of state.cults) if (c.alive) c.disciples?.forEach((d, i) => {
       if (!inView(d)) return;
       const was = this.walk.get(d.id) ?? { x: d.x, y: d.y, at: -9 }; if (Math.hypot(d.x - was.x, d.y - was.y) > 0.05) was.at = t; was.x = d.x; was.y = d.y; this.walk.set(d.id, was);
-      const home = d.sid === null && d.bid === null, a = home ? 0.5 + i * 1.25 : c.id * 1.7 + i, r = home ? 24 : 13;
-      drawDisciple(ctx, state, c, { id: d.id, trait: d.trait, x: d.x + Math.cos(a) * r, y: d.y + Math.sin(a) * r * 0.7, moving: t - was.at < 0.2 }, t, z, night);
+      // Begleiter halten einen Bogen links hinter dem Anführer, Entsandte stehen je Kult versetzt
+      const home = d.sid === null && d.bid === null, L = c.leader; let { x, y } = d;
+      if (home) { const a = Math.PI * (0.78 + i * 0.2), r = 50 * Math.max(1, 0.6 / z), near = Math.max(0, 1 - Math.hypot(d.x - L.x, d.y - L.y) / 90); x += (L.x + Math.cos(a) * r - x) * near; y += (L.y + Math.sin(a) * r * 0.62 - y) * near; }
+      else { x += Math.cos(c.id * 1.7 + i) * 13; y += Math.sin(c.id * 1.7 + i) * 9; }
+      drawDisciple(ctx, state, c, { id: d.id, trait: d.trait, x, y, moving: t - was.at < 0.2 }, t, z, night);
     });
   }
 

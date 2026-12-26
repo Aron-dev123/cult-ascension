@@ -21,7 +21,7 @@ Zoom: w = weit, m = mittel, n = nah.
 - [ ] O14 B Z m: Mittelalter: Sitz der Herrin mit Fahne in der Farbe des Freibriefs.
 - [ ] O15 B Z m: Herzort: Laternenkranz und doppelter Rand.
 
-## Menschen (`src/render/people.js`)
+## Menschen (`src/render/people.js`, neu anlegen)
 - [ ] M1 A m: Menschen gehen zwischen Häusern, Feldern und Platz, statt zu stehen.
 - [ ] M2 A Z m: Bei einer Predigt sammeln sie sich im Halbkreis um den Anführer, umso mehr, je besser sie wirkt.
 - [ ] M3 A Z m: Bei Wundern reißen sie die Arme hoch, laufen herbei oder weichen zurück (Zorn).
@@ -36,7 +36,7 @@ Zoom: w = weit, m = mittel, n = nah.
 - [ ] M12 B Z m: Nachts schlafen die meisten; in hellen Orten sitzen sie ums Licht.
 - [ ] M13 C Z n: Wer den eigenen Anführer sieht, winkt; Rivalenanhänger drehen sich weg.
 
-## Landschaft (`src/render/wildlife.js`, `src/render/scenery.js`, `src/render/weather.js`)
+## Landschaft (`src/render/wildlife.js`, `scenery.js`, `weather.js`, alle neu anlegen)
 - [ ] L1 A m: Tiere je Epoche: Langhalsherden und Wildschweine / Schafe, Störche / Tauben, Stadtfüchse, Hunde.
 - [ ] L2 B Z m: Tiere weichen Anführern aus und fliehen vor Wundern.
 - [ ] L3 A m: Boote: Einbaum / Kahn mit Segel / Fähre und Ausflugsboot, mit Kielwelle.
@@ -79,7 +79,7 @@ Zoom: w = weit, m = mittel, n = nah.
 - [ ] A9 B Z m: Jünger mit Gegenstand der Begabung und eigener Tätigkeit am Ort.
 - [ ] A10 C Z n: Sprüche in kleinen Papierblasen, passend zu Persönlichkeit und Lage.
 
-## Wunder und Duelle (`src/render/miracles.js`, `src/ui/duelui.js`)
+## Wunder und Duelle (`src/render/miracles.js` neu anlegen, `src/ui/duelui.js`)
 - [ ] W1 A Z m: Alle 8 Wunder mit Ankündigung, Höhepunkt, Nachwirkung.
 - [ ] W2 A Z m: Spuren: Brandloch, Riss, Flicken, blühender Kreis, Schleierbahn, Zwietracht-Zickzack.
 - [ ] W3 A Z: Duell als Bühne im Leuchtkasten mit beiden Göttern, Haltung sichtbar statt nur im Text.

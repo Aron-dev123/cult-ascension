@@ -51,6 +51,13 @@ export const PALETTES = {
   },
 };
 
+// Unbeleuchtete Baustoffe je Epoche
+export const STUFF = {
+  stamm: { sheet: '#f8f0e2', sheet2: '#dccfbc', wall: '#d3c1a8', wall2: '#b29d86', roof: '#9a856d', roof2: '#c4ae8c', wood: '#6a5446', stone: '#b9afa6', dark: '#4b3d3c', leaf: '#8a9a7c', leaf2: '#a6b094', gold: '#dba63a', tex: 'faser' },
+  mittel: { sheet: '#fcf8ee', sheet2: '#d9d3c7', wall: '#f0e8d8', wall2: '#cbc2b6', roof: '#777586', roof2: '#a08c84', wood: '#6c584b', stone: '#c5c0bd', dark: '#413c4e', leaf: '#7c9682', leaf2: '#9db09a', gold: '#d6a43a', tex: 'buetten' },
+  neu: { sheet: '#f3f1ea', sheet2: '#bfc0c3', wall: '#e9e4d8', wall2: '#b4b6bb', roof: '#878b93', roof2: '#c3a078', wood: '#8b7359', stone: '#a4a7ae', dark: '#383c48', leaf: '#82998b', leaf2: '#a3b3a3', gold: '#deb04a', tex: 'zeitung' },
+};
+
 // Licht eines Kults: Kern (Loch), Bogen und Papier (durchleuchtet), tief (Rand), Kante (Schnitt)
 const lightCache = new Map();
 export function cultLight(color) {

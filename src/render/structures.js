@@ -145,7 +145,7 @@ function beam(cult) {
   const L = cultLight(cult.color);
   return once(`b${cult.color}${patternOf(cult)}`, () => bake(84, 44, 2, (g) => {
     g.translate(-80, 0); const cone = P((p) => { p.moveTo(8, -4); p.quadraticCurveTo(70, -17, 138, -34); p.quadraticCurveTo(156, 0, 138, 34); p.quadraticCurveTo(70, 17, 8, 4); p.closePath(); });
-    const q = g.createLinearGradient(0, 0, 150, 0); q.addColorStop(0, rgba(L.core, 0.95)); q.addColorStop(0.45, rgba(L.warm, 0.66)); q.addColorStop(1, rgba(L.paper, 0.06)); g.fillStyle = q; g.fill(cone); g.clip(cone); g.globalCompositeOperation = 'destination-out'; const cut = new Path2D();
+    const q = g.createLinearGradient(0, 0, 150, 0); q.addColorStop(0, rgba(L.core, 0.9)); q.addColorStop(0.16, rgba(L.warm, 0.72)); q.addColorStop(0.55, rgba(L.paper, 0.5)); q.addColorStop(1, rgba(L.paper, 0.04)); g.fillStyle = q; g.fill(cone); g.clip(cone); g.globalCompositeOperation = 'destination-out'; const cut = new Path2D();
     for (let r = 34, k = 1; r < 150; r += 20 * k, k *= 1.1) for (let i = -2; i <= 2; i++) hole(cut, HOLE[patternOf(cult)], r, i * r * 0.115, r * 0.036, 0);
     g.globalAlpha = 0.72; g.fillStyle = '#000'; g.fill(cut);
   }));
@@ -155,7 +155,7 @@ export function drawBeam(ctx, state, b, night) {
   // zeigt vom nächsten Ort weg, damit der Kegel keine Häuser überstrahlt
   let near = null, nd = 1e9; for (const s of state.settlements) { const d = Math.hypot(s.x - b.x, s.y - b.y); if (d < nd) { nd = d; near = s; } }
   const c = state.cults[b.cid], a = (near ? Math.atan2(b.y - near.y, b.x - near.x) : 0) + (hash2(b.id, 3, 3) - 0.5) * 0.7, [hx, hy] = geometry(state.epoch, 'statue', b.level).head, k = 0.92 + b.level * 0.12;
-  ctx.save(); ctx.translate(b.x + hx, b.y + hy); ctx.rotate(a); ctx.globalAlpha = 0.5 + night * 0.45; beam(c).put(ctx, 80 * k, 0, k); ctx.restore(); ctx.globalAlpha = 1;
+  ctx.save(); ctx.translate(b.x + hx, b.y + hy); ctx.rotate(a); ctx.globalAlpha = 0.5 + night * 0.28; beam(c).put(ctx, 80 * k, 0, k); ctx.restore(); ctx.globalAlpha = 1;
 }
 
 // Nächtlicher Lichthof eines Heiligtums, liegt im Standbild

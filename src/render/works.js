@@ -1,18 +1,13 @@
 // Bausatz und Bauwerke: acht Gebäude und der Thron in drei Epochen, als Papierarchitektur schräg von vorn.
 // Neutrales Papier, von innen in Kultfarbe beleuchtet. Jede Zeichnung meldet ihre beweglichen Teile zurück:
 // { wheel: [x, y, r, Stauchung] (+ double: zweite, gegenläufige Scheibe), flame: [x, y, k], head: [x, y], sweep: [x, y, r], page: [x, y, w, h], flags: [[x, y, k, Seite]] }
-import { PALETTES, tone, rgba } from './palette.js';
+import { PALETTES, STUFF, tone, rgba } from './palette.js';
+export { STUFF };
 import { hash2 } from '../core/rng.js';
 import { TAU, piece, P, poly, shadow, noShadow, texture } from './paper.js';
 import { hole } from './patterns.js';
 import { nightTone } from './figures.js';
 
-// Unbeleuchtete Baustoffe je Epoche
-export const STUFF = {
-  stamm: { sheet: '#f8f0e2', sheet2: '#dccfbc', wall: '#d3c1a8', wall2: '#b29d86', roof: '#9a856d', roof2: '#c4ae8c', wood: '#6a5446', stone: '#b9afa6', dark: '#4b3d3c', leaf: '#8a9a7c', leaf2: '#a6b094', gold: '#dba63a', tex: 'faser' },
-  mittel: { sheet: '#fcf8ee', sheet2: '#d9d3c7', wall: '#f0e8d8', wall2: '#cbc2b6', roof: '#777586', roof2: '#a08c84', wood: '#6c584b', stone: '#c5c0bd', dark: '#413c4e', leaf: '#7c9682', leaf2: '#9db09a', gold: '#d6a43a', tex: 'buetten' },
-  neu: { sheet: '#f3f1ea', sheet2: '#bfc0c3', wall: '#e9e4d8', wall2: '#b4b6bb', roof: '#878b93', roof2: '#c3a078', wood: '#8b7359', stone: '#a4a7ae', dark: '#383c48', leaf: '#82998b', leaf2: '#a3b3a3', gold: '#deb04a', tex: 'zeitung' },
-};
 // Halbmesser der Standfläche und Höhe über dem Fußpunkt (für Auswahlring und Bildgröße)
 export const FOOTPRINT = { altar: 18, tempel: 42, statue: 21, herberge: 36, heilhaus: 30, warte: 21, speicher: 27, schule: 36, thron: 50 };
 export const HEIGHT = { altar: 60, tempel: 66, statue: 88, herberge: 56, heilhaus: 58, warte: 88, speicher: 60, schule: 52, thron: 90 };
@@ -31,8 +26,9 @@ export function sheetPath(ep, x, y, rx, ry, seed = 1) {
   return P((p) => { const m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; p.moveTo(...m(q[n - 1], q[0])); q.forEach((a, k) => p.quadraticCurveTo(...a, ...m(a, q[(k + 1) % n]))); p.closePath(); });
 }
 
-export function kit(g, S, ep, L, { night = false, lit = true, dim = 0.55 } = {}) {
-  const pal = PALETTES[ep], M = STUFF[ep], N = night ? (c, k = dim) => nightTone(pal, c, k) : (c) => c, sh = pal.shade, gold = N(M.gold, 0.32);
+// warm: So stark färbt das Kultlicht nachts das Papier ringsum. Unbeleuchtetes bleibt kühl.
+export function kit(g, S, ep, L, { night = false, lit = true, dim = 0.5, warm = lit ? 0.26 : 0 } = {}) {
+  const pal = PALETTES[ep], M = STUFF[ep], N = night ? (c, k = dim) => tone(nightTone(pal, c, k), L.paper, warm) : (c) => c, sh = pal.shade, gold = N(M.gold, 0.32);
   const K = { g, S, ep, pal, M, L, N, lit, night, gold };
   K.tex = (u = 0.22, kind = M.tex) => texture(g, kind, u);
   // Papierteil; gilt = goldene Schnittkante
