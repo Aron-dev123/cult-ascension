@@ -5,7 +5,7 @@ Verlauf und Subagent-Liste stehen in [STATUS.md](STATUS.md).
 
 ## 1. Wo wir stehen
 - **26.12.2026 · Branch `grosser-umbau`.** Nie auf `main` pushen: Das ist die Live-Seite mit dem alten Stand.
-- **Letzter inhaltlicher Commit:** `4b61b5d` (warme Nacht, Jünger im Bogen, neue Leistungsmessung).
+- **Letzter inhaltlicher Commit:** `8411986` (Überraschungen gezeichnet; davor `4b61b5d`: warme Nacht, Leistungsmessung).
 - **Phase 4 von 6**, halb fertig. Abnahme: 5A bis 5D fertig, Szenarien grün, Funde aus `code-review` (high) behoben.
 - Phasen 0 bis 2 fertig, Phase 3 bis auf Balancing. Phase 6 und Live-Gang offen.
 - **Pflicht nach jedem Schritt:** Ein Sonnet-Subagent schreibt diese Datei neu, du prüfst sie, committest (Unfertiges als „WIP") und pushst mit
