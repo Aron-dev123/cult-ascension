@@ -9,7 +9,7 @@ export default async function (page, v, shot) {
     const { step } = await import('./src/core/sim.js');
     const g = window.__game, st = g.state, d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), S = st.settlements;
     for (let i = 0; i < 30 * 60 * 5; i++) { step(st, 1 / 30); st.fx.length = 0; if (st.challenge) st.challenge.until = 0; }
-    g.ui.paused = true; g.cam.follow = false; st.tut = { step: 999, since: 0 }; st.time = 3690;
+    g.ui.paused = true; g.cam.follow = false; st.tut = { step: 999, since: 0 }; st.phase = ((st.time = 3690) % 360) / 360;
     // Straßen: kürzester Baum über alle Orte plus kurze Querverbindungen
     const pairs = []; for (const a of S) for (const b of S) if (a.id < b.id) pairs.push([d(a, b), a, b]); pairs.sort((p, q) => p[0] - q[0]);
     const root = S.map((s) => s.id), find = (i) => (root[i] === i ? i : find(root[i])), roads = [], deg = S.map(() => 0);
@@ -31,7 +31,7 @@ export default async function (page, v, shot) {
     me.leader.x = home.x + 74; me.leader.y = home.y + 40; me.leader.task = null; if (c1.alive) { c1.leader.x = rest[0].x + 70; c1.leader.y = rest[0].y + 40; c1.leader.task = null; }
     window.__w = { home, net: net.map((i) => S[i]), rest, roads };
   });
-  const look = async (zoom, time, x, y, wait = 1500) => { await page.evaluate(([zoom, time, x, y]) => { const g = window.__game, h = window.__w.home; g.cam.zoom = zoom; g.state.time = time; g.cam.x = x ?? h.x + 20; g.cam.y = y ?? h.y + 30; }, [zoom, time, x, y]); await page.waitForTimeout(wait); };
+  const look = async (zoom, time, x, y, wait = 1500) => { await page.evaluate(([zoom, time, x, y]) => { const g = window.__game, h = window.__w.home; g.cam.zoom = zoom; g.state.phase = ((g.state.time = time) % 360) / 360; g.cam.x = x ?? h.x + 20; g.cam.y = y ?? h.y + 30; }, [zoom, time, x, y]); await page.waitForTimeout(wait); };
   const mem = () => page.evaluate(() => JSON.stringify(window.__game.renderer.memory()));
   if (teil === 'karte') {
     const at = await page.evaluate(() => { const w = window.__w; return { m: [w.rest[0].x, w.rest[0].y], n: [w.net[4].x, w.net[4].y] }; });
@@ -88,14 +88,14 @@ export default async function (page, v, shot) {
     await page.evaluate(() => { window.__game.ui.paused = false; });
     const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 }); const out = [];
     for (const [name, zoom, time, move] of [['Tag', 0.8, 3690], ['Nacht', 0.8, 3870], ['Nacht weit', 0.3, 3870], ['Kamera nachts', 0.8, 3870, 1], ['Daemmerung', 0.8, 3790], ['Tag nah', 1.6, 3690]]) out.push(`\n${name.padEnd(14)}` + await page.evaluate(([z, t, move]) => new Promise((res) => {
-      const g = window.__game, r = g.renderer; g.cam.zoom = z; g.state.time = t; let n = 0, t0 = performance.now(), line = '', b = 0;
+      const g = window.__game, r = g.renderer; g.cam.zoom = z; g.state.phase = ((g.state.time = t) % 360) / 360; let n = 0, t0 = performance.now(), line = '', b = 0;
       const f = () => { r.slowFor = -1e9; r.lowFx = false; n++; if (move) { g.cam.x += 1.5; g.cam.y += 0.7; } const d = performance.now() - t0; if (d > 500) { line += ` ${(n / d * 1000).toFixed(0).padStart(3)}(${r.terrain.jobs.size}/${r.territory.job ? 1 : 0}/${r.front ? [...r.front.layers.values()].reduce((a, L) => a + (L.todo?.length || 0), 0) : '-'})`; n = 0; t0 = performance.now(); if (++b >= 10) return res(line); } requestAnimationFrame(f); }; requestAnimationFrame(f); }), [zoom, time, move]));
     return out.join('');
   }
   // Bauzeiten ohne Drossel und die Ruheprobe: im Stillstand darf nichts neu gemalt werden
   if (teil === 'bau') return page.evaluate(async () => {
     const g = window.__game, st = g.state, r = g.renderer, T = r.terrain, s = window.__w.home, out = [], wait = (ms) => new Promise((f) => setTimeout(f, ms)), px = (c) => c.getContext('2d').getImageData(0, 0, 1, 1);
-    let n = 0; const p0 = r.paint; r.paint = function (...a) { n++; return p0.apply(this, a); }; for (const [name, time] of [['Tag', 3690], ['Nacht', 3870]]) { st.time = time; await wait(4000); n = 0; await wait(1500); out.push(`${name} in Ruhe: ${n} Malvorgaenge`); } delete r.paint; r.draw = () => {}; await wait(200);
+    let n = 0; const p0 = r.paint; r.paint = function (...a) { n++; return p0.apply(this, a); }; for (const [name, time] of [['Tag', 3690], ['Nacht', 3870]]) { st.phase = ((st.time = time) % 360) / 360; await wait(4000); n = 0; await wait(1500); out.push(`${name} in Ruhe: ${n} Malvorgaenge`); } delete r.paint; r.draw = () => {}; await wait(200);
     for (const [lod, size] of [[1, 400], [2, 300], [3, 180]]) { let t = 0; for (let k = -2; k < 3; k++) { const job = { lod, ti: Math.floor(s.x / size) + k, tj: Math.floor(s.y / size), key: `x${k}` }, q = performance.now(); for (const _ of T.buildTile(job)); px(T.tiles.get(job.key).cv); t += performance.now() - q; T.tiles.delete(job.key); } out.push(`Kachel ${lod}: ${(t / 5).toFixed(1)} ms`); }
     for (const lod of [0, 1, 2]) { let t = 0; for (const o of window.__w.net) { const i = r.territory.look(st, o, 1e6), q = performance.now(); for (const _ of r.territory.build(st, o, lod, i, 1e6)); const p = r.territory.patches.get(`${o.id}:${lod}`); px(p.body); px(p.light); t += performance.now() - q; } out.push(`Gebiet ${lod}: ${(t / window.__w.net.length).toFixed(1)} ms`); }
     const F = r.front, n1 = F.layers.has(1) ? 1 : 0, q = performance.now(); r.t = 1e6; F.render(n1, [F.V.x0, F.V.y0, F.V.x1, F.V.y1]); px(F.layers.get(n1).cv); out.push(`Vollbild ${n1 ? 'Nacht' : 'Tag'}: ${(performance.now() - q).toFixed(1)} ms`, `Gelaende: ${T.buildMs.toFixed(0)} ms`, `Speicher ${JSON.stringify(r.memory())}`);

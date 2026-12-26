@@ -22,8 +22,8 @@ import { PALETTES, LIGHT, WEAR, cultLight, rgba } from './palette.js';
 import { visibleRect } from './camera.js';
 import { Particles, MIRACLES, gauze } from './particles.js';
 import { LEADER, POWERS } from '../core/config.js';
-import { drawSettlement, drawSettlementLabel, drawPeople, drawKraftort, shineKraftort, drawLeader, drawLeaderTag, drawWanderer, clearLayoutCache, resetBakes, SETTLEMENT_RADIUS } from './sprites.js';
-import { drawBuildingBody, drawBuildingLive, drawBuildingGlow, drawBeam, clearBuildingCache, FOOTPRINT } from './structures.js';
+import { drawSettlement, drawSettlementLabel, drawPeople, drawKraftort, shineKraftort, drawLeader, drawDisciple, drawLeaderTag, drawWanderer, clearLayoutCache, resetBakes, SETTLEMENT_RADIUS } from './sprites.js';
+import { drawBuildingBody, drawBuildingLive, drawBuildingGlow, drawBeam, buildingSig, clearBuildingCache, FOOTPRINT } from './structures.js';
 import { glow } from './light.js';
 import { eachHole, hole, assignPatterns } from './patterns.js';
 import { makeCanvas } from './paper.js';
@@ -125,7 +125,7 @@ export class Renderer {
     this.dpr = 1; this.topInset = 84;
     this.marker = null;  // Tipp-Markierung {x, y, t}
     this.pool = []; this.front = this.back = null;
-    this.changed = []; this.sigs = new Map(); this.built = new Map(); this.lastCut = new Map();
+    this.changed = []; this.sigs = new Map(); this.built = new Map(); this.lastCut = new Map(); this.walk = new Map();
     this.scars = new Scars(); this.rise = new Rise(); this.birds = new Birds();
     this.sky = { night: 0, dusk: 0, disc: 0, at: -1 }; this.fullFor = 0;
     // Bleibt das Bild länger zäh (unter ~33 Bildern/s), entfallen Funkeln und Vögel, danach sinkt die Auflösung
@@ -140,7 +140,7 @@ export class Renderer {
     this.territory = new Territory(this.terrain);
     this.pal = PALETTES[state.epoch];
     clearLayoutCache(); clearBuildingCache(); assignPatterns(state.cults);
-    this.changed.length = 0; this.sigs.clear(); this.built.clear(); this.lastCut.clear();
+    this.changed.length = 0; this.sigs.clear(); this.built.clear(); this.lastCut.clear(); this.walk.clear();
     this.particles.clear(); this.scars.clear(); this.rise.clear(); this.sky.at = -1;
   }
 
@@ -195,17 +195,19 @@ export class Renderer {
     c.setTransform(k, 0, 0, k, -gx, -gy);
     this.terrain.roads.drawStill(c, state, v, zoom, night, pal);
     this.territory.draw(c, state, state.settlements.filter((s) => near(s, 240)), lod, night, t);
-    this.scars.drawStill(c, state, v, night);
+    this.scars.drawStill(c, state, v, night, lod);
     state.kraftorte.forEach((o, i) => near(o, 100) && drawKraftort(c, o, pal, i, night));
     if (T.hasDecor(k)) T.drawDecor(c, v, k, night);
     for (const s of state.settlements) if (near(s, 110) && !drawSettlement(c, state, s, this.territory.look(state, s, t), lod, night)) this.invalidate(s.x - 105, s.y - 105, 210, 210);
     const bs = state.buildings.filter((b) => near(b, 220)).sort((a, b) => a.y - b.y);
-    for (const b of bs) drawBuildingBody(c, state, b, lod, night);
+    for (const b of bs) if (!drawBuildingBody(c, state, b, lod, night, { lazy: true })) this.invalidate(...this.boxOf(b));
     for (const b of bs) { if (b.type === 'statue') drawBeam(c, state, b, night); if (night) drawBuildingGlow(c, state, b, night); }
     this.rise.drawStill(c, state, v, level, night);
     this.each('still', c, { ...this.info, view: v, zoom, level, lod, night, k });
     c.restore();
   }
+  // Rechteck, in dem ein Bauwerk samt Lichtkegel Spuren im Standbild hinterlässt
+  boxOf(b) { const r = b.type === 'statue' ? 190 : b.type === 'thron' ? 150 : 90; return [b.x - r, b.y - r, r * 2, r * 2]; }
   each(name, ctx, info) { for (const fn of this.layers[name]) { ctx.save(); fn(ctx, this.state, info); ctx.restore(); } }
 
   // Hält das Standbild aktuell und kopiert es auf den Schirm. Liefert die gezeigte Nachtstufe 0..1.
@@ -250,10 +252,9 @@ export class Renderer {
   watch(state, seen, zoom, t) {
     const mark = (r) => { for (const F of [this.front, this.back]) if (F) F.touch([Math.floor(r.x * F.k) - 1, Math.floor(r.y * F.k) - 1, Math.ceil((r.x + r.w) * F.k) + 1, Math.ceil((r.y + r.h) * F.k) + 1]); };
     for (const s of seen.towns) { const sig = this.territory.look(state, s, t).sig + Math.round(s.pop / 8) + this.territory.ringSig(state, s); if (this.sigs.get(s.id) !== sig) { this.sigs.set(s.id, sig); this.changed.push({ x: s.x - 105, y: s.y - 105, w: 210, h: 210 }); } }
-    const stage = (b) => (b.done > state.time ? Math.ceil((3 * (b.done - state.time)) / Math.max(1, b.done - (b.born ?? b.done - 20))) : 0);
-    const now = new Map(state.buildings.map((b) => [b.id, `${b.level}|${b.cid}|${b.x}|${b.y}|${b.type === 'statue' ? 190 : b.type === 'thron' ? 150 : 90}|${b.type}|${stage(b)}`]));
+    const now = new Map(state.buildings.map((b) => [b.id, { sig: buildingSig(state, b), box: this.boxOf(b) }]));
     let moved = now.size !== this.built.size;
-    for (const m of [now, this.built]) for (const [id, v] of m) if (now.get(id) !== this.built.get(id)) { const [, , x, y, r] = v.split('|').map(Number); this.changed.push({ x: x - r, y: y - r, w: r * 2, h: r * 2 }); moved = true; }
+    for (const m of [now, this.built]) for (const [id, v] of m) if (now.get(id)?.sig !== this.built.get(id)?.sig) { this.invalidate(...v.box); moved = true; }
     this.built = now;
     if (moved) this.terrain.avoid = state.buildings.map((b) => ({ x: b.x, y: b.y, r: (FOOTPRINT[b.type] ?? 30) + 13 }));
     const cuts = this.terrain.roads.states(state);
@@ -311,11 +312,12 @@ export class Renderer {
     if (sel) this.dots(ctx, sel.x, sel.y, SETTLEMENT_RADIUS[sel.size] + 25, z, '#ffffff', t * 0.15, 2.4);
     const selB = state.buildings.find((b) => b.id === ui.selBuilding);
     if (selB) this.drawRadius(ctx, state, selB, z, t, true);
-    for (const b of seen.buildings) drawBuildingLive(ctx, state, b, t);
+    for (const b of seen.buildings) drawBuildingLive(ctx, state, b, t, night);
     if (level !== 'weit') for (const s of seen.towns) drawPeople(ctx, state, s, this.territory.look(state, s, t), t, night);
     if (level !== 'weit') for (const w of state.wanderers) if (inView(w)) drawWanderer(ctx, w, state, pal, t, night);
     this.drawMarks(ctx, state, seen, night, t, z);
     this.terrain.roads.drawHearts(ctx, state, v, z, t, night, pal);
+    if (level !== 'weit') this.drawDisciples(ctx, state, inView, t, z, night);
     for (const c of state.cults) {
       if (!c.alive || !inView(c.leader)) continue;
       this.drawPreachProgress(ctx, c, z);
@@ -335,6 +337,16 @@ export class Renderer {
     this.drawMarker(ctx, t, z);
     for (const s of seen.towns) drawSettlementLabel(ctx, state, s, this.territory.look(state, s, t), pal, z);
     for (const c of state.cults) if (c.alive && inView(c.leader)) drawLeaderTag(ctx, state, c, z);
+  }
+
+  // Jünger: Begleiter fächern sich hinter dem Anführer auf, Entsandte stehen versetzt am Ort. Ob jemand geht, zeigt sein Weg.
+  drawDisciples(ctx, state, inView, t, z, night) {
+    for (const c of state.cults) if (c.alive) c.disciples?.forEach((d, i) => {
+      if (!inView(d)) return;
+      const was = this.walk.get(d.id) ?? { x: d.x, y: d.y, at: -9 }; if (Math.hypot(d.x - was.x, d.y - was.y) > 0.05) was.at = t; was.x = d.x; was.y = d.y; this.walk.set(d.id, was);
+      const home = d.sid === null && d.bid === null, a = home ? 0.5 + i * 1.25 : c.id * 1.7 + i, r = home ? 24 : 13;
+      drawDisciple(ctx, state, c, { id: d.id, trait: d.trait, x: d.x + Math.cos(a) * r, y: d.y + Math.sin(a) * r * 0.7, moving: t - was.at < 0.2 }, t, z, night);
+    });
   }
 
   // Zähes Gerät: erst Zierde weglassen, dann weniger Pixel

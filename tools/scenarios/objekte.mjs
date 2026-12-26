@@ -6,7 +6,7 @@ export default async function (page, v) {
   if (game) {
     if (!v.isMobile) return 'nur Handy-Format';
     const mem = await page.evaluate(async (night) => {
-      const g = window.__game, st = g.state, s = st.settlements[st.startSettlement], c = st.cults[0]; g.ui.paused = true; g.cam.follow = false; st.time = night ? 3870 : 3690; s.f[0] = s.pop * 0.8; s.faith[0] = 85; s.holy = 0; c.tier = 1; c.leader.x = s.x - 120; c.leader.y = s.y - 40; c.leader.task = null;
+      const g = window.__game, st = g.state, s = st.settlements[st.startSettlement], c = st.cults[0]; g.ui.paused = true; g.cam.follow = false; st.phase = ((st.time = night ? 3870 : 3690) % 360) / 360; s.f[0] = s.pop * 0.8; s.faith[0] = 85; s.holy = 0; c.tier = 1; c.leader.x = s.x - 120; c.leader.y = s.y - 40; c.leader.task = null;
       ['altar', 'tempel', 'statue', 'herberge', 'heilhaus', 'warte', 'speicher', 'schule'].forEach((type, i) => { const a = -1.9 + i * 0.8, r = i % 2 ? 235 : 135; st.buildings.push({ id: 900 + i, cid: i === 7 ? 1 : 0, type, x: s.x + Math.cos(a) * r * 0.72, y: s.y + Math.sin(a) * r, level: i % 3, kraft: false, born: 0, done: i === 3 ? st.time + 5 : 0, ...(i === 3 && { born: st.time - 8 }) }); });
       st.buildings.push({ id: 950, cid: 0, type: 'thron', x: s.x - 105, y: s.y + 130, level: 0, born: 0, done: 0 }); c.rise = { bid: 950, p: 72, act: 2, held: 'leader', disturb: 0, since: 0 }; g.cam.x = s.x; g.cam.y = s.y; g.cam.zoom = 0.8;
       await new Promise((r) => setTimeout(r, 2500)); return (await import('./src/render/sprites.js')).objectMemory() / 1048576;

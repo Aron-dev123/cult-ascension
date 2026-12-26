@@ -9,7 +9,7 @@ export default async function (page, v, shot) {
   if (n.includes('a')) { await shot('a-start'); await tapWorld(page, v, s.x, s.y); await wait(500); await shot('b-ort'); }
   await ev(async () => {
     const g = window.__game, st = g.state, me = st.cults[0], { build, siteInfo } = await import('./src/core/buildings.js');
-    const s = st.settlements[st.startSettlement]; s.pop = 180; s.cap = 200; s.f[0] = 110; s.f[1] = 14; s.faith[1] = 40; s.faith[0] = 62; me.offerings = 190; me.influence = 140; st.time = 130;
+    const s = st.settlements[st.startSettlement]; s.pop = 180; s.cap = 200; s.f[0] = 110; s.f[1] = 14; s.faith[1] = 40; s.faith[0] = 62; me.offerings = 190; me.influence = 140; st.phase = ((st.time = 130) % 360) / 360;
     for (const type of ['altar']) search: for (let r = 90; r < 300; r += 20) for (let a = 0; a < 6.28; a += 0.4) { const x = s.x + Math.cos(a) * r, y = s.y + Math.sin(a) * r; if (siteInfo(st, x, y, 0).ok && build(st, 0, type, x, y)) break search; }
   });
   await wait(700); if (n.includes('c')) await shot('c-gebot');

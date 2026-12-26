@@ -6,7 +6,7 @@ export default async function (page) {
   const rate = +(process.env.RATE || 1); if (rate > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate });
   const out = [];
   for (const [name, zoom, time, move] of [['Tag 0.8', 0.8, 90, 0], ['Tag 0.3', 0.3, 90, 0], ['Nacht 0.8', 0.8, 270, 0], ['Fahrt 0.8', 0.8, 90, 1]]) {
-    await page.evaluate(([zoom, time, move]) => { const g = window.__game, s = g.state.settlements[g.state.startSettlement]; cancelAnimationFrame(window.__mv); g.cam.x = s.x; g.cam.y = s.y; g.cam.zoom = zoom; g.state.time = 3600 + time; if (move) { const mv = () => { g.cam.x += 1.5; g.cam.y += 0.7; window.__mv = requestAnimationFrame(mv); }; mv(); } }, [zoom, time, move]);
+    await page.evaluate(([zoom, time, move]) => { const g = window.__game, s = g.state.settlements[g.state.startSettlement]; cancelAnimationFrame(window.__mv); g.cam.x = s.x; g.cam.y = s.y; g.cam.zoom = zoom; g.state.phase = ((g.state.time = 3600 + time) % 360) / 360; if (move) { const mv = () => { g.cam.x += 1.5; g.cam.y += 0.7; window.__mv = requestAnimationFrame(mv); }; mv(); } }, [zoom, time, move]);
     await page.waitForTimeout(+(process.env.WAIT || 3500));
     const jobs = await page.evaluate(() => { const r = window.__game.renderer; return `Kacheln offen ${r.terrain.jobs.size}, Gebiet ${r.territory.job ? 1 : 0}`; });
     await cdp.send('Profiler.start');

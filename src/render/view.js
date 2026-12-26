@@ -1,12 +1,13 @@
 // Lesebrille der Grafik: übersetzt den Spielzustand (Vertrag: PLAN.md Abschnitt 4) in das,
 // was gezeichnet wird. Fehlt ein Feld, gibt es einen stillen Ersatzwert; nichts hier ändert den Zustand.
-import { dayState } from './light.js';
+import * as core from '../core/clock.js';
+import { dayState, lightAt } from './light.js';
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 // ---------- Zeit ----------
-// core/clock.js wird hier eingehängt, sobald es sie gibt: useClock({ dayPhase, nightness })
-let clock = null;
+// Die Uhr der Spiellogik bestimmt, wann Nacht ist. useClock(null) schaltet auf die einfache Uhr nach state.time zurück.
+let clock = core;
 export const useClock = (c) => { clock = c; };
 
 export const eclipseOn = (state) => (state.eclipse || 0) > state.time;
@@ -14,9 +15,9 @@ export const longNight = (state) => state.cults.some((c) => c.alive && c.rise &&
 
 // { phase 0..1, night 0..1, dusk 0..1, disc 0..1 = Finsternis oder lange Nacht, long }
 export function skyOf(state) {
-  const d = dayState(state.time), long = longNight(state), dark = eclipseOn(state) || long;
-  const night = clock?.nightness ? clamp01(clock.nightness(state)) : dark ? 1 : d.night;
-  return { phase: clock?.dayPhase ? clock.dayPhase(state) : d.phase, night, dusk: d.dusk * (1 - night), disc: dark ? 1 : 0, long };
+  const own = clock && state.phase !== undefined, d = own ? lightAt(clock.dayPhase(state)) : dayState(state.time), long = longNight(state), dark = eclipseOn(state) || long;
+  const night = own ? clamp01(clock.nightness(state)) : dark ? 1 : d.night;
+  return { phase: d.phase, night, dusk: d.dusk * (1 - night), disc: dark ? 1 : 0, long };
 }
 export const nightnessOf = (state) => skyOf(state).night;
 

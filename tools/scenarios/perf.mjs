@@ -20,7 +20,7 @@ export default async function (page, v, shot) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   const setup = (zoom, time, low) => page.evaluate(([zoom, time, low]) => {
     const g = window.__game, s = g.state.settlements[g.state.startSettlement];
-    g.cam.x = s.x; g.cam.y = s.y; g.cam.zoom = zoom; g.state.time = 3600 + time;
+    g.cam.x = s.x; g.cam.y = s.y; g.cam.zoom = zoom; g.state.phase = ((g.state.time = 3600 + time) % 360) / 360;
     g.renderer.lowFx = low; g.renderer.slowFor = low ? 0 : -1e9;
   }, [zoom, time, low]);
   const out = [];

@@ -6,8 +6,8 @@ export const DAY_LENGTH = 360;  // Spielsekunden je Tag
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 // Phase 0 = Morgen, 0.25 Mittag, 0.5 Abend, 0.75 Mitternacht
-export function dayState(time) {
-  const phase = (time / DAY_LENGTH) % 1;
+export const dayState = (time) => lightAt((time / DAY_LENGTH) % 1);
+export function lightAt(phase) {
   const s = Math.sin(phase * Math.PI * 2);
   const night = clamp01((-s - 0.15) / 0.6);
   const dusk = clamp01(1 - Math.abs(s) / 0.4) * (1 - night);

@@ -7,8 +7,11 @@ import { PALETTES, cultLight, rgba, tone, WEAR } from './palette.js';
 import { TAU, P, poly, texture } from './paper.js';
 import { glow } from './light.js';
 import { scarsOf } from './view.js';
+import { drawRuin, FOOTPRINT, HEIGHT } from './structures.js';
 
 const REACH = { ruin: 52, zorn: 62, duel: 74, beben: 104, enthuellung: 84 };
+// Ruinen echter Bauwerke brauchen Platz für ihr Bild
+const reachOf = (s) => (s.kind === 'ruin' && s.type ? Math.max((FOOTPRINT[s.type] ?? 24) + 26, HEIGHT[s.type] ?? 60) : REACH[s.kind] ?? 60);
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 export class Scars {
@@ -24,20 +27,21 @@ export class Scars {
   }
   // Rechtecke, die sich seit dem letzten Bild geändert haben
   watch(state) {
-    const now = new Map(), out = [], box = (s) => { const r = REACH[s.kind] ?? 60; return { x: s.x - r, y: s.y - r, w: r * 2, h: r * 2 }; };
+    const now = new Map(), out = [], box = (s) => { const r = reachOf(s); return { x: s.x - r, y: s.y - r, w: r * 2, h: r * 2 }; };
     for (const s of this.all(state)) { const q = this.stage(state, s); now.set(`${s.kind}|${Math.round(s.x)}|${Math.round(s.y)}|${s.t}`, { v: `${q.tape}|${q.a}`, b: box(s) }); }
     for (const [k, e] of now) if (this.seen.get(k)?.v !== e.v) out.push(e.b);
     for (const [k, e] of this.seen) if (!now.has(k)) out.push(e.b);
     this.seen = now; return out;
   }
 
-  drawStill(c, state, v, night) {
+  drawStill(c, state, v, night, lod = 1) {
     const pal = PALETTES[state.epoch];
     for (const s of this.all(state)) {
-      const R = REACH[s.kind] ?? 60; if (s.x + R < v.x0 || s.x - R > v.x1 || s.y + R < v.y0 || s.y - R > v.y1) continue;
+      const R = reachOf(s); if (s.x + R < v.x0 || s.x - R > v.x1 || s.y + R < v.y0 || s.y - R > v.y1) continue;
       const q = this.stage(state, s); if (q.a <= 0) continue;
       const o = { c, pal, ep: state.epoch, seed: (Math.round(s.x * 3) + Math.round(s.y * 7)) & 4095, tape: q.tape, dim: (h) => (night ? tone(h, pal.night, 0.55) : h), L: s.cid !== undefined && s.cid !== null && state.cults[s.cid] ? cultLight(state.cults[s.cid].color) : null, night };
-      c.save(); c.translate(s.x, s.y); c.globalAlpha = q.a; c.lineJoin = 'round'; (DRAW[s.kind] ?? DRAW.zorn)(o); c.restore();
+      c.save(); c.translate(s.x, s.y); c.globalAlpha = q.a; c.lineJoin = 'round'; if (s.kind === 'ruin' && s.type) soot(o); else (DRAW[s.kind] ?? DRAW.zorn)(o); c.restore();
+      if (s.kind === 'ruin' && s.type) { drawRuin(c, state.epoch, s, lod, night, q.a); c.save(); c.translate(s.x, s.y); c.globalAlpha = q.a; tapes(o); c.restore(); }
     }
   }
   // Glut in den ersten Sekunden
@@ -71,6 +75,8 @@ function slash(o, rot, len, wide, u) {
   c.save(); c.rotate(rot); const p = P((q) => poly(q, [...pts.map(([x, y], k) => [x, y - w(k)]), ...pts.map(([x, y], k) => [x, y + w(k)]).reverse()]));
   c.strokeStyle = dim(pal.core); c.lineWidth = 3.6; c.stroke(p); c.fillStyle = tone(pal.shade, '#000000', 0.25); c.fill(p); c.restore();
 }
+const soot = ({ c, seed }) => { const a = c.globalAlpha; c.fillStyle = WEAR.soot; c.globalAlpha = a * 0.26; c.fill(loop(38, seed, 0.18)); c.globalAlpha = a * 0.6; c.fill(loop(25, seed, 0.2)); c.globalAlpha = a; };
+const tapes = (o) => { strip(o, -4, 6, 0.32, 52, 7, clamp01(o.tape * 1.6)); strip(o, 5, 3, -0.4, 46, 7, clamp01(o.tape * 1.6 - 0.5)); };
 const DRAW = {
   // Brandloch durch alle Bögen, später mit Klebestreifen geflickt
   zorn(o) {
@@ -82,13 +88,12 @@ const DRAW = {
   },
   // Verkohlter Grundriss, stehengebliebene Wandreste, Schutt, Absperrband
   ruin(o) {
-    const { c, pal, seed, dim, tape } = o, a = c.globalAlpha;
-    c.fillStyle = WEAR.soot; c.globalAlpha = a * 0.26; c.fill(loop(38, seed, 0.18)); c.globalAlpha = a * 0.6; c.fill(loop(25, seed, 0.2)); c.globalAlpha = a;
+    const { c, pal, seed, dim } = o; soot(o);
     scraps(o, 14, 8, 40, 4.6);
     for (let k = 0; k < 5; k++) { const q = (k / 5) * TAU + seed, x = Math.cos(q) * 19, y = Math.sin(q) * 14, h = 11 + hash2(seed, k, 8) * 13, w = 7;
       const p = P((s) => poly(s, [[x - w, y], [x - w, y - h * 0.7], [x - w * 0.4, y - h], [x, y - h * 0.62], [x + w * 0.5, y - h * 0.86], [x + w, y - h * 0.3], [x + w, y]])); c.save(); c.translate(3, 2.4); c.fillStyle = rgba(pal.shade, 0.4); c.fill(p); c.restore();
       c.fillStyle = dim(tone(pal.house, WEAR.ash, 0.45)); c.fill(p); c.strokeStyle = WEAR.soot; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x - w, y - h * 0.7); c.lineTo(x - w * 0.4, y - h); c.lineTo(x, y - h * 0.62); c.lineTo(x + w * 0.5, y - h * 0.86); c.lineTo(x + w, y - h * 0.3); c.stroke(); }
-    strip(o, -4, 6, 0.32, 52, 7, clamp01(tape * 1.6)); strip(o, 5, 3, -0.4, 46, 7, clamp01(tape * 1.6 - 0.5));
+    tapes(o);
   },
   // Zwei Schnitte über Kreuz, ringsum Fetzen beider Umhänge
   duel(o) { slash(o, 0.55, 104, 5, o.tape); slash(o, -0.7, 88, 4, o.tape); scraps(o, 18, 16, 62, 4.2); if (o.L) { const { c, L, seed } = o; for (let k = 0; k < 7; k++) { const a = hash2(seed, k, 31) * TAU, r = 20 + hash2(seed, k, 32) * 40; c.save(); c.translate(Math.cos(a) * r, Math.sin(a) * r); c.rotate(a * 3); c.fillStyle = o.dim(L.paper); c.fillRect(-4, -1.6, 8, 3.2); c.restore(); } } strip(o, 14, 10, 0.55 + 1.57, 26, 8, o.tape * 1.4); strip(o, -16, -9, 0.55 + 1.4, 24, 8, o.tape * 1.4 - 0.4); },

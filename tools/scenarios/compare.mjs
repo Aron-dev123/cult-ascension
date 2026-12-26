@@ -16,7 +16,7 @@ export default async function (page, v, shot) {
       if (st.decision) st.decision.until = 0;
     }
     st.tut = { step: 999, since: 0 };
-    st.time = 3600 * 4 + 90;           // Mittag
+    st.phase = ((st.time = 3600 * 4 + 90) % 360) / 360;           // Mittag
     g.ui.paused = true; g.cam.follow = false;
     const s = st.settlements[st.startSettlement]; g.cam.x = s.x; g.cam.y = s.y;
   });
