@@ -13,7 +13,9 @@ export default async function (page, v) {
     const felder = await page.evaluate(() => [...document.querySelectorAll('canvas[data-name]')].map((c) => [c.dataset.name, +(c.dataset.gemalt ?? 0)]));
     n += felder.length; for (const [name, k] of felder) if (!(k > 0.004)) leer.push(`${name}: ${k}`);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (wide > 0) throw new Error(`Seite ist ${wide} px zu breit`);
-    for (const id of await page.evaluate(() => [...document.querySelectorAll('section > div[id]')].map((d) => d.id))) await page.locator(`#${id}`).screenshot({ path: `shots/gallery-${v.name}-${id}${E.NACHT ? '-nacht' : ''}.png` });
+    // Handy: jeder Abschnitt als Bild; Desktop: drei Abschnitte genügen, um den Aufbau zu prüfen
+    const ids = await page.evaluate(() => [...document.querySelectorAll('section > div[id]')].map((d) => d.id));
+    for (const id of ids) if (v.isMobile || E.TEIL || /karte|bauten|wunder/.test(id)) await page.locator(`#${id}`).screenshot({ type: 'jpeg', quality: 88, path: `shots/gallery-${v.name}-${id}${E.NACHT ? '-nacht' : ''}.jpg` });
   }
   if (leer.length) throw new Error('leere Felder: ' + leer.join(' · '));
   // Große Bühne öffnet sich, zeigt etwas und schließt wieder
