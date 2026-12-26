@@ -6,7 +6,7 @@ import { WATER_LEVEL } from '../core/world.js';
 import { cultLight, rgba, tone, LIGHT, WEAR } from './palette.js';
 import { TAU, P, poly, bake, piece, shadow, noShadow, texture } from './paper.js';
 import { glow } from './light.js';
-import { netRoads, heartOf, roadCut, roadHealed, roadsOf } from './view.js';
+import { netRoads, roadCut, roadHealed, roadsOf } from './view.js';
 
 const WIDTH = { stamm: 4.6, mittel: 5, neu: 6.5 }, ROUGH = { stamm: 2.6, mittel: 0.8, neu: 0 };
 const TOWN = [34, 46, 62];
@@ -171,21 +171,11 @@ export class Roads {
       ctx.setLineDash([]); ctx.lineDashOffset = 0;
     }
   }
-
-  // Laterne am Herzort, in jeder Entfernung gleich gut zu sehen
-  drawHearts(ctx, state, v, zoom, t, night, pal) {
-    for (const cult of state.cults) {
-      const h = cult.alive ? heartOf(state, cult) : null; if (h === null) continue;
-      const s = state.settlements[h], R = (TOWN[s.size] ?? 46) + 17, k = Math.max(1, 0.62 / zoom), x = s.x + R * 0.78, y = s.y - R * 0.72;
-      if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
-      ctx.globalCompositeOperation = 'lighter'; glow(ctx, x + 6 * k, y - 21 * k, (17 + Math.sin(t * 2.3 + h) * 1.4) * k, cultLight(cult.color).paper, 0.35 + night * 0.45); ctx.globalCompositeOperation = 'source-over';
-      lantern(this.epoch, cult, pal).put(ctx, x, y, k);
-    }
-  }
 }
 
+// Laterne am Herzort: steht am rechten Ende des Ortsschilds (labels.js), Fuß bei (0, 0), hängt nach rechts
 const lanterns = new Map();
-function lantern(epoch, cult, pal) {
+export function lantern(epoch, cult, pal) {
   const key = epoch + cult.color; let e = lanterns.get(key); if (e) return e;
   if (lanterns.size > 24) lanterns.clear();
   const L = cultLight(cult.color);

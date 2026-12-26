@@ -88,7 +88,7 @@ const DRAW = {
     const h = loop(r * 0.87, seed, 0.14); // nach unten wird es dunkler, nie blau: Es soll kein Teich sein
     c.fillStyle = dim(tone(pal.land4, WEAR.soot, 0.3)); c.fill(h); c.save(); c.clip(h); for (const [q, k] of [[0.74, 0.55], [0.55, 0.78], [0.34, 0.95]]) { c.translate(1.8, 2.8); c.fillStyle = rgba(pal.core, 0.22); c.fill(loop(r * q + 1.2, seed, 0.12)); c.fillStyle = dim(tone(pal.hill2, WEAR.soot, k)); c.fill(loop(r * q, seed, 0.12)); } c.restore();
     scraps(o, 6, 26, 50, 3.4);
-    for (let k = 0; k < 3; k++) strip(o, (k - 1) * 3, (k - 1) * r * 0.62, [0.2, -0.13, 0.28][k], r * 2.5, r * 0.46, clamp01(tape * 1.8 - k * 0.4));
+    for (let k = 0; k < 3; k++) strip(o, (k - 1) * 3, (k - 1) * r * 0.62, [0.12, -0.06, 0.09][k], r * 2.5, r * 0.46, clamp01(tape * 1.8 - k * 0.4));
   },
   // Verkohlter Grundriss, stehengebliebene Wandreste, Schutt, Absperrband
   ruin(o) {

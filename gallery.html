@@ -29,14 +29,15 @@
   .raster { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; margin-top: 10px; align-items: start; }
   .feld { display: block; width: 100%; background: var(--papier); color: var(--tinte); padding: 4px 4px 6px; text-align: center; box-shadow: 0 1px 0 #fff inset, 0 4px 9px rgba(12, 5, 20, .42); position: relative; }
   .feld canvas { display: block; width: 100%; height: auto; background: var(--papier2); }
-  .feld b { display: block; font-size: 13px; line-height: 1.2; padding: 8px 2px 1px; background: radial-gradient(circle at 4px 3px, rgba(44, 36, 48, .28) 1.2px, transparent 1.7px) 0 0 / 8px 6px repeat-x; }
+  .feld b { display: block; overflow-wrap: anywhere; font-size: 13px; line-height: 1.2; padding: 8px 2px 1px; background: radial-gradient(circle at 4px 3px, rgba(44, 36, 48, .28) 1.2px, transparent 1.7px) 0 0 / 8px 6px repeat-x; }
   .feld small { display: block; font-size: 13px; line-height: 1.25; color: #6a5c68; }
   .stufen { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; font-size: 13px; color: #6a5c68; padding-top: 2px; }
   .k { grid-column: span 3; } .d { grid-column: span 4; } .h { grid-column: span 6; } .b { grid-column: span 12; }
+  @media (max-width: 480px) { .laschen { gap: 4px; } .laschen button { padding: 0 8px; font-size: 14px; } }
   @media (min-width: 900px) { .k, .d { grid-column: span 2; } .h { grid-column: span 3; } .b { grid-column: span 6; } .raster.karten .b, .raster.wunder .d { grid-column: span 4; } }
   /* Große Bühne: ein angetipptes Feld, bewegt */
   dialog { border: 0; padding: 0; margin: auto; background: var(--papier); color: var(--tinte); width: min(760px, calc(100vw - 20px)); box-shadow: 0 18px 50px rgba(8, 2, 16, .7); }
-  dialog::backdrop { background: rgba(18, 10, 26, .82); } dialog canvas { display: block; width: 100%; height: auto; }
+  dialog::backdrop { background: rgba(18, 10, 26, .82); } dialog canvas { display: block; width: 100%; height: auto; max-height: calc(100vh - 100px); object-fit: contain; }
   .unten { display: flex; align-items: center; gap: 10px; padding: 8px 12px; } .unten div { flex: 1; } .unten b { display: block; font-size: 17px; } .unten button { min-height: 44px; padding: 0 16px; font-weight: 700; background: var(--nacht); color: var(--kern); }
   footer { padding: 30px 0 40px; color: var(--leise); }
 </style>
@@ -152,9 +153,9 @@ const ABSCHNITTE = {
   } }, ...[['Erster Akt: Der Ruf', 0, 20], ['Zweiter Akt: Die Zeichen', 1, 58], ['Dritter Akt: Die lange Nacht', 2, 85]].flatMap(([t, act, p]) => [0.3, 0.75].map((zoom) => ({ t, u: zoom < 0.5 ? 'weit' : 'mittel', c: 'h', w: 240, h: 220, zoom, szene: (w) => { const e = w.neu(), k = thron(e, p, act); if (act === 2) e.st.dark = 1; return { st: e.st, x: k.x, y: k.y }; } })))]],
   anfuehrer: ['Anführer', 'Vier Ränge an den Scheiben, sechs Lehren an Umhang und Beigabe, sieben Persönlichkeiten an Haltung und Gefolge.', (ep) => [
     ...RANG.map((t, tier) => figur(ep, t, kult(0, { tier }), {}, 1.12)), ...LEHREN.map((d, i) => figur(ep, DOCTRINES[d].name.replace('Lehre ', ''), kult(0, { doctrine: d, color: CULT_COLORS[i % 7] }))),
-    ...WHO.map((p, i) => figur(ep, PERSONALITIES[p].name, kult(i + 1, { personality: p, doctrine: PERSONALITIES[p].doctrine, tier: 1 }))), figur(ep, 'unterwegs', kult(0, { doctrine: 'weg' }), { task: { kind: 'move' } }), figur(ep, 'predigt', kult(2, { tier: 1 }), { task: { kind: 'preach' }, channel: 1 }),
+    ...WHO.map((p, i) => figur(ep, PERSONALITIES[p].name.replace('Wanderp', 'Wander\u00adp'), kult(i + 1, { personality: p, doctrine: PERSONALITIES[p].doctrine, tier: 1 }))), figur(ep, 'unterwegs', kult(0, { doctrine: 'weg' }), { task: { kind: 'move' } }), figur(ep, 'predigt', kult(2, { tier: 1 }), { task: { kind: 'preach' }, channel: 1 }),
     { t: 'In Spielgröße', u: 'Zoom 0,8, vier Ränge und drei Rivalen mit Schild', c: 'b', w: 356, h: 96, zoom: 0.8, maler: (g, t, w, h) => { const cs = [0, 1, 2, 3, 4, 5, 6].map((k) => kult(k, { tier: k % 4 })); assignPatterns(cs); cs.forEach((c, k) => { lead(c, w * (0.075 + k * 0.142), h * 0.4); if (k % 2) insel(g, ep, c, c.leader.x, c.leader.y, 34); drawLeader(g, c, PALETTES[ep], t, 0.8, ep, N()); drawLeaderTag(g, klein(ep, cs), c, 0.8); }); } }]],
-  juenger: ['Jünger', 'Sieben Begabungen, erkennbar am Gegenstand.', (ep) => Object.keys(TRAITS).map((trait, i) => ({ ...ANF, h: 100, zoom: 2.6, t: TRAITS[trait].name, maler: (g, t, w, h) => { const c = kult(i % 4); drawDisciple(g, klein(ep, [c]), c, { id: i, trait, x: w / 2, y: h * 0.58, moving: false }, t, 2.6, N()); } }))],
+  juenger: ['Jünger', 'Sieben Begabungen, erkennbar am Gegenstand.', (ep) => Object.keys(TRAITS).map((trait, i) => ({ ...ANF, h: 100, zoom: 2.2, t: TRAITS[trait].name, maler: (g, t, w, h) => { const c = kult(i % 4); drawDisciple(g, klein(ep, [c]), c, { id: i, trait, x: w / 2, y: h * 0.62, moving: false }, t, 2.2, N()); } }))],
   menschen: ['Menschen', 'Links ungebunden, rechts gläubig. Der Kragen trägt die Kultfarbe, das Licht sitzt im Umhang.', (ep) => [...POSES.map((pose, i) => ({ ...ANF, h: 84, zoom: 2.9, t: HALTUNG[pose], maler: (g, t, w, h) => { for (const d of [0, 1]) figureSprite(ep, (i + d * 2) % 5 + 5 * (i % 3), pose, folkFrame(pose, t, i + d), d ? CULT_COLORS[i % 4] : null, N() > 0.5, 5).put(g, w * (pose === 'sleep' ? 0.5 : 0.3 + d * 0.42), h * (pose === 'sleep' ? 0.24 + d * 0.36 : 0.56)); } })),
     ...VARIANTS.map((v, i) => ({ ...ANF, h: 84, zoom: 2.9, t: { mann: 'Mann', frau: 'Frau', kind: 'Kind', alt: 'Alte', arbeiter: 'Arbeiter' }[v], u: 'Gestalt', maler: (g, t, w, h) => { for (const d of [0, 1]) figureSprite(ep, i + 5 * (1 + d), 'stand', 0, d ? CULT_COLORS[(i + 1) % 4] : null, N() > 0.5, 5).put(g, w * (0.3 + d * 0.42), h * 0.56); } }))]],
   orte: ['Orte', 'Drei Größen mit wenig und viel Glauben, danach jeder Zustand.', (ep) => {
@@ -222,7 +223,7 @@ function male(f) {
 async function baue() {
   const nr = ++lauf, main = $('#main'), eras = wahl.epoche === 'alle' ? EPOCH_IDS : [wahl.epoche], ids = Object.keys(ABSCHNITTE).filter((id) => !wahl.teil || wahl.teil.includes(id)); main.textContent = ''; felder = []; delete document.body.dataset.ready;
   for (const [ep, w] of [...welten]) if (!eras.includes(ep)) { w.rd.front?.free(); w.rd.terrain?.free(); w.rd.territory?.free(); welten.delete(ep); }
-  for (const b of document.querySelectorAll('#laschen button')) b.setAttribute('aria-pressed', String(b.dataset.ep ? b.dataset.ep === wahl.epoche : (b.dataset.n === '1') === wahl.nacht));
+  for (const b of document.querySelectorAll('#laschen button')) b.setAttribute('aria-pressed', String(b.dataset.ep ? b.dataset.ep === wahl.epoche : wahl.nacht));
   $('#sprung').textContent = ''; for (const id of ids) Object.assign(el('a', $('#sprung'), ABSCHNITTE[id][0]), { href: `#${eras[0]}-${id}` });
   for (const ep of eras) {
     const sec = el('section', main); sec.id = ep; el('h2', sec, EPOCHS[ep].name); el('p', sec, EPOCHS[ep].desc);
@@ -253,8 +254,8 @@ function zeige(f) {
 }
 D.addEventListener('close', () => { bild++; }); D.addEventListener('click', (e) => { if (e.target === D || e.target.tagName === 'BUTTON') D.close(); });
 
-for (const [ep, name] of [...EPOCH_IDS.map((id) => [id, EPOCHS[id].name]), ['alle', 'Alle drei']]) { const b = el('button', $('#laschen'), name); b.dataset.ep = ep; b.onclick = () => { wahl.epoche = ep; merke(); }; }
-el('i', $('#laschen')); for (const [n, name] of [['0', 'Tag'], ['1', 'Nacht']]) { const b = el('button', $('#laschen'), name); b.dataset.n = n; b.onclick = () => { wahl.nacht = n === '1'; merke(); }; }
+for (const [ep, name] of [...EPOCH_IDS.map((id) => [id, EPOCHS[id].name]), ['alle', 'Alle']]) { const b = el('button', $('#laschen'), name); b.dataset.ep = ep; b.onclick = () => { wahl.epoche = ep; merke(); }; }
+el('i', $('#laschen')); { const b = el('button', $('#laschen'), 'Nacht'); b.onclick = () => { wahl.nacht = !wahl.nacht; merke(); }; }
 function merke() { const u = new URLSearchParams({ epoche: wahl.epoche, ...(wahl.nacht && { nacht: 1 }), ...(wahl.teil && { teil: wahl.teil.join() }) }); history.replaceState(null, '', `?${u}`); baue(); }
 { const c = makeCanvas(256, 256), g = c.getContext('2d'); g.globalAlpha = 0.16; g.fillStyle = texture(g, 'faser', 1); g.fillRect(0, 0, 256, 256); document.documentElement.style.setProperty('--grund', `url(${c.toDataURL()})`); }
 await document.fonts.ready; baue();

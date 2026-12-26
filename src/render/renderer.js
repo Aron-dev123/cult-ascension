@@ -323,7 +323,6 @@ export class Renderer {
     if (level !== 'weit') for (const s of seen.towns) drawPeople(ctx, state, s, this.territory.look(state, s, t), t, night);
     if (level !== 'weit') for (const w of state.wanderers) if (inView(w)) drawWanderer(ctx, w, state, pal, t, night);
     drawMarks(ctx, state, seen.towns, (s) => this.territory.look(state, s, t), pal, night, t, z);
-    this.terrain.roads.drawHearts(ctx, state, v, z, t, night, pal);
     if (level !== 'weit') this.drawDisciples(ctx, state, inView, t, z, night);
     for (const c of state.cults) {
       if (!c.alive || !inView(c.leader)) continue;
@@ -342,7 +341,7 @@ export class Renderer {
     if (ui.build) this.drawBuildPreview(ctx, state, ui.build, z, t);
     if (ui.target) this.drawTargeting(ctx, state, ui.target, z, t);
     this.drawMarker(ctx, t, z);
-    this.labels.draw(ctx, state, seen.towns, state.cults.filter((c) => c.alive && c.leader.dead <= 0 && inView(c.leader)), (s) => this.territory.look(state, s, t), z, t, dt);
+    this.labels.draw(ctx, state, seen.towns, state.cults.filter((c) => c.alive && c.leader.dead <= 0 && inView(c.leader)), (s) => this.territory.look(state, s, t), z, t, dt, night);
   }
 
   // Jünger: Begleiter fächern sich hinter dem Anführer auf, Entsandte stehen versetzt am Ort. Ob jemand geht, zeigt sein Weg.

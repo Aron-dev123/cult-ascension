@@ -7,6 +7,9 @@ import { TAU, bake, makeCanvas, piece, P, poly, shadow, noShadow } from './paper
 import { hole, patternOf, HOLE_KIND } from './patterns.js';
 import { SETTLEMENT_RADIUS } from './villages.js';
 import { HALO } from './leaders.js';
+import { lantern } from './roads.js';
+import { glow } from './light.js';
+import { heartCults } from './view.js';
 
 const FONT = "Barlow, 'Barlow Semi Condensed', 'Bahnschrift', system-ui, sans-serif", PAD = 6;
 const tags = new Map(); let measure = null, asked = false;
@@ -71,7 +74,7 @@ export class Labels {
   constructor() { this.town = new Map(); this.lead = new Map(); }
   clear() { this.town.clear(); this.lead.clear(); }
 
-  draw(ctx, state, towns, cults, look, z, t, dt) {
+  draw(ctx, state, towns, cults, look, z, t, dt, night = 0) {
     const ease = (u, to, v) => (dt > 0 ? u + (to - u) * Math.min(1, dt * v) : to), k = figureScale(z) * z, seenT = new Set(), seenL = new Set();
     const people = cults.map((c) => { const x = c.leader.x * z, y = c.leader.y * z, r = Math.max(17, (HALO[c.tier] ?? 0) * 0.8) * k; return { c, x, y, box: [x - r, y - Math.max(30 * k, r), x + r, y + 15 * k] }; }), signs = [];
     for (const s of towns) {
@@ -81,7 +84,9 @@ export class Labels {
       let want = 0; const far = 34 + 48 * k, slack = m.up > 1 ? 9 : 1;
       for (let i = 0; i < 3; i++) for (const p of people) if (cover(grow([x - w, y - want - h, x + w, y - want + h], slack), p.box)) { const up = y + h + 3 - p.box[1]; if (up > want && up <= far) want = up; }
       m.up = fresh ? want : ease(m.up, want, 9); if (Math.abs(m.up - want) < 0.3) m.up = want;
-      signs.push([x - w, y - m.up - h, x + w, y - m.up + h]); e.put(ctx, s.x, (y - m.up) / z, 1 / z);
+      e.put(ctx, s.x, (y - m.up) / z, 1 / z);
+      const hearts = heartCults(state, s.id), q = Math.max(1, 0.62 / z); signs.push([x - w, y - m.up - h, x + w + hearts.length * 14 * q * z, y - m.up + h]);
+      hearts.forEach((c, i) => { const u = (x + w + 1) / z + i * 14 * q, v = (y - m.up + h) / z; ctx.globalCompositeOperation = 'lighter'; glow(ctx, u + 6 * q, v - 21 * q, (17 + Math.sin(t * 2.3 + s.id) * 1.4) * q, cultLight(c.color).paper, 0.35 + night * 0.45); ctx.globalCompositeOperation = 'source-over'; lantern(state.epoch, c, PALETTES[state.epoch]).put(ctx, u, v, q); });
     }
     // Namensstreifen: unten, rechts, links, oben; der eigene zuerst
     if (z >= 0.45) for (const p of [...people].sort((a, b) => (b.c.isPlayer ? 1 : 0) - (a.c.isPlayer ? 1 : 0) || a.c.id - b.c.id)) {
