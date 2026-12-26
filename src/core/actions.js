@@ -77,7 +77,12 @@ export function doPreach(state, cid, s, power = 1) {
   const plan = preachPlan(state, cid, s, power);
   addFollowers(s, cid, plan.total);
   let stolen = 0;
-  for (const k in plan.steals) { s.f[k] -= plan.steals[k]; stolen += plan.steals[k]; }
+  // Lehre der Glut: Wer zuhört, zweifelt danach am eigenen Kult (wo man abwerben kann, siehe stealFactor)
+  const doubt = cult.doctrine === 'glut' ? DOCTRINE.doubt * Math.min(1, power) : 0;
+  for (const k in plan.steals) {
+    s.f[k] -= plan.steals[k]; stolen += plan.steals[k];
+    if (doubt) addFaith(s, +k, -doubt * stealFactor(state, s, +k, cid));
+  }
   addFaith(s, cid, PREACH.faithGain * Math.min(1, power));
   s.fatigue[cid] = (s.fatigue[cid] || 0) + Math.min(1, power);
   cult.stats.converted += plan.total;

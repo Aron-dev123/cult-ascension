@@ -131,13 +131,14 @@ function wonder(st, bot, V) {
   if (t) usePower(st, 0, t.id, { x: t.x, y: t.y });
 }
 
-// Pakt mit dem stärksten Nachbarn, wenn Einfluss übrig ist; in der Erhebung mit jedem, der noch darf
+// Pakt mit dem stärksten Nachbarn, wenn Einfluss übrig ist. Wer die Waage spielt, lebt davon: Er fragt
+// öfter, und vor der Erhebung noch einmal jeden, weil seine Partner ihm dann den Rücken freihalten.
 function diplomacy(st, bot, V) {
-  const me = st.cults[0];
-  if (st.time < bot.pactAt || st.time < 180 || me.influence - keepInfluence(V) < 90) return;
-  bot.pactAt = st.time + 100;
-  const o = st.cults.filter((k) => canPropose(st, 0, k.id).ok).sort((a, b) => b.followers - a.followers)[0];
-  if (o && rand(bot.dice) < (me.doctrine === 'waage' ? 1 : 0.5)) proposePact(st, 0, o.id);
+  const me = st.cults[0], scales = me.doctrine === 'waage';
+  if (st.time < bot.pactAt || st.time < 180 || (!V.claim.ok || !scales ? me.influence - keepInfluence(V) < (scales ? 50 : 90) : me.influence < 30)) return;
+  bot.pactAt = st.time + (scales ? 40 : 100);
+  const o = st.cults.filter((k) => canPropose(st, 0, k.id).ok && !k.rise).sort((a, b) => b.followers - a.followers)[0];
+  if (o && (scales || rand(bot.dice) < 0.5)) proposePact(st, 0, o.id);
 }
 
 // Das Herz gehört dorthin, wo das größte zusammenhängende Netz liegt (sieht man auf der Karte)

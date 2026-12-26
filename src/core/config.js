@@ -158,12 +158,13 @@ export const DOCTRINE_MODS = {
   glut: { preach: 1.1, preachSteal: 2, zornCost: 0.7, faithLoss: 1.15 },
   weg: { leaderSpeed: 1.2, templeConvert: 0.5 },
   fest: { offerings: 0.95 },
-  schleier: { wordOfMouth: 0.65 },
+  schleier: { wordOfMouth: 0.55 },
   waage: { preachSteal: 0.5, pactCost: 0.5, pactTime: 2 },
 };
 
 export const DOCTRINE = {
   rootShield: 0.5,       // Wurzel: geweihte Orte halbieren Abwerbung
+  doubt: 6,              // Glut: so viel Glauben nimmt jede Predigt den Rivalen am Ort
   veilFaith: 65,         // Schleier: ab diesem Glauben wirbt dir niemand jemanden ab
   feast: { cost: 25, faith: 25, time: 60, wordOfMouth: 4 },
   companion: 0.5,        // Weg: Chance, dass ein bekehrter Wanderer jemanden mitbringt

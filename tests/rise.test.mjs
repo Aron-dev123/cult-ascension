@@ -6,7 +6,7 @@ import { addDisciple } from '../src/core/disciples.js';
 import { usePower, powerCost } from '../src/core/powers.js';
 import { killGod, declineChallenge, startDuel, finishDuel, canChallenge } from '../src/core/duel.js';
 import { choose } from '../src/core/decisions.js';
-import { hasPact, renouncePact, canPropose } from '../src/core/diplomacy.js';
+import { hasPact, makePact, renouncePact, canPropose } from '../src/core/diplomacy.js';
 import { isNight, longNight } from '../src/core/clock.js';
 import { addCommandment } from '../src/core/doctrine.js';
 import { calm, econ, run, ready, throne, rising, fxOf, near, own } from './helfer/spiel.mjs';
@@ -122,6 +122,19 @@ test('Drei Akte: Bund gegen dich, lange Nacht mit halben Wunderkosten', () => {
   econ(st, 1);
   assert.equal(me.rise.act, 2, 'Akte bleiben erreicht');
   assert.ok(st.wanderers.length > 0, 'Wanderer strömen herbei');
+});
+
+test('Lehre der Waage: Paktpartner bleiben dem Bund fern, bis der Pakt abläuft', () => {
+  const st = calm({ doctrine: 'waage' }), me = (rising(st, 0), st.cults[0]);
+  away(st);
+  makePact(st, 0, 2);
+  me.rise.p = 32.9;
+  econ(st, 1);
+  assert.deepEqual(me.rise.bund, [1, 3]);
+  assert.ok(hasPact(st, 0, 2));
+  me.pacts[2] = st.cults[2].pacts[0] = st.time + 1;
+  econ(st, 3);
+  assert.deepEqual(me.rise.bund.sort(), [1, 2, 3], 'danach gehört er dazu');
 });
 
 test('Rivale erhebt sich: Du kannst dem Bund beitreten und ihn wieder verlassen', () => {

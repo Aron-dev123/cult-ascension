@@ -1,6 +1,7 @@
 // Die Erhebung: Anspruch, Thron, Fortschritt in drei Akten, Bund, Letztes Aufbegehren.
 //
 // cult.rise = { bid, p, act, held, disturb, since, peak, stand, rival, bund: [cid], callT, repelled, safe }
+//   loyal: [cid] = Paktpartner der Waage, die (noch) nicht im Bund sind
 //   stand: 0 = noch kein Letztes Aufbegehren, 1 = steht an oder läuft, 2 = überstanden
 import { BUILD, RISE, TIERS } from './config.js';
 import { EPOCHS } from './data/epochs.js';
@@ -193,6 +194,8 @@ function nextAct(state, c) {
 function formBund(state, c) {
   for (const o of state.cults) {
     if (!o.alive || o === c || o.rise) continue;
+    // Lehre der Waage: Ihre Paktpartner halten Wort und kommen erst dazu, wenn der Pakt abläuft
+    if (!o.isPlayer && c.doctrine === 'waage' && hasPact(state, c.id, o.id)) { (c.rise.loyal ||= []).push(o.id); continue; }
     if (!o.isPlayer) { joinBund(state, c, o.id); continue; }
     ask(state, {
       kind: 'bund', title: 'Ein Bund gegen den Himmel',
@@ -224,6 +227,7 @@ export const leaveBunds = (state, cid) => { for (const c of state.cults) if (c.r
 function keepBund(state, c) {
   const r = c.rise;
   r.bund = r.bund.filter((o) => state.cults[o].alive && !state.cults[o].rise);
+  for (const o of r.loyal || []) if (!hasPact(state, c.id, o)) { r.loyal = r.loyal.filter((q) => q !== o); if (state.cults[o].alive && !state.cults[o].rise) joinBund(state, c, o); }
   const until = state.time + RISE.bundTime;
   for (const a of r.bund) for (const b of r.bund) if (a !== b) state.cults[a].pacts[b] = Math.max(state.cults[a].pacts[b] || 0, until);
 }

@@ -38,6 +38,14 @@ test('Glut: Predigt 10 % stärker und wirbt doppelt ab, Zorn billiger, Glaube si
   assert.ok(near(drop('glut') / drop('weg'), 1.15));
 });
 
+test('Glut: Jede Predigt sät Zweifel bei Rivalen am Ort, Schutz hilft auch dagegen', () => {
+  const doubt = (d, change = () => {}) => { const { st, s } = mixed({ doctrine: d }); change(st, s); const f = s.faith[1]; doPreach(st, 0, s); return f - s.faith[1]; };
+  assert.equal(doubt('glut'), 6);
+  assert.equal(doubt('weg'), 0);
+  assert.equal(doubt('glut', (st, s) => { st.cults[1].doctrine = 'wurzel'; s.holy = 1; }), 3, 'geweihter Ort der Wurzel');
+  assert.equal(doubt('glut', (st, s) => { st.cults[1].doctrine = 'schleier'; s.faith[1] = 80; }), 0, 'Schleier mit festem Glauben');
+});
+
 test('Weg: Etwa jeder zweite bekehrte Wanderer bringt genau einen Begleiter mit', () => {
   const { st } = mixed({ doctrine: 'weg' });
   for (let i = 0; i < 200; i++) {

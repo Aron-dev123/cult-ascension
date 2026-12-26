@@ -15,7 +15,7 @@ export const PERSONALITIES = {
     desc: 'Predigt in fremden Hochburgen und sucht den Kampf.',
     free: 1.0, steal: 2.2, build: 0.6, power: 1.3, duel: 0.9, peace: 0.15, treachery: 0,
     duelStyle: [0.5, 0.2, 0.3],   // Vorliebe Schlag / Schild / Zeichen
-    spread: 0.6, care: 0.6, rise: 1.0, disrupt: 1.6, generous: 0.3, mood: 'hart',
+    spread: 0.6, care: 0.6, rise: 1.12, disrupt: 1.6, generous: 0.3, mood: 'hart',
     doctrine: 'glut',
     commandments: ['fuerchten', 'zaehlen', 'erinnern', 'teilen', 'wandern'],
     buildings: ['altar', 'statue', 'warte', 'tempel'],
@@ -35,7 +35,7 @@ export const PERSONALITIES = {
     desc: 'Baut viele Heiligtümer und verteidigt seine Orte.',
     free: 1.0, steal: 0.8, build: 1.7, power: 0.8, duel: 0.35, peace: 0.6, treachery: 0,
     duelStyle: [0.2, 0.5, 0.3],
-    spread: 0.3, care: 1.4, rise: 1.0, disrupt: 0.8, generous: 0.6, mood: 'mild',
+    spread: 0.3, care: 1.4, rise: 0.92, disrupt: 0.8, generous: 0.6, mood: 'mild',
     doctrine: 'wurzel',
     commandments: ['bauen', 'wachen', 'erinnern', 'zaehlen', 'heilen'],
     buildings: ['tempel', 'altar', 'schule', 'speicher', 'heilhaus', 'warte', 'statue', 'herberge'],
@@ -96,7 +96,7 @@ export const PERSONALITIES = {
     free: 0.8, steal: 0.5, build: 0.9, power: 0.9, duel: 0.75, peace: 0.4, treachery: 0,
     duelStyle: [0.25, 0.4, 0.35],
     tellTruth: 0.28,              // verrät im Duell kaum etwas
-    spread: 0.1, care: 2.0, rise: 1.0, disrupt: 1.0, generous: 0.1, mood: 'hart',
+    spread: 0.1, care: 2.0, rise: 0.95, disrupt: 1.0, generous: 0.1, mood: 'hart',
     doctrine: 'schleier',
     commandments: ['schweigen', 'zaehlen', 'wachen', 'erinnern', 'heilen'],
     buildings: ['altar', 'tempel', 'schule', 'statue', 'warte'],
@@ -116,7 +116,7 @@ export const PERSONALITIES = {
     desc: 'Kauft Gunst und Gefolgschaft mit Festen und Geschenken. In der Dürre schwach.',
     free: 1.3, steal: 0.9, build: 1.1, power: 1.2, duel: 0.3, peace: 0.7, treachery: 0.15,
     duelStyle: [0.4, 0.2, 0.4],
-    spread: 0.7, care: 1.0, rise: 1.05, disrupt: 0.8, generous: 2.0, mood: 'mild',
+    spread: 0.7, care: 1.0, rise: 1.06, disrupt: 0.8, generous: 2.0, mood: 'mild',
     doctrine: 'fest',
     commandments: ['teilen', 'heilen', 'bauen', 'wandern', 'zaehlen'],
     buildings: ['tempel', 'speicher', 'herberge', 'statue', 'altar', 'schule'],
@@ -159,6 +159,6 @@ export const PERSONALITY_IDS = Object.keys(PERSONALITIES);
 // gang: so viele Rivalen haben es höchstens zugleich auf dich abgesehen; disturbers: so viele stören zugleich eine Erhebung
 export const DIFFICULTY = {
   leicht: { name: 'Leicht', rivals: 2, income: 0.6, think: 3.5, aiLives: 0, riseFrom: 28 * 60, gang: 1, disturbers: 1 },
-  normal: { name: 'Normal', rivals: 3, income: 0.8, think: 3.2, aiLives: 1, riseFrom: 26 * 60, gang: 2, disturbers: 2 },
+  normal: { name: 'Normal', rivals: 3, income: 0.7, think: 3.2, aiLives: 1, riseFrom: 28 * 60, gang: 2, disturbers: 2 },
   schwer: { name: 'Schwer', rivals: 4, income: 1.25, think: 1.5, aiLives: 1, riseFrom: 18 * 60, gang: 3, disturbers: 2 },
 };

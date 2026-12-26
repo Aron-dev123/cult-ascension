@@ -9,7 +9,7 @@ export const DOCTRINES = {
   },
   glut: {
     name: 'Lehre der Glut', motto: 'Wer nicht brennt, wärmt niemanden.',
-    rule: 'Deine Predigten wirken 10 % stärker und werben Rivalen doppelt so viele Anhänger ab. Zorn kostet 30 % weniger.',
+    rule: 'Deine Predigten wirken 10 % stärker, werben Rivalen doppelt so viele Anhänger ab und nehmen ihnen am Ort 6 Glauben. Zorn kostet 30 % weniger.',
     drawback: 'Dein Glaube sinkt 15 % schneller.',
     move: { id: 'flamme', name: 'Flamme', desc: 'Ein Schlag mit doppeltem Schaden. Ein Schild hält ihn trotzdem auf.' },
   },
@@ -28,12 +28,12 @@ export const DOCTRINES = {
   schleier: {
     name: 'Lehre des Schleiers', motto: 'Frag nicht. Du bekämst eine Antwort.',
     rule: 'Rivalen sehen deine Zahlen nicht und werben dir nur dort jemanden ab, wo dein Glaube unter 65 liegt.',
-    drawback: 'Mundpropaganda −35 %. Geheimnisse sprechen sich schlecht herum.',
+    drawback: 'Mundpropaganda −45 %. Geheimnisse sprechen sich schlecht herum.',
     move: { id: 'trugbild', name: 'Trugbild', desc: 'Dein Gegner schlägt blind zu, und seine Haltung verrät diese Runde die Wahrheit.' },
   },
   waage: {
     name: 'Lehre der Waage', motto: 'Jeder hat recht. Manche nur weniger.',
-    rule: 'Pakte kosten die Hälfte, gelten doppelt so lange und bringen beiden Seiten 0,5 Opfergaben/s. Bei Entscheidungen siehst du einen dritten Weg.',
+    rule: 'Pakte kosten die Hälfte, gelten doppelt so lange, bringen beiden Seiten 0,5 Opfergaben/s und halten auch, wenn du dich erhebst. Bei Entscheidungen siehst du einen dritten Weg.',
     drawback: 'Deine Predigten werben Rivalen nur halb so viele ab.',
     move: { id: 'ausgleich', name: 'Ausgleich', desc: 'Eure Lebenspunkte werden gemittelt.' },
   },
