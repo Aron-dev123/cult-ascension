@@ -11,7 +11,7 @@ import { dist, addFollowers, logMsg } from './state.js';
 import { ask, waiting, OUTCOMES } from './decisions.js';
 import { doPreach, canPreachAt } from './actions.js';
 import { isDone, buildingStats } from './buildings.js';
-import { stealFactor } from './doctrine.js';
+import { traderIncome, seduction } from './economy.js';
 import { moveToward } from './movement.js';
 
 export function discipleSlots(state, cult) {
@@ -165,12 +165,11 @@ function work(state, cult, d, dt) {
   } else if (d.trait === 'heiler') {
     s.plague = 0;
   } else if (d.trait === 'haendler') {
-    cult.offerings += DISCIPLE.haendler.offerings * strengthOf(state, cult, d) * cult.incomeMult * dt;
+    cult.offerings += traderIncome(state, cult, d) * dt;
   } else if (d.trait === 'verfuehrer') {
-    const rate = DISCIPLE.verfuehrer.rate * strengthOf(state, cult, d) * dt;
     for (const k in s.f) {
       if (+k === cult.id || s.f[k] <= 0) continue;
-      const n = s.f[k] * rate * stealFactor(state, s, +k, cult.id);
+      const n = seduction(state, cult, d, s, +k) * dt;
       if (n <= 0) continue;
       s.f[k] -= n;
       addFollowers(s, cult.id, n);

@@ -10,6 +10,7 @@ export { faithTarget } from './faith.js';
 export { riseClaim, riseStatus, throneOf } from './rise.js';
 export { holyStatus, netRoads } from './network.js';
 export { knowsNumbers } from './doctrine.js';
+export { incomeOf } from './economy.js';
 
 // Was wird als Nächstes frei? { kind: 'buildings'|'powers', id, name, at, left } oder null
 export function nextUnlock(state, cid) {

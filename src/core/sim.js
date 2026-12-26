@@ -1,11 +1,11 @@
 // Simulationsschritt: Uhr, Bewegung, Predigten, Wanderer (30×/s); Glaube, Einkommen und alle
 // Regelsysteme (alle 0,5 s in econTick).
-import { SIM, LEADER, WORLD, SPREAD, INCOME, BUILD, PREACH, TIERS, FAITH, DOCTRINE, POWERS, COMMANDMENT, EPOCH_RULES } from './config.js';
+import { SIM, LEADER, WORLD, BUILD, PREACH, TIERS, COMMANDMENT } from './config.js';
 import { rand, pick } from './rng.js';
 import { unaffiliated, followersOf, addFollowers, addFaithEverywhere, dominantCult, nearestSettlement, logMsg, dist } from './state.js';
 import { tickClock } from './clock.js';
 import { tickAI } from './ai.js';
-import { tickDiplomacy, hasPact } from './diplomacy.js';
+import { tickDiplomacy } from './diplomacy.js';
 import { declineChallenge } from './duel.js';
 import { doPreach, convertWanderer, inPreachRange, canPreachAt } from './actions.js';
 import { coverage, buildingStats, noCover, isDone, checkUnlocks, leaveRuin } from './buildings.js';
@@ -15,7 +15,8 @@ import { mult, hasCommandment, offerCommandments } from './doctrine.js';
 import { moveDisciples, tickDisciples } from './disciples.js';
 import { moveToward, cutSlow } from './movement.js';
 import { tickFaith, tickHeresy } from './faith.js';
-import { tickNetwork, inNet } from './network.js';
+import { tickNetwork } from './network.js';
+import { buildingIncome, conversion, cultIncome, defectRate, placeIncome } from './economy.js';
 import { tickEpoch, winterNight } from './epochrules.js';
 import { tickRise, endRise, leaveBunds } from './rise.js';
 import { tickTales } from './rumors.js';
@@ -155,10 +156,10 @@ export function econTick(state, dt) {
   tickDisciples(state, dt);
   tickInns(state);
 
-  const cov = coverage(state);
-  const income = state.cults.map(() => ({ off: 0, inf: 0 }));
+  // Grundertrag je Sekunde und Kult, aus Gebäuden und aus den Orten
+  const cov = coverage(state), built = buildingIncome(state);
+  const income = state.cults.map((c) => built[c.id] || { off: 0, inf: 0 });
   for (const s of state.settlements) tickSettlement(state, s, cov[s.id], income, dt);
-  buildingIncome(state, income, dt);
 
   for (const cult of state.cults) if (cult.alive) tickCult(state, cult, income[cult.id] || { off: 0, inf: 0 }, dt);
   tickNetwork(state, dt);
@@ -182,57 +183,29 @@ function tickSettlement(state, s, cover, income, dt) {
   for (const k in s.f) {
     const n = s.f[k];
     if (n <= 0.001) continue;
-    const cid = +k, cult = state.cults[cid], c = cover[cid] || noCover();
-    const share = n / s.pop;
+    const cid = +k, c = cover[cid] || noCover();
     tickFaith(state, s, cid, c, dt);
 
     // Abfall bei schwachem Glauben
-    if (s.faith[k] < FAITH.defectBelow) s.f[k] -= n * FAITH.defectRate * ((FAITH.defectBelow - s.faith[k]) / FAITH.defectBelow) * dt;
+    s.f[k] -= n * defectRate(s.faith[k]) * dt;
 
     // Mundpropaganda und Tempel ziehen Ungebundene an
-    const feast = s.feast > state.time && s.feastBy === cid ? DOCTRINE.feast.wordOfMouth : 1;
-    const wom = free * SPREAD.wordOfMouth * share * (s.faith[k] / 100) * (1 + c.altar * (BUILD.altar.wordOfMouth - 1)) * mult(cult, 'wordOfMouth') * feast;
-    const temple = free * BUILD.tempel.convert * c.tempel * mult(cult, 'templeConvert');
-    conv[cid] = (wom + temple) * dt;
+    conv[cid] = conversion(state, s, cid, c, free) * dt;
     convSum += conv[cid];
 
-    // Einkommen aus Hingabe; Statuen zusätzlich je erreichtem Anhänger
-    const devotion = s.f[k] * (s.faith[k] / 100);
-    let off = devotion * INCOME.offeringsPerFollower;
-    if (inNet(cult, s.id)) off *= INCOME.netOfferings;
-    if (s.lord?.charter === cid) off *= EPOCH_RULES.charterOfferings;
-    if (s.bounty > state.time && s.bountyBy === cid) off *= POWERS.fuelle.offerings;
-    income[cid].off += off * dt;
-    income[cid].inf += (devotion * INCOME.influencePerFollower + c.statue * s.f[k] * BUILD.statue.perFollower) * dt;
+    const inc = placeIncome(state, s, cid, c);
+    income[cid].off += inc.off;
+    income[cid].inf += inc.inf;
   }
   const scale = convSum > free ? free / convSum : 1;
   for (const cid in conv) s.f[cid] += conv[cid] * scale;
   tickHeresy(state, s, dt);
 }
 
-// Grundertrag der Gebäude, einmal je Gebäude; jeder weitere Speicher bringt nur die Hälfte
-function buildingIncome(state, income, dt) {
-  const stores = {};
-  for (const b of state.buildings) {
-    if (!isDone(state, b)) continue;
-    if (b.type === 'tempel') income[b.cid].off += BUILD.tempel.offerings * buildingStats(b, state).mult * dt;
-    else if (b.type === 'statue') income[b.cid].inf += BUILD.statue.influence * buildingStats(b, state).mult * dt;
-    else if (b.type === 'speicher') (stores[b.cid] ||= []).push(buildingStats(b, state).mult);
-  }
-  for (const cid in stores) {
-    stores[cid].sort((a, b) => b - a).forEach((m, i) => {
-      income[cid].off += BUILD.speicher.perPlace * state.cults[cid].net.length * m * BUILD.speicher.next ** i * dt;
-    });
-  }
-}
-
-function tickCult(state, cult, inc, dt) {
-  cult.offerings += inc.off * cult.incomeMult * cult.offeringMult * mult(cult, 'offerings');
-  // Lehre der Waage: Jeder Pakt bringt beiden etwas ein
-  for (const o of state.cults) {
-    if (o !== cult && o.alive && hasPact(state, cult.id, o.id) && (cult.doctrine === 'waage' || o.doctrine === 'waage')) cult.offerings += DOCTRINE.pactOfferings * dt;
-  }
-  cult.influence += (inc.inf + INCOME.baseInfluence * dt) * cult.incomeMult * (cult.influenceMult ?? 1);
+function tickCult(state, cult, base, dt) {
+  const inc = cultIncome(state, cult, base);
+  cult.offerings += inc.offerings * dt;
+  cult.influence += inc.influence * dt;
   if (hasCommandment(cult, 'wandern')) sendPilgrim(state, cult, dt);
   cult.followers = followersOf(state, cult.id);
   checkAscension(state, cult);
