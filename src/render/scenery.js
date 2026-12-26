@@ -27,7 +27,7 @@ const mod = (a, m) => ((a % m) + m) % m;
 export const TOWN = [34, 46, 62];
 
 const store = new Store(3.6e6);
-export const landMemory = () => store.px * 4;
+export const landMemory = () => store.px * 4;   // Bytes aller Bilder der Landschaft
 let room = 3;                                 // so viele neue Bilder darf ein Spielbild noch backen
 // Fertiges Bild; box = [x0, y0, x1, y1] in Welteinheiten um den Fußpunkt, draw(K, g, S) mit dem Bausatz aus works.js
 export function stamp(id, ep, night, box, draw, { scale = 2.6, lit = false, color = GOLD, flip = false } = {}) {
@@ -209,7 +209,9 @@ const post = (ep, night, color) => stamp(`pfosten${color ? 1 : 0}`, ep, night, e
 }, { lit: !!color, color: color ?? GOLD });
 
 // Schmuck einer Brücke im Standbild: Seile zwischen den Pfosten, in der Neuzeit Schrägseile an zwei Pylonen
-function dress(c, r, [i, j], ep, pal, night, w, color) {
+// Köpfe stehen vor dem Ortsplatz, nie darauf
+function dress(c, r, [i, j], ep, pal, night, w, color, towns) {
+  const inTown = (k) => towns.some((s) => Math.hypot(s.x - r.pts[k][0], s.y - r.pts[k][1]) < TOWN[s.size] + 44); while (i < j - 3 && inTown(i)) i++; while (j > i + 3 && inTown(j)) j--;
   const pts = r.pts, n = j - i, side = (k, d) => { const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, q = pts[Math.min(pts.length - 1, Math.max(0, k))]; return [q[0] - ((b[1] - a[1]) / l) * d, q[1] + ((b[0] - a[0]) / l) * d]; };
   const ink = night ? tone('#d9cdb6', pal.night, 0.4) : tone(ep === 'neu' ? '#eceef2' : '#c9b48f', pal.shade, 0.1), posts = [];
   c.lineCap = 'round';
@@ -334,7 +336,7 @@ const bloomArt = (ep, night, v, dry) => stamp(`saum${v}${dry ? 'd' : ''}`, ep, n
 function hem(c, state, info, r, T) {
   if (!info.lod) return; const n = info.night > 0.5;
   for (const s of state.settlements) {
-    if (!inBox(info.view, s.x, s.y, 230)) continue; const b = bloomOf(r, state, s); if (!b || !(b.rich || b.poor)) continue; const list = []; const m = b.rich * 4 + b.poor * 4;
+    if (!inBox(info.view, s.x, s.y, 230)) continue; const b = bloomOf(r, state, s); if (!b || !(b.rich || b.poor)) continue; const list = []; const m = b.rich * 3 + b.poor * 4;
     for (let k = 0; k < m; k++) { const a = k * 2.39996 + s.id, d = b.r + 9 + hash2(s.id, k, 61) ** 1.6 * 26, x = s.x + Math.cos(a) * d, y = s.y + Math.sin(a) * d; if (T.sheetAt(x, y) < 3 || T.roadDist(x, y) < 13 || T.avoid.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + 6) || T.marks.some((o) => Math.hypot(o.x - x, o.y - y) < o.r) || state.settlements.some((o) => o !== s && Math.hypot(o.x - x, o.y - y) < TOWN[o.size] + 62)) continue; list.push([x, y, k % 4]); }
     for (const [x, y, v] of list.sort((p, q) => p[1] - q[1])) if (inBox(info.view, x, y, 14)) bloomArt(info.epoch, n, v, !b.rich).put(c, x, y, 0.95);
   }
@@ -373,7 +375,7 @@ export function installScenery(renderer) {
 
   renderer.layers.still.push(function kulisse(c, state, info) {
     fresh(); const { view: v, epoch: ep } = info, n = info.night > 0.5, far = info.lod === 0, w = T.roads.w + 2;
-    for (const r of T.roads.near(v.x0 - 60, v.y0 - 60, v.x1 + 60, v.y1 + 60)) for (const s of r.spans) dress(c, r, s, ep, info.pal, n, w, nets.get(r.id) ?? null);
+    for (const r of T.roads.near(v.x0 - 60, v.y0 - 60, v.x1 + 60, v.y1 + 60)) for (const s of r.spans) dress(c, r, s, ep, info.pal, n, w, nets.get(r.id) ?? null, state.settlements);
     hem(c, state, info, renderer, T);
     for (const m of T.marks) if (!m.gone && inBox(v, m.x, m.y, 136)) markArt(m, ep, n, top, far).put(c, m.x, m.y);
     frame(c, info);

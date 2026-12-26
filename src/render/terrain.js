@@ -74,7 +74,7 @@ export class TerrainCache {
     });
     this.roads = new Roads(seed, epoch, settlements, roads, (x, y) => this.field.at(this.field.e, x, y));
     this.sets = { rock: rockSprites(epoch), tuft: tuftSprites(epoch), tiny: tinySprites(epoch), reed: reedSprites(epoch) };
-    this.sky = { year: 0.3, frost: 0, snow: 0, dry: 0 }; this.redo = [];   // Jahreszeit 0..4, Anteil verschneiter Bäume, Schnee und Dürre am Boden 0..1
+    this.sky = { year: 0.3, frost: 0, snow: 0, dry: 0, wet: 0 }; this.redo = [];   // Jahreszeit 0..4, Anteil verschneiter Bäume, Schnee und Dürre am Boden 0..1
     this.marks = placeMarks(this);   // Landmarken: hier stehen keine Bäume
     this.tiles = new Map(); this.blocks = new Map(); this.limit = MAX_PIXELS;
     this.jobs = new Map(); this.dirty = []; this.avoid = [];  // avoid = [{x, y, r}]: hier stehen Bauwerke, keine Bäume
@@ -168,7 +168,7 @@ export class TerrainCache {
       const pts = neu ? [[-fw, -fh], [fw, -fh], [fw, fh], [-fw, fh]] : [[-fw, -fh * (0.8 + r(4) * 0.3)], [fw * 0.95, -fh], [fw, fh * (0.8 + r(5) * 0.3)], [-fw * 0.9, fh]];
       const k0 = this.sheetAt(x, y);
       if (k0 < LAND || k0 > GRASS || pts.some(([u, v]) => this.sheetAt(...at(u * 1.12, v * 1.12)) !== k0)) continue;
-      if (this.settlements.some((q) => Math.hypot(q.x - x, q.y - y) < 62 + fw + 6) || pts.some(([u, v]) => this.roadDist(...at(u, v)) < 12) || this.roadDist(x, y) < fh + 8) continue;
+      if (this.settlements.some((q) => Math.hypot(q.x - x, q.y - y) < 62 + fw + 6) || this.marks.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + fw) || pts.some(([u, v]) => this.roadDist(...at(u, v)) < 12) || this.roadDist(x, y) < fh + 8) continue;
       const path = P((p) => poly(p, pts.map((q) => at(...q)))), ink = inks[Math.floor(r(6) * 4)], col = ink;
       shadow(ctx, S, 1.2, 2, 3, cols.shade, 0.42); ctx.fillStyle = tone(col, cols.edge, 0.5); ctx.fill(path); noShadow(ctx);
       ctx.fillStyle = tone(col, '#ffffff', 0.6); ctx.fill(path); ctx.save(); ctx.clip(path); ctx.translate(0.6, 0.8); ctx.fillStyle = col; ctx.fill(path);
@@ -194,7 +194,7 @@ export class TerrainCache {
     if (list) { this.blocks.delete(key); this.blocks.set(key, list); return list; }
     const g = 25, n = BLOCK / g; list = [];
     const x0 = bi * BLOCK, y0 = bj * BLOCK, towns = this.settlements.filter((s) => s.x > x0 - 160 && s.x < x0 + BLOCK + 160 && s.y > y0 - 160 && s.y < y0 + BLOCK + 160), rs = this.roads.near(x0 - 20, y0 - 20, x0 + BLOCK + 20, y0 + BLOCK + 20);
-    const free = (x, y, road) => !(towns.some((s) => Math.hypot(s.x - x, s.y - y) < [34, 46, 62][s.size] + 24) || this.shafts.some((s) => Math.hypot(s.x - x, s.y - y) < 66) || this.marks.some((q) => Math.abs(q.x - x) < q.r + 8 && y > q.y - q.r * 0.9 && y < q.y + 22) || this.roads.dist(x, y, rs) < road);
+    const free = (x, y, road) => !(towns.some((s) => Math.hypot(s.x - x, s.y - y) < [34, 46, 62][s.size] + 24) || this.shafts.some((s) => Math.hypot(s.x - x, s.y - y) < 66) || this.marks.some((q) => Math.abs(q.x - x) < q.r + 8 && y > q.y - q.r * 0.9 && y < q.y + 36) || this.roads.dist(x, y, rs) < road);
     const open = (x, y) => !towns.some((s) => Math.hypot(s.x - x, s.y - y) < [34, 46, 62][s.size] + 92);   // außerhalb möglicher Gebiete
     for (let j = bj * n; j < (bj + 1) * n; j++) for (let i = bi * n; i < (bi + 1) * n; i++) {
       const r1 = hash2(this.seed + 11, i, j), r2 = hash2(this.seed + 12, i, j), r3 = hash2(this.seed + 13, i, j);
@@ -202,13 +202,13 @@ export class TerrainCache {
       const x = (i + r1) * g, y = (j + r2) * g, k = this.sheetAt(x, y), v = Math.floor(hash2(this.seed + 15, i, j) * 997);
       // Kleinzeug für die Nahsicht: Blüten auf der Wiese, Pilze im Wald, in der Neuzeit Papier und Dosen
       const u = hash2(this.seed + 16, i, j), patch = hash2(this.seed + 20, Math.floor(i / 3), Math.floor(j / 3)); if (u < (patch < 0.26 ? 0.5 : 0.05) && k >= LAND && k <= FOREST) { const X = (i + hash2(this.seed + 17, i, j)) * g, Y = (j + hash2(this.seed + 18, i, j)) * g, q = v % 12; if (free(X, Y, 11) && open(X, Y)) list.push([X, Y, 0.85 + u, 'tiny', this.epoch === 'neu' ? q : k === FOREST ? 3 + (q % 3) * 4 : q - (q % 4 === 3 ? 1 : 0), 1.7, u]); }
-      if (k === LAND - 1) { if (r3 < 0.34 && this.sheetAt(x, y + 13) < 2 + (r3 < 0.2 ? 1 : 0) && free(x, y, 12) && open(x, y)) list.push([x, y, 0.8 + r1 * 0.45, 'reed', v % 6, 1, r2]); continue; }
+      if (k === LAND - 1) { if (r3 < 0.3 && [[0, 14], [0, -12], [19, 0], [-19, 0]].some(([a, b]) => this.sheetAt(x + a, y + b) < 2) && free(x, y, 12) && open(x, y)) list.push([x, y, 0.8 + r1 * 0.45, 'reed', v % 6, 1, r2]); continue; }
       if (k < LAND || r3 > 0.9 || (clump > 0.3 && r3 > 0.78)) continue;
       let set = null, size = 1, min = 0;
       if (k === FOREST) { if (r3 < 0.74) { set = 'tree'; size = 0.8 + r1 * 0.55; } }
       else if (k > FOREST) { if (r3 < 0.13) { set = 'rock'; size = 0.6 + r1 * 0.9; } }
       else if (r3 < (clump < 0.13 ? 0.3 : clump < 0.3 && k === GRASS ? 0.2 : 0.02)) { set = 'tree'; size = 0.66 + r2 * 0.42; }
-      else if (r3 < 0.24) { set = 'tuft'; size = 0.8 + r1 * 0.5; min = r3 < 0.15 ? 1.25 : 2.4; }
+      else if (r3 < (this.epoch === 'neu' ? 0.15 : 0.24)) { set = 'tuft'; size = 0.8 + r1 * 0.5; min = r3 < 0.15 ? 1.25 : 2.4; }
       else if (r3 > 0.885) { set = 'rock'; size = 0.4 + r1 * 0.4; }
       if (!set || !free(x, y, 13)) continue;
       const many = set === 'tree' ? 12 : this.sets[set].length;
@@ -230,11 +230,11 @@ export class TerrainCache {
           ctx.drawImage(night ? this.dusky(sp) : sp.cv, x - w, y - z, w * 2, z * 2);
         }
   }
-  // Fassung eines Baums: jeder wechselt zu seiner eigenen Zeit, verschneite zuerst die eigensinnigen
-  stageOf(h) { return h < this.sky.frost ? SNOWY : Math.floor(this.sky.year + h * 0.8) & 3; }
+  // Fassung eines Baums: jeder wechselt zu seiner eigenen Zeit, bei Schnee und Dürre zuerst die eigensinnigen
+  stageOf(h) { return h < this.sky.frost ? SNOWY : this.sky.dry > 0.2 + h * 1.5 ? 2 : Math.floor(this.sky.year + h * 0.8) & 3; }
   // Neue Lage melden (Werte in groben Stufen); die Übersicht wird danach Block für Block überklebt
   setSky(q) {
-    const s = this.sky, ground = q.snow !== s.snow || q.dry !== s.dry, trees = q.year !== s.year || q.frost !== s.frost; if (!ground && !trees) return;
+    const s = this.sky, ground = q.snow !== s.snow || q.dry !== s.dry || q.wet !== s.wet, trees = q.year !== s.year || q.frost !== s.frost || q.dry !== s.dry; if (!ground && !trees) return;
     Object.assign(s, q); if (ground) this.dirty.push({ x: 0, y: 0, w: WORLD.size, h: WORLD.size });
     if (trees) { this.redo.length = 0; const n = Math.ceil(WORLD.size / BLOCK); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) this.redo.push([i, j]); }
   }
@@ -246,9 +246,10 @@ export class TerrainCache {
   }
   // Schnee und Dürre als dünne Bögen über dem Boden; Wege werden wieder freigelegt, Gebiete liegen ohnehin darüber
   drawCover(ctx, v, k, gx, gy) {
-    const { snow, dry } = this.sky; if (!snow && !dry) return; const bx = [v.x0 - 8, v.y0 - 8, v.x1 + 8, v.y1 + 8], at = (id) => sheetPaths(this.sheets[LAYERS.findIndex((L) => L.id === id)].polys, ...bx), pal = this.pal;
+    const { snow, dry, wet } = this.sky; if (!snow && !dry && !wet) return; const bx = [v.x0 - 8, v.y0 - 8, v.x1 + 8, v.y1 + 8], at = (id) => sheetPaths(this.sheets[LAYERS.findIndex((L) => L.id === id)].polys, ...bx), pal = this.pal;
     ctx.save(); ctx.setTransform(k, 0, 0, k, -gx, -gy); const wash = (id, col, a) => { const p = at(id); if (p) { ctx.fillStyle = rgba(col, a); ctx.fill(p.inner); } };
-    if (dry) { wash('land0', '#d2b06c', 0.2 * dry); wash('grass', '#cda95e', 0.62 * dry); wash('forest', '#b08a50', 0.34 * dry); wash('hill0', '#c9a878', 0.2 * dry); }
+    if (wet) { wash('sand', '#2b3350', 0.13); if (!snow && !dry) { ctx.restore(); return; } }   // Regen macht das Papier dunkler
+    if (dry) { wash('land0', '#cdb488', 0.24 * dry); wash('grass', '#cbb48a', 0.72 * dry); wash('forest', '#a8926e', 0.4 * dry); wash('hill0', '#c0a988', 0.2 * dry); }
     if (snow) { wash('sand', '#f2f6fa', 0.4 * snow); wash('land1', '#f7fafc', 0.2 * snow); wash('grass', '#f7fafc', 0.26 * snow); wash('hill0', '#ffffff', 0.3 * snow); }
     for (const r of this.roads.near(...bx)) { ctx.fillStyle = rgba(pal.road, snow ? 0.55 : 0.4); ctx.fill(r.path); }
     if (k > 0.66) { const g = snow ? 74 : 92, set = (snow ? driftSprites : crackSprites)(this.epoch), a = snow || dry; for (let j = Math.floor(bx[1] / g) - 1; j <= bx[3] / g; j++) for (let i = Math.floor(bx[0] / g) - 1; i <= bx[2] / g; i++) { const h = hash2(this.seed + 23, i, j); if (h > 0.72 * a) continue; const x = (i + hash2(this.seed + 24, i, j)) * g, y = (j + hash2(this.seed + 25, i, j)) * g, q = this.sheetAt(x, y); if (q < LAND || (!snow && q > GRASS) || this.roads.dist(x, y) < 26) continue; set[Math.floor(h * 991) % 4].put(ctx, x, y, 0.6 + hash2(this.seed + 26, i, j) * 0.8); } }

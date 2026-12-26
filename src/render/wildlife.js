@@ -90,7 +90,7 @@ const ready = new Map();
 function beast(kind, ep, night, pose, tint, small, flip) {
   const B = BEAST[kind], id = ((((Object.keys(BEAST).indexOf(kind) * 8 + pose) * 4 + tint) * 5 + small) * 2 + (flip ? 1 : 0)) * 2 + (night ? 1 : 0); let e = ready.get(id); if (e) return e;
   if (!mayBake() && pose) return ready.get(id - (pose * 4 * 5) * 4) ?? null;   // im nächsten Bild; bis dahin steht es still
-  e = stamp(`${kind}${pose}${tint}${small}`, ep, night, flip ? [-B.box[2], B.box[1], -B.box[0], B.box[3]] : B.box, (K, g, S) => B.draw(K, g, S, pose, B.tints[tint % B.tints.length], small), { scale: 3, flip }); ready.set(id, e); return e;
+  e = stamp(`${kind}${pose}${tint}${small}`, ep, night, flip ? [-B.box[2], B.box[1], -B.box[0], B.box[3]] : B.box, (K, g, S) => B.draw(K, g, S, pose, B.tints[tint % B.tints.length], small), { scale: 3, flip }); if (ready.size > 260) ready.clear(); ready.set(id, e); return e;
 }
 
 // ---------- Herden ----------
@@ -125,7 +125,7 @@ export class Fauna {
     if (foe && d0 < sp.shy + (sp.slot ?? 8) && (H.mood !== 'flucht' || Math.hypot(H.tx - foe.leader.x, H.ty - foe.leader.y) < sp.shy)) { if (flee(foe.leader.x, foe.leader.y, 125)) return; }
     if (H.mood === 'flucht' && (now < H.calm || Math.hypot(H.tx - H.x, H.ty - H.y) > 6)) return;
     // Herdensegen: Tiere kommen zum gesegneten Ort und bleiben am Rand
-    if (!sp.water) for (const s of state.settlements) if (hasBounty(state, s) && Math.hypot(s.x - H.x, s.y - H.y) < 430) { const a = Math.atan2(H.y - s.y, H.x - s.x), X = s.x + Math.cos(a) * (TOWN[s.size] + 66), Y = s.y + Math.sin(a) * (TOWN[s.size] + 60); if (this.ok(X, Y, sp)) { H.tx = X; H.ty = Y; } H.mood = 'fest'; H.rest = now + 6; return; }
+    if (!sp.water) for (const s of state.settlements) if (hasBounty(state, s) && Math.hypot(s.x - H.x, s.y - H.y) < 430) { const a = Math.atan2(H.y - s.y, H.x - s.x); for (const q of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6]) { const X = s.x + Math.cos(a + q) * (TOWN[s.size] + 72), Y = s.y + Math.sin(a + q) * (TOWN[s.size] + 64); if (this.ok(X, Y, sp)) { H.tx = X; H.ty = Y; H.mood = 'fest'; H.rest = now + 6; return; } } }
     if (night > 0.6 && !sp.owl) { H.mood = 'schlaf'; if (Math.hypot(H.tx - H.x, H.ty - H.y) < 4) return; }
     else if (sp.owl && night < 0.3 && !sp.row) { H.mood = 'schlaf'; return; }
     else H.mood = 'weide';
@@ -134,7 +134,7 @@ export class Fauna {
   }
   step(H, state, dt, night) {
     const now = land.now, sp = H.sp; if (now > H.check || now < H.check - 1) { H.check = now + 0.2; this.think(H, state, night, sp); }
-    const run = H.mood === 'flucht', v = run ? sp.run : H.mood === 'folgt' || H.mood === 'fest' ? sp.walk * 2.2 : sp.walk, dx = H.tx - H.x, dy = H.ty - H.y, d = Math.hypot(dx, dy); if (d > 0.5) { const s = Math.min(d, v * dt); H.x += (dx / d) * s; H.y += (dy / d) * s; }
+    const run = H.mood === 'flucht', v = run ? sp.run : H.mood === 'folgt' ? sp.walk * 2.2 : H.mood === 'fest' ? sp.walk * 3.2 : sp.walk, dx = H.tx - H.x, dy = H.ty - H.y, d = Math.hypot(dx, dy); if (d > 0.5) { const s = Math.min(d, v * dt); H.x += (dx / d) * s; H.y += (dy / d) * s; }
     const tight = land.snow > 0.5 ? 0.62 : run ? 1.35 : 1; let prev = null;
     for (const m of H.all) {
       let gx = H.x + m.ox * tight, gy = H.y + m.oy * tight, speed = v * 1.25;
@@ -147,7 +147,8 @@ export class Fauna {
   pose(m, H, night) { const now = land.now; if (m.up > 0.25) return 5 + (Math.floor(now * 6 + m.ph) & 1); if (m.walk) return 1 + (Math.floor(m.go / (m.run ? 9 : 4.2)) & 1); if (H.mood === 'schlaf') return 4; if (H.mood === 'folgt') return m.kind === 'hund' ? 1 + (Math.floor(now * 5) & 1) * 0 : 0; const q = (now * 0.11 + m.ph) % 1; return q < (H.sp.water ? 0.14 : 0.62) ? 3 : 0; }
   draw(c, state, info, dt) {
     const { view: v, night, epoch: ep } = info, n = night > 0.5, list = (this.list ??= []), most = info.lowFx ? 10 : MAX_ANIMALS; list.length = 0;
-    for (const H of this.herds) { if (!inBox(v, H.x, H.y, 90)) { H.idle = true; continue; } if (H.idle) { H.idle = false; H.mood = 'weide'; } this.step(H, state, dt, night); for (const m of H.all) if (list.length < most && inBox(v, m.x, m.y, -30)) { m.pose = this.pose(m, H, night); list.push(m); } }
+    const far = state.settlements.some((s) => hasBounty(state, s) && inBox(v, s.x, s.y, 60)) ? 420 : 90;   // zum gesegneten Ort kommen Herden auch von außerhalb des Bildes
+    for (const H of this.herds) { if (!inBox(v, H.x, H.y, far)) { H.idle = true; continue; } if (H.idle) { H.idle = false; H.mood = 'weide'; } this.step(H, state, dt, night); for (const m of H.all) if (list.length < most && inBox(v, m.x, m.y, -30)) { m.pose = this.pose(m, H, night); list.push(m); } }
     this.prowl(state, info, dt, list); list.sort((a, b) => a.y - b.y);
     for (const m of list) { const e = beast(m.kind, ep, n, m.pose, m.tint, m.small, m.flip); if (!e) continue; e.put(c, m.x, m.y - m.up * 30); if (m.kind === 'wolf') { c.globalCompositeOperation = 'lighter'; glow(c, m.x + (m.flip ? -11 : 11), m.y - 11, 6, LIGHT.flame, 0.85); c.globalCompositeOperation = 'source-over'; } }
   }
@@ -156,7 +157,8 @@ export class Fauna {
     if (!(state.winter > state.time) || info.night < 0.45) return; let k = 0;
     for (const s of state.settlements) {
       if (k >= 9 || !inBox(info.view, s.x, s.y, 60) || state.cults.some((c) => c.alive && isLit(state, s, c.id))) continue;
-      for (let i = 0; i < 3; i++) { const w = (this.wolves[k] ??= { kind: 'wolf', small: 0, up: 0, go: 0 }); k++; const dir = s.id & 1 ? 1 : -1, a = s.id * 2 + land.now * 0.075 * dir + i * 0.3, R = TOWN[s.size] + 58 + (i % 2) * 11 + Math.sin(land.now * 0.4 + i + s.id) * 6, x = s.x + Math.cos(a) * R, y = s.y + Math.sin(a) * R * 0.94 + 6; if (this.T.sheetAt(x, y) < 3) continue; w.x = x; w.y = y; w.flip = -Math.sin(a) * dir < 0; w.pose = 1 + (Math.floor(land.now * 3 + i) & 1); w.tint = i & 1; list.push(w); }
+      const rim = Math.max(TOWN[s.size] + 58, info.renderer.territory.look(state, s, info.renderer.t).r + 17);
+      for (let i = 0; i < 3; i++) { const w = (this.wolves[k] ??= { kind: 'wolf', small: 0, up: 0, go: 0 }); k++; const dir = s.id & 1 ? 1 : -1, a = s.id * 2 + land.now * 0.075 * dir + i * 0.3, R = rim + (i % 2) * 11 + Math.sin(land.now * 0.4 + i + s.id) * 6, x = s.x + Math.cos(a) * R, y = s.y + Math.sin(a) * R * 0.94 + 6; if (this.T.sheetAt(x, y) < 3) continue; w.x = x; w.y = y; w.flip = -Math.sin(a) * dir < 0; w.pose = 1 + (Math.floor(land.now * 3 + i) & 1); w.tint = i & 1; list.push(w); }
     }
   }
 }
@@ -186,7 +188,7 @@ export class Traffic {
   constructor(T) {
     this.T = T; this.roads = T.roads.list.map((r) => { const cum = [0]; for (let k = 1; k < r.pts.length; k++) cum.push(cum[k - 1] + Math.hypot(r.pts[k][0] - r.pts[k - 1][0], r.pts[k][1] - r.pts[k - 1][1]));
       const len = cum.at(-1), a = TOWN[T.settlements[r.a]?.size ?? 1] + 14, b = len - TOWN[T.settlements[r.b]?.size ?? 1] - 14, mid = r.pts.reduce((m, q, k) => (Math.hypot(q[0] - r.cutAt.x, q[1] - r.cutAt.y) < m[0] ? [Math.hypot(q[0] - r.cutAt.x, q[1] - r.cutAt.y), cum[k]] : m), [1e9, len / 2])[1];
-      const n = b - a < 60 ? 0 : Math.min(6, 2 + Math.floor((b - a) / 90)), all = Array.from({ length: n }, (_, k) => ({ s: a + ((k + 0.3 + hash2(T.seed + 501, r.id, k) * 0.5) / n) * (b - a), dir: k % 2 ? 1 : -1, k, v: hash2(T.seed + 502, r.id, k), wait: 0, go: 0, a: 1 }));
+      const n = b - a < 60 ? 0 : Math.min(T.epoch === 'mittel' ? 4 : 6, 2 + Math.floor((b - a) / (T.epoch === 'mittel' ? 140 : 90))), all = Array.from({ length: n }, (_, k) => ({ s: a + ((k + 0.3 + hash2(T.seed + 501, r.id, k) * 0.5) / n) * (b - a), dir: k % 2 ? 1 : -1, k, v: hash2(T.seed + 502, r.id, k), wait: 0, go: 0, a: 1 }));
       return { r, cum, len, a, b, mid, all }; });
     this.net = new Map(); this.look = -9; this.at = { x: 0, y: 0, dx: 1, dy: 0 };
   }
