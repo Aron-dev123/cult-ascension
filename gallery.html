@@ -5,158 +5,258 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cult Ascension – Galerie</title>
 <style>
-  body { margin: 0; background: #14100c; color: #f4e6cf; font: 14px system-ui, sans-serif; }
-  header { padding: 14px 14px 4px; }
-  h1 { font: 700 22px Georgia, serif; margin: 0 0 4px; }
-  h2 { font: 700 19px Georgia, serif; margin: 22px 14px 6px; }
-  h3 { font: 600 13px system-ui, sans-serif; color: #b79f80; margin: 12px 14px 4px; text-transform: uppercase; letter-spacing: .06em; }
-  p { margin: 0 14px 8px; color: #b79f80; }
-  .era { border-top: 1px solid rgba(255, 214, 150, .18); padding-bottom: 10px; }
-  .cap { display: flex; justify-content: space-around; color: #b79f80; font-size: 12px; margin: 2px 0 6px; }
-  canvas { display: block; margin: 0 auto; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; max-width: 390px; margin: 0 auto; }
-  .grid div { text-align: center; font-size: 12px; color: #b79f80; }
+  @font-face { font-family: Barlow; src: url(fonts/BarlowSemiCondensed-Medium.ttf) format('truetype'); font-weight: 400 600; font-display: swap; }
+  @font-face { font-family: Barlow; src: url(fonts/BarlowSemiCondensed-Bold.ttf) format('truetype'); font-weight: 700 900; font-display: swap; }
+  @font-face { font-family: Stanze; src: url(fonts/SairaStencilOne-Regular.ttf) format('truetype'); font-display: swap; }
+  :root { --nacht: #2b2036; --mitte: #47324a; --papier: #f6efe3; --papier2: #e6dbcb; --tinte: #2c2430; --leise: #b9a9bd; --kern: #fff8de; --licht: #ffc436; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { scroll-padding-top: 118px; scrollbar-color: #7a5058 var(--nacht); }
+  body { margin: 0; background: var(--grund, none), var(--nacht); color: var(--papier); font: 500 15px/1.4 Barlow, system-ui, sans-serif; }
+  main, .kopf { max-width: 1180px; margin: 0 auto; padding: 0 12px; }
+  h1, h2, h3 { font-family: Stanze, Barlow, sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: .02em; margin: 0; }
+  h1 { font-size: 25px; color: var(--kern); padding: 16px 0 2px; } h2 { font-size: 24px; color: var(--licht); padding: 26px 0 0; } h3 { font-size: 17px; color: var(--kern); padding: 26px 0 0; }
+  p { margin: 3px 0 0; color: var(--leise); max-width: 70ch; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--licht); outline-offset: 2px; }
+  /* Laschen für Epoche und Tageszeit, darunter die Sprungleiste */
+  nav { position: sticky; top: 0; z-index: 5; background: var(--grund, none), var(--nacht); box-shadow: 0 5px 14px rgba(12, 5, 20, .5); }
+  .laschen, .sprung { display: flex; gap: 6px; max-width: 1180px; margin: 0 auto; padding: 8px 12px 4px; overflow-x: auto; scrollbar-width: none; }
+  .laschen button, .sprung a { flex: none; min-height: 44px; display: grid; place-items: center; padding: 0 13px; font-weight: 700; color: var(--leise); text-decoration: none; }
+  .laschen button { background: var(--mitte); clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 100%, 0 100%); }
+  .laschen button[aria-pressed=true] { background: radial-gradient(ellipse at 50% 40%, var(--kern), #ffe696 40%, var(--licht)); color: var(--tinte); }
+  .laschen i { flex: 1; } .sprung { padding-top: 0; } .sprung a { font-size: 14px; padding: 0 8px; }
+  /* Felder: cremefarbene Karten, Bild und Text durch eine Lochreihe getrennt */
+  .raster { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; margin-top: 10px; align-items: start; }
+  .feld { display: block; width: 100%; background: var(--papier); color: var(--tinte); padding: 4px 4px 6px; text-align: center; box-shadow: 0 1px 0 #fff inset, 0 4px 9px rgba(12, 5, 20, .42); position: relative; }
+  .feld canvas { display: block; width: 100%; height: auto; background: var(--papier2); }
+  .feld b { display: block; font-size: 13px; line-height: 1.2; padding: 8px 2px 1px; background: radial-gradient(circle at 4px 3px, rgba(44, 36, 48, .28) 1.2px, transparent 1.7px) 0 0 / 8px 6px repeat-x; }
+  .feld small { display: block; font-size: 13px; line-height: 1.25; color: #6a5c68; }
+  .stufen { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; font-size: 13px; color: #6a5c68; padding-top: 2px; }
+  .k { grid-column: span 3; } .d { grid-column: span 4; } .h { grid-column: span 6; } .b { grid-column: span 12; }
+  @media (min-width: 900px) { .k, .d { grid-column: span 2; } .h { grid-column: span 3; } .b { grid-column: span 6; } .raster.karten .b, .raster.wunder .d { grid-column: span 4; } }
+  /* Große Bühne: ein angetipptes Feld, bewegt */
+  dialog { border: 0; padding: 0; margin: auto; background: var(--papier); color: var(--tinte); width: min(760px, calc(100vw - 20px)); box-shadow: 0 18px 50px rgba(8, 2, 16, .7); }
+  dialog::backdrop { background: rgba(18, 10, 26, .82); } dialog canvas { display: block; width: 100%; height: auto; }
+  .unten { display: flex; align-items: center; gap: 10px; padding: 8px 12px; } .unten div { flex: 1; } .unten b { display: block; font-size: 17px; } .unten button { min-height: 44px; padding: 0 16px; font-weight: 700; background: var(--nacht); color: var(--kern); }
+  footer { padding: 30px 0 40px; color: var(--leise); }
 </style>
 </head>
 <body>
-<header>
-  <h1>Galerie</h1>
-  <p style="margin:0">Alle Gebäude, Figuren, Wunder und die Karte je Epoche, gezeichnet mit dem Spielcode. Regeln: STYLE.md.</p>
-</header>
+<div class="kopf"><h1>Galerie</h1><p>Alles, was auf der Karte vorkommt, gezeichnet mit dem Spielcode. Tippe ein Feld an, um es groß und bewegt zu sehen. Regeln: STYLE.md.</p></div>
+<nav><div class="laschen" id="laschen"></div><div class="sprung" id="sprung"></div></nav>
 <main id="main"></main>
+<dialog id="buehne"><canvas></canvas><div class="unten"><div><b></b><span></span></div><button>Zu</button></div></dialog>
 <script type="module">
-import { newGame } from './src/core/state.js';
+// Aufruf: gallery.html?epoche=stamm|mittel|neu|alle & nacht=1 & teil=karte,bauten,… (nur diese Abschnitte)
+// Zwei Arten von Feldern:
+//   maler(g, st, t)  zeichnet Einzelteile direkt (Figuren, Gebäude, Muster)
+//   szene(w)         stellt einen Spielstand her, den der echte Renderer zeichnet; liefert { st, x, y, zoom, fx, alter }
+// Am Ende steht body[data-ready]. Jede Leinwand trägt data-gemalt = Anteil der Bildpunkte, die das Gezeigte vom leeren Grund
+// unterscheidet (0..1); das Szenario tools/scenarios/gallery.mjs prüft damit, dass kein Feld leer bleibt.
+import { newGame, CULT_COLORS } from './src/core/state.js';
 import { EPOCHS, EPOCH_IDS } from './src/core/data/epochs.js';
-import { build, siteInfo } from './src/core/buildings.js';
-import { PALETTES } from './src/render/palette.js';
-import { drawBuilding } from './src/render/structures.js';
-import { drawSettlement, drawSettlementLabel, drawLeader, drawWanderer } from './src/render/sprites.js';
+import { PERSONALITIES } from './src/core/data/personalities.js';
+import { DOCTRINES } from './src/core/data/doctrines.js';
+import { TRAITS } from './src/core/data/traits.js';
+import { WONDER_KINDS, startWonder } from './src/core/surprises.js';
+import { PALETTES, cultLight, rgba } from './src/render/palette.js';
 import { Renderer } from './src/render/renderer.js';
+import { drawLeader, drawDisciple, drawLeaderTag } from './src/render/sprites.js';
+import { pace, figureSprite, folkFrame, POSES, VARIANTS } from './src/render/figures.js';
+import { drawBuildingBody, drawBuildingLive, drawRuin, FOOTPRINT } from './src/render/structures.js';
+import { assignPatterns, eachHole, hole, disc, PATTERN_NAMES } from './src/render/patterns.js';
+import { makeCanvas, texture } from './src/render/paper.js';
 
-const DPR = Math.min(window.devicePixelRatio || 1, 2);
-const W = 390, T = 3.2;
-const UI = { selected: null, selBuilding: null, build: null, target: null };
-const main = document.getElementById('main');
-const el = (tag, parent, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; parent.appendChild(e); return e; };
+const q = new URLSearchParams(location.search), TAU = Math.PI * 2, DPR = 2, T0 = 3.2, NOON = 0.25, MIDNIGHT = 0.75, NIX = { selected: null, selBuilding: null, build: null, target: null };
+const wahl = { epoche: [...EPOCH_IDS, 'alle'].includes(q.get('epoche')) ? q.get('epoche') : 'stamm', nacht: q.get('nacht') === '1', teil: q.get('teil')?.split(',') ?? null };
+const $ = (s, r = document) => r.querySelector(s), el = (tag, parent, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; parent?.appendChild(e); return e; };
+const BAUTEN = ['altar', 'tempel', 'statue', 'herberge', 'heilhaus', 'warte', 'speicher', 'schule'], WUNDER = ['vision', 'fuelle', 'schleier', 'zeichen', 'zorn', 'ruf', 'zwietracht', 'wegbruch'];
+const RANG = ['Prediger', 'Prophet', 'Halbgott', 'Gott'], WHO = Object.keys(PERSONALITIES), LEHREN = Object.keys(DOCTRINES);
+const HALTUNG = { stand: 'steht', walk: 'geht', raise: 'preist', bow: 'verneigt sich', sit: 'sitzt', carry: 'trägt', hoe: 'hackt', hammer: 'hämmert', wave: 'winkt', point: 'zeigt', flee: 'flieht', sleep: 'schläft' };
+const MUSTER = { strahlen: 'Strahlen', spirale: 'Punktspirale', wellen: 'Wellen', augen: 'Augen', dreiecke: 'Dreiecke', schuppen: 'Schuppen', doppelpunkte: 'Doppelpunkte', blattpaare: 'Blattpaare' };
+const FARBEN = ['Gold', 'Rot', 'Türkis', 'Violett', 'Grün', 'Orange', 'Rosa'];
+const SELTEN = { schildkroete: 'Schildkröte mit Hain', papierwal: 'Papierwal', brief: 'Verlorener Brief', singstein: 'Singender Stein', doppelgaenger: 'Doppelgänger', scherenkind: 'Scherenkind', tuer: 'Tür ins Irgendwo', vogelscheuche: 'Vogelscheuche', wolke: 'Zahme Wolke', huhn: 'Weises Huhn' };
+pace.full = true;
 
-// Leinwand in Weltkoordinaten mit Bodenfarbe der Epoche
-function panel(parent, h, zoom, pal, draw, w = W) {
-  const c = el('canvas', parent);
-  c.width = w * DPR; c.height = h * DPR; c.style.width = w + 'px'; c.style.height = h + 'px';
-  const ctx = c.getContext('2d');
-  ctx.setTransform(DPR * zoom, 0, 0, DPR * zoom, 0, 0);
-  ctx.fillStyle = pal.soil; ctx.fillRect(0, 0, w / zoom, h / zoom);
-  draw(ctx);
-  return c;
+// ---------- Einzelteile ----------
+const kult = (id, o = {}) => ({ id, name: 'Kult', leaderName: id ? 'Mechtild' : 'Du', color: CULT_COLORS[id % 7], isPlayer: id === 0, sigil: { rays: 3 + (id % 4), shape: id % 4, rot: 0.4 + id, ring: id % 2 === 0 }, tier: 0, alive: true, personality: id ? WHO[(id - 1) % 7] : null, doctrine: LEHREN[id % 6], disciples: [], rise: null, leader: { x: 0, y: 0, task: null, channel: 0, dead: 0, face: 1 }, ...o });
+const klein = (epoch, cults) => ({ version: 2, epoch, time: 100, phase: wahl.nacht ? MIDNIGHT : NOON, seed: 1, cults, settlements: [], buildings: [], kraftorte: [], wanderers: [], scars: [], roads: [] });
+const N = () => (wahl.nacht ? 1 : 0);
+// Papiergrund der Epoche; r > 0 legt eine Lichtinsel des Kults darunter, wie sie im Spiel um Bauwerke liegt
+function boden(g, epoch, w, h) {
+  const pal = PALETTES[epoch]; g.fillStyle = pal.land1; g.fillRect(0, 0, w, h); g.fillStyle = texture(g, { stamm: 'faser', mittel: 'buetten', neu: 'wellpappe' }[epoch], 0.4); g.fillRect(0, 0, w, h);
+  if (N()) { g.globalAlpha = pal.nightA; g.fillStyle = pal.night; g.fillRect(0, 0, w, h); g.globalAlpha = 1; }
+}
+function insel(g, epoch, c, x, y, r, muster = false) {
+  const L = cultLight(c.color), pal = PALETTES[epoch], n = epoch === 'neu' ? 8 : 60, p = new Path2D(); for (let k = 0; k < n; k++) { const a = ((k + 0.5) / n) * TAU, d = r + (epoch === 'stamm' ? Math.sin(k * 5.1) * 1.4 : epoch === 'mittel' ? Math.sin(a * 12) * 1.3 : 0); k ? p.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d) : p.moveTo(x + Math.cos(a) * d, y + Math.sin(a) * d); } p.closePath();
+  g.save(); g.translate(1.6, 2.6); g.fillStyle = rgba(pal.shade, 0.35); g.fill(p); g.restore(); g.fillStyle = N() ? L.dark : L.sheet; g.fill(p); g.strokeStyle = N() ? L.warm : pal.core; g.lineWidth = 2; g.stroke(p);
+  const o = new Path2D(); if (muster) eachHole(c, 3, r - 7, (f, d, a, z, turn) => hole(o, f, x + Math.cos(a) * d, y + Math.sin(a) * d, z, a + turn)); for (let k = 0, m = Math.round((TAU * (r - 5)) / 7); k < m; k++) hole(o, 'punkt', x + Math.cos((k / m) * TAU) * (r - 5) * (n === 8 ? 0.96 : 1), y + Math.sin((k / m) * TAU) * (r - 5) * (n === 8 ? 0.96 : 1), 1.3, 0);
+  g.save(); g.translate(-0.7, -1); g.fillStyle = L.cut; g.fill(o); g.restore(); g.fillStyle = L.core; g.fill(o);
 }
 
-function eraSection(epoch) {
-  const E = EPOCHS[epoch], pal = PALETTES[epoch];
-  const state = newGame({ seed: 4242, epoch });
-  const sec = el('section', main, null, 'era');
-  sec.id = epoch;
-  el('h2', sec, E.name);
-
-  // Gebäude: oben Grundform, unten voll ausgestattet auf einem Kraftort
-  const g = el('div', sec); g.id = `${epoch}-gebaeude`;
-  el('h3', g, 'Gebäude');
-  const types = ['altar', 'tempel', 'statue'], xs = [52, 185, 322];
-  panel(g, 250, 1, pal, (ctx) => {
-    types.forEach((type, i) => {
-      drawBuilding(ctx, state, { id: i + 1, cid: 0, type, x: xs[i], y: 66, level: 0 }, T, 1, false);
-      drawBuilding(ctx, state, { id: i + 11, cid: 1, type, x: xs[i], y: 186, level: 2, kraft: true }, T, 1, i === 1);
-    });
-  });
-  el('div', g, null, 'cap').innerHTML = types.map((t) => `<span>${E.buildings[t].name}</span>`).join('');
-  el('p', g, 'Oben: neu gebaut (Spieler). Unten: Rivale, voll ausgestattet, auf Kraftort; Mitte ausgewählt.');
-
-  // Figuren: Anführer je Stufe, Wanderer, Siedlungen mit Anhängergruppen
-  const f = el('div', sec); f.id = `${epoch}-figuren`;
-  el('h3', f, 'Figuren und Anhänger');
-  panel(f, 120, 1.4, pal, (ctx) => {
-    for (let tier = 0; tier < 4; tier++) {
-      const c = { ...state.cults[0], tier, leader: { ...state.cults[0].leader, x: 30 + tier * 50, y: 46, task: null, dead: 0, face: 1 } };
-      drawLeader(ctx, c, pal, T, 1.4, epoch);
+// ---------- Welt mit echtem Renderer ----------
+class Welt {
+  constructor(epoch) { this.epoch = epoch; this.cv = makeCanvas(4, 4); this.base = newGame({ seed: 77, epoch, difficulty: 'schwer', doctrine: 'fest' }); this.rd = this.renderer(this.cv); this.t = T0; }
+  renderer(cv) { const r = new Renderer(cv); r.dpr = r.maxDpr = DPR; r.topInset = 0; r.pace = () => {}; return r; }
+  // Frischer Spielstand: ein kleines Reich um den Startort, Rivalen in ihren Orten
+  neu({ reich = true } = {}) {
+    const st = structuredClone(this.base), S = st.settlements, me = st.cults[0], home = S[st.startSettlement], D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y); st.fx = []; st.time = 1000; st.phase = wahl.nacht ? MIDNIGHT : NOON; assignPatterns(st.cults);
+    for (const s of S) { s.f = {}; s.faith = {}; s.holy = null; s.plague = 0; } for (const c of st.cults) { c.leader.x = c.leader.y = -9e3; c.heart = null; c.net = []; }
+    const own = (s, cid, share, faith) => { s.f[cid] = s.pop * share; s.faith[cid] = faith; }, net = [home.id];
+    for (let k = 0; k < net.length && net.length < 6; k++) for (const r of st.roads) for (const [a, b] of [[r.a, r.b], [r.b, r.a]]) if (a === net[k] && !net.includes(b) && net.length < 6) net.push(b);
+    if (reich) {
+      net.forEach((id, i) => own(S[id], 0, [0.88, 0.72, 0.62, 0.55, 0.3, 0.25][i], [90, 82, 64, 52, 38, 20][i])); me.heart = home.id; me.net = net.slice(0, 4); for (const id of me.net) S[id].holy = 0;
+      const rest = S.filter((s) => !net.includes(s.id)).sort((a, b) => D(a, home) - D(b, home)); rest.forEach((s, i) => { const c = 1 + (i % (st.cults.length - 1)); own(s, c, 0.4 + (i % 3) * 0.16, 45 + (i % 4) * 14); if (i % 3 === 0) own(s, 1 + ((i + 1) % (st.cults.length - 1)), 0.24, 55); if (i % 4 === 1) s.holy = c; });
+      me.leader.x = home.x + 74; me.leader.y = home.y + 40; me.tier = 2; st.cults.slice(1).forEach((c, i) => { const s = rest[i]; c.leader.x = s.x + 70; c.leader.y = s.y + 38; c.tier = i % 3; c.heart = s.id; });
     }
-    const r = { ...state.cults[1], leader: { ...state.cults[1].leader, x: 232, y: 46, task: null, dead: 0, face: -1 } };
-    drawLeader(ctx, r, pal, T, 1.4, epoch);
-    drawWanderer(ctx, { id: 1, x: 40, y: 72, cid: null }, state, pal, T);
-    drawWanderer(ctx, { id: 2, x: 70, y: 72, cid: 0 }, state, pal, T);
-    drawWanderer(ctx, { id: 3, x: 100, y: 72, cid: 1 }, state, pal, T);
-  });
-  el('p', f, 'Anführer Prediger, Prophet, Halbgott, Gott, Rivale; darunter Wanderer: ungebunden, eigener, fremder.');
-  panel(f, 220, 0.95, pal, (ctx) => {
-    const sizes = [[0, 70, 120], [1, 205, 118], [2, 335, 118]];
-    sizes.forEach(([size, x, y], i) => {
-      const pop = [30, 70, 130][size];
-      const s = { id: 100 + i, x, y, size, pop, cap: pop, f: i === 0 ? { 0: 12 } : i === 1 ? { 0: 22, 1: 18 } : { 0: 30, 1: 25, 2: 30 }, plague: i === 2 ? 1 : 0, name: state.settlements[i].name };
-      drawSettlement(ctx, state, s, pal, 0.95, T, i === 0);
-      drawSettlementLabel(ctx, state, s, pal, 0.95);
-    });
-  });
-  el('p', f, 'Weiler (ausgewählt), Dorf mit zwei Kulten, Stadt mit drei Kulten und Seuche.');
-
-  // Wunder: jeder Effekt kurz nach dem Auslösen
-  const w = el('div', sec); w.id = `${epoch}-wunder`;
-  el('h3', w, 'Wunder und Effekte');
-  const grid = el('div', w, null, 'grid');
-  const L = state.cults[0].leader;
-  const fx = [
-    ['Bekehrung', { type: 'convert', n: 6 }, 0.3], ['Predigt', { type: 'preach' }, 0.4],
-    [E.powers.vision.name, { type: 'power', id: 'vision' }, 0.5], [E.powers.zeichen.name, { type: 'power', id: 'zeichen', radius: 140 }, 0.4],
-    [E.powers.zorn.name, { type: 'power', id: 'zorn' }, 0.15], ['Aufstieg', { type: 'ascend' }, 0.35],
-    ['Bau', { type: 'build' }, 0.25], ['Tod eines Gottes', { type: 'death' }, 0.25],
-  ];
-  for (const [name, e, age] of fx) {
-    const cell = el('div', grid);
-    const cv = panel(cell, 170, 0.45, pal, () => {}, W / 2);
-    el('div', cell, name);
-    const ctx = cv.getContext('2d');
-    const rd = new Renderer(cv);
-    rd.pal = pal;
-    const cx = W / 2 / 0.45 / 2, cy = 170 / 0.45 / 2;
-    L.x = cx; L.y = cy;
-    state.fx = [{ ...e, cid: 0, x: cx, y: cy }];
-    rd.consumeFx(state);
-    rd.particles.update(age);
-    drawLeader(ctx, state.cults[0], pal, T, 0.45, epoch);
-    rd.particles.draw(ctx, 0.45, pal.ink);
-    rd.particles.drawGlows(ctx, 0);
-    rd.drawBolts(ctx, age * 0.5, 0.45);
+    return { st, S, me, home, net, own, D };
   }
-
-  // Karte: echter Ausschnitt um den Startort, nah und weit
-  const k = el('div', sec); k.id = `${epoch}-karte`;
-  el('h3', k, 'Karte');
-  const st = newGame({ seed: 4242, epoch });
-  const s0 = st.settlements[st.startSettlement];
-  s0.f[0] = 40; st.cults[0].offerings = 999;
-  for (const type of ['altar', 'tempel', 'statue']) {
-    search: for (let r = 90; r < 300; r += 20) for (let a = 0; a < 6.28; a += 0.4) {
-      const x = s0.x + Math.cos(a) * r, y = s0.y + Math.sin(a) * r;
-      if (siteInfo(st, x, y, 0).ok && build(st, 0, type, x, y)) break search;
-    }
-  }
-  st.fx.length = 0;
-  // Tageszeiten: Mittag, Morgennebel, Abend, Nacht (ein Tag = 360 Spielsekunden)
-  for (const [zoom, h, time, label] of [[1, 480, 90, 'Mittag (Zoom 1)'], [1, 300, 8, 'Morgennebel'], [1, 300, 175, 'Abenddämmerung'], [1, 420, 270, 'Nacht'], [0.3, 360, 90, 'Übersicht (Zoom 0,3)']]) {
-    st.time = time;
-    const c = el('canvas', k);
-    c.width = W * DPR; c.height = h * DPR; c.style.width = W + 'px'; c.style.height = h + 'px';
-    const rd = new Renderer(c);
-    rd.dpr = DPR;
-    rd.setWorld(st);
-    const cam = { x: s0.x, y: s0.y, zoom, w: W, h };
-    // Kacheln entstehen im Spiel über mehrere Bilder; hier gleich alle
-    rd.terrain.draw(c.getContext('2d'), cam);
-    rd.terrain.work(1e9);
-    rd.draw(st, cam, UI, T, 0);
-    el('p', k, label);
+  // Ort der gewünschten Größe mit möglichst viel Platz ringsum
+  ort(S, size) { const far = (s) => Math.min(...S.filter((o) => o !== s).map((o) => Math.hypot(o.x - s.x, o.y - s.y)), ...this.base.kraftorte.map((k) => Math.hypot(k.x - s.x, k.y - s.y) * 1.3)); return S.filter((s) => s.size === size && s.x > 400 && s.y > 400 && s.x < 2800 && s.y < 2800).sort((a, b) => far(b) - far(a))[0] ?? S.find((s) => s.size === size); }
+  zeichne(f, k, z) {
+    const { rd } = this, cam = { x: z.x, y: z.y, zoom: z.zoom ?? k.zoom, w: k.w, h: k.h };
+    if (this.cv.width !== k.w * DPR || this.cv.height !== k.h * DPR) { this.cv.width = k.w * DPR; this.cv.height = k.h * DPR; rd.pool.length = 0; }
+    rd.front?.free(); rd.back?.free(); rd.front = rd.back = null; // jede Szene ist eine andere Welt: Standbild neu
+    rd.particles.clear(); rd.sky.at = -1; this.t += 3; const ui = { ...NIX, ...z.ui }, runde = (dt) => { rd.draw(z.st, cam, ui, (this.t += 0.13), dt); };
+    const fertig = () => { const F = rd.front; return F && F.k === DPR * cam.zoom && !rd.back && !rd.territory.job && !rd.terrain.jobs.size && !rd.changed.length && [...F.layers.values()].every((L) => L.ready && !L.todo.length); };
+    for (let i = 0; i < 90; i++) { runde(0.03); rd.terrain.work(1e9); rd.territory.work(1e9); if (i > 5 && fertig()) break; }
+    rd.sky.at = -1; let leer = null;
+    if (z.fx) { rd.draw(z.st, cam, ui, this.t, 0); leer = probe(this.cv); z.st.fx = z.fx; rd.consumeFx(z.st); z.st.fx = []; for (let a = 0; a < z.alter; a += 1 / 60) rd.particles.update(1 / 60); }
+    rd.draw(z.st, cam, ui, this.t, 0);
+    f.getContext('2d').drawImage(this.cv, 0, 0); return z.bleibt ? null : leer;
   }
 }
+const welten = new Map(), welt = (ep) => { if (!welten.has(ep)) welten.set(ep, new Welt(ep)); return welten.get(ep); };
 
-for (const e of EPOCH_IDS) eraSection(e);
-document.body.dataset.ready = '1';
+// Kleine Stichprobe eines Bilds und ihr Abstand zu einer zweiten (oder zum eigenen Mittelwert)
+function probe(cv) { const c = makeCanvas(64, 64), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'medium'; g.drawImage(cv, 0, 0, 64, 64); return g.getImageData(0, 0, 64, 64).data; }
+function anteil(a, b) { let n = 0; const m = [0, 0, 0]; if (!b) for (let i = 0; i < a.length; i += 4) for (let c = 0; c < 3; c++) m[c] += a[i + c] / 4096; for (let i = 0; i < a.length; i += 4) { let d = 0; for (let c = 0; c < 3; c++) d += Math.abs(a[i + c] - (b ? b[i + c] : m[c])); if (d > 18) n++; } return n / 4096; }
+
+// ---------- Abschnitte ----------
+// Feld: { t: Titel, u: Unterzeile, c: Breite (k d h b), w, h, zoom, maler | szene, stufen: [Beschriftungen unter dem Bild] }
+const lead = (c, x, y, o = {}) => { c.leader = { ...c.leader, x, y, ...o }; return c; };
+const ANF = { c: 'k', w: 100, h: 112, zoom: 1.55 };
+const figur = (ep, titel, c, o = {}) => ({ ...ANF, t: titel, maler: (g, t, w, h) => { assignPatterns([c]); lead(c, w / 2, h * 0.55, o); drawLeader(g, c, PALETTES[ep], t, 1.55, ep, N()); } });
+const ABSCHNITTE = {
+  karte: ['Karte', 'Drei Zoomstufen bei Tag und Nacht, dazu Abend und Nahaufnahme eines umkämpften Orts.', (ep) => {
+    const f = (t, zoom, phase, wo = 'home') => ({ t, c: 'b', w: 356, h: 280, zoom, szene: (w) => { const e = w.neu(); e.st.phase = phase; const o = wo === 'home' ? e.home : e.S[e.st.cults[1].heart]; bauPlatz(e, e.home); return { st: e.st, x: o.x + 20, y: o.y + 20 }; } });
+    return [f('Weit, Tag', 0.3, NOON), f('Mittel, Tag', 0.8, NOON), f('Nah, Tag', 1.5, NOON), f('Weit, Nacht', 0.3, MIDNIGHT), f('Mittel, Nacht', 0.8, MIDNIGHT), f('Nah, Nacht', 1.5, MIDNIGHT), f('Abend', 0.8, 0.49), f('Rivale, Tag', 0.8, NOON, 'riv'), f('Rivale, Nacht', 0.8, MIDNIGHT, 'riv')];
+  }],
+  bauten: ['Gebäude', 'Acht Heiligtümer in Spielgröße (Zoom 0,8): drei Ausbaustufen, Bauphase, Ruine.', (ep) => BAUTEN.map((type, i) => ({ t: EPOCHS[ep].buildings[type].name, u: EPOCHS[ep].buildings[type].desc, c: 'b', w: 400, h: 116, zoom: 0.8, stufen: ['Stufe 1', 'Stufe 2', 'Stufe 3', 'im Bau', 'Ruine'], maler: (g, t, w, h) => {
+    const st = klein(ep, [0, 1, 2, 3].map((k) => kult(k))), y = h * 0.68; assignPatterns(st.cults);
+    for (let k = 0; k < 5; k++) { const b = { id: i + 1, cid: i % 4, type, x: w * (0.1 + k * 0.2), y, level: k < 3 ? k : 0, kraft: false }; if (k < 3) insel(g, ep, st.cults[i % 4], b.x, y - 2, FOOTPRINT[type] + 5); if (k === 4) { drawRuin(g, ep, b, 1, N()); continue; } if (k === 3) Object.assign(b, { born: 92, done: 104 }); drawBuildingBody(g, st, b, 1, N()); drawBuildingLive(g, st, b, t, N()); }
+  } }))],
+  thron: ['Thron und Erhebung', 'Der Thron wächst mit dem Fortschritt. Darunter die drei Akte, weit und nah.', (ep) => [{ t: EPOCHS[ep].buildings.thron.name, u: 'im Bau, vor der Erhebung, dann wachsend', c: 'b', w: 356, h: 110, zoom: 0.66, stufen: ['im Bau', 'bereit', '10 %', '50 %', '95 %'], maler: (g, t, w, h) => {
+    [null, null, 10, 50, 95].forEach((p, k) => { const c = kult(0, { rise: p === null ? null : { bid: 9, p } }), st = klein(ep, [c]), b = { id: 9, cid: 0, type: 'thron', x: w * (0.1 + k * 0.2), y: h * 0.66, level: 0, kraft: true, ...(k === 0 && { born: 90, done: 105 }) }; assignPatterns([c]); insel(g, ep, c, b.x, b.y - 2, 48); drawBuildingBody(g, st, b, 1, N()); drawBuildingLive(g, st, b, t, N()); });
+  } }, ...[['Erster Akt: Der Ruf', 0, 20], ['Zweiter Akt: Die Zeichen', 1, 58], ['Dritter Akt: Die lange Nacht', 2, 85]].flatMap(([t, act, p]) => [0.3, 0.75].map((zoom) => ({ t, u: zoom < 0.5 ? 'weit' : 'mittel', c: 'h', w: 240, h: 220, zoom, szene: (w) => { const e = w.neu(), k = thron(e, p, act); if (act === 2) e.st.dark = 1; return { st: e.st, x: k.x, y: k.y }; } })))]],
+  anfuehrer: ['Anführer', 'Vier Ränge an den Scheiben, sechs Lehren an Umhang und Beigabe, sieben Persönlichkeiten an Haltung und Gefolge.', (ep) => [
+    ...RANG.map((t, tier) => figur(ep, t, kult(0, { tier }))), ...LEHREN.map((d, i) => figur(ep, DOCTRINES[d].name.replace('Lehre ', ''), kult(0, { doctrine: d, color: CULT_COLORS[i % 7] }))),
+    ...WHO.map((p, i) => figur(ep, PERSONALITIES[p].name, kult(i + 1, { personality: p, doctrine: PERSONALITIES[p].doctrine, tier: 1 }))), figur(ep, 'unterwegs', kult(0, { doctrine: 'weg' }), { task: { kind: 'move' } }), figur(ep, 'predigt', kult(2, { tier: 1 }), { task: { kind: 'preach' }, channel: 1 }),
+    { t: 'In Spielgröße', u: 'Zoom 0,8, vier Ränge und drei Rivalen mit Schild', c: 'b', w: 356, h: 96, zoom: 0.8, maler: (g, t, w, h) => { const cs = [0, 1, 2, 3, 4, 5, 6].map((k) => kult(k, { tier: k % 4 })); assignPatterns(cs); cs.forEach((c, k) => { lead(c, w * (0.075 + k * 0.142), h * 0.4); if (k % 2) insel(g, ep, c, c.leader.x, c.leader.y, 34); drawLeader(g, c, PALETTES[ep], t, 0.8, ep, N()); drawLeaderTag(g, klein(ep, cs), c, 0.8); }); } }]],
+  juenger: ['Jünger', 'Sieben Begabungen, erkennbar am Gegenstand.', (ep) => Object.keys(TRAITS).map((trait, i) => ({ ...ANF, h: 100, zoom: 2.6, t: TRAITS[trait].name, maler: (g, t, w, h) => { const c = kult(i % 4); drawDisciple(g, klein(ep, [c]), c, { id: i, trait, x: w / 2, y: h * 0.58, moving: false }, t, 2.6, N()); } }))],
+  menschen: ['Menschen', 'Links ungebunden, rechts gläubig. Der Kragen trägt die Kultfarbe, das Licht sitzt im Umhang.', (ep) => [...POSES.map((pose, i) => ({ ...ANF, h: 84, zoom: 2.9, t: HALTUNG[pose], maler: (g, t, w, h) => { for (const d of [0, 1]) figureSprite(ep, (i + d * 2) % 5 + 5 * (i % 3), pose, folkFrame(pose, t, i + d), d ? CULT_COLORS[i % 4] : null, N() > 0.5, 5).put(g, w * (pose === 'sleep' ? 0.5 : 0.3 + d * 0.42), h * (pose === 'sleep' ? 0.36 + d * 0.38 : 0.56)); } })),
+    ...VARIANTS.map((v, i) => ({ ...ANF, h: 84, zoom: 2.9, t: { mann: 'Mann', frau: 'Frau', kind: 'Kind', alt: 'Alte', arbeiter: 'Arbeiter' }[v], u: 'Gestalt', maler: (g, t, w, h) => { for (const d of [0, 1]) figureSprite(ep, i + 5 * (1 + d), 'stand', 0, d ? CULT_COLORS[(i + 1) % 4] : null, N() > 0.5, 5).put(g, w * (0.3 + d * 0.42), h * 0.56); } }))]],
+  orte: ['Orte', 'Drei Größen mit wenig und viel Glauben, danach jeder Zustand.', (ep) => {
+    const f = (t, u, size, tun, o = {}) => ({ t, u, c: 'h', w: 240, h: 220, zoom: 0.68, szene: (w) => { const e = w.neu({ reich: false }), s = w.ort(e.S, size); tun(s, e.own, e.st, e.me, e); return { st: e.st, x: s.x, y: s.y - 6 }; }, ...o });
+    return [...['Weiler', 'Dorf', 'Stadt'].flatMap((n, size) => [f(n, 'wenig Glaube', size, (s, own) => own(s, 0, 0.45, 22)), f(n, 'viel Glaube', size, (s, own) => own(s, 0, 0.9, 92))]), f('Ohne Kult', 'unbeleuchtet', 1, () => {}),
+      f('Geweiht', 'geschlossener Lochkranz am Rand', 1, (s, own) => { own(s, 0, 0.75, 70); s.holy = 0; }), f('Herzort', 'zackiger Kranz und Laterne', 1, (s, own, st, me) => { own(s, 0, 0.85, 85); s.holy = 0; me.heart = s.id; me.net = [s.id]; }),
+      f('Umkämpft', 'vier Kulte, größter Anteil oben', 2, (s, own) => { own(s, 1, 0.38, 70); own(s, 0, 0.26, 60); own(s, 2, 0.16, 85); own(s, 3, 0.1, 40); }), f('Seuche', 'Stockflecken im Papier', 1, (s, own) => { own(s, 0, 0.7, 60); s.plague = 40; }), f('Ketzerei', 'ein Riss im Sektor', 1, (s, own) => { own(s, 0, 0.8, 34); s.heresy = { 0: 12 }; }),
+      f('Fest', 'Wimpelkette', 1, (s, own) => { own(s, 0, 0.7, 88); s.feast = 9e9; }), f('Schleier', 'Papiergaze über dem Ort', 1, (s, own) => { own(s, 0, 0.7, 70); s.veil = { cid: 0, until: 9e9 }; }), f('Aufstand', 'Schilder mit Ausrufezeichen', 1, (s, own) => { own(s, 0, 0.7, 30); s.riot = 9e9; s.riotCid = 0; }),
+      f('Nachtfeuer', 'hell bis zum Morgen', 1, (s, own, st) => { own(s, 0, 0.7, 70); s.lit = 9e9; st.phase = MIDNIGHT; }), f('Volle Scheunen', 'Opfergaben dreifach', 1, (s, own) => { own(s, 0, 0.7, 70); s.bounty = 9e9; s.bountyBy = 0; }), f('Besuch am Ort', 'Schilder weichen sich aus', 1, (s, own, st, me) => { own(s, 0, 0.7, 70); Object.assign(me.leader, { x: s.x + 4, y: s.y - 92 }); Object.assign(st.cults[1].leader, { x: s.x - 40, y: s.y + 70 }); Object.assign(st.cults[2].leader, { x: s.x + 6, y: s.y + 78 }); me.tier = 1; })];
+  }],
+  wunder: ['Wunder', 'Jedes in drei Takten: Ankündigung, Höhepunkt, Nachwirkung.', (ep) => WUNDER.flatMap((id) => [['Ankündigung', 0.42], ['Höhepunkt', { schleier: 1.5, zorn: 0.72, wegbruch: 0.8, ruf: 1.35 }[id] ?? 1.15], ['Nachwirkung', 6]].map(([u, alter], n) => ({ t: EPOCHS[ep].powers[id].name, u, c: 'd', w: 250, h: 250, zoom: 0.62, szene: (w) => wunder(w, id, alter, n) })))],
+  spuren: ['Spuren', 'Was geschehen ist, bleibt eine Weile im Papier und wird geflickt.', (ep) => {
+    const f = (t, u, tun) => ({ t, u, c: 'h', w: 200, h: 160, zoom: 0.95, szene: (w) => { const e = w.neu({ reich: false }), s = w.ort(e.S, 1), o = { x: s.x - 150, y: s.y + 130 }; const at = tun(e, o, s) ?? o; return { st: e.st, ...at }; } });
+    const narbe = (e, o, kind, alt, mehr = {}) => { e.st.scars = [{ kind, x: o.x, y: o.y, cid: 1, t: 1000 - alt * 100, until: 1000 + (1 - alt) * 100, ...mehr }]; }, weg = (e, s, cut) => { const r = e.st.roads.find((r) => r.a === s.id || r.b === s.id); r.cut = cut; return { x: (r.ax + 2 * r.cx + r.bx) / 4, y: (r.ay + 2 * r.cy + r.by) / 4 }; };
+    return [f('Brandloch', 'frisch', (e, o) => narbe(e, o, 'zorn', 0.04)), f('Brandloch', 'geflickt', (e, o) => narbe(e, o, 'zorn', 0.62)), f('Ruine', 'frisch', (e, o) => narbe(e, o, 'ruin', 0.05, { type: 'tempel', level: 1 })), f('Ruine', 'geflickt', (e, o) => narbe(e, o, 'ruin', 0.6, { type: 'herberge', level: 1 })),
+      f('Duellplatz', 'frisch', (e, o) => narbe(e, o, 'duel', 0.1)), f('Duellplatz', 'geflickt', (e, o) => narbe(e, o, 'duel', 0.65)), f('Beben', 'mit unterbrochenem Weg', (e, o, s) => { const p = weg(e, s, 1080); narbe(e, p, 'beben', 0.2); return p; }), f('Geheilter Weg', 'noch 90 s sichtbar', (e, o, s) => weg(e, s, 980)),
+      f('Enthüllung', 'verstreute Druckbögen', (e, o) => narbe(e, o, 'enthuellung', 0.2)), f('Abkürzung', 'vom Scherenkind geschnitten', (e, o, s) => { const x = s.x - 330, y = s.y + 150; e.st.roads.push({ id: 9999, a: s.id, b: s.id, ax: s.x, ay: s.y, bx: x, by: y, cx: (s.x + x) / 2 - 30, cy: (s.y + y) / 2 + 40, len: Math.hypot(s.x - x, s.y - y), cut: 0, cutout: true, until: 2000 }); return { x: (s.x * 0.6 + x * 1.4) / 2, y: (s.y * 0.6 + y * 1.4) / 2 }; }),
+      f('Fundort', 'Opfergaben, 60 s lang', (e, o) => { e.st.spot = { ...o, kind: 'gaben', until: 1050 }; }), f('Fundort', 'Einfluss, 60 s lang', (e, o) => { e.st.spot = { ...o, kind: 'einfluss', until: 1050 }; }), f('Kraftort', 'Schacht bis zur Lampe', (e) => { const k = e.st.kraftorte[0]; return { x: k.x, y: k.y }; }), f('Wanderer', 'ungebunden, dein, fremd', (e, o) => { e.st.wanderers = [null, 0, 1, null].map((cid, i) => ({ id: i + 1, x: o.x - 60 + i * 38, y: o.y + (i % 2) * 14, cid, kind: i === 3 ? 'fluechtling' : 'pilger', face: 1 })); })];
+  }],
+  himmel: ['Himmel', 'Finsternis und lange Nacht zeigen eine helle Scheibenkante oben im Bild.', (ep) => [['Dämmerung', 'Abend', (st) => { st.phase = 0.49; }], ['Nacht', 'Mitternacht', (st) => { st.phase = MIDNIGHT; }], ['Finsternis', '45 s Nacht am Tag', (st) => { st.phase = NOON; st.eclipseFrom = 960; st.eclipse = 1040; }], ['Lange Nacht', 'dritter Akt der Erhebung', (st, e) => { st.phase = NOON; st.dark = 1; thron(e, 85, 2); }]].map(([t, u, tun]) => ({ t, u, c: 'b', w: 356, h: 260, zoom: 0.62, szene: (w) => { const e = w.neu(); tun(e.st, e); return { st: e.st, x: e.home.x, y: e.home.y }; } }))],
+  selten: ['Seltene Überraschungen', 'Höchstens eine zugleich, immer mit goldenem Lochkranz.', (ep) => WONDER_KINDS.map((kind) => ({ t: SELTEN[kind], c: 'h', w: 240, h: 200, zoom: 1, szene: (w) => {
+    const e = w.neu(), st = e.st; let o = null; st.wonder = null; for (let i = 0; i < 60 && !o; i++) o = startWonder(st, kind); if (!o) o = st.wonder = { kind, x: e.home.x + 130, y: e.home.y + 40, vx: 10, vy: 0, sid: e.home.id, sid2: e.net[1], held: 0, wet: [] };
+    o.from = st.time - 5; o.until = st.time + 60; if (kind === 'singstein') o.held = 0.4; if (kind === 'wolke') { o.x = e.home.x + 30; o.y = e.home.y - 60; } st.fx = []; st.decision = null; return { st, x: o.x, y: o.y + 8 };
+  } }))],
+  effekte: ['Effekte', 'Kurze Meldungen der Welt, jeweils im deutlichsten Augenblick.', (ep) => EFFEKTE.filter((e) => !e[4] || e[4] === ep).map(([t, type, alter, mehr]) => ({ t, u: type, c: 'h', w: 240, h: 200, zoom: 0.7, szene: (w) => {
+    const e = w.neu({ reich: false }), s = w.ort(e.S, 1), { st, me } = e, o = { type, cid: 0, sid: s.id, x: s.x, y: s.y, ...mehr }; e.own(s, 0, 0.7, 70); me.tier = 1; me.leader.x = s.x + 74; me.leader.y = s.y + 40;
+    if (['ascend', 'respawn', 'schism', 'betray', 'scandal', 'riseAct', 'disciple', 'defect'].includes(type)) { o.x = me.leader.x; o.y = me.leader.y; delete o.sid; }
+    if (['build', 'ruin', 'death', 'spot', 'spotTaken', 'guard', 'event2'].includes(type) || type.startsWith('rise')) { o.x = s.x - 120; o.y = s.y + 100; delete o.sid; me.leader.x = o.x + 58; me.leader.y = o.y + 34; }
+    if (type === 'cut') { const r = st.roads.find((r) => r.a === s.id || r.b === s.id); r.cut = 1080; o.x = (r.ax + 2 * r.cx + r.bx) / 4; o.y = (r.ay + 2 * r.cy + r.by) / 4; }
+    if (type === 'spot') st.spot = { x: o.x, y: o.y, kind: 'gaben', until: 1060 }; if (type === 'holy') s.holy = 0; if (type.startsWith('rise')) { st.buildings.push({ id: 950, cid: 0, type: 'thron', x: o.x, y: o.y, level: 0, born: 0, done: 0 }); if (type !== 'riseEnd') me.rise = { bid: 950, p: 30, act: 0, held: 'leader', disturb: 0, since: 0 }; }
+    if (type === 'ruin') st.scars = [{ kind: 'ruin', type: 'altar', level: 0, x: o.x, y: o.y, cid: 0, t: 1000, until: 1180 }]; if (type === 'feast') s.feast = 9e9; if (type === 'fire') { s.lit = 9e9; st.phase = MIDNIGHT; }
+    const at = o.x === s.x ? s : { x: (s.x + o.x) / 2, y: (s.y + o.y) / 2 }; return { st, fx: [o], alter, x: at.x, y: at.y };
+  } }))],
+  muster: ['Lochmuster und Kultfarben', 'Jeder Kult stanzt eine eigene Form. Nie zwei gleiche in einer Partie.', (ep) => [
+    ...PATTERN_NAMES.map((name, i) => ({ ...ANF, h: 100, zoom: 1, t: MUSTER[name], maler: (g, t, w, h) => { const c = kult(i, { sigil: { shape: i >> 1, ring: !!(i & 1), rays: 4, rot: 0.3 } }); insel(g, ep, c, w / 2, h / 2, 45, true); } })),
+    ...FARBEN.map((name, i) => ({ ...ANF, h: 100, zoom: 1, t: name, u: 'Kultfarbe', maler: (g, t, w, h) => { const c = kult(i, { sigil: { shape: 2, ring: false, rays: 4, rot: 0.3 } }), L = cultLight(c.color); insel(g, ep, c, w / 2, h * 0.42, 36); g.fillStyle = L.core; g.beginPath(); g.arc(w / 2, h * 0.42, 22, 0, TAU); g.fill(); disc(c, 24).put(g, w / 2, h * 0.42, t * 0.1); [L.core, L.warm, L.paper, L.deep, L.dark, L.cut].forEach((col, k) => { g.fillStyle = col; g.fillRect(8 + k * 14, h - 14, 14, 9); }); } }))]],
+};
+// [Titel, Name in state.fx, Alter in Sekunden, Zusatz, nur in dieser Epoche]
+const EFFEKTE = [
+  ['Bekehrung', 'convert', 0.3, { n: 7 }], ['Predigt', 'preach', 0.55], ['Aufstieg', 'ascend', 1], ['Bau beginnt', 'build', 0.4], ['Weihe', 'holy', 0.7], ['Weihe verloren', 'unholy', 0.9], ['Neuer Ort im Pilgernetz', 'netlink', 0.8], ['Weg bricht', 'cut', 0.35],
+  ['Neuer Jünger', 'disciple', 0.45, { kind: 'neu' }], ['Jünger läuft über', 'defect', 0.5], ['Fest', 'feast', 0.9], ['Nachtfeuer', 'fire', 0.7, {}, 'stamm'], ['Geschenk', 'gift', 0.9, {}, 'mittel'], ['Freibrief', 'charter', 0.6, {}, 'mittel'], ['Sendung', 'broadcast', 0.8, {}, 'neu'], ['Skandal', 'scandal', 0.9, {}, 'neu'],
+  ['Zorn abgefangen', 'guard', 0.5], ['Ruine', 'ruin', 0.5], ['Tod im Duell', 'death', 0.3], ['Rückkehr', 'respawn', 0.5], ['Ketzerei', 'schism', 0.7], ['Verrat', 'betray', 0.5], ['Seuche bricht aus', 'event', 0.6, { kind: 'plague' }], ['Fundort erscheint', 'spot', 0.6], ['Fundort geholt', 'spotTaken', 0.35, { kind: 'gaben', n: 60 }],
+  ['Erhebung beginnt', 'rise', 1.3], ['Neuer Akt', 'riseAct', 0.9, { act: 1 }], ['Schlag gegen den Thron', 'riseHit', 0.35, { loss: 12 }], ['Erhebung gelingt', 'riseEnd', 1.3, { won: true }], ['Erhebung scheitert', 'riseEnd', 0.8, { won: false }],
+];
+const frei = (st, x, y, r) => !st.settlements.some((s) => Math.hypot(s.x - x, s.y - y) < r + [34, 46, 62][s.size] + 18) && !st.buildings.some((b) => Math.hypot(b.x - x, b.y - y) < 76);
+function bauPlatz({ st }, s) { ['altar', 'tempel', 'statue', 'schule'].forEach((type, i) => { for (let k = 0; k < 40; k++) { const a = i * 1.7 + k * 0.9, r = 112 + k * 3, x = s.x + Math.cos(a) * r, y = s.y + Math.sin(a) * r; if (frei(st, x, y, 20)) { st.buildings.push({ id: 900 + i, cid: 0, type, x, y, level: i % 3, kraft: false, born: 0, done: 0 }); return; } } }); }
+function thron(e, p, act) { const { st, me, home, D } = e, k = [...st.kraftorte].sort((a, b) => D(a, home) - D(b, home))[0]; st.buildings.push({ id: 950, cid: 0, type: 'thron', x: k.x, y: k.y, level: 0, born: 0, done: 0, kraft: true }); me.rise = { bid: 950, p, act, held: 'leader', disturb: 0, since: 0 }; me.leader.x = k.x + 70; me.leader.y = k.y + 44; return k; }
+function wunder(w, id, alter, takt) {
+  const e = w.neu({ reich: false }), { st, me } = e, s = w.ort(e.S, 1), after = takt === 2, o = { type: 'power', id, cid: 0, x: s.x, y: s.y, radius: { vision: 240, zeichen: 200, wegbruch: 130 }[id] ?? 110 }; me.tier = 2;
+  if (id === 'zwietracht') { e.own(s, 1, 0.7, after ? 30 : 75); } else e.own(s, 0, id === 'ruf' ? 0.45 : 0.6, after ? 80 : 62);
+  if (id === 'vision') { me.leader.x = s.x + 74; me.leader.y = s.y + 40; o.x = me.leader.x; o.y = me.leader.y; }
+  if (id === 'zorn') { Object.assign(o, { x: s.x - 105, y: s.y + 92 }); if (after) st.scars = [{ kind: 'ruin', type: 'tempel', level: 1, x: o.x, y: o.y, cid: 1, t: 994, until: 1174 }]; else st.buildings.push({ id: 960, cid: 1, type: 'tempel', x: o.x, y: o.y, level: 1, born: 0, done: 0 }); }
+  if (id === 'wegbruch') { const r = st.roads.find((r) => r.a === s.id || r.b === s.id); o.x = (r.ax + 2 * r.cx + r.bx) / 4; o.y = (r.ay + 2 * r.cy + r.by) / 4; if (takt) { r.cut = 1090; st.scars = [{ kind: 'beben', x: o.x, y: o.y, cid: 0, t: 1000, until: 1090 }]; } }
+  if (after && id === 'schleier') s.veil = { cid: 0, until: 9e9 }; if (after && id === 'fuelle') { s.bounty = 9e9; s.bountyBy = 0; }
+  return { st, fx: [o], alter, x: (o.x + s.x) / 2, y: (o.y + s.y) / 2, loop: 9, bleibt: after };   // bleibt: die Spur steckt schon im Spielstand
+}
+
+// ---------- Seite ----------
+let lauf = 0, felder = [];
+function male(f) {
+  const g = f.cv.getContext('2d'), k = f.k;
+  if (k.maler) { const w = k.w / k.zoom, h = k.h / k.zoom, z = DPR * k.zoom; g.setTransform(z, 0, 0, z, 0, 0); boden(g, f.ep, w, h); const leer = probe(f.cv); k.maler(g, T0, w, h); f.cv.dataset.gemalt = anteil(probe(f.cv), leer).toFixed(4); g.setTransform(1, 0, 0, 1, 0, 0); }
+  else { const leer = welt(f.ep).zeichne(f.cv, k, k.szene(welt(f.ep))); f.cv.dataset.gemalt = anteil(probe(f.cv), leer).toFixed(4); }
+}
+async function baue() {
+  const nr = ++lauf, main = $('#main'), eras = wahl.epoche === 'alle' ? EPOCH_IDS : [wahl.epoche], ids = Object.keys(ABSCHNITTE).filter((id) => !wahl.teil || wahl.teil.includes(id)); main.textContent = ''; felder = []; delete document.body.dataset.ready;
+  for (const [ep, w] of [...welten]) if (!eras.includes(ep)) { w.rd.front?.free(); w.rd.terrain?.free(); w.rd.territory?.free(); welten.delete(ep); }
+  for (const b of document.querySelectorAll('#laschen button')) b.setAttribute('aria-pressed', String(b.dataset.ep ? b.dataset.ep === wahl.epoche : (b.dataset.n === '1') === wahl.nacht));
+  $('#sprung').textContent = ''; for (const id of ids) Object.assign(el('a', $('#sprung'), ABSCHNITTE[id][0]), { href: `#${eras[0]}-${id}` });
+  for (const ep of eras) {
+    const sec = el('section', main); sec.id = ep; el('h2', sec, EPOCHS[ep].name); el('p', sec, EPOCHS[ep].desc);
+    for (const id of ids) {
+      const [titel, text, liste] = ABSCHNITTE[id], teil = el('div', sec); teil.id = `${ep}-${id}`; el('h3', teil, titel); el('p', teil, text); const raster = el('div', teil, null, `raster ${id === 'karte' || id === 'himmel' ? 'karten' : id}`);
+      for (const k of liste(ep)) { const b = el('button', raster, null, `feld ${k.c}`), cv = el('canvas', b); cv.width = k.w * DPR; cv.height = k.h * DPR; if (k.stufen) { const r = el('div', b, null, 'stufen'); for (const s of k.stufen) el('span', r, s); } el('b', b, k.t); if (k.u) el('small', b, k.u); const f = { cv, k, ep, b, name: `${ep} ${titel}: ${k.t}${k.u ? ` (${k.u})` : ''}` }; cv.dataset.name = f.name; b.onclick = () => zeige(f); felder.push(f); }
+    }
+  }
+  if (location.hash) $(location.hash.replace(/[^#\w-]/g, ''))?.scrollIntoView();
+  // Sichtbares zuerst, dann der Rest von oben nach unten; zwischendurch bleibt die Seite bedienbar
+  const offen = [...felder];
+  while (offen.length && nr === lauf) {
+    const i = Math.max(0, offen.findIndex((f) => { const r = f.b.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; })), [f] = offen.splice(i, 1);
+    try { male(f); } catch (e) { console.error(`${f.name}: ${e.stack || e}`); }
+    await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
+  }
+  if (nr === lauf) document.body.dataset.ready = '1';
+}
+
+// Große Bühne: das angetippte Feld bewegt sich, Effekte laufen in einer Schleife
+const D = $('#buehne'); let bild = 0;
+function zeige(f) {
+  const { k } = f, cv = makeCanvas(4, 4), gross = Math.min(2, 700 / k.w), kw = Math.round(k.w * gross), kh = Math.round(k.h * gross); $('canvas', D).replaceWith(cv); cv.width = kw * DPR; cv.height = kh * DPR; $('b', D).textContent = k.t; $('span', D).textContent = k.u ?? ''; D.showModal();
+  let mal, last = 0, seit = 1e9;
+  if (k.maler) { const g = cv.getContext('2d'), z = DPR * k.zoom * gross; mal = (t) => { g.setTransform(z, 0, 0, z, 0, 0); boden(g, f.ep, k.w / k.zoom, k.h / k.zoom); k.maler(g, t, k.w / k.zoom, k.h / k.zoom); }; }
+  else { const w = welt(f.ep), s = k.szene(w), rd = w.renderer(cv), cam = { x: s.x, y: s.y, zoom: (s.zoom ?? k.zoom) * gross, w: kw, h: kh }; mal = (t, dt) => { if (s.fx && (seit += dt) > (s.loop ?? 4.5) && rd.front) { seit = 0; s.st.fx = s.fx; rd.consumeFx(s.st); s.st.fx = []; } rd.draw(s.st, cam, { ...NIX, ...s.ui }, t, dt); }; }
+  const id = ++bild, takt = (ms) => { if (id !== bild) return; const t = ms / 1000; mal(t, Math.min(0.05, last ? t - last : 0.016)); last = t; requestAnimationFrame(takt); }; requestAnimationFrame(takt);
+}
+D.addEventListener('close', () => { bild++; }); D.addEventListener('click', (e) => { if (e.target === D || e.target.tagName === 'BUTTON') D.close(); });
+
+for (const [ep, name] of [...EPOCH_IDS.map((id) => [id, EPOCHS[id].name]), ['alle', 'Alle drei']]) { const b = el('button', $('#laschen'), name); b.dataset.ep = ep; b.onclick = () => { wahl.epoche = ep; merke(); }; }
+el('i', $('#laschen')); for (const [n, name] of [['0', 'Tag'], ['1', 'Nacht']]) { const b = el('button', $('#laschen'), name); b.dataset.n = n; b.onclick = () => { wahl.nacht = n === '1'; merke(); }; }
+function merke() { const u = new URLSearchParams({ epoche: wahl.epoche, ...(wahl.nacht && { nacht: 1 }), ...(wahl.teil && { teil: wahl.teil.join() }) }); history.replaceState(null, '', `?${u}`); baue(); }
+{ const c = makeCanvas(256, 256), g = c.getContext('2d'); g.globalAlpha = 0.16; g.fillStyle = texture(g, 'faser', 1); g.fillRect(0, 0, 256, 256); document.documentElement.style.setProperty('--grund', `url(${c.toDataURL()})`); }
+await document.fonts.ready; baue();
 </script>
 </body>
 </html>
