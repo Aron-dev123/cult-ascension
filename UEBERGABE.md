@@ -12,8 +12,8 @@ Verlauf und Subagent-Liste stehen in [STATUS.md](STATUS.md).
   `git push origin grosser-umbau`. Je Subagent eine Zeile in STATUS.md.
 
 ## 2. Genauer nächster Schritt
-1. **5A, 5B und 5D gleichzeitig** an drei Opus-Subagents geben (Aufträge in Abschnitt 5). Start gleich nach dieser Übergabe.
-   Gibt es von einem keinen Commit, neu starten; vorher `git status` prüfen.
+1. **Seit 26.12., 17:45 Uhr laufen vier Opus-Subagents: 5A, 5B, 5D und 5E** (Aufträge in Abschnitt 5). Sie committen und pushen selbst.
+   Kennst du diese Sitzung nicht, laufen sie für dich nicht mehr: `git log --oneline -15` lesen, Fehlendes mit dem Auftrag aus Abschnitt 5 neu starten.
 2. Danach **5C**, dann Skill `code-review` mit Stufe high und beheben, dann Phase 5.
 
 Beispiel (Bash): `EPOCH=stamm node tools/shots.mjs proto mobil` (auch `mittel`, `neu`; Bilder in `shots/`).
@@ -57,6 +57,9 @@ Galerie (Szenario `gallery`, defekt) neu bauen: Gebäude mit Stufen, Figuren, Wu
 **5C Geschichten anzeigen** (nach 5A): `src/game/fx.js` behandelt `rumor`, `say`, `epithet` aus `state.fx` noch nicht; die Wahrzeichen aus `landmarkOf`
 zeichnen (`LANDMARKS` in `src/render/villages.js`); Legende bei Sieg und Niederlage; Textfassungen `geweiht`, `entweiht`, `geheilt`, `zwietracht`,
 `rueckkehr` aus `stories.js` statt fester Sätze.
+
+**5E Landschaft** (Phase 5, vorgezogen). Dateien: neu `src/render/{wildlife,scenery,weather}.js`, dazu `decor.js`, `birds.js`, `terrain.js`, Szenario `landschaft`.
+Alle L-Einträge aus DETAILS.md umsetzen, einhängen wie `marvels.js`, höchstens 1,5 ms je Bild, erst nach Ansehen abhaken.
 
 **Danach:** Phase 5 (≥ 60 Einträge aus DETAILS.md, `simplify`, `code-review`), Feinschliff Leistung, Phase 6 (≥ 2 Prüfrunden mit `code-review`), README,
 Nachher-Bilder, Übernahme in `main`, Live-Prüfung, Abschlussbericht (AUFTRAG.md, „ABSCHLUSS").

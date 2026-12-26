@@ -44,6 +44,7 @@ Verlauf: 23.12. abends auf Wunsch des Nutzers pausiert, 26.12. weiter mit fester
 | Übergabe | Frischer Blick nur auf das Repo: nächster Schritt richtig erkannt, 15 Ungenauigkeiten und Lücken gefunden, behoben | Sonnet |
 | Übergabe | UEBERGABE.md nach den Grafik-Anschlüssen neu geschrieben | Sonnet |
 | Umbau 4 | 5A Oberfläche fertigstellen; 5B Balancing; 5D Galerie und Grafikprüfung (gestartet 26.12.) | 3 × Opus |
+| Umbau 5 | 5E Landschaft: Tiere, Boote, Wetter, Wasser (gestartet 26.12.) | Opus |
 
 ## Vorgeschichte: Stand vor dem Umbau (20.12.2026)
 - Repo, PLAN.md, DECISIONS.md
