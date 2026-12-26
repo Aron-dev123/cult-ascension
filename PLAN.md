@@ -33,11 +33,11 @@ Alles ist vorbelegt, „Los geht's" reicht. Die Lehre ändert Regeln:
 | id | Lehre | Regel | Nachteil | Göttlicher Zug im Duell |
 |---|---|---|---|---|
 | `wurzel` | Lehre der Wurzel | Gebäude −20 % Kosten; geweihte Orte wehren Abwerbung zur Hälfte ab | Anführer 12 % langsamer | **Fels**: nächste Runde kein Schaden an dir |
-| `glut` | Lehre der Glut | Predigten stehlen doppelt von Rivalen; Zorn −30 % Kosten | Glaube sinkt 30 % schneller | **Flamme**: Schlag mit doppeltem Schaden |
-| `weg` | Lehre des Weges | Anführer 25 % schneller; bekehrte Wanderer bringen je einen Begleiter mit; Netz reicht über einen ungeweihten Ort hinweg | Tempel bekehren 40 % langsamer | **Ausweichen**: diese Runde trifft nichts, du siehst den nächsten Zug |
-| `fest` | Lehre des Festes | Aktion **Fest** am Ort (30 Opfergaben): Glaube +25, Ermüdung weg, 60 s doppelte Mundpropaganda | Opfergaben-Einkommen −10 % | **Rausch**: Gleichstand zählt diese Runde als Sieg |
-| `schleier` | Lehre des Schleiers | Rivalen sehen deine Zahlen nicht und werben nur ab, wenn dein Glaube dort unter 45 liegt | Mundpropaganda −35 % | **Trugbild**: Gegner spielt zufällig, dein Hinweis ist diese Runde wahr |
-| `waage` | Lehre der Waage | Pakte kosten die Hälfte, bringen beiden 0,3 Opfergaben/s und gelten doppelt so lange; bei Entscheidungen eine zusätzliche dritte Möglichkeit | Predigten stehlen nicht | **Ausgleich**: beide Lebenspunkte werden gemittelt |
+| `glut` | Lehre der Glut | Predigten wirken ×1,1, stehlen doppelt von Rivalen und nehmen ihnen am Ort 8 Glauben (Schutz gegen Abwerbung hilft auch dagegen); Zorn −30 % Kosten | Glaube sinkt 15 % schneller | **Flamme**: Schlag mit doppeltem Schaden |
+| `weg` | Lehre des Weges | Anführer 20 % schneller; jeder zweite bekehrte Wanderer bringt einen Begleiter mit; Netz reicht über einen ungeweihten Ort hinweg | Tempel bekehren 60 % langsamer | **Ausweichen**: diese Runde trifft nichts, du siehst den nächsten Zug |
+| `fest` | Lehre des Festes | Aktion **Fest** am Ort (25 Opfergaben): Glaube +25, Ermüdung weg, 60 s vierfache Mundpropaganda | Opfergaben-Einkommen −5 % | **Rausch**: Gleichstand zählt diese Runde als Sieg |
+| `schleier` | Lehre des Schleiers | Rivalen sehen deine Zahlen nicht und werben nur ab, wenn dein Glaube dort unter 65 liegt | Mundpropaganda halbiert | **Trugbild**: Gegner spielt zufällig, dein Hinweis ist diese Runde wahr |
+| `waage` | Lehre der Waage | Pakte kosten die Hälfte, bringen beiden 0,5 Opfergaben/s und gelten doppelt so lange; Paktpartner treten dem Bund gegen deine Erhebung erst bei, wenn der Pakt abläuft; bei Entscheidungen eine zusätzliche dritte Möglichkeit | Predigten stehlen nur halb | **Ausgleich**: beide Lebenspunkte werden gemittelt |
 
 Am Anfang sind Wurzel, Glut und Weg frei. Fest, Schleier und Waage schaltet man durch Prüfungen frei (2.6).
 
@@ -45,10 +45,10 @@ Am Anfang sind Wurzel, Glut und Weg frei. Fest, Schleier und Waage schaltet man 
 
 | id | Gebot | Wirkung |
 |---|---|---|
-| `teilen` | Du sollst teilen | Mundpropaganda ×1,6; Opfergaben −15 % |
+| `teilen` | Du sollst teilen | Mundpropaganda ×1,6; Opfergaben −10 % |
 | `wachen` | Du sollst wachen | Gebäude in Orten mit Glaube ≥ 60 überstehen jeden ersten Zorn |
 | `wandern` | Du sollst wandern | alle 40 s bricht aus dem Herzort ein bekehrter Pilger in den nächsten fremden Ort auf |
-| `schweigen` | Du sollst schweigen | Rivalen werben dir halb so viel ab; eigene Predigt −12 % |
+| `schweigen` | Du sollst schweigen | Rivalen werben dir halb so viel ab; eigene Predigt −18 % |
 | `bauen` | Du sollst bauen | Ausbau −35 % Kosten; Bauzeit halbiert |
 | `fuerchten` | Du sollst fürchten | Zorn, Zwietracht und Wegbruch −35 % Kosten; jeder Einsatz kostet dich überall 4 Glaube |
 | `erinnern` | Du sollst erinnern | beim Tod verlierst du nur halb so viel; Ruinen wirken wie ein halbes Gebäude weiter |
@@ -90,7 +90,7 @@ Fällt der Glaube am Einsatzort 20 s lang unter 25, läuft der Jünger zum stär
 6. **Letztes Aufbegehren** bei 90: Der stärkste Gegner fordert zum Duell am Thron, egal wie weit er weg ist. Erhebt sich ein Rivale, bekommst du dieses Recht als letzte Chance.
 7. Mehrere Erhebungen zugleich sind möglich: dann ist es ein Wettlauf.
 
-KI-Kulte streben die Erhebung ab einer Mindestzeit an (Leicht 26, Normal 20, Schwer 16 Minuten).
+KI-Kulte streben die Erhebung ab einer Mindestzeit an (Leicht und Normal 28, Schwer 24 Minuten), je nach Wesen bis zu 3 Minuten früher (Eiferer) oder später (Baumeister), damit nicht alle zugleich losziehen.
 
 ### 2.5 Eigene Regeln je Epoche
 | Epoche | Regel | Neue Aktion | Risiko |
@@ -208,3 +208,5 @@ tools/     shots.mjs (ein Szenario), all.mjs (alle parallel), bot.mjs (Balancing
 - Rivalen gewinnen auf Normal gegen den aktiven Bot in etwa 15–35 % der Runden, gegen einen passiven Spieler meistens.
 - Keine Lehre und kein Gebot ist mehr als 1,4-mal so erfolgreich wie das schwächste.
 - Nach 10 Minuten hat ein durchschnittlicher Spieler mindestens zwei neue Gebäude, zwei Wunder und ein Gebot gesehen.
+
+Gemessen: [docs/BALANCING.md](docs/BALANCING.md).

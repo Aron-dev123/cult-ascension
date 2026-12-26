@@ -124,7 +124,7 @@ function report(list, name, brief) {
   const per = (key, ids) => ids.map((id) => `${id} ${fix(mean(list.map((r) => r[key][id] || 0)))}`).join(', ');
   console.log(`  Gebaut: ${per('built', BUILDING_TYPES)}`);
   console.log(`  Wunder: ${per('powers', POWER_IDS)}`);
-  console.log(`  Jünger ${fix(mean(list.map((r) => r.disciples)))}, größtes Netz ${fix(mean(list.map((r) => r.net)))}, Duellsiege ${fix(mean(list.map((r) => r.kills)))}, Tode ${fix(mean(list.map((r) => r.deaths)))}, Pakte ${fix(mean(list.map((r) => r.pacts)))} | nach 10 min neu: Gebäude ${fix(mean(list.filter((r) => r.seen).map((r) => r.seen.b)))}, Wunder ${fix(mean(list.filter((r) => r.seen).map((r) => r.seen.p)))}, Gebote ${fix(mean(list.filter((r) => r.seen).map((r) => r.seen.g)))}`);
+  console.log(`  Jünger ${fix(mean(list.map((r) => r.disciples)))}, größtes Netz ${fix(mean(list.map((r) => r.net)))}, Duellsiege ${fix(mean(list.map((r) => r.kills)))}, Tode ${fix(mean(list.map((r) => r.deaths)))}, Pakte ${fix(mean(list.map((r) => r.pacts)))} | nach 10 min neu: Gebäude ${fix(mean(list.filter((r) => r.seen).map((r) => r.seen.b)))}, Wunder ${fix(mean(list.filter((r) => r.seen).map((r) => r.seen.p)))}, Gebote ${fix(mean(list.filter((r) => r.seen).map((r) => r.seen.g)))}, Ziel (2, 2, 1) erreicht ${pc(list.filter((r) => r.seen && r.seen.b >= 2 && r.seen.p >= 2 && r.seen.g >= 1).length, list.filter((r) => r.seen).length)}`);
   MARKS.forEach((m, i) => {
     const at = list.map((r) => r.curve[i]).filter(Boolean);
     if (at.length) console.log(`  ${String(m).padStart(2)} min: Anhänger ${fix(mean(at.map((c) => c.f)), 0).padStart(4)}, Opfergaben ${fix(mean(at.map((c) => c.off)), 0).padStart(5)}, Einfluss ${fix(mean(at.map((c) => c.inf)), 0).padStart(5)}, Netz ${fix(mean(at.map((c) => c.net)))}, stärkster Rivale ${fix(mean(at.map((c) => c.foe)), 0)} mit Netz ${fix(mean(at.map((c) => c.foeNet)))}`);
@@ -143,7 +143,8 @@ function tension(list) {
   // Gekippt: Wer sich als Erster erhob, wurde nicht Gott, oder die Führung im Wettlauf wechselte
   const turned = (r) => r.turns > 0 || (r.end === 'sieg' && r.rises[0].cid !== 0) || (r.byId && r.rises[0].cid !== r.byId);
   const ownLast = g.filter((r) => r.end === 'sieg').map((r) => r.rises.findLast((x) => x.cid === 0)).filter(Boolean);
-  console.log(`  Finale in ${n} Runden: Rückschlag ab ${SET_BACK} Punkten ${pc(g.filter(back).length, n)}, abgebrochen ${pc(g.filter(broken).length, n)}, gekippt ${pc(g.filter(turned).length, n)}, irgendetwas davon ${pc(g.filter((r) => back(r) || broken(r) || turned(r)).length, n)} | deine siegreiche Erhebung dauert ${fix(median(ownLast.map((x) => x.end - x.from)))} min, fällt um bis zu ${fix(median(ownLast.map((x) => x.drop)), 0)}`);
+  const shaken = (r) => r.rises.some((x) => x.disturbed >= 30 || x.hits);
+  console.log(`  Finale in ${n} Runden: gestört (30 s Störer am Thron oder Treffer) ${pc(g.filter(shaken).length, n)}, Rückschlag ab ${SET_BACK} Punkten ${pc(g.filter(back).length, n)}, abgebrochen ${pc(g.filter(broken).length, n)}, gekippt ${pc(g.filter(turned).length, n)}, irgendetwas davon ${pc(g.filter((r) => back(r) || broken(r) || turned(r)).length, n)} | deine siegreiche Erhebung dauert ${fix(median(ownLast.map((x) => x.end - x.from)))} min, fällt um bis zu ${fix(median(ownLast.map((x) => x.drop)), 0)}`);
 }
 
 // ---------- Nutzen die Rivalen alles? ----------

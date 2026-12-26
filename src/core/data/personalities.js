@@ -160,5 +160,5 @@ export const PERSONALITY_IDS = Object.keys(PERSONALITIES);
 export const DIFFICULTY = {
   leicht: { name: 'Leicht', rivals: 2, income: 0.6, think: 3.5, aiLives: 0, riseFrom: 28 * 60, gang: 1, disturbers: 1 },
   normal: { name: 'Normal', rivals: 3, income: 0.7, think: 3.2, aiLives: 1, riseFrom: 28 * 60, gang: 2, disturbers: 2 },
-  schwer: { name: 'Schwer', rivals: 4, income: 1.25, think: 1.5, aiLives: 1, riseFrom: 18 * 60, gang: 3, disturbers: 2 },
+  schwer: { name: 'Schwer', rivals: 4, income: 0.85, think: 2.4, aiLives: 1, riseFrom: 24 * 60, gang: 3, disturbers: 2 },
 };

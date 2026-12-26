@@ -156,15 +156,15 @@ export const POWERS = {
 export const DOCTRINE_MODS = {
   wurzel: { buildCost: 0.8, leaderSpeed: 0.88 },
   glut: { preach: 1.1, preachSteal: 2, zornCost: 0.7, faithLoss: 1.15 },
-  weg: { leaderSpeed: 1.2, templeConvert: 0.5 },
+  weg: { leaderSpeed: 1.2, templeConvert: 0.4 },
   fest: { offerings: 0.95 },
-  schleier: { wordOfMouth: 0.55 },
+  schleier: { wordOfMouth: 0.5 },
   waage: { preachSteal: 0.5, pactCost: 0.5, pactTime: 2 },
 };
 
 export const DOCTRINE = {
   rootShield: 0.5,       // Wurzel: geweihte Orte halbieren Abwerbung
-  doubt: 6,              // Glut: so viel Glauben nimmt jede Predigt den Rivalen am Ort
+  doubt: 8,              // Glut: so viel Glauben nimmt jede Predigt den Rivalen am Ort
   veilFaith: 65,         // Schleier: ab diesem Glauben wirbt dir niemand jemanden ab
   feast: { cost: 25, faith: 25, time: 60, wordOfMouth: 4 },
   companion: 0.5,        // Weg: Chance, dass ein bekehrter Wanderer jemanden mitbringt
@@ -172,8 +172,8 @@ export const DOCTRINE = {
 };
 
 export const COMMANDMENT_MODS = {
-  teilen: { wordOfMouth: 1.6, offerings: 0.85 },
-  schweigen: { preach: 0.88 },
+  teilen: { wordOfMouth: 1.6, offerings: 0.9 },
+  schweigen: { preach: 0.82 },
   bauen: { upgradeCost: 0.65, buildTime: 0.5 },
   fuerchten: { dreadCost: 0.65 },
   erinnern: { deathLoss: 0.5 },
@@ -341,6 +341,7 @@ export const AI = {
   grace: 240,           // so lange greift dich niemand gezielt an
   reach: 700,           // Neuland weiter weg vom Herzort reizt deutlich weniger
   camp: 25,             // Sekunden, die ein Anführer einem Ort treu bleibt
+  unloved: 0.5,         // Vorliebe für Bauten und Wunder, die nicht auf der Liste einer Persönlichkeit stehen
   plotTime: 5,          // Angriffe mit Wundern stehen vorher so lange als Absicht fest
   warnGap: 150, warnPause: 40,   // Drohungen: je Rivale, und Pause nach der eines anderen
   feastEvery: 18000,    // geteilt durch Anhänger und Freigiebigkeit: Sekunden zwischen zwei Festen

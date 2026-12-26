@@ -17,8 +17,8 @@ import { riseClaim, throneOf } from '../rise.js';
 
 export const intend = (c, kind, more = {}) => { if (c.ai) c.ai.intent = { kind, ...more }; };
 
-// Vorliebe aus einer geordneten Liste: vorn 1,5, hinten knapp 0,7, nicht genannt 0,35
-export const like = (list, id) => { const i = list.indexOf(id); return i < 0 ? 0.35 : 1.5 - (0.8 * i) / Math.max(1, list.length - 1); };
+// Vorliebe aus einer geordneten Liste: vorn 1,5, hinten 0,7, nicht genannt AI.unloved
+export const like = (list, id) => { const i = list.indexOf(id); return i < 0 ? AI.unloved : 1.5 - (0.8 * i) / Math.max(1, list.length - 1); };
 
 export const speedOf = (c) => LEADER.speed * mult(c, 'leaderSpeed');
 

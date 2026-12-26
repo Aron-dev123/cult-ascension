@@ -112,6 +112,13 @@ test('Rivalen stören deine Erhebung ab den Zeichen, aber nie mehr als erlaubt z
   assert.ok(most >= 1 && most <= DIFFICULTY.normal.disturbers, `${most} Störer`);
 });
 
+test('Gleicher Seed, gleicher Verlauf: auch mit denkender KI und Erhebung', () => {
+  const play = () => { const { st } = claimant({ seed: 77 }); for (const c of st.cults.slice(1)) c.ai.think = 0; st.time = 30 * 60; run(st, 300); return st; };
+  const a = play(), b = play();
+  assert.ok(a.cults[1].rise || a.cults[1].tier === 3, 'die Erhebung war dabei');
+  assert.equal(JSON.stringify(a), JSON.stringify(b));
+});
+
 // ---------- Wesen ----------
 
 test('Jede Persönlichkeit hat eine gültige Lieblingslehre und gültige Vorlieben', () => {

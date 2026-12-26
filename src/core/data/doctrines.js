@@ -9,14 +9,14 @@ export const DOCTRINES = {
   },
   glut: {
     name: 'Lehre der Glut', motto: 'Wer nicht brennt, wärmt niemanden.',
-    rule: 'Deine Predigten wirken 10 % stärker, werben Rivalen doppelt so viele Anhänger ab und nehmen ihnen am Ort 6 Glauben. Zorn kostet 30 % weniger.',
+    rule: 'Deine Predigten wirken 10 % stärker, werben Rivalen doppelt so viele Anhänger ab und nehmen ihnen am Ort 8 Glauben. Zorn kostet 30 % weniger.',
     drawback: 'Dein Glaube sinkt 15 % schneller.',
     move: { id: 'flamme', name: 'Flamme', desc: 'Ein Schlag mit doppeltem Schaden. Ein Schild hält ihn trotzdem auf.' },
   },
   weg: {
     name: 'Lehre des Weges', motto: 'Ankommen ist was für Leute ohne Ziel.',
     rule: 'Dein Anführer geht 20 % schneller, jeder zweite bekehrte Wanderer bringt einen Begleiter mit, und dein Pilgernetz reicht über einen ungeweihten Ort hinweg.',
-    drawback: 'Tempel bekehren nur halb so schnell.',
+    drawback: 'Tempel bekehren 60 % langsamer.',
     move: { id: 'ausweichen', name: 'Ausweichen', desc: 'Diese Runde trifft nichts, und du siehst den nächsten Zug voraus.' },
   },
   fest: {
@@ -28,7 +28,7 @@ export const DOCTRINES = {
   schleier: {
     name: 'Lehre des Schleiers', motto: 'Frag nicht. Du bekämst eine Antwort.',
     rule: 'Rivalen sehen deine Zahlen nicht und werben dir nur dort jemanden ab, wo dein Glaube unter 65 liegt.',
-    drawback: 'Mundpropaganda −45 %. Geheimnisse sprechen sich schlecht herum.',
+    drawback: 'Mundpropaganda halbiert. Geheimnisse sprechen sich schlecht herum.',
     move: { id: 'trugbild', name: 'Trugbild', desc: 'Dein Gegner schlägt blind zu, und seine Haltung verrät diese Runde die Wahrheit.' },
   },
   waage: {
@@ -43,10 +43,10 @@ export const DOCTRINE_IDS = Object.keys(DOCTRINES);
 export const FREE_DOCTRINES = ['wurzel', 'glut', 'weg'];
 
 export const COMMANDMENTS = {
-  teilen: { name: 'Du sollst teilen', desc: 'Mundpropaganda ×1,6, aber Opfergaben −15 %.' },
+  teilen: { name: 'Du sollst teilen', desc: 'Mundpropaganda ×1,6, aber Opfergaben −10 %.' },
   wachen: { name: 'Du sollst wachen', desc: 'Deine Gebäude an Orten mit Glaube ab 60 überstehen je den ersten Zorn.' },
   wandern: { name: 'Du sollst wandern', desc: 'Alle 40 s bricht aus deinem Herzort ein bekehrter Pilger in den nächsten fremden Ort auf.' },
-  schweigen: { name: 'Du sollst schweigen', desc: 'Rivalen werben dir nur halb so viele ab. Deine eigenen Predigten wirken 12 % schwächer.' },
+  schweigen: { name: 'Du sollst schweigen', desc: 'Rivalen werben dir nur halb so viele ab. Deine eigenen Predigten wirken 18 % schwächer.' },
   bauen: { name: 'Du sollst bauen', desc: 'Ausbau kostet 35 % weniger, Bauzeit halbiert.' },
   fuerchten: { name: 'Du sollst fürchten', desc: 'Zorn, Zwietracht und Wegbruch kosten 35 % weniger. Jeder Einsatz kostet dich überall 4 Glaube.' },
   erinnern: { name: 'Du sollst erinnern', desc: 'Stirbst du, verlierst du nur halb so viele Anhänger. Ruinen wirken wie ein halbes Gebäude weiter.' },
