@@ -1,4 +1,5 @@
-// M6: jede Epoche mit allen drei Gebäuden und einem Rivalen in Sicht.
+// Jede Epoche mit Altar, Tempel und Statue und einem Rivalen in Sicht.
+import { soll } from './lib.mjs';
 export default async function (page, v, shot) {
   const out = [];
   for (const e of ['stamm', 'mittel', 'neu']) {
@@ -8,7 +9,7 @@ export default async function (page, v, shot) {
       const g = window.__game, st = g.state;
       const { build, siteInfo } = await import('./src/core/buildings.js');
       const s = st.settlements[st.startSettlement];
-      s.f[0] = 40; st.cults[0].offerings = 999;
+      s.f[0] = 30; st.cults[0].followers = 30; st.cults[0].offerings = 999; st.next = null;
       let made = 0;
       for (const type of ['altar', 'tempel', 'statue']) {
         search: for (let r = 90; r < 300; r += 20) {
@@ -24,7 +25,9 @@ export default async function (page, v, shot) {
     });
     await page.waitForTimeout(1500);
     await shot(e);
+    soll(n === 3, `${e}: ${n} von 3 Gebäuden gebaut`);
+    soll(await page.evaluate((e) => document.body.dataset.epoch === e, e), `${e}: Oberfläche trägt das Papier der Epoche`);
     out.push(`${e}: ${n} Gebäude`);
   }
-  return out.join(', ');
+  return `${out.join(', ')} OK`;
 }
