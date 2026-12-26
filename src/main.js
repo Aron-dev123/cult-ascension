@@ -46,7 +46,7 @@ const g = {
   resumable: false,   // ein echtes Spiel (gestartet oder geladen) liegt hinter dem Menü
   test: false,        // ?start=: nie speichern, echter Spielstand bleibt unberührt
 
-  say: (text, kind, ic) => g.hud.toast(text, kind, ic),
+  say: (text, kind, ic) => g.hud.toast(text, kind, ic, true),
   act(name, data = {}, el = null) { COMMANDS[name]?.(g, data, el); refresh(); },
   // Kamera sanft so schieben, dass die Stelle mitten in der freien Kartenfläche steht
   focus(x, y) { g.cam.follow = false; g.glide = { x, y }; g.area = null; },
@@ -64,8 +64,11 @@ const g = {
     g.renderer.setWorld(st); g.hud.last = {}; g.hud.queue = []; g.hud.banners.length = 0;
     clearSelection(g.ui); for (const s of Object.values(g.ui.fresh)) s.clear();
     const L = st.cults[PLAYER].leader;
-    Object.assign(g.cam, { x: L.x, y: L.y, zoom: window.innerWidth < 700 ? 0.75 : 0.9, follow: false }); g.glide = null;
-    clampCamera(g.cam); g.hud.hidePanel();
+    g.hud.hidePanel(); $('hud').classList.remove('hidden');
+    // Der Anführer steht mitten in der freien Kartenfläche, nicht unter Kopf oder Leiste
+    const zoom = window.innerWidth < 700 ? 0.75 : 0.9, a = g.hud.freeArea();
+    Object.assign(g.cam, { zoom, x: L.x - ((a.x0 + a.x1) / 2 - g.cam.w / 2) / zoom, y: L.y - ((a.y0 + a.y1) / 2 - g.cam.h / 2) / zoom, follow: false }); g.glide = null;
+    clampCamera(g.cam);
   },
   startDraft() {
     const o = toOptions(g.draft, g.meta); g.hud.closeOverlay(); g.start(o); g.sound.play('ascend');
@@ -172,7 +175,7 @@ function init() {
   // Gespeichertes Spiel im Hintergrund zeigen, sonst eine ruhende Vorschau-Welt.
   // ?start=<epoche>[&lehre=<id>] überspringt das Menü (für automatische Tests).
   const quick = query.get('start');
-  if (quick) { g.test = true; g.start({ epoch: EPOCH_IDS.includes(quick) ? quick : 'stamm', seed: 4242, doctrine: query.get('lehre') || 'wurzel' }); $('hud').classList.remove('hidden'); } else {
+  if (quick) { g.test = true; g.start({ epoch: EPOCH_IDS.includes(quick) ? quick : 'stamm', seed: 4242, doctrine: query.get('lehre') || 'wurzel' }); } else {
     let saved = loadGame(), old = null;
     if (saved?.legacy) { old = claimLegacy(g.meta); saved = null; }
     g.resumable = !!saved;
@@ -180,7 +183,6 @@ function init() {
       // Unbrauchbarer Spielstand: verwerfen statt das Spiel dauerhaft zu blockieren
       clearSave(); g.resumable = false; g.setWorld(newGame({}));
     }
-    $('hud').classList.remove('hidden');
     if (old === null) g.showTitle(); else hud.overlay(legacyScreen(old), { cls: 'night' });
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) g.persist(); });
@@ -213,7 +215,7 @@ function loop(updateKeys) {
     if (uiT > 0.2) {
       uiT = 0; refresh(); g.area = hud.freeArea();
       g.coach.show(g.hint(), hud.shown.length > 0);
-      const t = g.coach.tip; g.flags.update(state, cam, g.area, t?.at && !g.coach.el ? t.at : null, g.coach.stack, ui.selected);
+      const t = g.coach.tip; g.flags.update(state, cam, g.area, t?.at && !g.coach.el ? t.at : null, [g.coach.stack, g.coach.band], ui.selected);
     }
     if (trialT > 4 && g.started && !hud.overlayOpen) {
       trialT = 0;

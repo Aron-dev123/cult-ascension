@@ -59,8 +59,9 @@ function lordHtml(state, s) {
   return `<div class="line">${icon('gunst', 'ink')}<span>${esc(L.name)}: deine Gunst <b>${mine}</b> von ${EPOCH_RULES.charterAt}. ${c ? (c.isPlayer ? 'Du hältst den Freibrief.' : `Freibrief: ${esc(c.leaderName)}.`) : 'Freibrief noch frei.'}</span></div>`;
 }
 
+// [oft gebraucht, selten gebraucht]: Das eine steht gleich unter den Anteilen, das andere unter dem Glauben
 export function townActions(state, s) {
-  const me = state.cults[0], mine = (s.f[0] || 0) >= 1, E = EPOCHS[state.epoch], out = [], task = me.leader.task;
+  const me = state.cults[0], mine = (s.f[0] || 0) >= 1, E = EPOCHS[state.epoch], out = [], rare = [], task = me.leader.task;
   const dead = me.leader.dead > 0 ? 'Du kehrst erst zurück' : null, may = canPreach(state, 0, s.id);
   const plan = preachPlan(state, 0, s), tired = s.fatigue[0] || 0, busy = task?.kind === 'preach' && task.sid === s.id;
   const gain = `bekehrt etwa ${dec(plan.total, plan.total < 3 ? 1 : 0)}${tired >= 1 ? ', die Leute sind müde' : ''}`;
@@ -72,17 +73,17 @@ export function townActions(state, s) {
   if (state.epoch === 'neu' && inBroadcastArea(state, 0, s)) { const c = canBroadcast(state, 0, s.id); out.push(tile('broadcast', 'senden', E.rule.action.name, `wirkt zu ${pct(EPOCH_RULES.broadcastPower)}, Skandal +${EPOCH_RULES.scandalBroadcast}`, { sid: s.id, why: c.ok ? null : c.reason, key: 'N' })); }
   if (me.doctrine === 'fest' && mine) { const c = canFeast(state, 0, s.id); out.push(tile('feast', 'fest', 'Fest feiern', `${DOCTRINE.feast.cost} Gaben, Glaube +${DOCTRINE.feast.faith}`, { sid: s.id, why: c.ok ? null : c.reason, key: 'F' })); }
   const free = me.disciples.filter((d) => d.sid !== s.id);
-  if (free.length && (mine || dominantCult(s) !== null)) out.push(tile('send-pick', 'juenger', 'Jünger entsenden', free.length === 1 ? `${esc(free[0].name)}, ${TRAITS[free[0].trait].name}` : `${free.length} stehen bereit`, { sid: s.id, key: 'J' }));
-  if (s.holy === 0 && me.heart !== s.id) { const c = canSetHeart(state, 0, s.id); out.push(tile('heart', 'herz', 'Zum Herzort machen', 'Mitte deines Pilgernetzes', { sid: s.id, why: c.ok ? null : c.reason, key: 'H' })); }
-  return out;
+  if (free.length && (mine || dominantCult(s) !== null)) rare.push(tile('send-pick', 'juenger', 'Jünger entsenden', free.length === 1 ? `${esc(free[0].name)}, ${TRAITS[free[0].trait].name}` : `${free.length} stehen bereit`, { sid: s.id, key: 'J' }));
+  if (s.holy === 0 && me.heart !== s.id) { const c = canSetHeart(state, 0, s.id); rare.push(tile('heart', 'herz', 'Zum Herzort machen', 'Mitte deines Pilgernetzes', { sid: s.id, why: c.ok ? null : c.reason, key: 'H' })); }
+  return [out, rare];
 }
 
 export function townCard(state, s, ui) {
   const top = dominantCult(s), c = top === null ? NEUTRAL : state.cults[top];
   if (ui.pickFor === s.id) return discipleChoice(state, s);
-  const [preach, ...more] = townActions(state, s);   // Predigen steht immer im Blick, der Rest darunter
+  const [often, rare] = townActions(state, s);
   return `${head(esc(s.name), `${SIZE_NAMES[s.size]} mit ${Math.floor(s.pop)} Bewohnern`, `<span class="mini">${cultSigil(c, top === null ? 0 : c.tier)}</span>`)}
-    <div class="scroll">${sharesHtml(state, s)}<div class="tiles one">${preach}</div>${chips(state, s)}${faithHtml(state, s, ui.open.has('faith'))}${lordHtml(state, s)}${more.length ? `<div class="tiles">${more.join('')}</div>` : ''}</div>`;
+    <div class="scroll">${sharesHtml(state, s)}<div class="tiles">${often.join('')}</div>${chips(state, s)}${faithHtml(state, s, ui.open.has('faith'))}${lordHtml(state, s)}${rare.length ? `<div class="tiles">${rare.join('')}</div>` : ''}</div>`;
 }
 
 // Wen schickst du hierher?

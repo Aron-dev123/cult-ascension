@@ -7,6 +7,7 @@ import { HOUSE, treeSprites } from './papertown.js';
 import { figureCanvas, folk, FIG } from './figure.js';
 import { hash2 } from '../core/rng.js';
 import { MAT, isFlat } from './skin.js';
+import { reduced } from './dom.js';
 
 // Buchstaben aus vollen Papierformen mit schmalen Stegen: [Breite, Pfad(p, m)] in Höhe 1
 const G = {
@@ -102,7 +103,7 @@ export function mountTitle(cv, epoch, cult = null) {
     if (!cv.isConnected) { raf = 0; return; }
     raf = requestAnimationFrame(frameDraw);
     if ((odd = !odd) === false) return;   // 30 Bilder je Sekunde reichen dem ruhigen Bild
-    const t = (now - t0) / 1000, sway = Math.sin(t * 0.4);
+    const t = reduced() ? 0 : (now - t0) / 1000, sway = Math.sin(t * 0.4);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const put = (c, d) => ctx.drawImage(c, (-20 + sway * d) * D, 0);
     put(back, 0);

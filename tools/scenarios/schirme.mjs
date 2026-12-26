@@ -1,6 +1,6 @@
 // Alle Karten und Bänder mitten im Spiel, jede einmal angesehen und vermessen.
 // EPOCH=stamm|mittel|neu · W, H = Handygröße · LEHRE · NUR=a,b zeigt nur diese Bilder
-import { press, size, schau, wait, gemeinde, waehlen } from './lib.mjs';
+import { press, size, schau, wait, gemeinde, waehlen, soll } from './lib.mjs';
 export const query = `?start=${process.env.EPOCH || 'stamm'}&lehre=${process.env.LEHRE || 'fest'}`;
 
 export default async function (page, v, shot) {
@@ -40,7 +40,14 @@ export default async function (page, v, shot) {
     await ev(() => { const g = window.__game, st = g.state, s = st.settlements[st.startSettlement]; st.spot = { x: s.x + 900, y: s.y - 300, kind: 'gaben', until: st.time + 50 }; s.plague = 40; s.riot = st.time + 35; s.riotCid = 0; g.cam.follow = false; g.cam.x = s.x - 700; g.cam.y = s.y + 500; st.fx.push({ type: 'toast', text: 'Eine Seuche sucht deinen Startort heim. Predige dort oder baue ein Heilhaus.', kind: 'bad' }, { type: 'toast', text: 'Neu: Kräuterzelt', kind: 'good' }); });
     await zeig('o-fahnen', 700); await ev(() => { const g = window.__game; g.state.spot = null; g.act('center'); });
   }
-  if (will('p')) { await press(page, v, '#b-menu'); await zeig('p-pause'); await press(page, v, '[data-act="page"]'); await zeig('p-optionen'); await press(page, v, '.back'); await press(page, v, '[data-act="resume"]'); }
+  if (will('p')) { await press(page, v, '#b-menu'); await zeig('p-pause'); await press(page, v, '[data-act="page"]'); await zeig('p-optionen'); await press(page, v, '.bhead .back'); await press(page, v, '[data-act="resume"]'); }
+  if (will('r')) { // Fest feiern, Herzort verlegen
+    await zu(); const near = (await gemeinde(page, { orte: 2, geweiht: true, zeit: 260, phase: 0.2, gaben: 300, rang: 1 }))[1]; await wait(page, 700);
+    await ev((id) => { const g = window.__game, s = g.state.settlements[id]; g.act('goto', { x: s.x, y: s.y }); g.ui.selected = id; }, near); await zeig('r-herzort-moeglich', 900);
+    await press(page, v, '[data-act="heart"]'); await zeig('r-herzort-gesetzt', 400); soll(await ev((id) => window.__game.state.cults[0].heart === id, near), 'Der Herzort ist verlegt');
+    if (await ev(() => window.__game.state.cults[0].doctrine === 'fest')) { await press(page, v, '[data-act="feast"]'); await zeig('r-fest', 600); soll(await ev((id) => window.__game.state.settlements[id].feast > window.__game.state.time, near), 'Das Fest läuft'); }
+    await zu();
+  }
   if (will('q')) { await press(page, v, '#b-speed'); await press(page, v, '#b-speed'); await press(page, v, '#b-speed'); await zeig('q-angehalten', 300); }
   return bericht('Schirme:');
 }

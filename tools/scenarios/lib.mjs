@@ -70,16 +70,18 @@ export async function gutachten(page) {
     const img = new Image(); img.src = `data:image/png;base64,${png}`; await img.decode();
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, W, H);
     const lum = (r, q, b) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(q) + 0.0722 * f(b); };
+    const moving = (e) => { for (; e; e = e.parentElement) if (e.id !== 'banner' && e.getAnimations().some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)) return true; return false; };
+    const bn = document.querySelector('#banner:not(.hidden)')?.getBoundingClientRect(), hides = (r, p) => bn && !p.closest('#banner') && r.top < bn.bottom && r.bottom > bn.top;   // hinter der großen Ansage
     const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = tw.nextNode(); n; n = tw.nextNode()) {
       const text = n.nodeValue.trim(), p = n.parentElement;
-      if (!text || !p || !vis(p) || p.closest('script,style')) continue;
+      if (!text || !p || !vis(p) || p.closest('script,style') || p.closest('.toast.out') || moving(p)) continue;   // was gerade auf- oder zuklappt, zählt nicht
       const cs = getComputedStyle(p), px = parseFloat(cs.fontSize), rg = document.createRange(); rg.selectNodeContents(n);
       const rects = [...rg.getClientRects()], c = clipOf(p), label = `„${text.slice(0, 28)}" in ${name(p)}`;
       if (/\p{Extended_Pictographic}/u.test(text)) out.add(`Emoji: ${label}`);
       if (px < 12) out.add(`Schrift ${px} px: ${label}`);
       for (const r of rects) {
-        if (r.bottom <= c.y0 + 2 || r.top >= c.y1 - 2 || r.width < 2) continue;
+        if (r.bottom <= c.y0 + 2 || r.top >= c.y1 - 2 || r.width < 2 || hides(r, p)) continue;
         if (r.left < -1 || r.right > W + 1) out.add(`Text ragt aus dem Bild: ${label}`);
         const box = p.closest('button,.btn,.tile,.sheet,.ph,.tag,.chip,.act,.plate'); if (box && !/hidden/.test(cs.overflowX)) { const b = box.getBoundingClientRect(); if (r.right > b.right + 1.5 || r.left < b.left - 1.5) out.add(`Text ragt aus ${name(box)}: ${label}`); }
         // Kontrast: häufigste Farbe am oberen und unteren Zeilenrand gilt als Grund
@@ -114,7 +116,9 @@ export function schau(page, shot) {
     await page.waitForTimeout(ms);
     if (only && !only.some((o) => id.startsWith(o))) return;
     await shot(id);
-    const list = await gutachten(page);
+    // Zwei Blicke kurz nacheinander: Was nur einmal auffällt, war eine Bewegung und kein Mangel
+    let list = await gutachten(page);
+    if (list.length) { await page.waitForTimeout(350); const again = new Set(await gutachten(page)); list = list.filter((o) => again.has(o)); }
     if (list.length) all.push(`${id}:\n      ${list.join('\n      ')}`);
   };
   return { zeig, will: (id) => !only || only.some((o) => id.startsWith(o)), bericht: (n) => (all.length ? `FEHLGESCHLAGEN, Mängel:\n    ${all.join('\n    ')}` : `${n ?? 'Alle'} Bildschirme ohne messbare Mängel OK`) };

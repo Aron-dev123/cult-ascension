@@ -64,7 +64,7 @@ export function placeStrip(state, bp) {
   const good = [site.kraft && bp.type !== 'thron' ? `Kraftort: Wirkung ×${dec(BUILD.kraftortMult)}` : '', site.hill ? `Hügel: Reichweite ×${dec(BUILD.hillRadius)}` : ''].filter(Boolean);
   const line = !check.ok ? `<p class="bad">${esc(check.reason)}</p>` : `<p>${near.length ? `Erreicht ${near.map((h) => `${esc(h.s.name)} (${pct(h.w)})`).join(', ')}.` : bp.type === 'thron' ? 'Hier stimmt alles. Alle werden davon erfahren.' : 'Kein Ort in Reichweite.'}${good.length ? ` <b class="good">${good.join(' · ')}</b>` : ''}</p>`;
   return `<div class="place">${buildingWin(state.epoch, bp.type)}<div><h3>${name}</h3>${line}<p class="fine">${bp.type === 'thron' ? 'Tippe auf einen Kraftort.' : 'Tippe auf die Karte, um den Platz zu ändern.'}</p></div></div>
-    <div class="row">${btn('build-cancel', 'Abbrechen', { key: 'Esc' })}${btn('build-confirm', `Hier bauen ${cost(check.cost)}${check.costInfluence ? cost(check.costInfluence, 'einfluss') : ''}`, { cls: 'primary', why: check.ok ? null : check.reason, key: '↵' })}</div>`;
+    <div class="row">${btn('build-cancel', 'Abbrechen', { key: 'Esc' })}${btn('build-confirm', `${bp.type === 'thron' ? 'Bauen' : 'Hier bauen'} ${cost(check.cost)}${check.costInfluence ? cost(check.costInfluence, 'einfluss') : ''}`, { cls: 'primary', why: check.ok ? null : check.reason, key: '↵' })}</div>`;
 }
 
 export function buildingCard(state, b) {

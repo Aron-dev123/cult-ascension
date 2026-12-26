@@ -234,7 +234,7 @@ export function onKey(g, k, e) {
   const { ui, state, hud } = g, n = +k;
   const act = (a, d = {}) => g.act(a, d);
   if (hud.overlayOpen) {
-    if (k === 'escape') press('#overlay [data-act="resume"]') || press('#overlay [data-act="duel-cancel"]') || press('#overlay [data-act="duel-decline"]') || press('#overlay .back');
+    if (k === 'escape') press('#overlay [data-act="resume"]') || press('#overlay [data-act="duel-cancel"]') || press('#overlay [data-act="duel-decline"]') || press('#overlay .bhead .back');
     else if (k === 'enter') { if (e.target.tagName !== 'BUTTON') press('#overlay .btn.primary'); } else if (n >= 1 && n <= 4 && state.duel) press(`#overlay .moves > :nth-child(${n}), #overlay .divine:nth-of-type(1)`) ;
     return;
   }

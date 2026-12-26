@@ -20,7 +20,7 @@ export class Coach {
       el.classList.toggle('hidden', !tip);
       if (tip) { el.innerHTML = `${icon('tipps', 'ink')}<button class="ctext" data-act="coach-go">${tip.text}</button><button class="cx" data-act="coach-x" aria-label="Hinweis schließen">${icon('zu', 'ink')}</button>`; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
     }
-    this.stack = $('topstack').getBoundingClientRect();
+    this.stack = $('topstack').getBoundingClientRect(); this.band = $('risebar').getBoundingClientRect();   // am Schreibtisch steht das Band für sich
   }
   // Freie Höhe zwischen den Kärtchen oben und der offenen Karte
   gap() {

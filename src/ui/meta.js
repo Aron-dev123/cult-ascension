@@ -74,7 +74,7 @@ export function pauseScreen(state) {
 // Womit kamen die Reliquien zusammen? Jede Zeile fragt die echte Formel mit nur einem Anteil.
 function relicRows(state, run, before) {
   const c = state.cults[0], part = (o) => relicsFor({ followers: 0, tier: 0, ...o, stats: { gods: 0, ...o.stats } });
-  const rows = [[`${Math.floor(c.followers)} Anhänger`, part({ followers: c.followers })], [`Rang ${TIERS[c.tier].name}`, part({ tier: c.tier })], [`${c.stats.gods} besiegte Götter`, part({ stats: { gods: c.stats.gods } })]].filter(([, n]) => n > 0);
+  const rows = [[`${Math.floor(c.followers)} Anhänger`, part({ followers: c.followers })], [`Rang ${TIERS[c.tier].name}`, part({ tier: c.tier })], [c.stats.gods === 1 ? 'Ein besiegter Gott' : `${c.stats.gods} besiegte Götter`, part({ stats: { gods: c.stats.gods } })]].filter(([, n]) => n > 0);
   if (state.omens.length) rows.push([`Omen ×${omenFactor(state.omens)}`.replace('.', ','), null]);
   if (before > 0) rows.push(['schon gutgeschrieben', -before]);
   for (const t of run.trials) rows.push([`Prüfung „${t.name}“`, t.relics]);

@@ -42,7 +42,7 @@ export default async function (page, v, shot) {
   const fresh = async () => { await page.evaluate(() => window.__game.act('to-title')); await wait(page, 300); await press(page, v, '[data-act="menu-new"]'); await press(page, v, '[data-act="found-go"]'); await wait(page, 4600); return hint(page); };
   soll(!(await fresh()).shown, 'In der nächsten Runde bleiben gelernte Hinweise weg');
   // Aus- und wieder einschalten beginnt von vorn
-  const toggle = async () => { await press(page, v, '#b-menu'); await press(page, v, '[data-page="einstellungen"]'); await press(page, v, '[data-act="tips"]'); await wait(page, 200); await press(page, v, '.back'); await press(page, v, '[data-act="resume"]'); await wait(page, 900); };
+  const toggle = async () => { await press(page, v, '#b-menu'); await press(page, v, '[data-page="einstellungen"]'); await press(page, v, '[data-act="tips"]'); await wait(page, 200); await press(page, v, '.bhead .back'); await press(page, v, '[data-act="resume"]'); await wait(page, 900); };
   await toggle(); soll(await page.evaluate(() => JSON.parse(localStorage.getItem('cult-ascension-meta')).tipsOff === true), 'Hinweise sind abgeschaltet und gespeichert');
   await toggle(); soll((await hint(page)).key === 'predigen', 'Wieder eingeschaltet beginnen sie von vorn');
   await toggle(); await page.reload(); await wait(page, 700); await press(page, v, '[data-act="continue"]'); await wait(page, 1200);

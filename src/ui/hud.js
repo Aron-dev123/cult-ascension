@@ -1,26 +1,12 @@
 // Fester Teil der Oberfläche: Kopfzeile, Meldungen, Ansagen, Infofeld, Vollbild-Ebene.
 import { TIERS, CLOCK } from '../core/config.js';
-import { riseClaim, riseStatus } from '../core/info.js';
+import { riseClaim, riseStatus, incomeOf } from '../core/info.js';
 import { dayPhase, isNight, nightness, untilMorning, isEclipse, longNight } from '../core/clock.js';
 import { $, esc, fmt, morph, mmss, sign, btn } from './dom.js';
 import { icon } from './icons.js';
 import { cultSigil } from './sigil.js';
 import { applySkin, isWide } from './skin.js';
 import { mountTitle, unmountTitle } from './title.js';
-
-// Erträge je Minute: gemessen am Verlauf. Der mittlere Wert blendet Käufe und Geschenke aus.
-class Rates {
-  constructor() { this.last = null; this.runs = {}; }
-  sample(state) {
-    const c = state.cults[0], now = { t: state.time, followers: c.followers, offerings: c.offerings, influence: c.influence };
-    if (!this.last || now.t < this.last.t) { this.last = now; this.runs = {}; return; }
-    const dt = now.t - this.last.t;
-    if (dt < 1) return;
-    for (const k of ['followers', 'offerings', 'influence']) { const r = (this.runs[k] ||= []); r.push((now[k] - this.last[k]) / dt); if (r.length > 25) r.shift(); }
-    this.last = now;
-  }
-  perMinute(k) { const r = [...(this.runs[k] || [])].sort((a, b) => a - b); return r.length ? r[r.length >> 1] * 60 : 0; }
-}
 
 const RES = {
   followers: ['anhaenger', 'Anhänger', 'Menschen, die an dich glauben. Sie bringen Gaben, Einfluss und den Aufstieg.'],
@@ -31,7 +17,7 @@ export const dots = (n, on, cls = '') => `<span class="pips ${cls}">${Array.from
 
 export class Hud {
   constructor(onAction) {
-    this.last = {}; this.queue = []; this.shown = []; this.banners = []; this.rates = new Rates(); this.note = null;
+    this.last = {}; this.queue = []; this.shown = []; this.banners = []; this.note = null;
     // Alle Knöpfe laufen über eine Stelle. Gesperrte Knöpfe sagen, warum sie gesperrt sind.
     document.body.addEventListener('click', (e) => {
       const b = e.target.closest('[data-act]');
@@ -62,7 +48,6 @@ export class Hud {
   update(state, ui) {
     const me = state.cults[0];
     applySkin(state.epoch);
-    this.rates.sample(state);
     for (const k in RES) this.setChip(k, me[k]);
     const tier = TIERS[me.tier], next = TIERS[me.tier + 1], goal = next && Number.isFinite(next.at) ? next.at : null;
     let k = 1, line = 'Höchste Stufe';
@@ -100,7 +85,7 @@ export class Hud {
       const rule = state.epoch === 'stamm' ? 'Nachts sinkt der Glaube in dunklen Orten.' : 'Nachts ziehen Kulte mit Laternen durchs Land.';
       morph(el, `<b>${dark ? 'Dunkelheit' : night ? 'Nacht' : 'Tag'}</b><span class="num">${longNight(state) ? '' : `noch ${mmss(dark && isEclipse(state) ? state.eclipse - state.time : left)}`}</span><p>${dark ? 'Solange es dunkel ist, kosten Wunder die Hälfte.' : rule}</p>`);
     } else {
-      const [ic, name, text] = RES[what], r = this.rates.perMinute(what);
+      const [ic, name, text] = RES[what], r = incomeOf(state, 0)[what] * 60;
       morph(el, `${icon(ic, 'ink')}<b>${name}</b><span class="num ${r < -0.05 ? 'bad' : r > 0.05 ? 'good' : ''}">${Math.abs(r) <= 0.05 ? 'bleibt gleich' : `${sign(Math.abs(r) < 10 ? r : Math.round(r))} je Minute`}</span><p>${text}</p>`);
     }
     el.classList.remove('hidden');
@@ -109,16 +94,19 @@ export class Hud {
   toggleNote(state, what) { this.showNote(state, this.note === what ? null : what); }
 
   // ---------- Meldungen: höchstens zwei zugleich, Gleiches wird gezählt ----------
-  toast(text, kind = 'info', ic = '') {
+  // now = Antwort auf eine Berührung: kommt sofort und verdrängt notfalls die älteste Meldung
+  toast(text, kind = 'info', ic = '', now = false) {
     const same = [...this.shown, ...this.queue].find((t) => t.text === text);
-    if (same) { same.n++; if (same.el) { same.el.querySelector('em').textContent = `×${same.n}`; same.until += 800; } return; }
-    this.queue.push({ text, kind, ic, n: 1, over: this.overlayOpen });
+    if (same) { same.n++; if (same.el?.isConnected) { same.el.querySelector('em').textContent = `×${same.n}`; same.until += 800; } return; }
+    const t = { text, kind, ic, n: 1, over: this.overlayOpen };
+    if (now) { this.queue.unshift(t); while (this.shown.length >= this.room) this.shown.shift().el.remove(); } else this.queue.push(t);
     // Bei Andrang zählt das Wichtige: Nebensachen fallen heraus
-    while (this.queue.length > 4) { const i = this.queue.findIndex((t) => t.kind === 'info'); this.queue.splice(i < 0 ? 0 : i, 1); }
+    while (this.queue.length > 4) { const i = this.queue.findIndex((t) => t.kind === 'info'); this.queue.splice(i < 0 ? 1 : i, 1); }
     this.tickToasts();
   }
+  get room() { return document.querySelector('#coach:not(.hidden), #offer:not(.hidden)') && !isWide() ? 1 : 2; }
   tickToasts() {
-    const now = performance.now(), room = document.querySelector('#coach:not(.hidden), #offer:not(.hidden)') && !isWide() ? 1 : 2;
+    const now = performance.now(), room = this.room;
     for (const t of this.shown) if (now > t.until && !t.out) { t.out = true; t.el.classList.add('out'); setTimeout(() => { t.el.remove(); this.shown = this.shown.filter((o) => o !== t); }, 260); }
     // Über einem Vollbild erscheint nur, was dort ausgelöst wurde. Der Rest wartet, bis die Karte wieder zu sehen ist.
     const over = this.overlayOpen;

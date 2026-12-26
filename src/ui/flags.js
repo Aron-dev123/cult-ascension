@@ -14,14 +14,15 @@ function wanted(state, tip) {
   if (tip) add('tip', 'tipps', tip, null, 'gold', 'Hier geht es weiter');
   if (state.spot) add('spot', 'fund', state.spot, state.spot.until - t, 'gold', 'Fundort');
   if (state.forecast?.x != null) add('vor', state.forecast.kind, state.forecast, state.forecast.at - t, '', `Vorzeichen: ${state.forecast.name}`);
-  return out.slice(0, 6);
+  // Zeigt der Hinweis auf etwas, das schon eine Fahne hat, genügt diese
+  return out.filter((f) => f.key !== 'tip' || !out.some((o) => o !== f && Math.hypot(o.x - f.x, o.y - f.y) < 40)).slice(0, 6);
 }
 
 export class Flags {
   constructor() { this.els = new Map(); }
-  // tip = Ziel des Hinweises, wenn es auf der Karte liegt; stack = Kärtchen oben, die frei bleiben sollen;
+  // tip = Ziel des Hinweises, wenn es auf der Karte liegt; cards = Kärtchen oben, die frei bleiben sollen;
   // open = Ort, dessen Karte gerade offen ist (braucht keine Fahne)
-  update(state, cam, area, tip = null, stack = null, open = null) {
+  update(state, cam, area, tip = null, cards = [], open = null) {
     const list = wanted(state, tip).filter((f) => f.key.slice(1) !== `${open}`), pad = 30, foot = 20, seen = new Set(), put = [], tall = window.innerHeight > window.innerWidth;
     for (const f of list) {
       const sx = (f.x - cam.x) * cam.zoom + cam.w / 2, sy = (f.y - cam.y) * cam.zoom + cam.h / 2;
@@ -32,7 +33,7 @@ export class Flags {
       // Fahnen weichen den Kärtchen oben und einander aus
       let px = cx + dx * k, py = cy + dy * k;
       const side = Math.abs(px - area.x0 - pad) < 3 || Math.abs(px - area.x1 + pad) < 3;
-      if (stack?.height > 0 && px > stack.left - 26 && px < stack.right + 26 && py < stack.bottom + 26) { if (tall) py = stack.bottom + 32; else px = stack.right + 34; }
+      for (const stack of cards) if (stack?.height > 0 && px > stack.left - 26 && px < stack.right + 26 && py < stack.bottom + 26) { if (tall || stack.right + 60 > area.x1) py = stack.bottom + 32; else px = stack.right + 34; }
       for (let n = 0; n < 6 && put.some((o) => Math.abs(o[0] - px) < 54 && Math.abs(o[1] - py) < 70); n++) { if (side || tall) py += py > cy ? -72 : 72; else px += px > cx ? -58 : 58; }
       put.push([px, py]);
       let el = this.els.get(f.key);
