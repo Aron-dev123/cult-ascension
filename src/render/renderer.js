@@ -34,6 +34,9 @@ import { Birds } from './birds.js';
 import { Scars } from './scars.js';
 import { Rise } from './rise.js';
 import { installMarvels, clearMarvels } from './marvels.js';
+import { installScenery } from './scenery.js';
+import { installWildlife } from './wildlife.js';
+import { installWeather } from './weather.js';
 import { skyOf, levelOf, roadsOf, fixedRoads, placeOf } from './view.js';
 import { buildingStats, siteInfo, reach } from '../core/buildings.js';
 
@@ -132,6 +135,7 @@ export class Renderer {
     this.changed = []; this.sigs = new Map(); this.built = new Map(); this.lastCut = new Map(); this.walk = new Map();
     this.scars = new Scars(); this.rise = new Rise(); this.labels = new Labels(); this.birds = new Birds();
     installMarvels(this);
+    installScenery(this); installWildlife(this); installWeather(this);
     this.sky = { night: 0, dusk: 0, disc: 0, at: -1 }; this.fullFor = 0;
     // Bleibt das Bild länger zäh (unter ~33 Bildern/s), entfallen Funkeln und Vögel, danach sinkt die Auflösung
     this.slowFor = 0; this.lowFx = false; this.maxDpr = 2;

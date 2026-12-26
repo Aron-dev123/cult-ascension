@@ -2,14 +2,16 @@
 // Raster vor; daraus werden Schnittkanten (contours.js) und je Ausschnitt gerenderte
 // Bodenkacheln. Bäume und Steine sind keine Kacheln, sondern Listen: sie werden beim Malen
 // des Standbilds als fertige Bildchen gesetzt (spart die Hälfte des Speichers).
+// Wetter und Jahreszeit (setSky, gerufen von weather.js) färben Bäume um und legen Schnee oder Dürre auf den Boden.
 import { WORLD } from '../core/config.js';
 import { elevation, moisture, WATER_LEVEL } from '../core/world.js';
 import { hash2 } from '../core/rng.js';
 import { PALETTES, tone, rgba } from './palette.js';
 import { cutSheets, sheetPaths } from './contours.js';
 import { makeCanvas, texture, shadow, noShadow, castShadow, P, poly } from './paper.js';
-import { treeSprites, rockSprites, tuftSprites, beastSprites } from './decor.js';
+import { treeSprites, rockSprites, tuftSprites, tinySprites, reedSprites, driftSprites, crackSprites, SNOWY } from './decor.js';
 import { Roads } from './roads.js';
+import { placeMarks } from './scenery.js';
 
 const CELL = { stamm: 10, mittel: 20, neu: 30 };
 // Bodenkacheln: Übersicht als ein Bild, sonst Kacheln (Weltgröße, Pixel je Einheit)
@@ -71,7 +73,9 @@ export class TerrainCache {
       return { ...L, polys: cutSheets(f, n, cell, lvl, epoch, seed + k * 13) };
     });
     this.roads = new Roads(seed, epoch, settlements, roads, (x, y) => this.field.at(this.field.e, x, y));
-    this.trees = treeSprites(epoch); this.rocks = rockSprites(epoch); this.tufts = tuftSprites(epoch); this.beasts = beastSprites(epoch);
+    this.sets = { rock: rockSprites(epoch), tuft: tuftSprites(epoch), tiny: tinySprites(epoch), reed: reedSprites(epoch) };
+    this.sky = { year: 0.3, frost: 0, snow: 0, dry: 0 }; this.redo = [];   // Jahreszeit 0..4, Anteil verschneiter Bäume, Schnee und Dürre am Boden 0..1
+    this.marks = placeMarks(this);   // Landmarken: hier stehen keine Bäume
     this.tiles = new Map(); this.blocks = new Map(); this.limit = MAX_PIXELS;
     this.jobs = new Map(); this.dirty = []; this.avoid = [];  // avoid = [{x, y, r}]: hier stehen Bauwerke, keine Bäume
     // Übersicht: einmal komplett, Bäume gleich mit eingeklebt
@@ -184,29 +188,31 @@ export class TerrainCache {
   }
 
   // ---------- Bäume, Steine, Kleinkram ----------
-  // Liste je Block: [x, y, Größe, Bild, ab welcher Auflösung k]
+  // Liste je Block: [x, y, Größe, Sorte, Nummer, ab welcher Auflösung k, Eigensinn 0..1]
   block(bi, bj) {
     const key = bi * 100 + bj; let list = this.blocks.get(key);
     if (list) { this.blocks.delete(key); this.blocks.set(key, list); return list; }
     const g = 25, n = BLOCK / g; list = [];
-    const x0 = bi * BLOCK, y0 = bj * BLOCK, towns = this.settlements.filter((s) => s.x > x0 - 110 && s.x < x0 + BLOCK + 110 && s.y > y0 - 110 && s.y < y0 + BLOCK + 110), rs = this.roads.near(x0 - 20, y0 - 20, x0 + BLOCK + 20, y0 + BLOCK + 20);
+    const x0 = bi * BLOCK, y0 = bj * BLOCK, towns = this.settlements.filter((s) => s.x > x0 - 160 && s.x < x0 + BLOCK + 160 && s.y > y0 - 160 && s.y < y0 + BLOCK + 160), rs = this.roads.near(x0 - 20, y0 - 20, x0 + BLOCK + 20, y0 + BLOCK + 20);
+    const free = (x, y, road) => !(towns.some((s) => Math.hypot(s.x - x, s.y - y) < [34, 46, 62][s.size] + 24) || this.shafts.some((s) => Math.hypot(s.x - x, s.y - y) < 66) || this.marks.some((q) => Math.abs(q.x - x) < q.r + 8 && y > q.y - q.r * 0.9 && y < q.y + 22) || this.roads.dist(x, y, rs) < road);
+    const open = (x, y) => !towns.some((s) => Math.hypot(s.x - x, s.y - y) < [34, 46, 62][s.size] + 92);   // außerhalb möglicher Gebiete
     for (let j = bj * n; j < (bj + 1) * n; j++) for (let i = bi * n; i < (bi + 1) * n; i++) {
       const r1 = hash2(this.seed + 11, i, j), r2 = hash2(this.seed + 12, i, j), r3 = hash2(this.seed + 13, i, j);
-      const clump = hash2(this.seed + 14, Math.floor(i / 4), Math.floor(j / 4)), herd = clump > 0.36 && clump < 0.41;
-      if (r3 > 0.9 || (clump > 0.3 && r3 > 0.78)) continue;
-      const x = (i + r1) * g, y = (j + r2) * g, k = this.sheetAt(x, y);
-      if (k < LAND) continue;
+      const clump = hash2(this.seed + 14, Math.floor(i / 4), Math.floor(j / 4));
+      const x = (i + r1) * g, y = (j + r2) * g, k = this.sheetAt(x, y), v = Math.floor(hash2(this.seed + 15, i, j) * 997);
+      // Kleinzeug für die Nahsicht: Blüten auf der Wiese, Pilze im Wald, in der Neuzeit Papier und Dosen
+      const u = hash2(this.seed + 16, i, j), patch = hash2(this.seed + 20, Math.floor(i / 3), Math.floor(j / 3)); if (u < (patch < 0.26 ? 0.5 : 0.05) && k >= LAND && k <= FOREST) { const X = (i + hash2(this.seed + 17, i, j)) * g, Y = (j + hash2(this.seed + 18, i, j)) * g, q = v % 12; if (free(X, Y, 11) && open(X, Y)) list.push([X, Y, 0.85 + u, 'tiny', this.epoch === 'neu' ? q : k === FOREST ? 3 + (q % 3) * 4 : q - (q % 4 === 3 ? 1 : 0), 1.7, u]); }
+      if (k === LAND - 1) { if (r3 < 0.34 && this.sheetAt(x, y + 13) < 2 + (r3 < 0.2 ? 1 : 0) && free(x, y, 12) && open(x, y)) list.push([x, y, 0.8 + r1 * 0.45, 'reed', v % 6, 1, r2]); continue; }
+      if (k < LAND || r3 > 0.9 || (clump > 0.3 && r3 > 0.78)) continue;
       let set = null, size = 1, min = 0;
-      if (k === FOREST) { if (r3 < 0.74) { set = this.trees; size = 0.8 + r1 * 0.55; } }
-      else if (k > FOREST) { if (r3 < 0.13) { set = this.rocks; size = 0.6 + r1 * 0.9; } }
-      else if (herd && r3 < 0.42) { set = this.beasts; size = 0.86 + r1 * 0.3; min = 1; }
-      else if (r3 < (clump < 0.13 ? 0.3 : clump < 0.3 && k === GRASS ? 0.2 : 0.02)) { set = this.trees; size = 0.66 + r2 * 0.42; }
-      else if (r3 < 0.3) { set = this.tufts; size = 0.8 + r1 * 0.5; min = r3 < 0.15 ? 1.25 : 2.4; }
-      else if (r3 > 0.885) { set = this.rocks; size = 0.4 + r1 * 0.4; }
-      if (!set) continue;
-      if (towns.some((s) => Math.hypot(s.x - x, s.y - y) < [34, 46, 62][s.size] + 24) || this.shafts.some((s) => Math.hypot(s.x - x, s.y - y) < 52) || this.roads.dist(x, y, rs) < 13) continue;
-      const v = Math.floor(hash2(this.seed + 15, i, j) * 997);
-      list.push([x, y, size, set[(k === FOREST ? v % Math.ceil(set.length * 0.75) : v) % set.length], min]);
+      if (k === FOREST) { if (r3 < 0.74) { set = 'tree'; size = 0.8 + r1 * 0.55; } }
+      else if (k > FOREST) { if (r3 < 0.13) { set = 'rock'; size = 0.6 + r1 * 0.9; } }
+      else if (r3 < (clump < 0.13 ? 0.3 : clump < 0.3 && k === GRASS ? 0.2 : 0.02)) { set = 'tree'; size = 0.66 + r2 * 0.42; }
+      else if (r3 < 0.24) { set = 'tuft'; size = 0.8 + r1 * 0.5; min = r3 < 0.15 ? 1.25 : 2.4; }
+      else if (r3 > 0.885) { set = 'rock'; size = 0.4 + r1 * 0.4; }
+      if (!set || !free(x, y, 13)) continue;
+      const many = set === 'tree' ? 12 : this.sets[set].length;
+      list.push([x, y, size, set, (k === FOREST ? v % Math.ceil(many * 0.75) : v) % many, min, hash2(this.seed + 19, i, j)]);
     }
     list.sort((a, b) => a[1] - b[1]);
     this.blocks.set(key, list); if (this.blocks.size > MAX_BLOCKS) this.blocks.delete(this.blocks.keys().next().value);
@@ -217,12 +223,36 @@ export class TerrainCache {
     const last = Math.ceil(WORLD.size / BLOCK) - 1, m = 24, no = this.avoid.filter((a) => a.x + a.r > v.x0 - m && a.x - a.r < v.x1 + m && a.y + a.r > v.y0 - m && a.y - a.r < v.y1 + m);
     for (let bj = Math.max(0, Math.floor((v.y0 - m) / BLOCK)); bj <= Math.min(last, Math.floor((v.y1 + m) / BLOCK)); bj++)
       for (let bi = Math.max(0, Math.floor((v.x0 - m) / BLOCK)); bi <= Math.min(last, Math.floor((v.x1 + m) / BLOCK)); bi++)
-        for (const [x, y, size, sp, min] of this.block(bi, bj)) {
+        for (const [x, y, size, set, nr, min, h] of this.block(bi, bj)) {
           if (k < min || x < v.x0 - m || x > v.x1 + m || y < v.y0 - m || y > v.y1 + m) continue;
           if (no.length && no.some((a) => (a.x - x) ** 2 + (a.y - y) ** 2 < a.r * a.r)) continue;
-          const w = sp.hw * size, h = sp.hh * size;
-          ctx.drawImage(night ? this.dusky(sp) : sp.cv, x - w, y - h, w * 2, h * 2);
+          const sp = set === 'tree' ? treeSprites(this.epoch, this.stageOf(h))[nr] : this.sets[set][nr], w = sp.hw * size, z = sp.hh * size;
+          ctx.drawImage(night ? this.dusky(sp) : sp.cv, x - w, y - z, w * 2, z * 2);
         }
+  }
+  // Fassung eines Baums: jeder wechselt zu seiner eigenen Zeit, verschneite zuerst die eigensinnigen
+  stageOf(h) { return h < this.sky.frost ? SNOWY : Math.floor(this.sky.year + h * 0.8) & 3; }
+  // Neue Lage melden (Werte in groben Stufen); die Übersicht wird danach Block für Block überklebt
+  setSky(q) {
+    const s = this.sky, ground = q.snow !== s.snow || q.dry !== s.dry, trees = q.year !== s.year || q.frost !== s.frost; if (!ground && !trees) return;
+    Object.assign(s, q); if (ground) this.dirty.push({ x: 0, y: 0, w: WORLD.size, h: WORLD.size });
+    if (trees) { this.redo.length = 0; const n = Math.ceil(WORLD.size / BLOCK); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) this.redo.push([i, j]); }
+  }
+  // Je Aufruf ein Block: neue Baumfassungen in die Übersicht, der sichtbare Teil des Standbilds folgt
+  turn(v) {
+    if (!this.redo.length) return; const near = this.redo.findIndex(([i, j]) => (i + 1) * BLOCK > v.x0 && i * BLOCK < v.x1 && (j + 1) * BLOCK > v.y0 && j * BLOCK < v.y1), [i, j] = this.redo.splice(Math.max(0, near), 1)[0], S = TILES[0].scale, g = this.overview.getContext('2d', { alpha: false });
+    g.setTransform(S, 0, 0, S, 0, 0); for (const [x, y, size, set, nr, , h] of this.block(i, j)) if (set === 'tree') { const sp = treeSprites(this.epoch, this.stageOf(h))[nr]; g.drawImage(sp.cv, x - sp.hw * size, y - sp.hh * size, sp.hw * 2 * size, sp.hh * 2 * size); }
+    this.dirty.push({ x: i * BLOCK, y: j * BLOCK, w: BLOCK, h: BLOCK });
+  }
+  // Schnee und Dürre als dünne Bögen über dem Boden; Wege werden wieder freigelegt, Gebiete liegen ohnehin darüber
+  drawCover(ctx, v, k, gx, gy) {
+    const { snow, dry } = this.sky; if (!snow && !dry) return; const bx = [v.x0 - 8, v.y0 - 8, v.x1 + 8, v.y1 + 8], at = (id) => sheetPaths(this.sheets[LAYERS.findIndex((L) => L.id === id)].polys, ...bx), pal = this.pal;
+    ctx.save(); ctx.setTransform(k, 0, 0, k, -gx, -gy); const wash = (id, col, a) => { const p = at(id); if (p) { ctx.fillStyle = rgba(col, a); ctx.fill(p.inner); } };
+    if (dry) { wash('land0', '#d2b06c', 0.2 * dry); wash('grass', '#cda95e', 0.62 * dry); wash('forest', '#b08a50', 0.34 * dry); wash('hill0', '#c9a878', 0.2 * dry); }
+    if (snow) { wash('sand', '#f2f6fa', 0.4 * snow); wash('land1', '#f7fafc', 0.2 * snow); wash('grass', '#f7fafc', 0.26 * snow); wash('hill0', '#ffffff', 0.3 * snow); }
+    for (const r of this.roads.near(...bx)) { ctx.fillStyle = rgba(pal.road, snow ? 0.55 : 0.4); ctx.fill(r.path); }
+    if (k > 0.66) { const g = snow ? 74 : 92, set = (snow ? driftSprites : crackSprites)(this.epoch), a = snow || dry; for (let j = Math.floor(bx[1] / g) - 1; j <= bx[3] / g; j++) for (let i = Math.floor(bx[0] / g) - 1; i <= bx[2] / g; i++) { const h = hash2(this.seed + 23, i, j); if (h > 0.72 * a) continue; const x = (i + hash2(this.seed + 24, i, j)) * g, y = (j + hash2(this.seed + 25, i, j)) * g, q = this.sheetAt(x, y); if (q < LAND || (!snow && q > GRASS) || this.roads.dist(x, y) < 26) continue; set[Math.floor(h * 991) % 4].put(ctx, x, y, 0.6 + hash2(this.seed + 26, i, j) * 0.8); } }
+    ctx.restore();
   }
   // Nachtfassung eines Bildchens: dieselbe Form, vom Nachtbogen bedeckt
   dusky(sp) {
@@ -263,6 +293,7 @@ export class TerrainCache {
     if (lod === 0) {
       const x0 = Math.max(0, v.x0), y0 = Math.max(0, v.y0), x1 = Math.min(WORLD.size, v.x1), y1 = Math.min(WORLD.size, v.y1);
       if (x1 > x0 && y1 > y0) ctx.drawImage(this.overview, x0 * S, y0 * S, (x1 - x0) * S, (y1 - y0) * S, x0 * k - gx, y0 * k - gy, (x1 - x0) * k, (y1 - y0) * k);
+      if (order) this.drawCover(ctx, v, k, gx, gy);
       return;
     }
     const { size } = TILES[lod], n = Math.ceil(WORLD.size / size);
@@ -277,6 +308,7 @@ export class TerrainCache {
         ctx.drawImage(this.overview, ti * size * S, tj * size * S, size * S, size * S, sx, sy, ex - sx, ey - sy);
       }
     }
+    this.drawCover(ctx, v, k, gx, gy);
   }
   hasDecor(k) { return tileFor(k) > 0; }  // in der Übersicht kleben die Bäume schon
 
