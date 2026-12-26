@@ -30,7 +30,8 @@ import { makeCanvas } from './paper.js';
 import { Birds } from './birds.js';
 import { Scars } from './scars.js';
 import { Rise } from './rise.js';
-import { skyOf, levelOf, veilOf, isFeast, isLit, isRiot, roadsOf, placeOf } from './view.js';
+import { installMarvels, clearMarvels } from './marvels.js';
+import { skyOf, levelOf, veilOf, isFeast, isLit, isRiot, roadsOf, fixedRoads, placeOf } from './view.js';
 import { buildingStats, siteInfo, reach } from '../core/buildings.js';
 
 const TAU = Math.PI * 2;
@@ -127,19 +128,20 @@ export class Renderer {
     this.pool = []; this.front = this.back = null;
     this.changed = []; this.sigs = new Map(); this.built = new Map(); this.lastCut = new Map(); this.walk = new Map();
     this.scars = new Scars(); this.rise = new Rise(); this.birds = new Birds();
+    installMarvels(this);
     this.sky = { night: 0, dusk: 0, disc: 0, at: -1 }; this.fullFor = 0;
     // Bleibt das Bild länger zäh (unter ~33 Bildern/s), entfallen Funkeln und Vögel, danach sinkt die Auflösung
     this.slowFor = 0; this.lowFx = false; this.maxDpr = 2;
   }
 
-  worldKey(state) { const r = roadsOf(state); return `${state.seed}|${state.epoch}|${state.settlements.length}|${r ? r.length : 0}|${state.settlements[0]?.x}`; }
+  worldKey(state) { const r = fixedRoads(state); return `${state.seed}|${state.epoch}|${state.settlements.length}|${r ? r.length : 0}|${state.settlements[0]?.x}`; }
   setWorld(state) {
     this.terrain?.free(); this.territory?.free(); this.front?.free(); this.back?.free(); this.front = this.back = null;
     this.world = this.worldKey(state);
-    this.terrain = new TerrainCache(state.seed, state.epoch, state.settlements, state.kraftorte, roadsOf(state));
+    this.terrain = new TerrainCache(state.seed, state.epoch, state.settlements, state.kraftorte, fixedRoads(state));
     this.territory = new Territory(this.terrain);
     this.pal = PALETTES[state.epoch];
-    clearLayoutCache(); clearBuildingCache(); assignPatterns(state.cults);
+    clearLayoutCache(); clearBuildingCache(); clearMarvels(); assignPatterns(state.cults);
     this.changed.length = 0; this.sigs.clear(); this.built.clear(); this.lastCut.clear(); this.walk.clear();
     this.particles.clear(); this.scars.clear(); this.rise.clear(); this.sky.at = -1;
   }

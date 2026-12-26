@@ -1,5 +1,6 @@
 // Startet mehrere Browser-Szenarien nebeneinander (je Ansicht ein Auftrag, höchstens 7 zugleich).
 // Aufruf: node tools/all.mjs [szenario ...]   (ohne Angabe: alle außer perf und compare)
+// KERNE=3 begrenzt, wie viele zugleich laufen (wenn nebenher noch anderes arbeitet)
 import { spawn } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,6 +24,6 @@ const run = ([n, view]) => new Promise((res) => {
 });
 const queue = names.flatMap((n) => [[n, 'mobil'], [n, 'desktop']]);
 const total = queue.length;
-await Promise.all(Array.from({ length: 7 }, async () => { while (queue.length) await run(queue.shift()); }));
+await Promise.all(Array.from({ length: +process.env.KERNE || 7 }, async () => { while (queue.length) await run(queue.shift()); }));
 console.log(`${total - bad}/${total} Läufe in Ordnung, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 process.exit(bad ? 1 : 0);

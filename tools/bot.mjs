@@ -126,7 +126,7 @@ async function main() {
   }
   const set = flags.setze ? flags.setze.split(',') : [], done = [], t0 = Date.now(), total = jobs.length;
   const failed = [];
-  await Promise.all(Array.from({ length: Math.min(8, cpus().length, jobs.length) }, () => new Promise((end) => {
+  await Promise.all(Array.from({ length: Math.min(+process.env.KERNE || 8, cpus().length, jobs.length) }, () => new Promise((end) => {
     const w = new Worker(fileURLToPath(import.meta.url), { workerData: { set } });
     const next = () => { const j = jobs.shift(); if (j) w.postMessage(j); else w.terminate().then(end); };
     w.on('message', (r) => { if (r.error) failed.push(r); else done.push(r); next(); });

@@ -52,6 +52,8 @@ export function shareSlots(s, n) {
 
 // ---------- Wege und Pilgernetz ----------
 export const roadsOf = (state) => (Array.isArray(state.roads) && state.roads.length ? state.roads : null);
+// Dauerhafte Straßen: ohne die Abkürzungen des Scherenkinds, die marvels.js selbst zeichnet
+export const fixedRoads = (state) => roadsOf(state)?.filter((r) => !r.cutout) ?? null;
 export const roadCut = (state, r) => (r?.cut || 0) > state.time;
 export const HEAL = 90;  // so lange bleibt der Flicken auf einem geheilten Weg sichtbar
 export const roadHealed = (state, r) => !!r?.cut && r.cut <= state.time && state.time - r.cut < HEAL;
