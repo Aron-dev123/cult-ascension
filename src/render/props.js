@@ -49,6 +49,13 @@ export const placard = (ep, k) => once(`tafel${ep}${k}`, () => bake(14, 26, 4, (
   g.fillStyle = LIGHT.flame; g.fill(P((p) => { poly(p, [[-1.9, -19.6], [2.1, -19.6], [1.2, -12.6], [-1, -12.6]]); p.moveTo(1.8, -10.4); p.arc(0.1, -10.4, 1.7, 0, TAU); }));
 }));
 
+// Nachtfeuer: Scheite (Mitte) und zwei Flammenbögen, Fuß bei y = 12
+export const logs = () => once('scheite', () => bake(14, 8, 4, (g) => { g.lineCap = 'round'; for (const [c, w] of [['#2a2342', 5.4], ['#8a6c50', 3.4]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(-9, 3); g.lineTo(9, -1); g.moveTo(-9, -1); g.lineTo(9, 3); g.stroke(); } }));
+export const blaze = (n) => once(`flamme${n}`, () => bake(15, 26, 4, (g) => {
+  g.translate(0, 12); const lick = (w, h, lean) => P((p) => { p.moveTo(0, 0); p.bezierCurveTo(-w * 1.4, -h * 0.04, -w * 1.05, -h * 0.5, -w * 0.36, -h * 0.62); p.quadraticCurveTo(-w * 0.24, -h * 0.44, 0, -h * 0.42); p.quadraticCurveTo(w * 0.1, -h * 0.76, w * lean, -h); p.bezierCurveTo(w * 0.7, -h * 0.6, w * 1.5, -h * 0.2, 0, 0); p.closePath(); });
+  if (n) { piece(g, 4, lick(6.4, 19, 0.2), LIGHT.flame, { lift: 0, shade: WEAR.ember, edge: 0.3 }); g.fillStyle = LIGHT.core; g.fill(lick(3.6, 10, 0.3)); } else { const p = lick(9.4, 33, 0.5); g.lineJoin = 'round'; g.strokeStyle = '#6b2a1a'; g.lineWidth = 2; g.stroke(p); piece(g, 4, p, WEAR.ember, { lift: 0, shade: '#6b2a1a', light: '#ffc074', edge: 0.5 }); }
+}));
+
 // ---------- Teile der Effekte ----------
 // Gestanzter Bogen 30 × 30 um die Mitte: front = unbedruckte Rückseite
 export const sheet = (color, kind = 'punkt', front = false) => once(`bogen${color}${kind}${front ? 1 : 0}`, () => bake(17, 17, 3, (g, S) => {

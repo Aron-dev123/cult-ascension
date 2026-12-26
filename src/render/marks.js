@@ -1,12 +1,12 @@
 // Dauerhafte Zeichen auf der Karte: was an einem Ort gerade gilt (Nachtfeuer, Fest, volle Speicher, Schleier,
 // Aufstand) und der Fundort. Je Bild gezeichnet, aber nur fertige Bildchen und wenige Pfade.
 import { SETTLEMENT_RADIUS } from './sprites.js';
-import { LIGHT, WEAR, cultLight, rgba } from './palette.js';
+import { LIGHT, cultLight, rgba } from './palette.js';
 import { TAU } from './paper.js';
 import { glow } from './light.js';
 import { gauze } from './particles.js';
 import { hole } from './patterns.js';
-import { plenty, placard, treasure, pennant, GOLD } from './props.js';
+import { plenty, placard, treasure, pennant, logs, blaze, GOLD } from './props.js';
 import { veilOf, isFeast, isLit, isRiot, hasBounty } from './view.js';
 import { EVENTS } from '../core/config.js';
 
@@ -14,21 +14,22 @@ import { EVENTS } from '../core/config.js';
 const LOW = (k, n) => -0.42 + (k / (n - 1)) * (Math.PI + 0.84);
 
 export function drawMarks(ctx, state, towns, look, pal, night, t, z) {
-  const q = Math.max(1, 0.55 / z), dark = night > 0.5;
+  const far = z < 0.45, q = Math.max(1, 0.55 / z), dark = night > 0.5;   // in der Fernsicht größer, aber weniger
   for (const s of towns) {
     const R = SETTLEMENT_RADIUS[s.size], veil = veilOf(state, s), top = look(s).parts[0], L = cultLight(top ? state.cults[top.cid].color : GOLD);
-    if (hasBounty(state, s)) for (let k = 0; k < 5; k++) { const a = LOW(k, 5), hop = Math.max(0, Math.sin(t * 2.2 + k * 1.6)) * 1.6; plenty(state.epoch, dark).put(ctx, s.x + Math.cos(a) * (R + 28 * q), s.y + Math.sin(a) * (R + 26 * q) - hop, 1.35 * q); }
-    if (isLit(state, s)) for (let k = 0; k < 4; k++) fire(ctx, s.x + Math.cos(LOW(k, 4)) * (R + 27), s.y + Math.sin(LOW(k, 4)) * (R + 27), q, t, k, night, pal);
+    if (hasBounty(state, s)) for (let k = far ? 1 : 0; k < 5; k += far ? 2 : 1) { const a = LOW(k, 5), hop = Math.max(0, Math.sin(t * 2.2 + k * 1.6)) * 1.6; plenty(state.epoch, dark).put(ctx, s.x + Math.cos(a) * (R + 28 * q), s.y + Math.sin(a) * (R + 26 * q) - hop, 1.35 * q); }
+    if (isLit(state, s)) for (let k = 0; k < (far ? 2 : 4); k++) { const a = LOW(far ? k + 1 : k, 4); fire(ctx, s.x + Math.cos(a) * (R + 27), s.y + Math.sin(a) * (R + 27), q, t, k, night); }
     if (isFeast(state, s)) bunting(ctx, s, R + 23, L, pal, t);
     if (veil !== null && state.cults[veil]) gauze(ctx, s.x, s.y + 2, R + 17, state.cults[veil].color, pal, 1, 0.82 - night * 0.15);
-    if (isRiot(state, s)) for (let k = 0; k < 5; k++) { const a = LOW(k, 5); ctx.save(); ctx.translate(s.x + Math.cos(a) * (R + 15), s.y + Math.sin(a) * (R + 9) + 4); ctx.rotate(Math.sin(t * 5 + k * 2) * 0.13); placard(state.epoch, k).put(ctx, 0, -22 * q - Math.abs(Math.sin(t * 5 + k)) * 2, q); ctx.restore(); }
+    if (isRiot(state, s)) for (let k = 0; k < 5; k += far ? 2 : 1) { const a = LOW(k, 5); ctx.save(); ctx.translate(s.x + Math.cos(a) * (R + 15), s.y + Math.sin(a) * (R + 9) + 4); ctx.rotate(Math.sin(t * 5 + k * 2) * 0.13); placard(state.epoch, k).put(ctx, 0, -22 * q - Math.abs(Math.sin(t * 5 + k)) * 2, q); ctx.restore(); }
   }
 }
-function fire(ctx, x, y, q, t, k, night, pal) {
-  const f = 1 + Math.sin(t * 9 + k * 2) * 0.12;
+// Lagerfeuer: Scheite und zwei Flammenbögen, die gegeneinander wiegen
+function fire(ctx, x, y, q, t, k, night) {
+  const f = 1 + Math.sin(t * 9 + k * 2) * 0.1;
   ctx.globalCompositeOperation = 'lighter'; glow(ctx, x, y, 44 * f * q, LIGHT.ember, 0.2 + night * 0.5); ctx.globalCompositeOperation = 'source-over';
-  ctx.strokeStyle = pal.shade; ctx.lineCap = 'round'; for (const [c, w] of [[pal.shade, 5], ['#8a6c50', 3]]) { ctx.strokeStyle = c; ctx.lineWidth = w * q; ctx.beginPath(); ctx.moveTo(x - 8 * q, y + 7 * q); ctx.lineTo(x + 8 * q, y + 4 * q); ctx.moveTo(x - 8 * q, y + 4 * q); ctx.lineTo(x + 8 * q, y + 7 * q); ctx.stroke(); }
-  for (const [c, u] of [['#6b2a1a', 12.4], [WEAR.ember, 11], [LIGHT.flame, 7.4], [LIGHT.core, 3.8]]) { const w = u * q * f, l = Math.sin(t * 7 + k) * w * 0.16; ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x + l, y - w * 1.7); ctx.quadraticCurveTo(x + w, y - w * 0.2, x + w * 0.5, y + w * 0.5); ctx.lineTo(x - w * 0.5, y + w * 0.5); ctx.quadraticCurveTo(x - w, y - w * 0.3, x + l, y - w * 1.7); ctx.fill(); }
+  logs().put(ctx, x, y + 5 * q, q);
+  for (let n = 0; n < 2; n++) { ctx.save(); ctx.translate(x, y + 5 * q); ctx.transform(q * (2 - f), 0, Math.sin(t * (7 + n * 3) + k) * 0.14 * q, q * f, 0, 0); blaze(n).put(ctx, 0, -12); ctx.restore(); }
 }
 // Wimpelkette: drei Töne im Wechsel, jeder mit dunkler Schnittkante, damit sie auf dem eigenen Licht steht
 function bunting(ctx, s, r, L, pal, t) {
