@@ -4,10 +4,20 @@
 //   hush(x, y, r)         dunkelt den Boden um ein Wunder kurz ab, damit Licht ohne Blenden wirkt
 //   tension(x, y, r)      Papier spannt sich: Falten laufen zur Mitte, Löcher deuten sich an (Ankündigung)
 //   tear(x, y, rot, len)  Riss, der aufgeht und Licht freigibt
-//   fold(x, y, r)         Bögen klappen rundum hoch
+//   fold(x, y, r)         gestanzte Bögen klappen rundum um (cult: mit dessen Lochform)
+//   closing(x, y, r0, r1) Lochring zieht sich zusammen oder weitet sich
+//   seam(x, y, rot, len)  gestrichelte Schnittlinie, wird von der Mitte aus gezogen (amp > 0: im Zickzack)
+//   wreath(x, y, r)       Blätterkranz entfaltet sich um einen Ort
+//   cloud(x, y)           Regenwolke zieht über einen Ort
+//   spring(x, y, r)       Papierquelle: Streifen springen aus der Mitte
+//   beams(x, y, r)        zwei Scheinwerfer von oben
+//   steps(x, y, r)        Fußspuren laufen von außen zusammen und bleiben eine Weile
+//   punch(x, y, r)        ein Lochkranz wird reihum gestanzt
+//   guard(x, y, color)    Papierschirm spannt sich auf
+//   rip(x, y, colors)     ein Vertrag reißt entzwei
 //   shafts(x, y, color, r, n, life)  Lichtschäfte, steigen vom Rand des Orts nach außen
 //   wave(x, y, cult, r, life, flaps)  Lochwelle in der Sprache des Kults, auf Wunsch mit klappenden Bögen
-//   rain(x, y, r, color, n, life, shape)  Papierregen: 'tropfen' | 'blatt' | 'asche' | 'zettel'
+//   rain(x, y, r, color, n, life, shape)  Papierregen: 'tropfen' | 'blatt' | 'asche' | 'zettel' | 'schnipsel' (farbig)
 //   curtain(x, y, r, color)  Schleierbahn senkt sich
 //   zigzag(x, y, rot, len)   Zickzack der Zwietracht, die Hälften rücken auseinander
 //   sprouts(x, y, r)      Triebe entfalten sich ringsum und bleiben eine Weile
@@ -25,28 +35,30 @@ import { cultLight, rgba, tone, LIGHT, WEAR } from './palette.js';
 import { hash2 } from '../core/rng.js';
 import { TAU, P, poly, makeCanvas, bake, piece, shadow, noShadow } from './paper.js';
 import { hole, eachHole, HOLE_KIND, patternOf } from './patterns.js';
+import { sheet, frond, raincloud, umbrella, treaty } from './props.js';
 
 const MAX = 160, MAX_ACTS = 36;
-const FONT = "'Barlow Semi Condensed','Bahnschrift','Segoe UI',Roboto,sans-serif";
+const FONT = "Barlow, 'Barlow Semi Condensed','Bahnschrift','Segoe UI',Roboto,sans-serif";
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const ease = (u) => 1 - (1 - u) * (1 - u);
 const jag = (seed, n, len, amp) => Array.from({ length: n + 1 }, (_, k) => [(k / n - 0.5) * len, (hash2(seed, k, 1) - 0.5) * 2 * amp * Math.sin((k / n) * Math.PI) ** 0.5]);
 
 export class Particles {
-  constructor() { this.list = []; this.acts = []; this.avoid = []; }
+  constructor() { this.list = []; this.acts = []; this.avoid = []; this.n = 0; }
+  rnd() { return hash2(9173, this.n = (this.n + 1) % 1e6, 5); }   // eigene Zahlenfolge, unabhängig vom Spielzustand
   clear() { this.list.length = this.acts.length = 0; }
   get busy() { return this.acts.length > 0; }
-  add(p) { if (this.list.length >= MAX) this.list.shift(); this.list.push({ life: 1, age: 0, vx: 0, vy: 0, g: 0, size: 3, seed: Math.random() * 1000, ...p }); }
-  act(kind, x, y, o) { if (this.acts.length >= MAX_ACTS) this.acts.shift(); const { delay = 0, ...q } = o, e = { life: 1, seed: Math.floor(Math.random() * 1000), ...q, kind, x, y, age: -delay }; this.acts.push(e); return e; }
+  add(p) { if (this.list.length >= MAX) this.list.shift(); this.list.push({ life: 1, age: 0, vx: 0, vy: 0, g: 0, size: 3, seed: this.rnd() * 1000, ...p }); }
+  act(kind, x, y, o) { if (this.acts.length >= MAX_ACTS) this.acts.shift(); const { delay = 0, ...q } = o, e = { life: 1, seed: Math.floor(this.rnd() * 1000), ...q, kind, x, y, age: -delay }; this.acts.push(e); return e; }
 
   // ---------- Bausteine ----------
   burst(x, y, color, n, speed = 60, life = 0.9, delay = 0) {
-    for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = speed * (0.4 + Math.random() * 0.8); this.add({ kind: 'snip', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.4, g: speed * 0.6, color, age: -delay, life: life * (0.6 + Math.random() * 0.6), size: 2.2 + Math.random() * 2.6 }); }
+    for (let i = 0; i < n; i++) { const a = this.rnd() * TAU, v = speed * (0.4 + this.rnd() * 0.8); this.add({ kind: 'snip', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.4, g: speed * 0.6, color, age: -delay, life: life * (0.6 + this.rnd() * 0.6), size: 2.2 + this.rnd() * 2.6 }); }
   }
-  rise(x, y, color, n, delay = 0) { for (let i = 0; i < n; i++) this.add({ kind: 'snip', x: x + (Math.random() - 0.5) * 60, y: y + (Math.random() - 0.5) * 40, vy: -26 - Math.random() * 44, color, age: -delay, life: 1 + Math.random(), size: 2 + Math.random() * 2 }); }
+  rise(x, y, color, n, delay = 0) { for (let i = 0; i < n; i++) this.add({ kind: 'snip', x: x + (this.rnd() - 0.5) * 60, y: y + (this.rnd() - 0.5) * 40, vy: -26 - this.rnd() * 44, color, age: -delay, life: 1 + this.rnd(), size: 2 + this.rnd() * 2 }); }
   text(x, y, text, color, delay = 0) { this.add({ kind: 'text', x, y, vy: -26, text, color, age: -delay, life: 1.5 }); }
   rain(x, y, radius, color, n, life = 2.2, shape = 'tropfen', delay = 0) {
-    for (let i = 0; i < Math.min(n, 70); i++) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * radius; this.add({ kind: 'fall', shape, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, color, life: shape === 'tropfen' ? 0.75 : 1.5, age: -delay - Math.random() * Math.max(0.2, life - 0.75), size: 4.4 + Math.random() * 3 }); }
+    for (let i = 0; i < Math.min(n, 70); i++) { const a = this.rnd() * TAU, r = Math.sqrt(this.rnd()) * radius; this.add({ kind: 'fall', shape, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, color, life: shape === 'tropfen' ? 0.75 : 1.5, age: -delay - this.rnd() * Math.max(0.2, life - 0.75), size: 4.4 + this.rnd() * 3 }); }
   }
   wave(x, y, cult, radius, life = 1.4, flaps = true, delay = 0) { return this.act('wave', x, y, { cult, color: cult.color, radius, life, flaps, delay }); }
   shafts(x, y, color, radius, n, life, delay = 0) { return this.act('shafts', x, y, { color, radius, n: Math.min(n, 18), life, delay }); }
@@ -62,6 +74,16 @@ export class Particles {
   beckon(x, y, radius, color, o = {}) { return this.act('beckon', x, y, { radius, color, life: 2.4, n: 14, ...o }); }
   crack(x, y, rot, len, o = {}) { return this.act('crack', x, y, { rot, len, life: 30, ...o }); }
   bolt(x, y, o = {}) { return this.act('bolt', x, y, { life: 0.8, ...o }); }
+  closing(x, y, r0, r1, o = {}) { return this.act('closing', x, y, { r0, r1, radius: Math.max(r0, r1), life: 0.6, color: '#fffaf0', hole: 'keil', size: 3.4, ...o }); }
+  seam(x, y, rot, len, o = {}) { return this.act('seam', x, y, { rot, len, life: 0.6, amp: 0, ...o }); }
+  wreath(x, y, radius, o = {}) { return this.act('wreath', x, y, { radius, life: 3.4, n: 15, colors: ['#7f9f6d', '#a9b87c', '#e0b95c'], ...o }); }
+  cloud(x, y, o = {}) { return this.act('cloud', x, y, { radius: 120, life: 3.2, epoch: 'stamm', ...o }); }
+  spring(x, y, radius, o = {}) { return this.act('spring', x, y, { radius, life: 2.8, color: '#7fc4d8', ...o }); }
+  beams(x, y, radius, color, o = {}) { return this.act('beams', x, y, { radius, color, life: 2.6, ...o }); }
+  steps(x, y, radius, o = {}) { return this.act('steps', x, y, { radius, inner: 72, n: 7, life: 26, ...o }); }
+  punch(x, y, radius, color, o = {}) { return this.act('punch', x, y, { radius, color, life: 2.2, ...o }); }
+  guard(x, y, color, o = {}) { return this.act('guard', x, y, { radius: 60, color, life: 1.7, ...o }); }
+  rip(x, y, colors, o = {}) { return this.act('rip', x, y, { radius: 40, colors, life: 2, ...o }); }
   traces(x, y, cult, radius, o = {}) { return this.act('traces', x, y, { cult, radius, color: cult.color, life: 34, inner: 70, ...o }); }
 
   update(dt) {
@@ -125,16 +147,34 @@ const GROUND = {
     const r = e.radius * 1.25; c.globalAlpha = a * (1 - night * 0.6); c.drawImage(hushSprite(pal), e.x - r, e.y - r, r * 2, r * 2);
   },
   tension(c, e, u, pal) {
-    // Falten: je eine helle und eine dunkle Linie, laufen von außen zur Mitte
-    const a = Math.sin(Math.min(1, u * 1.15) * Math.PI) ** 0.7, n = 16, R = e.radius, hi = new Path2D(), lo = new Path2D(), pin = new Path2D();
+    // Falten laufen von außen zur Mitte: dunkle Rinne, helle Kante, damit sie auf jedem Kultlicht stehen
+    const a = Math.sin(Math.min(1, u * 1.15) * Math.PI) ** 0.6, n = 18, R = e.radius, hi = new Path2D(), lo = new Path2D(), pin = new Path2D(), L = cultLight(e.color);
     for (let k = 0; k < n; k++) {
-      const q = (k / n) * TAU + hash2(e.seed, k, 1) * 0.3, r1 = R * (0.86 + 0.14 * hash2(e.seed, k, 2)) * (1 - u * 0.12), r0 = R * (0.8 - 0.52 * ease(u)) * (0.8 + 0.3 * hash2(e.seed, k, 3)), x = Math.cos(q), y = Math.sin(q);
-      if (this.blocked(e.x + x * r0, e.y + y * r0, 2)) continue;
-      hi.moveTo(e.x + x * r0, e.y + y * r0); hi.lineTo(e.x + x * r1, e.y + y * r1); lo.moveTo(e.x + x * r0 + 1.4, e.y + y * r0 + 1.8); lo.lineTo(e.x + x * r1 + 1.4, e.y + y * r1 + 1.8);
+      const q = (k / n) * TAU + hash2(e.seed, k, 1) * 0.3, x = Math.cos(q), y = Math.sin(q), r1 = R * (0.9 + 0.14 * hash2(e.seed, k, 2)) * (1 - u * 0.1); let r0 = R * (0.84 - 0.5 * ease(u)) * (0.8 + 0.3 * hash2(e.seed, k, 3));
+      while (r0 < r1 - 12 && this.blocked(e.x + x * r0, e.y + y * r0, 2)) r0 += 8;   // vor Häusern enden sie
+      hi.moveTo(e.x + x * r0, e.y + y * r0); hi.lineTo(e.x + x * r1, e.y + y * r1); poly(lo, [[e.x + x * r0, e.y + y * r0], [e.x + x * r1 - y * 4.4, e.y + y * r1 + x * 4.4], [e.x + x * r1 + y * 2, e.y + y * r1 - x * 2]]);
     }
-    const m = Math.round(R / 5); for (let k = 0; k < m; k++) { const q = (k / m) * TAU, r = R * (1.02 - 0.06 * u); hole(pin, 'punkt', e.x + Math.cos(q) * r, e.y + Math.sin(q) * r, 1 + u * 1.8, 0); }
-    c.lineCap = 'round'; c.globalAlpha = a * 0.6; c.strokeStyle = pal.shade; c.lineWidth = 3; c.stroke(lo); c.globalAlpha = a; c.strokeStyle = pal.core; c.lineWidth = 2.2; c.stroke(hi);
-    c.globalAlpha = a; c.strokeStyle = cultLight(e.color).cut; c.lineWidth = 1.6; c.stroke(pin); c.fillStyle = cultLight(e.color).core; c.fill(pin);
+    const m = Math.round(R / 5); for (let k = 0; k < m; k++) { const q = (k / m) * TAU, r = R * (1.02 - 0.06 * u); hole(pin, 'punkt', e.x + Math.cos(q) * r, e.y + Math.sin(q) * r, 1.4 + u * 1.8, 0); }
+    c.lineCap = 'round'; c.globalAlpha = a * 0.62; c.fillStyle = pal.shade; c.fill(lo); c.globalAlpha = a; c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.stroke(hi);
+    c.strokeStyle = L.cut; c.lineWidth = 2; c.stroke(pin); c.fillStyle = L.core; c.fill(pin);
+  },
+  closing(c, e, u) {
+    const L = cultLight(e.color), r = e.r0 + (e.r1 - e.r0) * ease(u), n = Math.max(12, Math.round((TAU * e.radius) / 26)), p = new Path2D(), turn = e.r1 < e.r0 ? Math.PI : 0;
+    for (let k = 0; k < n; k++) { const a = (k / n) * TAU + u * 0.5; hole(p, e.hole, e.x + Math.cos(a) * r, e.y + Math.sin(a) * r, e.size, a + turn); }
+    c.globalAlpha = clamp01(u * 6) * clamp01((1 - u) * 4); c.lineJoin = 'round'; c.strokeStyle = L.cut; c.lineWidth = 3; c.stroke(p); c.fillStyle = L.core; c.fill(p);
+  },
+  punch(c, e, u) {
+    // Loch um Loch schließt sich der Kranz, jedes springt kurz auf
+    const L = cultLight(e.color), n = Math.round((TAU * e.radius) / 11), done = clamp01(u * 1.9) * n, p = new Path2D(); for (let k = 0; k < done; k++) { const a = -Math.PI / 2 + (k / n) * TAU, z = 3.2 + 3.4 * clamp01(1 - (done - k) / 7), x = e.x + Math.cos(a) * e.radius, y = e.y + Math.sin(a) * e.radius; hole(p, 'punkt', x, y, z, 0); }
+    c.globalAlpha = clamp01((1 - u) * 3); c.strokeStyle = L.cut; c.lineWidth = 2.6; c.stroke(p); c.fillStyle = L.core; c.fill(p);
+  },
+  steps(c, e, u, pal) {
+    const p = new Path2D(), out = clamp01((1 - u) * 3);
+    for (let k = 0; k < e.n; k++) {
+      const a0 = (k / e.n) * TAU + hash2(e.seed, k, 1) * 0.6, bend = (hash2(e.seed, k, 2) - 0.5) * 1.1, m = Math.ceil((e.radius - e.inner) / 11), on = clamp01(e.age / 2.6 - hash2(e.seed, k, 3) * 0.25) * m;
+      for (let q = 0; q < on; q++) { const v = q / m, r = e.radius - (e.radius - e.inner) * v, a = a0 + bend * v, d = (q & 1 ? 1 : -1) * 3.4, x = e.x + Math.cos(a) * r - Math.sin(a) * d, y = e.y + Math.sin(a) * r + Math.cos(a) * d; if (this.blocked(x, y, 2)) continue; p.moveTo(x, y); p.ellipse(x, y, 3.6, 2, a, 0, TAU); p.closePath(); }
+    }
+    c.globalAlpha = 0.9 * out; c.translate(0.8, 1.2); c.fillStyle = pal.core; c.fill(p); c.translate(-0.8, -1.2); c.fillStyle = tone(pal.shade, pal.edge, 0.3); c.fill(p);
   },
   wave(c, e, u, pal) {
     const L = cultLight(e.color), front = e.radius * ease(u), band = e.radius * 0.26, fade = clamp01((1 - u) * 2.6);
@@ -189,6 +229,7 @@ const GROUND = {
   crack(c, e, u, pal) {
     const g = ease(clamp01(e.age * 2.2)), pts = jag(e.seed, 12, e.len, 9), n = Math.max(1, Math.round(6 * g)), main = pts.slice(6 - n, 7 + n);
     const up = main.map(([x, y], k) => [x, y - 0.6 - 3.4 * Math.sin((k / (main.length - 1)) * Math.PI)]), dn = main.map(([x, y], k) => [x, y + 0.6 + 3.4 * Math.sin((k / (main.length - 1)) * Math.PI)]).reverse();
+    if (!e.over) this.spare(c, e.x, e.y, e.len);
     c.translate(e.x, e.y); c.rotate(e.rot); c.globalAlpha = clamp01((1 - u) * 5); c.lineJoin = 'round';
     const p = P((q) => { poly(q, [...up, ...dn]); }), twig = new Path2D(); for (const k of [2, 4, 8, 10]) { if (Math.abs(k - 6) > n) continue; const [x, y] = pts[k], d = k % 4 ? 1 : -1; twig.moveTo(x, y); twig.lineTo(x + 7, y + d * 9); twig.lineTo(x + 5, y + d * 17 * g); }
     c.strokeStyle = pal.core; c.lineWidth = 4.4; c.stroke(p); c.lineWidth = 3.4; c.stroke(twig); c.fillStyle = tone(pal.shade, '#000000', 0.2); c.fill(p); c.strokeStyle = tone(pal.shade, '#000000', 0.2); c.lineWidth = 1.5; c.stroke(twig);
@@ -202,18 +243,53 @@ const ABOVE = {
     const up = pts.map(([x, y], k) => [x, y - w(k)]), dn = pts.map(([x, y], k) => [x, y + w(k)]).reverse(), p = P((q) => poly(q, [...up, ...dn]));
     c.translate(e.x, e.y); c.rotate(e.rot); c.lineJoin = 'round'; c.globalAlpha = clamp01((1 - u) * 4);
     c.fillStyle = rgba(pal.shade, 0.4); c.translate(2, 3.4); c.fill(p); c.translate(-2, -3.4); c.strokeStyle = pal.core; c.lineWidth = 5; c.stroke(p); c.fillStyle = L.deep; c.fill(p);
-    c.save(); c.clip(p); c.fillStyle = L.warm; c.fillRect(-e.len / 2, -open * 0.45, e.len, open * 0.9); c.fillStyle = L.core; c.fillRect(-e.len / 2, -open * 0.18, e.len, open * 0.36); c.restore();
+    // Licht aus der Tiefe: zwei Bögen, die dem Rand folgen
+    for (const [k0, col] of [[0.62, L.warm], [0.26, L.core]]) { c.fillStyle = col; c.fill(P((q) => poly(q, [...pts.map(([x, y], k) => [x * (0.86 + k0 * 0.14), y - w(k) * k0]), ...pts.map(([x, y], k) => [x * (0.86 + k0 * 0.14), y + w(k) * k0]).reverse()]))); }
   },
   fold(c, e, u, pal) {
-    // Bögen hängen am Ring und schlagen von innen nach außen um
-    const L = cultLight(e.color), t = clamp01(u * 1.5), th = Math.PI * ease(t), k = Math.cos(th), up = Math.sin(th), back = k < 0;
-    c.translate(e.x, e.y); c.globalAlpha = clamp01((1 - u) * 3);
+    // Gestanzte Bögen hängen am Ring und schlagen von innen nach außen um
+    const t = clamp01(u * 1.5), th = Math.PI * ease(t), k = Math.cos(th), up = Math.sin(th), back = k < 0, img = sheet(e.color, e.cult ? HOLE_KIND[patternOf(e.cult)] : 'punkt', !back);
+    c.translate(e.x, e.y); const a0 = clamp01((1 - u) * 3);
     for (let i = 0; i < e.n; i++) {
-      const a = (i / e.n) * TAU + e.seed; if (this.blocked(e.x + Math.cos(a) * e.radius, e.y + Math.sin(a) * e.radius, 0)) continue;
-      const w = (TAU * e.radius) / e.n * 0.4, l = e.radius * 0.42; c.save(); c.rotate(a); c.translate(e.radius, 0);
-      c.fillStyle = rgba(pal.shade, 0.32); c.beginPath(); c.moveTo(3, -w + 4); c.lineTo(-l * k + 5, -w * (0.8 + up * 0.2) + 4 + up * 8); c.lineTo(-l * k + 5, w * (0.8 + up * 0.2) + 4 + up * 8); c.lineTo(3, w + 4); c.fill();
-      const q = P((p) => poly(p, [[0, -w], [-l * k, -w * (0.82 + up * 0.26)], [-l * k, w * (0.82 + up * 0.26)], [0, w]])); c.fillStyle = back ? L.paper : pal.paper; c.fill(q); c.fillStyle = rgba(back ? L.core : pal.shade, 0.22 * up); c.fill(q); c.strokeStyle = back ? L.core : '#ffffff'; c.lineWidth = 1.2; c.stroke(q); c.restore();
+      const a = (i / e.n) * TAU + e.seed, w = (TAU * e.radius) / e.n * 0.4, l = Math.min(e.radius * 0.42, 34), px = Math.abs(k) < 0.05 ? 0.05 : k; if (this.blocked(e.x + Math.cos(a) * e.radius, e.y + Math.sin(a) * e.radius, 0)) continue;
+      c.save(); c.rotate(a); c.translate(e.radius, 0); c.globalAlpha = a0;
+      c.fillStyle = rgba(pal.shade, 0.32); c.beginPath(); c.moveTo(3, -w + 4); c.lineTo(-l * k + 5, -w + 4 + up * 8); c.lineTo(-l * k + 5, w + 4 + up * 8); c.lineTo(3, w + 4); c.fill();
+      c.transform((l * px) / -30, 0, 0, ((w * 2) / 30) * (1 + up * 0.2), (-l * px) / 2, 0); img.put(c, 0, 0); c.restore();
     }
+  },
+  wreath(c, e, u, pal) {
+    // Knospen in der Ankündigung, dann schlagen die Blätter reihum auf
+    const out = clamp01((1 - u) * 4), l = e.radius * 0.5;
+    for (let k = 0; k < e.n; k++) {
+      const a = (k / e.n) * TAU + e.seed, g = clamp01(e.age * 2.6 - (k % 3) * 0.22 - 0.5), s = (0.26 + 0.74 * ease(g) * (1 + 0.14 * Math.sin(g * Math.PI))) * (l / 60) * (k % 3 === 2 ? 0.84 : 1), x = e.x + Math.cos(a) * e.radius * 0.62, y = e.y + Math.sin(a) * e.radius * 0.62;
+      c.save(); c.translate(x, y); c.rotate(a + (k % 2 ? 0.34 : -0.3) * ease(g)); c.globalAlpha = out * 0.3; c.fillStyle = pal.shade; c.beginPath(); c.ellipse(32 * s + 3, 5, 31 * s, 11 * s, 0, 0, TAU); c.fill(); c.globalAlpha = out; c.scale(s, s * (0.45 + 0.55 * g)); frond(e.colors[k % e.colors.length]).put(c, 32, 0); c.restore();
+    }
+  },
+  cloud(c, e, u) {
+    const g = ease(clamp01(e.age * 1.7)), y = e.y - 142 + Math.sin(e.age * 2) * 2, x = e.x - (1 - g) * 90; c.globalAlpha = clamp01(u * 8) * clamp01((1 - u) * 5); raincloud(e.epoch).put(c, x, y, 0.72 + 0.28 * g);
+  },
+  spring(c, e, u) {
+    // Streifen aus blauem Papier steigen, fallen nach außen und rollen sich ein
+    const L = cultLight(e.color), g = ease(clamp01(u * 2.4)), p = new Path2D(), n = 11, tip = new Path2D(); c.globalAlpha = clamp01((1 - u) * 3); c.lineCap = 'round';
+    for (let k = 0; k < n; k++) { const v = (k / (n - 1)) * 2 - 1, X = v * e.radius * g, h = (74 - Math.abs(v) * 30) * g, y1 = e.y + (1 - v * v) * 16 + 6, x0 = e.x + v * 5; p.moveTo(x0, e.y); p.quadraticCurveTo(x0 + X * 0.42, e.y - h * 1.6, e.x + X, y1); tip.moveTo(e.x + X + 7, y1); tip.ellipse(e.x + X, y1, 7 * g, 3.6 * g, 0, 0, TAU); }
+    c.strokeStyle = L.cut; c.lineWidth = 6.4; c.stroke(p); c.strokeStyle = L.paper; c.lineWidth = 4.2; c.stroke(p); c.setLineDash([9, 13]); c.lineDashOffset = -e.age * 60; c.strokeStyle = L.core; c.lineWidth = 2.4; c.stroke(p); c.setLineDash([]); c.strokeStyle = L.cut; c.lineWidth = 2.4; c.stroke(tip); c.fillStyle = L.core; c.fill(tip);
+  },
+  beams(c, e, u) {
+    const L = cultLight(e.color), on = clamp01(u * 6) * clamp01((1 - u) * 4);
+    for (const d of [-1, 1]) { const sw = Math.sin(e.age * 2.6 + d) * 22, x0 = e.x + d * 118, y0 = e.y - 168, x1 = e.x - d * 14 + sw, y1 = e.y + 14, r = 52; c.globalAlpha = on * 0.4; c.fillStyle = L.core; c.beginPath(); c.moveTo(x0 - 5, y0); c.lineTo(x0 + 5, y0); c.lineTo(x1 + r, y1); c.ellipse(x1, y1, r, r * 0.42, 0, 0, Math.PI); c.closePath(); c.fill(); c.globalAlpha = on * 0.9; c.strokeStyle = L.warm; c.lineWidth = 1.6; c.stroke(); c.fillStyle = '#3c4152'; c.globalAlpha = on; c.save(); c.translate(x0, y0); c.rotate(Math.atan2(y1 - y0, x1 - x0)); c.fillRect(-20, -9, 24, 18); c.fillStyle = L.core; c.fillRect(2, -7.4, 3.4, 14.8); c.restore(); }
+  },
+  seam(c, e, u, pal) {
+    const g = ease(clamp01(u * 1.5)), n = e.amp ? 12 : 1, p = new Path2D(); for (let k = -n; k <= n; k++) { const x = (k / n) * (e.len / 2) * g, y = e.amp ? (k & 1 ? e.amp : -e.amp) : 0; k === -n ? p.moveTo(x, y) : p.lineTo(x, y); }
+    c.translate(e.x, e.y); c.rotate(e.rot); c.globalAlpha = clamp01((1 - u) * 5); c.lineCap = 'round'; c.setLineDash([9, 8]); c.strokeStyle = pal.shade; c.lineWidth = 6; c.stroke(p); c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.stroke(p);
+  },
+  guard(c, e, u) {
+    // Spannt sich auf, federt beim Einschlag, klappt zu
+    const g = clamp01(u * 7), k = ease(g) * (1 + Math.sin(clamp01((u - 0.16) * 3) * Math.PI * 3) * 0.06 * (1 - u)), shut = clamp01((1 - u) * 7); c.translate(e.x, e.y); c.globalAlpha = shut; c.scale((0.16 + 0.84 * k) * (0.3 + 0.7 * shut), 0.72 + 0.28 * k); umbrella(e.color).put(c, 0, -30);
+  },
+  rip(c, e, u) {
+    // Zwei Hälften des Vertrags driften auseinander und fallen
+    const g = ease(clamp01(u * 1.4)), fallen = clamp01(u * 1.6 - 0.5) ** 2, jag2 = jag(e.seed, 9, 46, 5); c.translate(e.x, e.y - 34); c.globalAlpha = clamp01((1 - u) * 3);
+    for (const d of [-1, 1]) { c.save(); c.translate(d * (2 + 26 * g), fallen * 40); c.rotate(d * (0.08 + g * 0.5)); c.scale(1.5, 1.5); c.beginPath(); c.moveTo(d * 40, -30); jag2.forEach(([y, x]) => c.lineTo(x * 0.8, y)); c.lineTo(d * 40, 30); c.closePath(); c.clip(); c.save(); c.translate(1.4, 2.2); c.fillStyle = 'rgba(42,35,66,0.35)'; c.fillRect(-16, -19, 32, 38); c.restore(); treaty(e.colors[0]).put(c, 0, 0); c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); jag2.forEach(([y, x], k) => (k ? c.lineTo(x * 0.8, y) : c.moveTo(x * 0.8, y))); c.stroke(); c.restore(); }
   },
   curtain(c, e, u, pal) { gauze(c, e.x, e.y, e.radius, e.color, pal, ease(clamp01(u * 2.2)), clamp01((1 - u) * 3)); },
   zigzag(c, e, u, pal) {
@@ -230,6 +306,8 @@ const ABOVE = {
     const p = P((q) => poly(q, [...l, ...r])); c.globalAlpha = Math.min(1, a * 1.8); c.lineJoin = 'miter'; c.strokeStyle = pal.shade; c.lineWidth = 7; c.globalAlpha *= 0.4; c.stroke(p); c.globalAlpha = Math.min(1, a * 1.8); c.strokeStyle = pal.core; c.lineWidth = 4; c.stroke(p); c.fillStyle = LIGHT.flame; c.fill(p); c.lineWidth = 1; c.strokeStyle = LIGHT.core; c.stroke(p);
   },
 };
+// Schneidet Orte und Bauwerke aus der Zeichenfläche, damit Risse nicht über Häuser laufen
+Particles.prototype.spare = function (c, x, y, len) { for (const a of this.avoid) { if ((a.x - x) ** 2 + (a.y - y) ** 2 > (a.r + len) ** 2) continue; const p = new Path2D(); p.rect(x - len * 2, y - len * 2, len * 4, len * 4); p.moveTo(a.x + a.r, a.y); p.arc(a.x, a.y, a.r, 0, TAU); c.clip(p, 'evenodd'); } };
 Particles.prototype.blocked = function (x, y, r) { for (const a of this.avoid) if ((a.x - x) ** 2 + (a.y - y) ** 2 < (a.r + r) ** 2) return true; return false; };
 
 // Schleier aus Papiergaze: Faltenbahn mit gelochtem Saum. down 0..1 = wie weit gesenkt, a = Deckkraft
@@ -266,7 +344,7 @@ function fall(c, p, u, pal) {
   // Blatt, Asche, Zettel: taumeln herab und bleiben kurz liegen
   const t = Math.min(1, u / 0.7), y = p.y - (1 - t) * 150, x = p.x + Math.sin(p.seed + u * 7) * 16 * (1 - t), a = p.seed + (1 - t) * 5, f = t < 1 ? 0.35 + 0.65 * Math.abs(Math.cos(p.seed + u * 11)) : 1;
   c.globalAlpha = clamp01((1 - u) * 5); c.save(); c.translate(x, y); c.rotate(a); c.scale(1, f);
-  const col = p.shape === 'asche' ? WEAR.ash : p.shape === 'zettel' ? WEAR.scrap[p.size * 9 & 3] : p.color, w = s * 1.5, h = p.shape === 'zettel' ? s : s * 0.75;
+  const col = p.shape === 'asche' ? WEAR.ash : p.shape === 'schnipsel' ? L.paper : p.shape === 'zettel' ? WEAR.scrap[p.size * 9 & 3] : p.color, w = s * 1.5, h = p.shape === 'zettel' ? s : s * 0.75;
   if (p.shape === 'blatt') { c.fillStyle = tone(col, pal.shade, 0.35); c.beginPath(); c.moveTo(-w, 0.8); c.quadraticCurveTo(0, h + 1.8, w, 0.8); c.quadraticCurveTo(0, -h + 0.8, -w, 0.8); c.fill(); c.fillStyle = col; c.beginPath(); c.moveTo(-w, 0); c.quadraticCurveTo(0, h + 1, w, 0); c.quadraticCurveTo(0, -h - 1, -w, 0); c.fill(); c.strokeStyle = '#fffdf2'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(-w, 0); c.lineTo(w, 0); c.stroke(); }
   else { c.fillStyle = rgba(pal.shade, 0.35); c.fillRect(-w + 1, -h + 1.6, w * 2, h * 2); c.fillStyle = col; c.fillRect(-w, -h, w * 2, h * 2); }
   c.restore();
@@ -291,18 +369,29 @@ function shaftSprite(color) {
 
 // ---------- Wunder in drei Takten ----------
 // (F, m) mit m = { x, y, R, cult, color, epoch, rot, rival, burn(x, y, r) }; T = Länge der Ankündigung
-const T = 0.5, GREEN = { stamm: '#8f9c62', mittel: '#6f9a66', neu: '#7fa08c' };
+// W = Mindestmaß, damit auch kleine Wunder über das Ortsgebiet hinaus zu sehen sind
+const T = 0.5, GREEN = { stamm: '#8f9c62', mittel: '#6f9a66', neu: '#7fa08c' }, WATER = '#7fc4d8', wide = (m, w = 165) => Math.max(m.R, w);
 export const MIRACLES = {
+  // Lochwelle aus klappenden Bögen läuft durchs Land
   vision(F, m) { F.hush(m.x, m.y, m.R, { life: 2.4 }); F.tension(m.x, m.y, m.R * 0.9, { color: m.color, life: T + 0.15 }); F.wave(m.x, m.y, m.cult, m.R, 1.7, true, T); F.shafts(m.x, m.y, m.color, m.R, 14, 1.8, T + 0.1); F.glow(m.x, m.y, m.color, m.R, 1.5, T); F.traces(m.x, m.y, m.cult, m.R, { delay: T + 1 }); },
-  fuelle(F, m) { const g = GREEN[m.epoch]; F.hush(m.x, m.y, m.R, { dark: 0.36 }); F.tension(m.x, m.y, m.R * 0.8, { color: m.color, life: T + 0.1 }); F.sprouts(m.x, m.y, m.R, { delay: T, color: g, n: 38 }); F.rain(m.x, m.y, m.R * 0.9, g, 40, 2, 'blatt', T); F.rain(m.x, m.y, m.R * 0.7, '#f0d48a', 26, 2, 'blatt', T + 0.2); F.drums(m.x, m.y, m.R, { delay: T, color: '#f0c860', beats: 1, life: 1.6 }); F.glow(m.x, m.y, '#f0c860', m.R * 0.9, 1.4, T); },
-  schleier(F, m) { F.hush(m.x, m.y, m.R * 1.2, { life: 3, dark: 0.5 }); F.tension(m.x, m.y, m.R * 0.8, { color: m.color, life: T }); F.curtain(m.x, m.y, Math.min(m.R, 84), m.color, { delay: T, life: 2.4 }); F.wave(m.x, m.y, m.cult, m.R, 1.5, false, T + 0.7); },
+  // Blätterkranz geht um den Ort auf, Blätter regnen
+  fuelle(F, m) { const g = GREEN[m.epoch], R = wide(m, 150); F.hush(m.x, m.y, R, { dark: 0.36 }); F.wreath(m.x, m.y, R * 0.94, { colors: [g, tone(g, '#fffdf0', 0.3), '#e3ba58'] }); F.sprouts(m.x, m.y, R, { delay: T + 1.4, color: g, n: 34 }); F.rain(m.x, m.y, R * 0.9, '#f0d48a', 30, 2, 'blatt', T + 0.1); F.glow(m.x, m.y, '#f0c860', R * 0.9, 1.4, T); },
+  // Papiergaze senkt sich
+  schleier(F, m) { const R = wide(m, 150); F.hush(m.x, m.y, R * 1.1, { life: 3, dark: 0.5 }); F.closing(m.x, m.y, R, 74, { color: m.color, life: T + 0.15, hole: 'punkt', size: 3 }); F.curtain(m.x, m.y, Math.min(m.R, 84), m.color, { delay: T, life: 2.4 }); F.wave(m.x, m.y, m.cult, R, 1.5, false, T + 0.7); },
+  // Stammeszeit: Wolke und Regen · Mittelalter: Quelle · Neuzeit: Scheinwerfer und Konfetti
   zeichen(F, m) {
-    F.hush(m.x, m.y, m.R, { life: 2.8, dark: 0.45 }); F.tension(m.x, m.y, m.R * 0.9, { color: m.color, life: T + 0.1 }); const wet = m.epoch === 'stamm' ? '#3fc1c9' : m.color;
-    if (m.epoch === 'neu') { F.rain(m.x, m.y, m.R * 0.95, m.color, 50, 2, 'zettel', T); F.drums(m.x, m.y, m.R, { delay: T, color: m.color, beats: 2 }); } else { F.rain(m.x, m.y, m.R * 0.95, wet, 60, 2.2, 'tropfen', T); F.drums(m.x, m.y, m.R * 0.7, { delay: T + 0.4, color: wet, beats: 2 }); }
-    F.shafts(m.x, m.y, m.color, m.R, 10, 1.8, T); F.glow(m.x, m.y, m.color, m.R, 1.4, T); F.sprouts(m.x, m.y, m.R * 0.9, { delay: T + 1, n: 14, life: 34, color: GREEN[m.epoch] });
+    F.hush(m.x, m.y, m.R, { life: 2.8, dark: 0.45 }); F.tension(m.x, m.y, m.R * 0.9, { color: m.epoch === 'neu' ? m.color : WATER, life: T + 0.1 });
+    if (m.epoch === 'neu') { F.beams(m.x, m.y, m.R, m.color); ['#f2ead9', m.color, '#e9a7a0', '#a9c9cf'].forEach((c, k) => F.rain(m.x, m.y, m.R * 0.8, c, 12, 2, k ? 'schnipsel' : 'zettel', T + k * 0.05)); F.drums(m.x, m.y, m.R, { delay: T, color: m.color, beats: 2 }); }
+    else if (m.epoch === 'mittel') { F.spring(m.x, m.y, 118, { delay: T, color: WATER }); F.drums(m.x, m.y, m.R * 0.9, { delay: T + 0.3, color: WATER, beats: 2 }); F.rain(m.x, m.y, m.R * 0.7, WATER, 16, 1.4, 'tropfen', T + 0.6); }
+    else { F.cloud(m.x, m.y, { epoch: m.epoch }); F.rain(m.x, m.y + 8, 92, WATER, 66, 2.4, 'tropfen', T); F.drums(m.x, m.y, m.R * 0.8, { delay: T + 0.4, color: WATER, beats: 2 }); }
+    F.glow(m.x, m.y, m.epoch === 'neu' ? m.color : WATER, m.R, 1.4, T); F.sprouts(m.x, m.y, m.R * 0.9, { delay: T + 1, n: 18, life: 34, color: GREEN[m.epoch] });
   },
-  zorn(F, m) { F.hush(m.x, m.y, m.R * 1.5, { life: 1.6, dark: 0.55 }); F.tension(m.x, m.y, m.R, { color: WEAR.ember, life: T }); F.bolt(m.x, m.y, { delay: T }); F.tear(m.x, m.y, 0.5, 96, { delay: T + 0.05, color: WEAR.ember, width: 15, life: 1.1 }); F.burst(m.x, m.y, WEAR.ember, 30, 200, 0.9, T); F.glow(m.x, m.y, LIGHT.ember, 130, 0.9, T); F.rain(m.x, m.y, 80, '#3a2a2a', 18, 2.4, 'asche', T + 0.5); F.later(T, () => m.burn(m.x, m.y, 34)); },
-  ruf(F, m) { F.hush(m.x, m.y, m.R, { life: 3, dark: 0.34 }); F.tension(m.x, m.y, m.R * 0.6, { color: m.color, life: T }); F.drums(m.x, m.y, m.R * 0.8, { delay: T, color: m.color, beats: 3, life: 2.4 }); F.beckon(m.x, m.y, m.R, m.color, { delay: T + 0.3, life: 3 }); F.glow(m.x, m.y, m.color, m.R * 0.5, 1.2, T); },
-  zwietracht(F, m) { F.hush(m.x, m.y, m.R, { life: 2.8, dark: 0.42 }); F.tension(m.x, m.y, m.R * 0.8, { color: m.rival, life: T }); F.zigzag(m.x, m.y, m.rot, Math.min(m.R * 1.7, 240), { delay: T, colors: [m.color, m.rival] }); F.burst(m.x, m.y, m.rival, 18, 120, 1.1, T); F.rain(m.x, m.y, m.R * 0.7, m.rival, 14, 1.8, 'zettel', T + 0.4); F.crack(m.x, m.y, m.rot, Math.min(m.R * 1.5, 210), { delay: T + 1.8, life: 34 }); },
-  wegbruch(F, m) { F.tension(m.x, m.y, 70, { color: '#fffaf0', life: T }); F.crack(m.x, m.y, m.rot + Math.PI / 2, 92, { delay: T, life: 7 }); F.tear(m.x, m.y, m.rot + Math.PI / 2, 74, { delay: T, color: WEAR.ember, width: 10, life: 1 }); F.burst(m.x, m.y, '#c9bba6', 24, 130, 1.1, T); F.rain(m.x, m.y, 46, '#c9bba6', 12, 1.6, 'zettel', T + 0.3); },
+  // Lochkeile zielen auf den Punkt, dann reißt der Himmel
+  zorn(F, m) { F.hush(m.x, m.y, m.R * 1.5, { life: 1.6, dark: 0.55 }); F.closing(m.x, m.y, 150, 40, { color: WEAR.ember, life: T + 0.05, size: 4.4 }); F.bolt(m.x, m.y, { delay: T }); F.tear(m.x, m.y, 0.5, 96, { delay: T + 0.05, color: WEAR.ember, width: 15, life: 1.1 }); F.burst(m.x, m.y, WEAR.ember, 30, 200, 0.9, T); F.glow(m.x, m.y, LIGHT.ember, 130, 0.9, T); F.rain(m.x, m.y, 80, '#3a2a2a', 18, 2.4, 'asche', T + 0.5); F.later(T, () => m.burn(m.x, m.y, 34)); },
+  // Trommelringe hinaus, Fußspuren herein
+  ruf(F, m) { const R = wide(m, 230); F.hush(m.x, m.y, R, { life: 3, dark: 0.34 }); F.closing(m.x, m.y, 60, 96, { color: m.color, life: T + 0.1, hole: 'doppel', size: 2.8 }); F.drums(m.x, m.y, R * 0.9, { delay: T, color: m.color, beats: 4, life: 2.8 }); F.beckon(m.x, m.y, R, m.color, { delay: T + 0.3, life: 3 }); F.steps(m.x, m.y, R, { delay: T + 0.5 }); F.glow(m.x, m.y, m.color, R * 0.5, 1.2, T); },
+  // Zickzack fährt durch den Ort, die Hälften rücken auseinander
+  zwietracht(F, m) { const R = wide(m, 150); F.hush(m.x, m.y, R, { life: 2.8, dark: 0.42 }); F.seam(m.x, m.y, m.rot, 250, { life: T + 0.05, amp: 11 }); F.zigzag(m.x, m.y, m.rot, 240, { delay: T, colors: [m.color, m.rival] }); F.burst(m.x, m.y, m.rival, 18, 120, 1.1, T); F.rain(m.x, m.y, R * 0.7, m.rival, 14, 1.8, 'schnipsel', T + 0.4); F.crack(m.x, m.y, m.rot, 270, { delay: T + 1.8, life: 34 }); },
+  // Schnittlinie quer über die Straße, dann bricht sie
+  wegbruch(F, m) { const a = m.rot + Math.PI / 2; F.hush(m.x, m.y, 120, { life: 1.8, dark: 0.36 }); F.seam(m.x, m.y, a, 130, { life: T + 0.05 }); F.closing(m.x, m.y, 92, 58, { color: '#fffaf0', life: T + 0.05, hole: 'punkt', size: 2.4 }); F.crack(m.x, m.y, a, 104, { delay: T, life: 7 }); F.tear(m.x, m.y, a, 84, { delay: T, color: WEAR.ember, width: 11, life: 1 }); F.burst(m.x, m.y, '#c9bba6', 24, 130, 1.1, T); F.rain(m.x, m.y, 46, '#c9bba6', 12, 1.6, 'zettel', T + 0.3); },
 };

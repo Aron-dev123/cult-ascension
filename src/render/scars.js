@@ -20,6 +20,9 @@ export class Scars {
   addLocal(state, kind, x, y, life = 45, cid) { if (scarsOf(state)) return; this.local.push({ kind, x, y, cid, t: state.time, until: state.time + life }); if (this.local.length > 8) this.local.shift(); }
   all(state) { const s = scarsOf(state); if (s) return s; if (this.local.length) this.local = this.local.filter((o) => o.until > state.time && o.t <= state.time + 1); return this.local; }
 
+  // So weit rücken Bäume und Steine ab, damit nichts im Loch schwebt
+  room(s) { return { zorn: 40, duel: 46, beben: 34, enthuellung: 62 }[s.kind] ?? reachOf(s) * 0.62; }
+
   // Alter 0..1, geflickt ab knapp der Hälfte, danach verblassend in fünf Stufen
   stage(state, s) {
     const forever = !Number.isFinite(s.until) || s.until === null, u = forever ? 0.6 : clamp01((state.time - s.t) / Math.max(1, s.until - s.t));
@@ -82,9 +85,10 @@ const DRAW = {
   zorn(o) {
     const { c, pal, seed, dim, tape } = o, r = 31, a = c.globalAlpha;
     c.fillStyle = WEAR.soot; c.globalAlpha = a * 0.22; c.fill(loop(r * 1.7, seed, 0.16)); c.globalAlpha = a * 0.45; c.fill(loop(r * 1.36, seed, 0.14)); c.globalAlpha = a; c.fill(loop(r * 1.13, seed, 0.16));
-    const h = loop(r * 0.87, seed, 0.14); c.fillStyle = dim(tone(pal.hill2, WEAR.soot, 0.45)); c.fill(h); c.save(); c.clip(h); c.translate(3, 5); c.fillStyle = dim(tone(pal.land4, WEAR.soot, 0.25)); c.fill(loop(r * 0.72, seed, 0.12)); c.translate(2, 2.5); c.fillStyle = dim(pal.water1); c.fill(loop(r * 0.46, seed, 0.12)); c.restore();
+    const h = loop(r * 0.87, seed, 0.14); // nach unten wird es dunkler, nie blau: Es soll kein Teich sein
+    c.fillStyle = dim(tone(pal.land4, WEAR.soot, 0.3)); c.fill(h); c.save(); c.clip(h); for (const [q, k] of [[0.74, 0.55], [0.55, 0.78], [0.34, 0.95]]) { c.translate(1.8, 2.8); c.fillStyle = rgba(pal.core, 0.22); c.fill(loop(r * q + 1.2, seed, 0.12)); c.fillStyle = dim(tone(pal.hill2, WEAR.soot, k)); c.fill(loop(r * q, seed, 0.12)); } c.restore();
     scraps(o, 6, 26, 50, 3.4);
-    for (let k = 0; k < 3; k++) strip(o, 0, (k - 1) * r * 0.5, -0.5 + k * 0.55, r * 2.7, r * 0.46, clamp01(tape * 1.8 - k * 0.4));
+    for (let k = 0; k < 3; k++) strip(o, (k - 1) * 3, (k - 1) * r * 0.62, [0.2, -0.13, 0.28][k], r * 2.5, r * 0.46, clamp01(tape * 1.8 - k * 0.4));
   },
   // Verkohlter Grundriss, stehengebliebene Wandreste, Schutt, Absperrband
   ruin(o) {

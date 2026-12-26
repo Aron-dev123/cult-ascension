@@ -61,7 +61,8 @@ import { TRAITS } from './src/core/data/traits.js';
 import { WONDER_KINDS, startWonder } from './src/core/surprises.js';
 import { PALETTES, cultLight, rgba } from './src/render/palette.js';
 import { Renderer } from './src/render/renderer.js';
-import { drawLeader, drawDisciple, drawLeaderTag } from './src/render/sprites.js';
+import { drawLeader, drawDisciple } from './src/render/sprites.js';
+import { drawLeaderTag } from './src/render/labels.js';
 import { pace, figureSprite, folkFrame, POSES, VARIANTS } from './src/render/figures.js';
 import { drawBuildingBody, drawBuildingLive, drawRuin, FOOTPRINT } from './src/render/structures.js';
 import { assignPatterns, eachHole, hole, disc, PATTERN_NAMES } from './src/render/patterns.js';
@@ -181,7 +182,7 @@ const ABSCHNITTE = {
   effekte: ['Effekte', 'Kurze Meldungen der Welt, jeweils im deutlichsten Augenblick.', (ep) => EFFEKTE.filter((e) => !e[4] || e[4] === ep).map(([t, type, alter, mehr]) => ({ t, u: type, c: 'h', w: 240, h: 200, zoom: 0.7, szene: (w) => {
     const e = w.neu({ reich: false }), s = w.ort(e.S, 1), { st, me } = e, o = { type, cid: 0, sid: s.id, x: s.x, y: s.y, ...mehr }; e.own(s, 0, 0.7, 70); me.tier = 1; me.leader.x = s.x + 74; me.leader.y = s.y + 40;
     if (['ascend', 'respawn', 'schism', 'betray', 'scandal', 'riseAct', 'disciple', 'defect'].includes(type)) { o.x = me.leader.x; o.y = me.leader.y; delete o.sid; }
-    if (['build', 'ruin', 'death', 'spot', 'spotTaken', 'guard', 'event2'].includes(type) || type.startsWith('rise')) { o.x = s.x - 120; o.y = s.y + 100; delete o.sid; me.leader.x = o.x + 58; me.leader.y = o.y + 34; }
+    if (['build', 'ruin', 'death', 'spot', 'spotTaken', 'guard'].includes(type) || type.startsWith('rise')) { o.x = s.x - 120; o.y = s.y + 100; delete o.sid; me.leader.x = o.x + 58; me.leader.y = o.y + 34; }
     if (type === 'cut') { const r = st.roads.find((r) => r.a === s.id || r.b === s.id); r.cut = 1080; o.x = (r.ax + 2 * r.cx + r.bx) / 4; o.y = (r.ay + 2 * r.cy + r.by) / 4; }
     if (type === 'spot') st.spot = { x: o.x, y: o.y, kind: 'gaben', until: 1060 }; if (type === 'holy') s.holy = 0; if (type.startsWith('rise')) { st.buildings.push({ id: 950, cid: 0, type: 'thron', x: o.x, y: o.y, level: 0, born: 0, done: 0 }); if (type !== 'riseEnd') me.rise = { bid: 950, p: 30, act: 0, held: 'leader', disturb: 0, since: 0 }; }
     if (type === 'ruin') st.scars = [{ kind: 'ruin', type: 'altar', level: 0, x: o.x, y: o.y, cid: 0, t: 1000, until: 1180 }]; if (type === 'feast') s.feast = 9e9; if (type === 'fire') { s.lit = 9e9; st.phase = MIDNIGHT; }

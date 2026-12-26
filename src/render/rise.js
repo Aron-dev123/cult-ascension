@@ -18,9 +18,9 @@ const arts = new Map();
 function portrait(cult) {
   const s = cult.sigil, key = `${cult.color}|${s.shape}|${s.rays}|${s.ring}|${s.rot}|${cult.id}`; let e = arts.get(key); if (e) return e;
   if (arts.size > 3) arts.clear();
-  const L = cultLight(cult.color), S = 0.5, make = (path, under) => bake(R * 1.06, R * 1.06, S, (g) => { under?.(g); g.lineJoin = 'round'; g.save(); g.translate(-2.4, -3.4); g.fillStyle = L.cut; g.fill(path); g.restore(); g.strokeStyle = L.cut; g.lineWidth = 3.4; g.stroke(path); g.fillStyle = L.core; g.fill(path); });
+  const L = cultLight(cult.color), n = 14 + s.rays * 2;
   const crown = P((p) => {
-    const n = 14 + s.rays * 2; for (let k = 0; k < n; k++) { const a = s.rot + (k / n) * TAU, long = k % 2; hole(p, 'keil', Math.cos(a) * R * (long ? 0.93 : 0.9), Math.sin(a) * R * (long ? 0.93 : 0.9), long ? 13 : 8, a); }
+    for (let k = 0; k < n; k++) { const a = s.rot + (k / n) * TAU, long = k % 2; hole(p, 'keil', Math.cos(a) * R * (long ? 0.93 : 0.9), Math.sin(a) * R * (long ? 0.93 : 0.9), long ? 13 : 8, a); }
     eachHole(cult, R * 0.6, R * 0.83, (f, r, a, z, o) => hole(p, f, Math.cos(a) * r, Math.sin(a) * r, z, a + o), 2.7);
     if (s.ring) for (let k = 0; k < 64; k++) hole(p, 'punkt', Math.cos((k / 64) * TAU) * R * 0.565, Math.sin((k / 64) * TAU) * R * 0.565, 4.2, 0);
   });
@@ -37,8 +37,10 @@ function portrait(cult) {
     const y = -0.72 * q, z = 0.13 * q; if (s.shape === 0) for (let k = 0; k < 10; k++) hole(p, 'punkt', k ? Math.cos((k / 9) * TAU) * z * 1.15 : 0, y + (k ? Math.sin((k / 9) * TAU) * z * 1.15 : 0), k ? 6.5 : 13, 0); else if (s.shape === 1) hole(p, 'dreieck', 0, y, z * 0.95, -Math.PI / 2); else if (s.shape === 2) hole(p, 'auge', 0, y, z * 0.62, Math.PI / 2); else { p.moveTo(0, y - z * 1.2); p.lineTo(z, y); p.lineTo(0, y + z * 1.2); p.lineTo(-z, y); p.closePath(); }
   });
   // Hinter dem Gesicht ein Bogen Nachtpapier, sonst wäre Licht auf hellem Tagpapier unsichtbar
-  const veil = (g) => { const q = g.createRadialGradient(0, 0, R * 0.2, 0, 0, R * 1.02); q.addColorStop(0, 'rgba(24,18,46,0.62)'); q.addColorStop(0.8, 'rgba(24,18,46,0.72)'); q.addColorStop(1, 'rgba(24,18,46,0.5)'); g.fillStyle = q; const n = 14 + s.rays * 2; g.fill(P((p) => { for (let k = 0; k <= 240; k++) { const a = (k / 240) * TAU, r = R * (1.0 + 0.035 * Math.abs(Math.sin((a * n) / 2))); k ? p.lineTo(Math.cos(a) * r, Math.sin(a) * r) : p.moveTo(r, 0); } p.closePath(); })); };
-  e = { crown: make(crown), face: make(face, veil) }; arts.set(key, e); return e;
+  const veil = P((p) => { for (let k = 0; k <= 240; k++) { const a = (k / 240) * TAU, r = R * (1.0 + 0.035 * Math.abs(Math.sin((a * n) / 2))); k ? p.lineTo(Math.cos(a) * r, Math.sin(a) * r) : p.moveTo(r, 0); } p.closePath(); });
+  // Drehender Strahlenkranz der Übersicht
+  const wheel = bake(R * 1.06, R * 1.06, 0.4, (g) => { g.lineJoin = 'round'; g.strokeStyle = L.cut; g.lineWidth = 4; g.stroke(crown); g.fillStyle = L.core; g.fill(crown); });
+  e = { crown, face, veil, wheel, L }; arts.set(key, e); return e;
 }
 
 export class Rise {
@@ -50,27 +52,33 @@ export class Rise {
     const rs = risesOf(state).filter((r) => r.act > 0), sig = rs.map((r) => `${r.cult.id}|${r.x | 0}|${r.y | 0}|${Math.round(reveal(r) * 5)}`).join(';');
     if (sig === this.sig) return []; const box = (r) => ({ x: r.x - R * 1.06, y: r.y - R * 1.06, w: R * 2.12, h: R * 2.12 }), out = [...this.old, ...rs.map(box)]; this.sig = sig; this.old = rs.map(box); return out;
   }
-  // Mittlere und nahe Stufe: das Bild liegt still über der Karte, unter den Figuren
-  drawStill(c, state, v, level, night) {
-    if (level === 'weit') return;
-    for (const r of risesOf(state)) if (r.act > 0) this.image(c, r, v, level === 'nah' ? 0.3 : 0.42, 0);
+  // Das Bild liegt im Papier des Bodens: über dem Gelände, unter Gebieten, Orten und Figuren. So bleibt minutenlang
+  // alles lesbar. Als Pfad gezeichnet, damit die Schnitte in jeder Nähe scharf sind.
+  drawStill(c, state, v) {
+    for (const r of risesOf(state)) {
+      if (r.act < 1 || r.x + R < v.x0 || r.x - R > v.x1 || r.y + R < v.y0 || r.y - R > v.y1) continue;
+      const u = Math.round(reveal(r) * 5) / 5; if (u <= 0) continue; const e = portrait(r.cult);
+      c.save(); c.translate(r.x, r.y); if (u < 1) { c.beginPath(); c.arc(0, 0, R * 1.06 * u, 0, TAU); c.clip(); }
+      c.fillStyle = 'rgba(24,18,46,0.5)'; c.fill(e.veil); c.lineJoin = 'round'; c.lineWidth = 3.4; c.strokeStyle = e.L.cut;
+      for (const p of [e.crown, e.face]) { c.stroke(p); c.save(); c.translate(-1.6, -2.2); c.fillStyle = e.L.cut; c.fill(p); c.restore(); c.fillStyle = e.L.core; c.fill(p); }
+      c.restore();
+    }
   }
-  image(c, r, v, a, turn) {
-    if (r.x + R < v.x0 || r.x - R > v.x1 || r.y + R < v.y0 || r.y - R > v.y1) return;
-    const e = portrait(r.cult), u = Math.round(reveal(r) * 5) / 5; if (u <= 0) return;
-    c.save(); c.globalAlpha = a; c.beginPath(); c.arc(r.x, r.y, R * 1.06 * u, 0, TAU); if (u < 1) c.clip();
-    e.face.put(c, r.x, r.y); c.translate(r.x, r.y); c.rotate(turn); e.crown.put(c, 0, 0); c.restore();
-  }
-  // Je Bild: Lichtwege (ein gestrichelter Zug je Kult), in der Übersicht das drehende Götterbild
-  drawLive(c, state, v, zoom, level, t, night) {
+  // Je Bild, unter den Figuren: Lichtwege aus allen Netzorten zum Thron, ein gestrichelter Zug je Kult
+  drawPaths(c, state, v, zoom, t, night) {
     for (const r of risesOf(state)) {
       const L = cultLight(r.cult.color), p = new Path2D(), from = (r.cult.net?.length ? r.cult.net : r.cult.heart !== undefined && r.cult.heart !== null ? [r.cult.heart] : []);
       for (const sid of from) { const s = state.settlements[sid]; if (!s) continue; const dx = r.x - s.x, dy = r.y - s.y, d = Math.hypot(dx, dy) || 1, b = (hash2(sid, 7, 7) - 0.5) * 0.3 * d; if (Math.max(s.x, r.x) < v.x0 || Math.min(s.x, r.x) > v.x1 || Math.max(s.y, r.y) < v.y0 || Math.min(s.y, r.y) > v.y1) continue; p.moveTo(s.x + (dx / d) * 74, s.y + (dy / d) * 74); p.quadraticCurveTo((s.x + r.x) / 2 - (dy / d) * b, (s.y + r.y) / 2 + (dx / d) * b, r.x - (dx / d) * 62, r.y - (dy / d) * 62); }
       const w = Math.max(4, 2.6 / zoom), g = w * 4.4, a = 0.55 + 0.45 * clamp01(r.p / 40);
       c.save(); c.lineCap = 'butt'; c.globalAlpha = a; if (night > 0) { c.globalAlpha = 0.3 * night; c.strokeStyle = L.paper; c.lineWidth = w * 3; c.stroke(p); c.globalAlpha = a; }
       c.setLineDash([g * 0.6, g * 0.4]); c.lineDashOffset = -((t * 26) % g); c.strokeStyle = L.cut; c.lineWidth = w * 1.9; c.stroke(p); c.strokeStyle = L.core; c.lineWidth = w; c.stroke(p); c.restore();
-      if (level === 'weit' && r.act > 0) this.image(c, r, v, 0.62 + night * 0.1, t * 0.02);
-      c.globalCompositeOperation = 'lighter'; glow(c, r.x, r.y, (70 + r.p * 0.5) * (1 + Math.sin(t * 1.3) * 0.04), L.paper, 0.22 + 0.2 * night); c.globalCompositeOperation = 'source-over';
+    }
+  }
+  // Je Bild, über den Figuren: Schein am Thron, in der Übersicht ein leiser, drehender Strahlenkranz
+  drawLive(c, state, v, zoom, level, t, night) {
+    for (const r of risesOf(state)) {
+      if (level === 'weit' && r.act > 0 && r.x + R > v.x0 && r.x - R < v.x1 && r.y + R > v.y0 && r.y - R < v.y1 && reveal(r) > 0.9) { c.save(); c.globalAlpha = 0.2; c.translate(r.x, r.y); c.rotate(t * 0.02); portrait(r.cult).wheel.put(c, 0, 0); c.restore(); }
+      c.globalCompositeOperation = 'lighter'; glow(c, r.x, r.y, (70 + r.p * 0.5) * (1 + Math.sin(t * 1.3) * 0.04), cultLight(r.cult.color).paper, 0.22 + 0.2 * night); c.globalCompositeOperation = 'source-over';
     }
   }
   // Finsternis und lange Nacht: helle Scheibenkante am oberen Bildrand (Gerätepixel, top = Höhe der Kopfzeile)

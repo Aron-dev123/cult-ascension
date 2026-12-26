@@ -1,16 +1,18 @@
-// Orte, Menschen, Kraftorte und Schilder auf der Karte. Häuser und Plätze zeichnet villages.js,
-// Menschen figures.js, Anführer leaders.js; hier liegen Vorrat, Tag- und Nachtfassung und Verteilung.
+// Orte, Menschen und Kraftorte auf der Karte. Häuser und Plätze zeichnet villages.js, Menschen figures.js,
+// Anführer leaders.js, Schilder labels.js, Zeichen am Ort marks.js; hier liegen Vorrat, Tag- und Nachtfassung und Verteilung.
 import { hash2 } from '../core/rng.js';
 import { unaffiliated } from '../core/state.js';
-import { PALETTES, LIGHT, cultLight, tone, rgba } from './palette.js';
-import { TAU, bake, makeCanvas, piece, P, poly, shadow, noShadow } from './paper.js';
-import { hole, patternOf, HOLE_KIND } from './patterns.js';
+import { LIGHT, tone } from './palette.js';
+import { TAU, bake, P, poly, shadow, noShadow } from './paper.js';
+import { hole } from './patterns.js';
 import { sectorAt } from './territory.js';
 import { glow } from './light.js';
 import { Store, nightTone, figureSprite, folkFrame, variantOf, clearFigures, figureMemory, pace } from './figures.js';
 import { SETTLEMENT_RADIUS, HOUSE, layoutOf, clearLayouts, drawVillage } from './villages.js';
 import { leaderArt, drawLeader, drawDisciple, HALO, clearLeaders, leaderMemory } from './leaders.js';
 import { resetWorks, buildingMemory } from './structures.js';
+import { clearTags } from './labels.js';
+import { clearProps } from './props.js';
 
 export { nightTone, SETTLEMENT_RADIUS, HOUSE, leaderArt, drawLeader, drawDisciple, HALO, figureSprite };
 const SCALE = [1, 2, 3.4];
@@ -20,7 +22,7 @@ const towns = new Store(4e6);
 // Speicher aller Figuren und Bauwerke in Bytes (Anzeige für den Prüfstand)
 export const objectMemory = () => towns.px * 4 + figureMemory() + buildingMemory() + leaderMemory();
 let bakes = 0;
-export function clearLayoutCache() { towns.clear(); tags.clear(); clearLayouts(); clearFigures(); clearLeaders(); }
+export function clearLayoutCache() { towns.clear(); clearTags(); clearProps(); clearLayouts(); clearFigures(); clearLeaders(); }
 export const resetBakes = () => { bakes = 0; resetWorks(); pace.frame(); };
 
 function townSprite(state, s, info, lod, night) {
@@ -101,49 +103,4 @@ export function drawKraftort(ctx, k, pal, i, night) {
 export function shineKraftort(ctx, k, t, i, night) {
   const pulse = 0.8 + Math.sin(t * 1.6 + i) * 0.2;
   ctx.globalCompositeOperation = 'lighter'; glow(ctx, k.x, k.y, 34 * (0.9 + pulse * 0.2), LIGHT.lamp, (0.6 + night * 0.4) * pulse); ctx.globalCompositeOperation = 'source-over';
-}
-
-// ---------- Schilder: Papierstreifen mit Kultlasche und Anteilsband ----------
-const tags = new Map();
-const FONT = "'Avenir Next','Bahnschrift','Segoe UI',Roboto,sans-serif";
-function strip(w, h, epoch, seed) {
-  if (epoch === 'neu') return P((p) => { const r = 2.6; p.moveTo(0, 0); p.lineTo(w, 0); p.lineTo(w, h / 2 - r); p.arc(w, h / 2, r, -Math.PI / 2, Math.PI / 2, true); p.lineTo(w, h); p.lineTo(0, h); p.lineTo(0, h / 2 + r); p.arc(0, h / 2, r, Math.PI / 2, -Math.PI / 2, true); p.closePath(); });
-  if (epoch === 'mittel') return P((p) => poly(p, [[0, 0], [w, 0], [w - 4, h / 2], [w, h], [0, h], [4, h / 2]]));
-  return P((p) => { const top = [], bot = [], n = Math.ceil(w / 7); for (let k = 0; k <= n; k++) { top.push([(k / n) * w, hash2(seed, k, 1) * 1.8]); bot.unshift([(k / n) * w, h - hash2(seed, k, 2) * 1.8]); } poly(p, [...top, [w - 1.6, h * 0.35], [w + 0.6, h * 0.65], ...bot, [1.6, h * 0.7], [-0.6, h * 0.35]]); });
-}
-let measure = null;
-function tag(key, epoch, text, size, { cult = null, shares = null, bg = null, ink = null, gold = false }) {
-  let e = tags.get(key);
-  if (e) { tags.delete(key); tags.set(key, e); return e; }
-  measure ??= makeCanvas(8, 8).getContext('2d');
-  measure.font = `700 ${size}px ${FONT}`;
-  const pal = PALETTES[epoch], tab = cult ? size + 5 : 0, w = Math.ceil(measure.measureText(text).width) + 16 + tab, h = Math.round(size * 1.45) + (shares ? 5 : 1);
-  e = bake(w / 2 + 6, h / 2 + 6, 2, (g, S) => {
-    g.translate(-w / 2, -h / 2);
-    const st = strip(w, h, epoch, text.length * 7 + text.charCodeAt(0));
-    piece(g, S, st, bg ?? pal.paper, { lift: 2, shade: pal.shade, a: 0.55, edge: 0.5, light: '#ffffff' });
-    if (gold) { g.strokeStyle = '#8a5f17'; g.lineWidth = 2.6; g.stroke(st); g.strokeStyle = '#f0bb47'; g.lineWidth = 1.7; g.stroke(st); }
-    g.save(); g.clip(st);
-    if (cult) { const L = cultLight(cult.color); g.fillStyle = L.deep; g.fillRect(-2, -2, tab + 4, h + 4); g.fillStyle = L.cut; g.fillRect(tab + 1.4, -2, 0.9, h + 4); }
-    if (shares) { let x = tab + 2.2; const W = w - x + 1; g.fillStyle = tone(pal.paper, pal.shade, 0.32); g.fillRect(x, h - 5, W, 6); for (const [f, c] of shares) { g.fillStyle = cultLight(c).deep; g.fillRect(x, h - 5, W * f, 6); x += W * f; g.fillStyle = pal.paper; g.fillRect(x - 0.4, h - 5, 0.8, 6); } }
-    g.restore();
-    if (cult) { const L = cultLight(cult.color), q = new Path2D(), cx = tab / 2 + 1.5, kind = HOLE_KIND[patternOf(cult)]; if (kind === 'keil') for (let k = 0; k < 7; k++) hole(q, 'keil', cx + Math.cos((k / 7) * TAU - 1.571) * 3.9, h / 2 + Math.sin((k / 7) * TAU - 1.571) * 3.9, 1.1, (k / 7) * TAU - 1.571); else if (kind === 'punkt') for (let k = 0; k < 7; k++) hole(q, 'punkt', cx + Math.cos(k * 2.4) * k * 0.75, h / 2 + Math.sin(k * 2.4) * k * 0.75, 1.15, 0); else hole(q, kind, cx - (kind === 'sichel' ? 1 : 0), h / 2, kind === 'welle' ? 1.7 : 2.9, kind === 'dreieck' ? -Math.PI / 2 : Math.PI / 2); shadow(g, S, 0, 0, 2.5, L.core, 0.9); g.fillStyle = L.core; g.fill(q); noShadow(g); }
-    g.font = `700 ${size}px ${FONT}`; g.textBaseline = 'middle'; g.fillStyle = ink ?? pal.ink; g.fillText(text, tab + 8, (h - (shares ? 4 : 0)) / 2 + 0.8);
-  });
-  tags.set(key, e);
-  if (tags.size > 140) tags.delete(tags.keys().next().value);
-  return e;
-}
-
-export function drawSettlementLabel(ctx, state, s, info, pal, zoom) {
-  const near = zoom > 0.5, txt = near ? `${s.name}  ${Math.floor(s.f[0] || 0)}/${Math.floor(s.pop)}` : s.name;
-  const top = info.parts.reduce((a, b) => (!a || b.share > a.share ? b : a), null), shares = info.parts.map((p) => [Math.min(1, p.share), state.cults[p.cid].color]);
-  const e = tag(`${state.epoch}${txt}|${near}|${shares.join()}|${top?.cid}`, state.epoch, txt, near ? 13 : 11.5, { cult: top ? state.cults[top.cid] : null, shares: shares.length ? shares : null });
-  e.put(ctx, s.x, s.y - SETTLEMENT_RADIUS[s.size] - 19 - (near ? 13 : 10) / zoom, 1 / zoom);
-}
-
-export function drawLeaderTag(ctx, state, cult, zoom) {
-  if (cult.leader.dead > 0 || zoom < 0.45) return;
-  const L = cultLight(cult.color), k = Math.max(1.12, 0.54 / zoom), me = cult.isPlayer, name = me ? 'Du' : cult.leaderName;
-  tag(`l${state.epoch}${name}${cult.color}${me}`, state.epoch, name, me ? 13 : 12, me ? { bg: '#fff6df', ink: '#4a3208', gold: true } : { bg: L.warm, ink: L.cut }).put(ctx, cult.leader.x, cult.leader.y + 22 * k + 10 / zoom, 1 / zoom);
 }

@@ -13,16 +13,19 @@
 //   info = { view: {x0, y0, x1, y1}, zoom, level: 'weit'|'mittel'|'nah', lod: 0|1|2, night: 0..1 (im Standbild 0 oder 1),
 //            dusk, t, dt, epoch, pal, lowFx, k (Gerätepixel je Einheit), renderer }
 //   renderer.miracles[id] = (F, m) => …   Ablauf eines Wunders ersetzen (Vorlage: MIRACLES in particles.js)
-//   renderer.fx[name] = (F, e, at, cult, state) => …   Effekt der Logik ersetzen oder ergänzen
+//   renderer.fx[name] = (F, e, at, cult, state) => …   Effekt der Logik ersetzen oder ergänzen (Vorlage: effects.js)
 //   renderer.topInset = CSS-Pixel, die die Kopfzeile verdeckt (für die Finsternisscheibe)
 //   renderer.memory() → Megabyte je Zwischenspeicher
 import { TerrainCache, lodFor } from './terrain.js';
 import { Territory } from './territory.js';
-import { PALETTES, LIGHT, WEAR, cultLight, rgba } from './palette.js';
+import { PALETTES, LIGHT, cultLight, rgba } from './palette.js';
 import { visibleRect } from './camera.js';
-import { Particles, MIRACLES, gauze } from './particles.js';
+import { Particles, MIRACLES } from './particles.js';
+import { FX } from './effects.js';
+import { drawMarks, drawSpot } from './marks.js';
+import { Labels } from './labels.js';
 import { LEADER, POWERS } from '../core/config.js';
-import { drawSettlement, drawSettlementLabel, drawPeople, drawKraftort, shineKraftort, drawLeader, drawDisciple, drawLeaderTag, drawWanderer, clearLayoutCache, resetBakes, SETTLEMENT_RADIUS } from './sprites.js';
+import { drawSettlement, drawPeople, drawKraftort, shineKraftort, drawLeader, drawDisciple, drawWanderer, clearLayoutCache, resetBakes, SETTLEMENT_RADIUS } from './sprites.js';
 import { drawBuildingBody, drawBuildingLive, drawBuildingGlow, drawBeam, buildingSig, clearBuildingCache, FOOTPRINT } from './structures.js';
 import { glow } from './light.js';
 import { eachHole, hole, assignPatterns } from './patterns.js';
@@ -31,7 +34,7 @@ import { Birds } from './birds.js';
 import { Scars } from './scars.js';
 import { Rise } from './rise.js';
 import { installMarvels, clearMarvels } from './marvels.js';
-import { skyOf, levelOf, veilOf, isFeast, isLit, isRiot, roadsOf, fixedRoads, placeOf } from './view.js';
+import { skyOf, levelOf, roadsOf, fixedRoads, placeOf } from './view.js';
 import { buildingStats, siteInfo, reach } from '../core/buildings.js';
 
 const TAU = Math.PI * 2;
@@ -127,7 +130,7 @@ export class Renderer {
     this.marker = null;  // Tipp-Markierung {x, y, t}
     this.pool = []; this.front = this.back = null;
     this.changed = []; this.sigs = new Map(); this.built = new Map(); this.lastCut = new Map(); this.walk = new Map();
-    this.scars = new Scars(); this.rise = new Rise(); this.birds = new Birds();
+    this.scars = new Scars(); this.rise = new Rise(); this.labels = new Labels(); this.birds = new Birds();
     installMarvels(this);
     this.sky = { night: 0, dusk: 0, disc: 0, at: -1 }; this.fullFor = 0;
     // Bleibt das Bild länger zäh (unter ~33 Bildern/s), entfallen Funkeln und Vögel, danach sinkt die Auflösung
@@ -143,7 +146,7 @@ export class Renderer {
     this.pal = PALETTES[state.epoch];
     clearLayoutCache(); clearBuildingCache(); clearMarvels(); assignPatterns(state.cults);
     this.changed.length = 0; this.sigs.clear(); this.built.clear(); this.lastCut.clear(); this.walk.clear();
-    this.particles.clear(); this.scars.clear(); this.rise.clear(); this.sky.at = -1;
+    this.particles.clear(); this.scars.clear(); this.rise.clear(); this.labels.clear(); this.sky.at = -1;
   }
 
   resize(cam) {
@@ -196,6 +199,7 @@ export class Renderer {
     if (night) { c.globalAlpha = pal.nightA; c.fillStyle = pal.night; c.fillRect(rx, ry, rw, rh); c.globalAlpha = 1; }
     c.setTransform(k, 0, 0, k, -gx, -gy);
     this.terrain.roads.drawStill(c, state, v, zoom, night, pal);
+    this.rise.drawStill(c, state, v);
     this.territory.draw(c, state, state.settlements.filter((s) => near(s, 240)), lod, night, t);
     this.scars.drawStill(c, state, v, night, lod);
     state.kraftorte.forEach((o, i) => near(o, 100) && drawKraftort(c, o, pal, i, night));
@@ -204,7 +208,6 @@ export class Renderer {
     const bs = state.buildings.filter((b) => near(b, 220)).sort((a, b) => a.y - b.y);
     for (const b of bs) if (!drawBuildingBody(c, state, b, lod, night, { lazy: true })) this.invalidate(...this.boxOf(b));
     for (const b of bs) { if (b.type === 'statue') drawBeam(c, state, b, night); if (night) drawBuildingGlow(c, state, b, night); }
-    this.rise.drawStill(c, state, v, level, night);
     this.each('still', c, { ...this.info, view: v, zoom, level, lod, night, k });
     c.restore();
   }
@@ -258,11 +261,11 @@ export class Renderer {
     let moved = now.size !== this.built.size;
     for (const m of [now, this.built]) for (const [id, v] of m) if (now.get(id)?.sig !== this.built.get(id)?.sig) { this.invalidate(...v.box); moved = true; }
     this.built = now;
-    if (moved) this.terrain.avoid = state.buildings.map((b) => ({ x: b.x, y: b.y, r: (FOOTPRINT[b.type] ?? 30) + 13 }));
     const cuts = this.terrain.roads.states(state);
     for (const m of [cuts, this.lastCut]) for (const [id] of m) if (cuts.get(id) !== this.lastCut.get(id)) { const b = this.terrain.roads.box(id, zoom); if (b) this.changed.push(b); }
     this.lastCut = cuts;
-    this.changed.push(...this.scars.watch(state), ...this.rise.watch(state));
+    const worn = this.scars.watch(state); this.changed.push(...worn, ...this.rise.watch(state));
+    if (moved || worn.length) this.terrain.avoid = [...state.buildings.map((b) => ({ x: b.x, y: b.y, r: (FOOTPRINT[b.type] ?? 30) + 13 })), ...this.scars.all(state).map((o) => ({ x: o.x, y: o.y, r: this.scars.room(o) }))];
     for (const list of [this.terrain.dirty, this.territory.dirty, this.changed]) for (const r of list.splice(0)) mark(r);
   }
 
@@ -310,6 +313,8 @@ export class Renderer {
     this.breathe(ctx, state, seen, t, night, lod);
     state.kraftorte.forEach((o, i) => inView(o) && shineKraftort(ctx, o, t, i, night * 0.3));
     this.each('ground', ctx, info);
+    this.rise.drawPaths(ctx, state, v, z, t, night);
+    drawSpot(ctx, state, v, pal, night, t, z);
     const sel = state.settlements[ui.selected];
     if (sel) this.dots(ctx, sel.x, sel.y, SETTLEMENT_RADIUS[sel.size] + 25, z, '#ffffff', t * 0.15, 2.4);
     const selB = state.buildings.find((b) => b.id === ui.selBuilding);
@@ -317,7 +322,7 @@ export class Renderer {
     for (const b of seen.buildings) drawBuildingLive(ctx, state, b, t, night);
     if (level !== 'weit') for (const s of seen.towns) drawPeople(ctx, state, s, this.territory.look(state, s, t), t, night);
     if (level !== 'weit') for (const w of state.wanderers) if (inView(w)) drawWanderer(ctx, w, state, pal, t, night);
-    this.drawMarks(ctx, state, seen, night, t, z);
+    drawMarks(ctx, state, seen.towns, (s) => this.territory.look(state, s, t), pal, night, t, z);
     this.terrain.roads.drawHearts(ctx, state, v, z, t, night, pal);
     if (level !== 'weit') this.drawDisciples(ctx, state, inView, t, z, night);
     for (const c of state.cults) {
@@ -337,8 +342,7 @@ export class Renderer {
     if (ui.build) this.drawBuildPreview(ctx, state, ui.build, z, t);
     if (ui.target) this.drawTargeting(ctx, state, ui.target, z, t);
     this.drawMarker(ctx, t, z);
-    for (const s of seen.towns) drawSettlementLabel(ctx, state, s, this.territory.look(state, s, t), pal, z);
-    for (const c of state.cults) if (c.alive && inView(c.leader)) drawLeaderTag(ctx, state, c, z);
+    this.labels.draw(ctx, state, seen.towns, state.cults.filter((c) => c.alive && c.leader.dead <= 0 && inView(c.leader)), (s) => this.territory.look(state, s, t), z, t, dt);
   }
 
   // Jünger: Begleiter fächern sich hinter dem Anführer auf, Entsandte stehen versetzt am Ort. Ob jemand geht, zeigt sein Weg.
@@ -375,31 +379,6 @@ export class Renderer {
       if (spots) for (let k = 0; k < spots.length && n < 24; k += 2) { const w = Math.sin(t * speed + k * 2.3); if (w > 0.6) { n++; glow(ctx, spots[k], spots[k + 1], 8 + w * 5, LIGHT.lamp, (w - 0.6) * (1 + night)); } }
     }
     ctx.globalCompositeOperation = 'source-over';
-  }
-
-  // Einfache Zeichen am Ort: Schleier, Fest, Aufruhr, Nachtfeuer. Reichere Fassungen kommen über layers.
-  drawMarks(ctx, state, seen, night, t, z) {
-    const pal = this.pal, q = Math.max(1, 0.55 / z);
-    for (const s of seen.towns) {
-      const R = SETTLEMENT_RADIUS[s.size], veil = veilOf(state, s);
-      if (isLit(state, s)) for (let k = 0; k < 4; k++) {
-        const a = 0.6 + (k / 4) * TAU, x = s.x + Math.cos(a) * (R + 27), y = s.y + Math.sin(a) * (R + 27), f = 1 + Math.sin(t * 9 + k * 2) * 0.12;
-        ctx.globalCompositeOperation = 'lighter'; glow(ctx, x, y, 44 * f * q, LIGHT.ember, 0.2 + night * 0.5); ctx.globalCompositeOperation = 'source-over';
-        for (const [c, u] of [[WEAR.ember, 10], [LIGHT.flame, 6.8], [LIGHT.core, 3.4]]) { const w = u * q * f; ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, y - w * 1.5); ctx.quadraticCurveTo(x + w, y - w * 0.2, x + w * 0.5, y + w * 0.5); ctx.lineTo(x - w * 0.5, y + w * 0.5); ctx.quadraticCurveTo(x - w, y - w * 0.2, x, y - w * 1.5); ctx.fill(); }
-      }
-      if (isFeast(state, s)) {
-        const top = this.territory.look(state, s, t).parts[0], L = cultLight(top ? state.cults[top.cid].color : '#ffcf4a'), n = 18, r = R + 27, flags = [new Path2D(), new Path2D()], cord = new Path2D();
-        for (let k = 0; k < n; k++) { const a = (k / n) * TAU + t * 0.03, b = a + TAU / n, sag = 9 + Math.sin(t * 2.4 + k) * 2, X = (u, d) => [s.x + Math.cos(u) * (r + d), s.y + Math.sin(u) * (r + d)], [x0, y0] = X(a, 0), [x1, y1] = X(b, 0), [mx, my] = X((a + b) / 2, sag + 5), p = flags[k & 1]; cord.moveTo(x0, y0); cord.lineTo(x1, y1); p.moveTo(x0 * 0.86 + x1 * 0.14, y0 * 0.86 + y1 * 0.14); p.lineTo(mx, my); p.lineTo(x0 * 0.14 + x1 * 0.86, y0 * 0.14 + y1 * 0.86); p.closePath(); }
-        ctx.strokeStyle = rgba(pal.shade, 0.7); ctx.lineWidth = 1.3; ctx.stroke(cord); ctx.lineWidth = 0.8; ctx.strokeStyle = L.cut; ctx.fillStyle = L.paper; ctx.fill(flags[0]); ctx.stroke(flags[0]); ctx.fillStyle = pal.paper; ctx.fill(flags[1]); ctx.stroke(flags[1]);
-      }
-      if (veil !== null && state.cults[veil]) gauze(ctx, s.x, s.y + 2, R + 17, state.cults[veil].color, pal, 1, 0.82 - night * 0.15);
-      if (isRiot(state, s)) for (let k = 0; k < 5; k++) {
-        const a = (k / 5) * TAU + 0.4, j = Math.sin(t * 13 + k * 4) * 1.6, x = s.x + Math.cos(a) * (R + 14) + j, y = s.y + Math.sin(a) * (R + 10) - 12 * q, w = 8 * q;
-        ctx.strokeStyle = pal.shade; ctx.lineWidth = 1.8 * q; ctx.beginPath(); ctx.moveTo(x, y + w); ctx.lineTo(x - j, y + w * 2.6); ctx.stroke();
-        ctx.fillStyle = pal.paper; ctx.beginPath(); ctx.moveTo(x - w, y - w * 0.7); ctx.lineTo(x + w * 0.9, y - w * 0.9); ctx.lineTo(x + w, y + w * 0.6); ctx.lineTo(x + w * 0.2, y + w * 0.4); ctx.lineTo(x, y + w); ctx.lineTo(x - w * 0.3, y + w * 0.5); ctx.lineTo(x - w * 0.9, y + w * 0.8); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#b4452f'; ctx.fillRect(x - w * 0.14, y - w * 0.55, w * 0.28, w * 0.65); ctx.fillRect(x - w * 0.14, y + w * 0.2, w * 0.28, w * 0.2);
-      }
-    }
   }
 
   // Ring aus gestanzten Punkten statt Linie: Reichweiten, Auswahl, Ziele
@@ -453,40 +432,3 @@ export class Renderer {
     ctx.globalAlpha = 1 - age / 0.8; this.dots(ctx, m.x, m.y, (10 + age * 26) / Math.max(z, 0.5), z, '#ffcf4a', age); ctx.globalAlpha = 1;
   }
 }
-
-// ---------- Effekte der Logik (state.fx) ----------
-// Jeder Eintrag: (F = Effektkasten, e = Effekt, at = Ort, cult, state), this = Renderer. Unbekanntes wird überhört.
-const gold = '#ffcf4a', col = (cult) => (cult ? cult.color : gold);
-const FX = {
-  convert(F, e, at, cult) { const c = col(cult), n = e.n || 1; F.burst(at.x, at.y, c, Math.min(12, 4 + Math.round(n)), 60); F.glow(at.x, at.y, c, 56, 0.8); F.text(at.x, at.y - 30, `+${Math.max(1, Math.round(n))}`, c); },
-  preach(F, e, at, cult) { if (cult) F.wave(at.x, at.y, cult, LEADER.preachRange, 1.1, false); F.glow(at.x, at.y, col(cult), 84, 0.8); },
-  ascend(F, e, at, cult) { if (!cult) return; const L = cult.leader; F.tension(L.x, L.y, 200, { color: cult.color, life: 0.5 }); F.fold(L.x, L.y, 74, { delay: 0.35, color: cult.color, n: 12, life: 1.7 }); F.wave(L.x, L.y, cult, 250, 1.9, true, 0.4); F.shafts(L.x, L.y, cult.color, 260, 16, 2, 0.4); F.glow(L.x, L.y, cult.color, 230, 1.8, 0.4); F.burst(L.x, L.y, cult.color, 28, 150, 1.4, 0.4); },
-  build(F, e, at, cult) { F.fold(at.x, at.y, 34, { color: col(cult), n: 7, life: 1.1 }); F.burst(at.x, at.y, col(cult), 12, 70); F.glow(at.x, at.y, col(cult), 80, 0.9); },
-  power(F, e, at, cult, state) { this.miracle(state, e, at, cult); },
-  event(F, e, at) { if (e.kind === 'plague') F.burst(at.x, at.y, '#6f8a4a', 20, 50, 1.5); else { F.rise(at.x, at.y, '#ff8a3d', 18); F.glow(at.x, at.y, LIGHT.flame, 84, 1.2); } },
-  death(F, e, at, cult, state) { F.bolt(at.x, at.y); F.tear(at.x, at.y, 0.4, 120, { color: col(cult), life: 1.6, width: 16 }); F.burst(at.x, at.y, col(cult), 44, 180, 1.5); F.glow(at.x, at.y, LIGHT.flame, 170, 1); F.rain(at.x, at.y, 90, '#c9bba6', 16, 2.4, 'zettel', 0.4); this.scars.addLocal(state, 'duel', at.x, at.y, 60, e.cid); },
-  respawn(F, e, at, cult) { if (cult) F.wave(at.x, at.y, cult, 120, 1.2, false); F.fold(at.x, at.y, 40, { color: col(cult), n: 8 }); F.glow(at.x, at.y, col(cult), 110, 1.2); F.rise(at.x, at.y, col(cult), 18); },
-  schism(F, e, at, cult) { F.tear(at.x, at.y, 0.9, 130, { color: col(cult) }); F.burst(at.x, at.y, col(cult), 26, 130, 1.4); if (cult) F.wave(at.x, at.y, cult, 130, 1.2, false, 0.3); },
-  betray(F, e, at, cult) { F.zigzag(at.x, at.y, 0.4, 90, { colors: [col(cult), '#c9bba6'], life: 1.4 }); },
-  destroy(F, e, at, cult, state) { this.scars.addLocal(state, 'ruin', at.x, at.y, 60, e.cid); F.burst(at.x, at.y, WEAR.ember, 26, 140); F.rain(at.x, at.y, 60, '#3a2a2a', 14, 2.4, 'asche', 0.3); F.glow(at.x, at.y, LIGHT.ember, 110, 1); },
-  // neue Namen aus PLAN.md Abschnitt 4
-  ruin(F, e, at, cult, state) { FX.destroy.call(this, F, e, at, cult, state); },
-  holy(F, e, at, cult) { if (!cult) return; F.wave(at.x, at.y, cult, 170, 1.6, false); F.fold(at.x, at.y, 84, { color: cult.color, n: 14, life: 1.5 }); F.glow(at.x, at.y, cult.color, 120, 1.4); },
-  unholy(F, e, at) { F.crack(at.x, at.y, 0.6, 150, { life: 5 }); F.rain(at.x, at.y, 70, '#c9bba6', 12, 1.6, 'zettel'); },
-  netlink(F, e, at, cult) { F.beckon(at.x, at.y, 150, col(cult), { life: 1.8, n: 9 }); F.glow(at.x, at.y, col(cult), 80, 1); },
-  cut(F, e, at) { F.burst(at.x, at.y, '#c9bba6', 18, 120, 1); F.rain(at.x, at.y, 40, '#c9bba6', 8, 1.4, 'zettel', 0.2); },
-  disciple(F, e, at, cult) { F.fold(at.x, at.y, 26, { color: col(cult), n: 6, life: 1.1 }); F.glow(at.x, at.y, col(cult), 66, 1); },
-  defect(F, e, at, cult) { F.zigzag(at.x, at.y, 0.2, 76, { colors: [col(cult), '#c9bba6'], life: 1.3 }); F.burst(at.x, at.y, col(cult), 14, 90, 1); },
-  gift(F, e, at) { F.rain(at.x, at.y, 54, '#d9b25a', 16, 1.6, 'blatt'); F.glow(at.x, at.y, gold, 70, 1); },
-  charter(F, e, at, cult) { F.fold(at.x, at.y, 58, { color: col(cult), n: 10 }); F.rain(at.x, at.y, 60, '#f2ead9', 10, 1.6, 'zettel'); },
-  broadcast(F, e, at, cult) { F.drums(at.x, at.y, 190, { color: col(cult), beats: 3, life: 1.8 }); },
-  scandal(F, e, at, cult, state) { F.tear(at.x, at.y, -0.4, 130, { color: col(cult), life: 1.8 }); F.rain(at.x, at.y, 110, '#f2ead9', 34, 2.6, 'zettel'); this.scars.addLocal(state, 'enthuellung', at.x, at.y, 70, e.cid); },
-  feast(F, e, at, cult) { F.drums(at.x, at.y, 150, { color: col(cult), beats: 4, life: 2.4 }); F.burst(at.x, at.y, col(cult), 30, 120, 1.5); F.rain(at.x, at.y, 90, '#d9b25a', 18, 2, 'blatt', 0.3); },
-  fire(F, e, at) { F.rise(at.x, at.y, WEAR.ember, 18); F.glow(at.x, at.y, LIGHT.ember, 110, 1.4); },
-  spot(F, e, at) { F.shafts(at.x, at.y, gold, 60, 8, 1.6); F.glow(at.x, at.y, gold, 66, 1.4); },
-  spotTaken(F, e, at, cult) { F.burst(at.x, at.y, gold, 18, 90, 1); F.glow(at.x, at.y, col(cult), 60, 0.8); },
-  rise(F, e, at, cult) { if (!cult) return; F.tension(at.x, at.y, 240, { color: cult.color }); F.wave(at.x, at.y, cult, 300, 2.2, true, 0.5); F.shafts(at.x, at.y, cult.color, 300, 18, 2.4, 0.5); F.glow(at.x, at.y, cult.color, 260, 2, 0.5); },
-  riseAct(F, e, at, cult) { if (!cult) return; F.wave(at.x, at.y, cult, 420, 2.6, false); F.fold(at.x, at.y, 96, { color: cult.color, n: 16, life: 1.8 }); F.glow(at.x, at.y, cult.color, 240, 2); },
-  riseHit(F, e, at) { F.crack(at.x, at.y, 0.8, 120, { life: 6 }); F.burst(at.x, at.y, WEAR.ember, 22, 150, 1); F.glow(at.x, at.y, LIGHT.ember, 120, 0.9); },
-  riseEnd(F, e, at, cult) { if (e.win ?? e.won) { FX.rise.call(this, F, e, at, cult); return; } F.tear(at.x, at.y, 0.5, 200, { color: col(cult), width: 18 }); F.rain(at.x, at.y, 150, col(cult), 40, 3, 'zettel', 0.2); },
-};
