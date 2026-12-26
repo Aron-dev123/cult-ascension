@@ -17,7 +17,7 @@ Alter Stand: Tag `vor-dem-umbau` (auch auf GitHub), entspricht `main`.
 | 6 Prüfrunden | offen |
 | Live-Gang | offen |
 
-Verlauf: 23.12. abends auf Wunsch des Nutzers pausiert, 26.12. weiter mit fester Übergabe.
+Verlauf: 23.12. abends auf Wunsch des Nutzers pausiert, 26.12. weiter mit fester Übergabe. 26.12. abends wieder pausiert.
 
 ### Ausgangswerte (Tag `vor-dem-umbau`)
 - Tests: 38 von 38 grün; alle 11 Szenarien in beiden Ansichten in Ordnung.
@@ -43,7 +43,8 @@ Verlauf: 23.12. abends auf Wunsch des Nutzers pausiert, 26.12. weiter mit fester
 | Umbau 5 | Geschichten, Gerüchte, Überraschungen (Logik fertig, Anzeige offen) | Opus |
 | Übergabe | Frischer Blick nur auf das Repo: nächster Schritt richtig erkannt, 15 Ungenauigkeiten und Lücken gefunden, behoben | Sonnet |
 | Übergabe | UEBERGABE.md nach den Grafik-Anschlüssen neu geschrieben | Sonnet |
-| Umbau 4 | 5A Oberfläche fertigstellen; 5B Balancing (gestartet 26.12.) | 2 × Opus |
+| Umbau 4 | 5A Oberfläche (angehalten: alle Spielszenarien einzeln grün, einige Bildschirme ungesehen, Gesamtlauf fehlt) | Opus |
+| Umbau 3 | 5B Balancing (angehalten, siehe UEBERGABE.md) | Opus |
 | Umbau 4 | 5D Galerie neu, Grafikprüfung (fertig: 540 Felder grün, Schilder, Fundort, Wunder und Effekte überarbeitet) | Opus |
 | Umbau 5 | 5E Landschaft (fertig: L1 bis L20, Tiere, Boote, Brücken, Ruinen, Wetter, Wasser) | Opus |
 
