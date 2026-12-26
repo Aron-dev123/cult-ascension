@@ -6,9 +6,9 @@ Verlauf und Subagent-Liste stehen in [STATUS.md](STATUS.md).
 ## 1. Wo wir stehen
 - **26.12.2026, abends · Branch `grosser-umbau`.** Nie auf `main` pushen: Das ist die Live-Seite mit dem alten Stand.
 - **PAUSIERT auf Wunsch des Nutzers.** Es läuft kein Subagent. Weiter geht es, sobald der Nutzer es sagt.
-- **Letzter inhaltlicher Commit:** `c0de241` (Landschaft); davor `de84726` (Oberfläche) und `c1aebf7` (Balancing, Zwischenstand).
+- **Letzter inhaltlicher Commit:** `3a8a9fa` (Balancing: Schlussmessung Normal); davor `c0de241` (Landschaft) und `de84726` (Oberfläche).
 - **Phase 4 von 6**, fast fertig. Abnahme: 5A bis 5C fertig, alle Szenarien grün, Funde aus `code-review` (high) behoben.
-- Phasen 0 bis 2 fertig, Phase 3 bis auf Balancing. Phase 5: Landschaft fertig, Rest offen. Phase 6 und Live-Gang offen.
+- Phasen 0 bis 2 fertig, Phase 3 bis auf Restmessungen im Balancing. Phase 5: Landschaft fertig, Rest offen. Phase 6 und Live-Gang offen.
 - **Pflicht nach jedem Schritt:** Ein Sonnet-Subagent schreibt diese Datei neu, du prüfst sie, committest (Unfertiges als „WIP") und pushst mit
   `git push origin grosser-umbau`. Je Subagent eine Zeile in STATUS.md.
 
@@ -32,7 +32,7 @@ Befehle in Bash; in PowerShell `$env:EPOCH='neu'; node …`. Bilder landen in `s
 | Teil | Fehlt | Dateien |
 |---|---|---|
 | Oberfläche | ungesehene Bildschirme, letzter Gesamtlauf (5A) | `src/ui/`, `src/game/`, `src/main.js`, `style.css` |
-| Balancing | siehe 5B | `src/core/`, `tools/bot*` |
+| Balancing | Messung für passiv, Durchschnitt, Leicht, Schwer (5B) | `src/core/`, `tools/bot*` |
 | Geschichten | Logik und Texte da, Anzeige fehlt (5C) | `src/core/{rumors,legend}.js`, `src/game/fx.js` |
 | Klang | nur stumm geprüft, nie gehört; Szenario `klang` zuletzt nicht gelaufen | `src/ui/{audio,music,ambience}.js` |
 | Grafik, Schwächen | Geschenk und Bekehrung blass auf Gold; Zorn und Wegbruch je Epoche fast gleich; Wagen fahren über den Kraftort; Dürre verschwindet nach Neuladen (Wunsch: `state.drought` in `events.js`); Regen fehlt als Zustand für den Klang (`rain: 0` in `src/game/fx.js`) | `src/render/` |
@@ -46,8 +46,10 @@ Stamm 390×844 und quer, Neuzeit 375×667 und Desktop · `rahmen` 390×844, 375�
 Behoben, aber nicht nachgemessen: Fahnen unter Karten (quer), abgeschnittener Name im Duell (390×844).
 *Fertig:* alles gesehen, `node tools/all.mjs` grün.
 
-**5B Balancing.** Stand wird gerade gemeldet; Zahlen für die Schlussmessung sind in `c1aebf7` eingefroren. Ziele: PLAN.md Abschnitt 6.
-Schlussmessung mit frischen Seeds: `KERNE=5 node tools/bot.mjs stamm,mittel,neu 48 normal aktiv --ab=…`, dazu passiv, normal, Leicht, Schwer.
+**5B Balancing.** Normal ist mit frischen Seeds gemessen, alle Ziele erreicht ([docs/BALANCING.md](docs/BALANCING.md)). Offen, etwa 5 min:
+`KERNE=5 node tools/bot.mjs stamm,mittel,neu 24 <Grad> <Profil> --ab=1001` für `normal passiv`, `normal normal`, `leicht aktiv`, `schwer aktiv`,
+`leicht normal`, `schwer normal`, dann dort die Tabelle „Offen" ersetzen. Ändern sich dabei Zahlen, auch Normal neu messen (Seeds ab 2001).
+Neue Regeltexte (Lehren Glut, Waage, Schleier, Weg, zwei Gebote) in der Oberfläche auf Umbruch prüfen.
 
 **5C Geschichten anzeigen.** `src/game/fx.js` behandelt `rumor`, `say`, `epithet` aus `state.fx` noch nicht; Wahrzeichen aus `landmarkOf` zeichnen
 (`LANDMARKS` in `src/render/villages.js`, mit 5F absprechen); Legende bei Sieg und Niederlage; Textfassungen `geweiht`, `entweiht`, `geheilt`, `zwietracht`,
@@ -73,7 +75,9 @@ Abschlussbericht (AUFTRAG.md, „ABSCHLUSS").
 - **FPS** 26.12., vor Landschaft und Schildern, 4-fach gedrosselt (`EPOCH=stamm node tools/shots.mjs fps mobil`), Ziel ≥ 45, Schwankung etwa ±5.
   Tag/Tag nah/Tag weit/Abend/Nacht/Nacht nah/Nacht weit/Kamera nachts: Stamm 60/60/59/60/54/60/**44**/**41** · Mittel 60/60/49/54/58/60/45/58 ·
   Neu 60/60/57/60/51/**43**/52/**41**. Direkt nach Zoomsprüngen 11–57. Neu messen, wenn sonst nichts läuft.
-- **Balancing:** nach den letzten Änderungen noch keine vollständige Schlussmessung. Davor: Siege Stamm 60, Mittel 60, Neu 52 %, Rivalen 41 %.
+- **Balancing:** Normal, aktiver Bot, 864 Runden (Seeds 1001–1048), Stamm / Mittel / Neu: Bot siegt in 79 / 70 / 74 %, Median 28,7 / 29,1 / 29,6 min;
+  Rivalen siegen in 20 / 27 / 26 %; Lehren höchstens Faktor 1,08 auseinander. Nur ältere Vorab-Werte: passiv verliert 46 von 48; Durchschnittsspieler 24 von 48 Siege;
+  Leicht aktiv 46 von 48; Schwer aktiv 23 von 72. Erfolglos: Mindestzeit der Erhebung auf 30 min oder nur ein Störer änderte an den Siegen nichts.
 - **Verworfen:** Stile Ton, Gewebe, Kultur (zu langsam oder Besitz schlecht lesbar). Szenarien laufen lassen, während andere `src/render` umbauen
   (Importfehler): lieber in einer sauberen Kopie testen.
 

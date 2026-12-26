@@ -11,9 +11,9 @@ Alter Stand: Tag `vor-dem-umbau` (auch auf GitHub), entspricht `main`.
 | 0 Freigaben | fertig 23.12. |
 | 1 Ausgangslage | fertig 23.12. |
 | 2 Stil-Wettbewerb | fertig 23.12.: Leuchtkasten (DECISIONS.md, Bilder in `docs/stil/`) |
-| 3 Regeln und Inhalte | Regeln und KI gebaut 23.12., Balancing offen |
-| 4 Stil umsetzen | **läuft**: Grafik, Oberfläche, Klang gebaut und zusammengeführt, nicht abgenommen |
-| 5 Details | vorbereitet: DETAILS.md, Geschichten-Logik |
+| 3 Regeln und Inhalte | fertig bis auf Restmessungen im Balancing (docs/BALANCING.md) |
+| 4 Stil umsetzen | **läuft**: Grafik und Galerie fertig, Oberfläche fast fertig, Geschichten-Anzeige und Code-Review offen |
+| 5 Details | begonnen: Landschaft fertig (20 Details), Orte und Menschen als Nächstes |
 | 6 Prüfrunden | offen |
 | Live-Gang | offen |
 
@@ -44,7 +44,7 @@ Verlauf: 23.12. abends auf Wunsch des Nutzers pausiert, 26.12. weiter mit fester
 | Übergabe | Frischer Blick nur auf das Repo: nächster Schritt richtig erkannt, 15 Ungenauigkeiten und Lücken gefunden, behoben | Sonnet |
 | Übergabe | UEBERGABE.md nach den Grafik-Anschlüssen neu geschrieben | Sonnet |
 | Umbau 4 | 5A Oberfläche (angehalten: alle Spielszenarien einzeln grün, einige Bildschirme ungesehen, Gesamtlauf fehlt) | Opus |
-| Umbau 3 | 5B Balancing (angehalten, siehe UEBERGABE.md) | Opus |
+| Umbau 3 | 5B Balancing (angehalten: Normal gemessen und im Ziel, andere Schwierigkeiten und Profile offen) | Opus |
 | Umbau 4 | 5D Galerie neu, Grafikprüfung (fertig: 540 Felder grün, Schilder, Fundort, Wunder und Effekte überarbeitet) | Opus |
 | Umbau 5 | 5E Landschaft (fertig: L1 bis L20, Tiere, Boote, Brücken, Ruinen, Wetter, Wasser) | Opus |
 
