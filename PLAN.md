@@ -90,7 +90,7 @@ Fällt der Glaube am Einsatzort 20 s lang unter 25, läuft der Jünger zum stär
 6. **Letztes Aufbegehren** bei 90: Der stärkste Gegner fordert zum Duell am Thron, egal wie weit er weg ist. Erhebt sich ein Rivale, bekommst du dieses Recht als letzte Chance.
 7. Mehrere Erhebungen zugleich sind möglich: dann ist es ein Wettlauf.
 
-KI-Kulte streben die Erhebung ab einer Mindestzeit an (Leicht und Normal 28, Schwer 24 Minuten), je nach Wesen bis zu 3 Minuten früher (Eiferer) oder später (Baumeister), damit nicht alle zugleich losziehen.
+KI-Kulte streben die Erhebung ab einer Mindestzeit an (Leicht und Normal 28, Schwer 24 Minuten), je nach Wesen bis zu 3 Minuten früher (Eiferer) oder gut 2 Minuten später (Baumeister), damit nicht alle zugleich losziehen.
 
 ### 2.5 Eigene Regeln je Epoche
 | Epoche | Regel | Neue Aktion | Risiko |
