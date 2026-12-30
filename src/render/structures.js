@@ -1,5 +1,6 @@
 // Heiligtümer auf der Karte: backt die Bauwerke aus works.js je Zustand einmal, zeigt Bauphase,
 // Ruine und Thron und bewegt Lochscheiben, Flammen, Fahnen, Seiten und Lichtschlitze als fertige Kopien.
+import { TOWN_RADIUS } from '../core/config.js';
 import { PALETTES, LIGHT, cultLight, tone, rgba } from './palette.js';
 import { hash2 } from '../core/rng.js';
 import { TAU, bake, makeCanvas, piece, P, poly, shadow, noShadow } from './paper.js';
@@ -45,7 +46,7 @@ function art(ep, cult, type, lv, { kraft = false, lod = 1, night = false, mode =
   if (hit) return hit;
   const L = cultLight(cult?.color ?? '#ffcf4a'), r = FOOTPRINT[type] ?? 24, H = HEIGHT[type] ?? 60, wide = r + 17, box = [-wide, -H, wide + 6, r * 0.72 + 17];
   return cache.set(key, bakeBox(...box, SCALE[lod], (g, S) => {
-    const K = kit(g, S, ep, L, { night, lit: own }), lv0 = type === 'thron' ? 0 : lv;
+    const K = kit(g, S, ep, L, { night, lit: own, dim: own ? 0.38 : 0.5, moon: 0.3, warm: own ? 0.08 : 0 }), lv0 = type === 'thron' ? 0 : lv;
     if (own) { if (kraft && type !== 'thron') rays(g, S, r); if (type !== 'thron') K.ground(r, lv0); paint(K, type, lv, st); }
     else if (mode === 'roh') paint(K, type, lv, st);
     else if (mode === 'bau') site(K, r);
@@ -73,7 +74,7 @@ function ruin(K, g, S, type, lv, r, H, box) {
   const char = P((p) => { const n = 26; for (let k = 0; k <= n; k++) { const a = (k / n) * TAU, d = r * (0.72 + hash2(9, k % n, 4) * 0.36); p.lineTo(Math.cos(a) * d + 1, 4 + Math.sin(a) * d * 0.68); } p.closePath(); });
   shadow(g, S, 0, 0, 4, '#2b2228', 0.7); g.fillStyle = rgba(dark, 0.5); g.fill(char); noShadow(g);
   const w = (box[2] - box[0]) * S, h = (box[3] - box[1]) * S, tall = Math.min(H * 0.5, 13 + r * 0.22), jag = (y0, amp, up) => P((p) => { p.moveTo(-90, up ? -140 : 70); for (let k = 0; k <= 26; k++) { const x = -52 + k * 4; p.lineTo(x, y0 + Math.sin(k * 0.9) * amp + (k % 2 ? 2.6 : -2.6) + hash2(3, k, 8) * 4); } p.lineTo(90, up ? -140 : 70); p.closePath(); });
-  const part = (cut) => { const c = makeCanvas(w, h), q = c.getContext('2d'); q.setTransform(S, 0, 0, S, -box[0] * S, -box[1] * S); paint(kit(q, S, ep, K.L, { night: K.night, lit: false }), type, lv, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = rgba(dark, 0.26); q.fillRect(-150, -150, 300, 300); q.lineJoin = 'round'; q.strokeStyle = rgba(dark, 0.6); q.lineWidth = 7; q.stroke(cut); q.strokeStyle = dark; q.lineWidth = 2.6; q.stroke(cut); q.globalCompositeOperation = 'destination-in'; q.fillStyle = '#000'; q.fill(cut); return c; };
+  const part = (cut) => { const c = makeCanvas(w, h), q = c.getContext('2d'); q.setTransform(S, 0, 0, S, -box[0] * S, -box[1] * S); paint(kit(q, S, ep, K.L, { night: K.night, lit: false, moon: 0.3 }), type, lv, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = rgba(dark, 0.26); q.fillRect(-150, -150, 300, 300); q.lineJoin = 'round'; q.strokeStyle = rgba(dark, 0.6); q.lineWidth = 7; q.stroke(cut); q.strokeStyle = dark; q.lineWidth = 2.6; q.stroke(cut); q.globalCompositeOperation = 'destination-in'; q.fillStyle = '#000'; q.fill(cut); return c; };
   const put = (c) => g.drawImage(c, box[0], box[1], box[2] - box[0], box[3] - box[1]);
   put(part(jag(8 - tall, 4, false)));
   g.save(); g.beginPath(); g.rect(-r - 14, 2 - r * 0.3, r * 2 + 30, r * 0.72 + 14 + r * 0.3); g.clip(); g.translate(r * 0.42, r * 0.5 + 6); g.rotate(1.15); g.scale(0.62, 0.62); g.translate(0, H * 0.42); put(part(jag(-H * 0.36, 3, true))); g.restore();
@@ -177,9 +178,11 @@ function guests(ctx, state, c, b, y, t, night) {
   if (ctx.getTransform().a < 0.9 || !state.settlements?.length) return;
   let s = null, bd = 300; for (const o of state.settlements) { const d = Math.hypot(o.x - b.x, o.y - b.y); if (d < bd && (o.f?.[b.cid] || 0) >= 1) { bd = d; s = o; } } if (!s) return;
   const r = FOOTPRINT[b.type] ?? 24, n = Math.min(4, Math.round(((s.faith[b.cid] ?? 0) / 25) * (night > 0.5 ? 0.5 : 1))), way = Math.atan2(s.y - b.y, s.x - b.x);
+  // Der Weg führt vorn herum zur Tür: Liegt der Ort hinter dem Bau, kommen sie von der Seite, nie über das Dach; los geht es vor dem Zählring des Orts
+  const vorn = Math.sin(way) > 0.25, far = Math.max(r + 10, Math.min(r + 40, bd - TOWN_RADIUS[s.size] - 32));
   for (let k = 0; k < n; k++) {
     const cyc = (t * 0.075 + hash2(b.id, k, 31)) % 1, inn = cyc < 0.4 ? cyc / 0.4 : cyc < 0.55 ? 1 : cyc < 0.95 ? 1 - (cyc - 0.55) / 0.4 : 0, stay = cyc >= 0.4 && cyc < 0.55;
-    if (stay || inn === 0) continue; const a = way + (hash2(b.id, k, 32) - 0.5) * 1.1, x0 = b.x + Math.cos(a) * (r + 40), y0 = y + 12 + Math.sin(a) * (r + 40) * 0.8, x1 = b.x + (k - 1.5) * 4, y1 = y + r * 0.5 + 7, x = x0 + (x1 - x0) * inn, v = y0 + (y1 - y0) * inn, left = cyc < 0.4 ? x1 < x0 : x1 > x0;
+    if (stay || inn === 0) continue; const a = (vorn ? way : Math.cos(way) < 0 ? 2.9 : 0.24) + (hash2(b.id, k, 32) - 0.5) * (vorn ? 1.1 : 0.4), x0 = b.x + Math.cos(a) * far, y0 = y + Math.max(r * 0.5 + 9, 12 + Math.sin(a) * far * 0.8), x1 = b.x + (k - 1.5) * 4, y1 = y + r * 0.5 + 7, x = x0 + (x1 - x0) * inn, v = y0 + (y1 - y0) * inn, left = cyc < 0.4 ? x1 < x0 : x1 > x0;
     ctx.globalAlpha = Math.min(1, (inn < 0.5 ? inn : 1 - inn) * 9); figureSprite(state.epoch, variantOf(b.id * 11 + k * 5), 'walk', folkFrame('walk', t, k * 3), c.color, night > 0.5, 3.2).put(ctx, x, v - 5, 0.9, left);
   }
   ctx.globalAlpha = 1;

@@ -26,9 +26,10 @@ export function sheetPath(ep, x, y, rx, ry, seed = 1) {
   return P((p) => { const m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; p.moveTo(...m(q[n - 1], q[0])); q.forEach((a, k) => p.quadraticCurveTo(...a, ...m(a, q[(k + 1) % n]))); p.closePath(); });
 }
 
-// warm: So stark färbt das Kultlicht nachts das Papier ringsum. Unbeleuchtetes bleibt kühl.
-export function kit(g, S, ep, L, { night = false, lit = true, dim = 0.5, warm = lit ? 0.26 : 0 } = {}) {
-  const pal = PALETTES[ep], M = STUFF[ep], N = night ? (c, k = dim) => tone(nightTone(pal, c, k), L.paper, warm) : (c) => c, sh = pal.shade, gold = N(M.gold, 0.32);
+// warm: So stark färbt das Kultlicht nachts das Papier ringsum. Unbeleuchtetes bleibt kühl. moon: Mondlicht, das nachts auf dem Papier liegt
+const MOON = '#b4c2e6';
+export function kit(g, S, ep, L, { night = false, lit = true, dim = 0.5, warm = lit ? 0.26 : 0, moon = 0 } = {}) {
+  const pal = PALETTES[ep], M = STUFF[ep], N = night ? (c, k = dim) => tone(nightTone(pal, moon ? tone(c, MOON, moon) : c, k), L.paper, warm) : (c) => c, sh = pal.shade, gold = N(M.gold, 0.32);
   const K = { g, S, ep, pal, M, L, N, lit, night, gold };
   K.tex = (u = 0.22, kind = M.tex) => texture(g, kind, u);
   // Papierteil; gilt = goldene Schnittkante
@@ -103,9 +104,9 @@ export function kit(g, S, ep, L, { night = false, lit = true, dim = 0.5, warm = 
   // Wimpel an der Stange, Banner an der Wand: hier darf Kultfarbe leuchten
   K.flag = (x, y, h, dir = 1, w = 9) => { K.line([[x, y], [x, y - h]], 1, M.wood); if (!lit) return; const at = (o) => P((p) => poly(p, [[x + dir * (0.4 - o * 0.3), y - h - 0.6 - o], [x + dir * (w + 2.4 + o * 1.8), y - h + 2.9], [x + dir * (0.4 - o * 0.3), y - h + 6.4 + o]])); K.pc(at(0.75), '#fffaf0', { lift: 1.2, raw: true, edge: 0.3, dark: L.cut }); K.pc(at(0), L.deep, { lift: 0, raw: true, light: L.paper, dark: L.dark, edge: 0.3 }); };
   K.banner = (x, y, w, h) => { if (!lit) return; const p = P((q) => poly(q, [[x - w / 2, y], [x + w / 2, y], [x + w / 2, y + h], [x, y + h - w * 0.4], [x - w / 2, y + h]])); K.pc(p, L.deep, { lift: 1, raw: true, light: L.warm }); g.fillStyle = L.core; g.fill(oval(x, y + h * 0.42, w * 0.2)); };
-  // Standfläche: je Ausbaustufe ein Bogen mehr, Stufe 3 mit Goldkante und Lochkranz
+  // Standfläche: je Ausbaustufe ein Bogen mehr, Stufe 3 mit Goldkante und Lochkranz. Im Mondlicht liegt sie dunkler als der Bau
   K.ground = (r, lv, ry = 0.72) => {
-    for (let q = lv; q >= 0; q--) K.pc(sheetPath(ep, 0, 3, r + q * 3.6, r * ry + q * 3.2, q * 5 + r), q % 2 ? M.sheet2 : M.sheet, { lift: q === lv ? 3 : 1.4, tex: ep === 'neu' ? K.tex(0.3, 'raster') : K.tex(0.3), gilt: lv === 2 && q === 2, edge: 0.55 });
+    for (let q = lv; q >= 0; q--) K.pc(sheetPath(ep, 0, 3, r + q * 3.6, r * ry + q * 3.2, q * 5 + r), N(q % 2 ? M.sheet2 : M.sheet, moon ? 0.74 : dim), { raw: true, lift: q === lv ? 3 : 1.4, tex: ep === 'neu' ? K.tex(0.3, 'raster') : K.tex(0.3), gilt: lv === 2 && q === 2, edge: 0.55 });
     if (lv) K.dots(many((p) => { const n = Math.round(r * 0.9), R = r + 1.8 + (lv - 1) * 3.6, c = ep === 'neu' ? 0.94 : 1; for (let k = 0; k < n; k++) { const a = (k / n) * TAU; if (ep === 'neu' && Math.abs(Math.cos(a)) > 0.62 && Math.abs(Math.sin(a)) > 0.62) continue; hole(p, 'punkt', Math.cos(a) * R * c, 3 + Math.sin(a) * (r * ry + 1.6 + (lv - 1) * 3.2) * c, 0.75, 0); } }));
   };
   K.steps = (x, y, w, n = 3, col = M.sheet2) => { for (let q = n - 1; q >= 0; q--) K.pc(rect(x - w / 2 - q * 1.4, y - 0.4 + q * 1.8, w + q * 2.8, 2.2), q % 2 ? tone(col, sh, 0.1) : col, { lift: 0.7 }); };

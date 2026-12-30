@@ -148,8 +148,8 @@ Funde stehen mit Dateiname und Zeile in `docs/funde/`, unten nur Stichworte.
   - ⬜ **48A3** `roads.js:175` · „Weniger Bewegung" in renderer, rise · `renderer.js:284`, `:370` · `rise.js:59`, `:86`
   - ⬜ **48A4** Stil (35): Gebiet über Wasser, graue Vielecke, Sicheln, Enthüllung, Schilder über Effekten, Frühling/Sommer · Vereinfachen aus 20b1
 - **48B Orte und Bauten:** villages, landmarks, props, structures, works, sprites, marks
-  - 🔨 **48B1** Stil (35): Ort nachts Braunoliv, Ort überladen (höchstens zwei Schmuckarten, Zählring frei), Wimpelkette, Tafeln und Flammen beim Aufstand
-  - ⬜ **48B2** `villages.js:259`, `:354` · `sprites.js:29` (zweimal) · `structures.js:86`, `:143` samt `marks.js` („Weniger Bewegung")
+  - ✅ **48B1** Stil (35): Ort nachts Braunoliv, Ort überladen (höchstens zwei Schmuckarten, Zählring frei), Wimpelkette, Tafeln und Flammen beim Aufstand
+  - 🔨 **48B2** `villages.js:259`, `:354` · `sprites.js:29` (zweimal) · `structures.js:86`, `:143` samt `marks.js` („Weniger Bewegung")
   - ⬜ **48B3** `villages.js:212` · `structures.js:153`, `:179` · Seuchenlöcher (35) · Vereinfachen aus 20b2
 - **48C Landschaft:** scenery, wildlife, birds, weather, marvels, particles
   - 🔨 **48C1** Obergrenzen gleichmäßig verteilen (`scenery.js:304`, `:285`, `wildlife.js:151`, `birds.js:46`) · Regen und Schnee im Bild prüfen · `birds.js:64` · `scenery.js:189`, `:192`
@@ -160,7 +160,7 @@ Funde stehen mit Dateiname und Zeile in `docs/funde/`, unten nur Stichworte.
   - ✅ **48D2** „Weniger Bewegung" (`leaders.js:141`, `gait.js:74`) · Jünger je Epoche unterscheidbar (35) · `leaders.js:150` · Vereinfachen
 - **48E Menschen:** people, figures
   - ✅ **48E1** Stil (35): Papierkante statt Comic-Umriss, niemand auf Dächern, Zählring frei
-  - 🔨 **48E2** (Besucher auf Dächern zeichnet `guests` in `structures.js`, geht mit 48B2 an B) Code-Prüfung von `people.js` und `figures.js` (fehlte in 20b3), Funde beheben, Backen beim Umschlag auf Nacht (20b3, Vereinfachen)
+  - 🔨 **48E2** Code-Prüfung von `people.js` und `figures.js` (fehlte in 20b3), Funde beheben, Backen beim Umschlag auf Nacht (20b3, Vereinfachen)
 - ✅ **36b** Rest der Prüfung Mittelalter. Doppeltipp gilt jetzt einmal (`echo` in `hud.js`, Szenario `doppeltipp`), übrig zwei kleine Funde zum Freibrief, gehören zu 48G3
 - **48G Texte und Anleitung** (39a, `docs/funde/37.md`), `src/core`, `src/game`, in `src/ui` town, hud, tutorial, meta, me, cults, founding, build, risebar, duelui
   - ✅ **48G1** Falsche Texte. Namen der Epoche kommen aus Platzhaltern (`named`, `anyName` in `data/epochs.js`), `tests/texte.test.mjs` bewacht sie
