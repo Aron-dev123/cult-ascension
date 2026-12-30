@@ -117,6 +117,17 @@ test('Schaden kündigt sich an; „deuter" zeigt alles früher', () => {
   assert.equal(b.forecast.kind, 'komet');
 });
 
+test('Das Ereignis Fest schmückt den Ort, ohne ein laufendes Kultfest zu verdrängen', () => {
+  const { st, s } = setup();
+  fire(st, 'fest', { sid: s.id });
+  assert.equal(s.feast, st.time + EVENTS.festTime);
+  assert.equal(s.feastBy, null);
+  s.feast = st.time + 60; s.feastBy = 0;
+  fire(st, 'fest', { sid: s.id });
+  assert.equal(s.feast, st.time + 60);
+  assert.equal(s.feastBy, 0);
+});
+
 test('Dürre trifft alle, ein Speicher schützt', () => {
   const { st, s, me } = setup();
   st.cults[1].offerings = 100;

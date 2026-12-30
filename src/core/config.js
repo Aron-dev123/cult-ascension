@@ -271,6 +271,7 @@ export const EVENTS = {
   plagueDuration: 90,
   plagueLoss: 0.0015,   // Bevölkerungsverlust je Sekunde
   plagueFaith: 0.3,
+  festTime: 45,                         // so lange hängt nach dem Ereignis Fest der Schmuck
   drought: 0.2, droughtTime: 150,       // Anteil der Opfergaben, Sekunden mit dürrem Land
   spell: 14, spellEnds: 12,             // so lange regnet ein Regenwunder, so schnell endet damit die Dürre
   eclipse: 45,

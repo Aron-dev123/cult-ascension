@@ -5,15 +5,15 @@ import { hash2 } from '../core/rng.js';
 import { elevation, roadPoint, terrainAt, T, WATER_LEVEL } from '../core/world.js';
 import { placeIncome } from '../core/economy.js';
 import { landmarkOf } from '../core/data/stories.js';
-import { PALETTES, cultLight, tone, rgba } from './palette.js';
+import { PALETTES, CRAFT, cultLight, tone, rgba } from './palette.js';
 import { TAU, piece, P, poly, shadow, noShadow, texture } from './paper.js';
 import { hole } from './patterns.js';
 import { sectorAt } from './territory.js';
 import { nightTone } from './figures.js';
 import { kit, arch, oval, rect, sheetPath, FOOTPRINT } from './works.js';
 import { MARKS, markBox } from './landmarks.js';
-import { fixedRoads, hasBounty } from './view.js';
-import { YARD, field, stock } from './props.js';
+import { fixedRoads, hasBounty, isFeast, isRiot } from './view.js';
+import { YARD, field, stock, drape, rags, pot, shutters, table, confetti, barricade, wreck, torch } from './props.js';
 
 export const SETTLEMENT_RADIUS = [34, 46, 62];
 const GROUND = { stamm: '#efe4d1', mittel: '#f3ecdc', neu: '#dedfde' };
@@ -211,7 +211,24 @@ export function layoutOf(s) {
   // Freie Stellen rings um den Ort für Zeichen (Körbe, Nachtfeuer): nicht auf Feldern, Vorstadthäusern und Wegen
   const rim = [], open = (a) => { const x = Math.cos(a) * (R + 29), y = Math.sin(a) * (R + 28); return !p.fields.some((f) => Math.abs(f.x - x) < f.w + 15 && y - 17 < f.y + f.h && y + 12 > f.y - f.h - 3) && !houses.some((h) => h.sub && Math.abs(h.x - x) < h.r * 1.3 + 14 && y - 17 < h.y + h.r && y + 12 > h.y - h.r * 1.5) && !things.some((o) => o.out && Math.abs(o.x - x) < o.w + 14 && y - 17 < o.y + o.d && y + 12 > o.y - o.u) && !touch(p.lines, x - 12, y - 6, x + 12, y + 12); };
   for (let k = 0; k < 5; k++) { const want = -0.42 + (k / 4) * (Math.PI + 0.84); for (let e = 0; e < 14; e++) { const a = want + (e % 2 ? -1 : 1) * Math.ceil(e / 2) * 0.09; if (rim.every((o) => Math.abs(o - a) > 0.5) && open(a)) { rim.push(a); break; } } }
-  l = { key, site: q, town: p, plan: q.plan, mark: m, houses, spots, places, reach, rim }; layouts.set(s.id, l); return l;
+  // Tanzplatz: größter freier Kreis um die Mitte (für den Tanzkreis der Menschen)
+  const c = p.platz, homes = houses.filter((h) => !h.sub), gap = (x0, y0, x1, y1) => Math.hypot(Math.max(x0 - c.x, 0, c.x - x1), Math.max(y0 - c.y, 0, c.y - y1)), room = [...homes.map((h) => gap(h.x - h.r, h.y - h.r * 0.5, h.x + h.r, h.y + h.r * 0.6)), ...things.filter((o) => !o.out).map((o) => gap(o.x - o.w, o.y - 3, o.x + o.w, o.y + o.d)), m && q.plan !== 'ring' ? gap(m.x - M.w, m.y - 6, m.x + M.w, m.y + M.dn) : 99, p.bay ? p.bay.c - c.x * p.bay.x - c.y * p.bay.y : 99, R + 2 - Math.hypot(c.x, c.y)];
+  places.tanz = { x: c.x, y: c.y, r: Math.max(11, Math.min(23, ...room)) };
+  l = { key, site: q, town: p, plan: q.plan, mark: m, houses, spots, places, reach, rim, ropes: garlands(p, homes, m, M, places.tore), riot: uproar(q, p, spots, things) }; places.aufruhr = l.riot.sperren[0] ?? places.platz; layouts.set(s.id, l); return l;
+}
+// Girlanden: von Dach zu Dach rings um den Platz, in kleinen Orten auch über die Torpfosten
+function garlands(p, homes, m, M, tore) {
+  const c = p.platz, tops = homes.map((h) => [h.x, h.y - h.r * 1.05]).sort((a, b) => Math.hypot(a[0] - c.x, a[1] - c.y + 6) - Math.hypot(b[0] - c.x, b[1] - c.y + 6)).slice(0, 9); if (m) tops.push([m.x, m.y - M.up * 0.84]); if (tops.length < 7) for (const t of tore) tops.push([t.x, t.y - 9]);
+  tops.sort((a, b) => Math.atan2(a[1] - c.y + 6, a[0] - c.x) - Math.atan2(b[1] - c.y + 6, b[0] - c.x)); return tops.map((a, i) => [a, tops[(i + 1) % tops.length]]).filter(([a, b]) => { const d = Math.hypot(a[0] - b[0], a[1] - b[1]); return d > 13 && d < 80; });
+}
+// Aufstand: Sperren auf den Wegen, umgestürzter Karren, Fackeln, Tafeln. Räuchertöpfe der Seuche stehen auf freien Stellen
+function uproar(q, p, spots, things) {
+  const { R } = q, c = p.platz, sperren = [], vorn = [...q.ways].sort((a, b) => b.gate[1] - a.gate[1]);   // vordere Wege zuerst: dort verdeckt nichts die Sperre
+  for (const w of vorn) { if (sperren.length > (q.size > 1 ? 1 : 0)) break; const a = w.pts.find(([x, y]) => Math.hypot(x, y) > R * (q.size ? 0.62 : 0.7)); if (a && Math.hypot(a[0] - c.x, a[1] - c.y) > 17 && sperren.every((o) => Math.hypot(o.x - a[0], o.y - a[1]) > 30)) sperren.push({ x: a[0], y: a[1] + 2, k: R > 40 ? 0.95 : 0.8 }); }
+  const far = (o, l, d) => l.every((s) => Math.hypot(s.x - o.x, s.y - o.y) > d), old = things.find((o) => o.kind === 'karren' && !o.out), near = [...spots].filter((o) => Math.hypot(o.x, o.y) < R - 5).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y)), karren = old ?? near.find((o) => Math.hypot(o.x - c.x, o.y - c.y) > 16 && far(o, sperren, 19)) ?? null, fackeln = [], toepfe = [];
+  for (const o of sperren) for (const e of [-1, 1]) fackeln.push({ x: o.x + e * 12 * o.k, y: o.y + 1.5 }); for (const o of near) if (fackeln.length < 3 + q.size && Math.hypot(o.x - c.x, o.y - c.y) > 13 && far(o, fackeln, 20) && far(o, sperren, 14) && (!karren || Math.hypot(o.x - karren.x, o.y - karren.y) > 13)) fackeln.push(o);
+  for (const o of near) if (toepfe.length < 2 + q.size && far(o, toepfe, 24) && Math.hypot(o.x - c.x, o.y - c.y) > 13) toepfe.push(o);
+  return { sperren, karren, fackeln, toepfe, tafeln: [{ x: c.x - 12, y: c.y + 4 }, { x: c.x + 12, y: c.y + 6 }, ...(karren ? [{ x: karren.x + (karren.x < c.x ? -8 : 8), y: karren.y + 3 }] : [])] };
 }
 export const clearLayouts = () => { layouts.clear(); sites.clear(); };
 // Lage lesen und Bebauung liefern: vor dem Zeichnen aufrufen. halfOf = halbe Kante des Ortsstempels
@@ -233,10 +250,10 @@ export function lifeOf(state, s) {
   let top = null; for (const c in s.f) if (s.f[c] >= 1 && state.cults[c] && (top === null || s.f[c] > s.f[top])) top = c;
   const kasse = top === null ? 90 : state.cults[top].offerings, gaben = kasse < 60 ? 0 : kasse < 240 ? 1 : 2, voll = hasBounty(state, s), day = ((state.phase ?? 0.25) + hash2(s.id, 5, 81) * 0.05) % 1, duerr = state.drought?.until > state.time ? 2 : state.forecast?.kind === 'duerre' ? 1 : 0;
   const feld = voll ? 3 : day > 0.62 && day < 0.985 ? 4 : Math.min(gaben ? 3 : 2, Math.floor(day * 5.4 + gaben * 0.7)), plain = voll ? { ...s, bounty: 0 } : s; let off = 0; for (const c in s.f) if (s.f[c] > 0.5 && state.cults[c]) off += placeIncome(state, plain, +c, CALM).off;
-  return { feld, gaben, duerr, voll, vorrat: STEPS.filter((v) => off >= v).length };
+  return { feld, gaben, duerr, voll, vorrat: STEPS.filter((v) => off >= v).length, seuche: s.plague > 0, fest: isFeast(state, s), aufruhr: isRiot(state, s) };
 }
 // Kurzzeichen: Ändert es sich, muss der Ort neu gemalt werden (Stempel hier, Standbild in renderer.watch)
-export const lifeSig = (state, s) => { const l = lifeOf(state, s); return `~${l.feld}${l.gaben}${l.duerr}${l.voll ? 1 : 0}${l.vorrat}`; };
+export const lifeSig = (state, s) => { const l = lifeOf(state, s); return `~${l.feld}${l.gaben}${l.duerr}${l.voll ? 1 : 0}${l.vorrat}${l.seuche ? 's' : ''}${l.fest ? 'f' : ''}${l.aufruhr ? 'a' : ''}`; };
 
 // ---------- Mitte und Kleinteile ----------
 export const CENTERS = {
@@ -296,7 +313,7 @@ const post = { stamm: (K, big) => { K.line([[0, 1.6], [0, big ? -11 : -8]], 1.7,
 // Zeichnet einen ganzen Ort um (0, 0). info = Anteile aus territory.look; detail 0 weit, 1 mittel, 2 nah
 export function drawVillage(ctx, S, state, s, info, night, detail = 2) {
   const ep = state.epoch, pal = PALETTES[ep], R = SETTLEMENT_RADIUS[s.size], light = (p) => cultLight(state.cults[p.cid].color), main = info.parts[0], own = main ? light(main) : cultLight('#ffcf4a');
-  const { town, plan, houses, mark, places } = settle(state, s), off = covered(state, s), life = lifeOf(state, s);
+  const { town, plan, houses, mark, places, riot } = settle(state, s), off = covered(state, s), life = lifeOf(state, s);
   // Nachts wärmt das Licht der Gläubigen den Platz, je mehr glauben, desto stärker
   const warm = main ? 0.12 + 0.24 * Math.min(1, info.sum) : 0, N = night ? (c, k = 0.68) => tone(nightTone(pal, c, k), own.paper, warm) : (c) => c, K = kit(ctx, S, ep, own, { night, lit: !!main, dim: 0.55, warm });
   const holy = s.holy != null && state.cults[s.holy] ? cultLight(state.cults[s.holy].color) : null;
@@ -311,17 +328,21 @@ export function drawVillage(ctx, S, state, s, info, night, detail = 2) {
   // Umkämpft: gerissene Fuge quer über den Platz
   if (info.parts.length > 1) for (const p of info.parts) { const c = Math.cos(p.a0), n = Math.sin(p.a0), side = (d) => Array.from({ length: 13 }, (_, k) => { const u = 9 + (k / 12) * (R - 6), z = d * (0.5 + hash2(s.id + p.cid, k, 21) * 1) + Math.sin(k * 1.9 + s.id) * 1.1; return [c * u - n * z, n * u + c * z]; }), t = P((q) => poly(q, [...side(-1), ...side(1).reverse()])); ctx.save(); ctx.translate(0.7, 0.9); ctx.fillStyle = N('#ffffff', 0.5); ctx.fill(t); ctx.restore(); ctx.fillStyle = N(tone(GROUND[ep], pal.shade, 0.55)); ctx.fill(t); }
   ctx.restore();
-  // Anteil der Gläubigen = Anteil leuchtender Häuser
+  if (life.fest && detail) { const L = main ? own : cultLight('#ffcf4a'); ctx.save(); ctx.clip(floor); confetti(K, town.platz.x, town.platz.y, R * 0.72, s.id * 5, [L.deep, L.warm, CRAFT.cloth[0], CRAFT.glaze]); ctx.restore(); }
+  // Anteil der Gläubigen = Anteil leuchtender Häuser. Wo der Glaube schwindet (unter 30), bleiben die meisten dunkel
   const at = (h) => (info.parts.length ? sectorAt(info.parts, Math.atan2(h.y, h.x)) : null), first = new Set(info.parts.map((p) => houses.find((h) => at(h) === p))), items = [], put = (x, y, go) => items.push({ y, go() { ctx.save(); ctx.translate(x, y); go(); ctx.restore(); } });
-  for (const h of houses) { if (off.houses.includes(h.k) || (h.sub && !detail)) continue; const y = h.y + h.r * 0.55; items.push({ y, go() { const p = at(h), on = p && (hash2(s.id, h.k, 12) < info.sum * 1.05 || first.has(h)); if (h.sub) { const w = h.r * 1.3; K.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w + 1.4, h.r * 0.86 + 1.4, h.k), ep === 'neu' ? '#f6f5f0' : '#fffaf0', { lift: 1.8 }); K.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w, h.r * 0.86, h.k + 3), GROUND[ep], { lift: 0, tex: K.tex(0.34) }); } HOUSE[ep](ctx, S, pal, h, on ? light(p) : null, night); } }); }
+  for (const h of houses) { if (off.houses.includes(h.k) || (h.sub && !detail)) continue; const y = h.y + h.r * 0.55; items.push({ y, go() { const p = at(h), weak = p?.grade === 0, on = p && (hash2(s.id, h.k, 12) < info.sum * (weak ? 0.3 : 1.05) || first.has(h)); if (h.sub) { const w = h.r * 1.3; K.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w + 1.4, h.r * 0.86 + 1.4, h.k), ep === 'neu' ? '#f6f5f0' : '#fffaf0', { lift: 1.8 }); K.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w, h.r * 0.86, h.k + 3), GROUND[ep], { lift: 0, tex: K.tex(0.34) }); } HOUSE[ep](ctx, S, pal, h, on ? light(p) : null, night); if (!detail) return; ctx.save(); ctx.translate(h.x, y); if (weak && hash2(s.id, h.k, 13) < 0.8) shutters(K, h.r, h.v); if (life.seuche && hash2(s.id, h.k, 14) < 0.72) drape(K, h.r, h.v); ctx.restore(); } }); }
   put(town.platz.x, town.platz.y, () => CENTERS[ep].mitte(K, main ? light(main) : null));
   if (mark) put(mark.x, mark.y, () => { const k = GRAND[s.size] * (detail ? 1 : 1.3); ctx.scale(k, k); MARKS[mark.id].art(K); });
   if (detail) {
     // Felder liegen flach unter allem, Vorrat und Kleinkram stehen zwischen den Häusern; Kleinstes nur nah
     for (const f of town.fields) if (!off.fields.includes(f.k)) { ctx.save(); ctx.translate(f.x, f.y); field(K, f.w, f.h, s.id * 7 + f.k, { grow: life.feld, rich: life.gaben, dry: life.duerr, full: life.voll }); ctx.restore(); }
     if (town.store) put(town.store.x, town.store.y, () => { const { k } = town.store; ctx.scale(k, k); stock(K, life.vorrat, life.voll); });
-    for (const p of town.props) if (p.big || detail > 1) put(p.x, p.y, () => { if (p.out) K.pc(sheetPath(ep, 0, 0, p.w + 2, p.w * 0.5 + 1.4, 7), K.M.sheet, { lift: 1.2 }); YARD[ep][p.kind].art(K, p.v); });
+    for (const p of town.props) if ((p.big || detail > 1 || (life.fest && p.kind === 'bank')) && !(life.aufruhr && p === riot.karren)) put(p.x, p.y, () => { if (life.fest && !p.out && (p.kind === 'bank' || p.kind === 'karren')) { table(K); return; } if (p.out) K.pc(sheetPath(ep, 0, 0, p.w + 2, p.w * 0.5 + 1.4, 7), K.M.sheet, { lift: 1.2 }); YARD[ep][p.kind].art(K, p.v); });
     for (const t of places.tore) for (const d of [-1, 1]) put(t.x - Math.sin(t.a) * d * (LANE[ep] + 3), t.y + Math.cos(t.a) * d * (LANE[ep] + 3), () => post[ep](K, s.size));
+    // Lagen: Seuche sperrt die Tore und räuchert, beim Aufstand stehen Sperren auf den Wegen
+    if (life.seuche) { for (const t of places.tore) { const o = LANE[ep] + 3, u = Math.sin(t.a) * o, v = Math.cos(t.a) * o; items.push({ y: t.y + Math.abs(v) + 1, go() { rags(K, [t.x - u, t.y + v - 7], [t.x + u, t.y - v - 7]); } }); } for (const o of riot.toepfe) put(o.x, o.y, () => pot(K)); }
+    if (life.aufruhr) { for (const [k, o] of riot.sperren.entries()) put(o.x, o.y, () => { ctx.scale(o.k, o.k); barricade(K, hash2(s.id, k, 15)); }); if (riot.karren) put(riot.karren.x, riot.karren.y, () => wreck(K)); for (const o of riot.fackeln) put(o.x, o.y, () => torch(K)); }
     const { bay, stage } = town; if (bay) { const l = R - bay.c; for (const [k, t] of (s.size ? [-0.42, 0.4] : [0.12]).entries()) { const x = bay.x * bay.c + bay.v[0] * t * R, y = bay.y * bay.c + bay.v[1] * t * R, m = l * 0.7; items.push({ y: y + Math.max(0, bay.y * m) - 2, go() { jetty(K, x, y, bay.x, bay.y, m); } }); for (const e of s.size > 1 ? [-1, 1] : [k ? -1 : 1]) { const u = m * 0.7 + 1.5, z = e * 10.4; put(x + bay.x * u + bay.v[0] * z, y + bay.y * u + bay.v[1] * z, () => boat(K, 0, 0, e, k + e)); } } }
     // Landungssteg jenseits des Rings im echten Wasser
     if (stage) { const d = R + (main ? 20 : 7), x = stage.x * d, y = stage.y * d, b = R + 33; items.push({ y, go() { jetty(K, x, y, stage.x, stage.y, R + 38 - d); boat(K, stage.x * b - stage.y * 9, stage.y * b + stage.x * 9, stage.x < 0 ? -1 : 1, s.id); } }); }

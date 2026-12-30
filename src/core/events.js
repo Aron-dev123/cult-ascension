@@ -117,6 +117,8 @@ const WORLD_EVENT = {
     s ||= pick(state, state.settlements);
     for (const c in s.faith) addFaith(s, c, 20);
     for (const c in s.fatigue) s.fatigue[c] = 0;
+    // Nur Schmuck: Ohne Gastgeber (feastBy) wirkt das Fest nicht weiter. Ein laufendes Kultfest bleibt bestehen.
+    if (!(s.feast > state.time)) { s.feast = state.time + EVENTS.festTime; s.feastBy = null; }
     happen(state, 'fest', tx.fest(s.name), 'info', { x: s.x, y: s.y });
   },
   pilger(state, tx) {

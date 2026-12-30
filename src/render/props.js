@@ -1,6 +1,6 @@
 // Requisiten: einmal gebackene Papierteile für Zeichen am Ort (marks.js), Fundorte und Effekte (particles.js).
 // Alle Farben aus palette.js; night wählt die abgedunkelte Fassung. Ursprung ist der Fußpunkt, wenn nichts anderes steht.
-import { PALETTES, LIGHT, WEAR, CRAFT, FIELD, cultLight, tone, rgba } from './palette.js';
+import { PALETTES, LIGHT, WEAR, CRAFT, FIELD, PLIGHT, cultLight, tone, rgba } from './palette.js';
 import { TAU, bake, piece, P, poly, shadow, noShadow } from './paper.js';
 import { kit, oval, rect, sheetPath } from './works.js';
 import { Store } from './figures.js';
@@ -185,4 +185,40 @@ export const bird = (ep, k, frame, night) => once(`vogel${ep === 'neu' ? 'n' : '
   g.strokeStyle = N(CRAFT.dough); g.lineWidth = 0.5; g.beginPath(); g.moveTo(-0.5, 1.4); g.lineTo(-0.6, 2.8); g.moveTo(0.6, 1.4); g.lineTo(0.7, 2.8); g.stroke();
   piece(g, S, P((p) => { p.moveTo(-3.6, neu ? 0.4 : -2); p.quadraticCurveTo(-1.4, -1.2, 0.4, -1.4); p.quadraticCurveTo(hx - 0.6, hy - 0.4, hx, hy); p.lineTo(hx + 0.5, hy + 0.9); p.quadraticCurveTo(2.8, 1.9, 0, 1.9); p.quadraticCurveTo(-2.8, 1.9, -3.6, neu ? 0.4 : -2); p.closePath(); }), N(c), { lift: 0.6, shade: pal.shade, edge: 0.3 }); piece(g, S, oval(hx, hy, 1.1), N(c), { lift: 0, shade: pal.shade, edge: 0.25 });
   g.fillStyle = N(CRAFT.brass); g.beginPath(); g.moveTo(hx + 0.9, hy - 0.4); g.lineTo(hx + 2, hy + (frame ? 0.8 : 0.1)); g.lineTo(hx + 0.8, hy + 0.5); g.fill(); if (!neu) { g.fillStyle = N(CRAFT.tomato); g.fill(oval(hx - 0.1, hy - 1.2, 0.8, 0.6)); } g.fillStyle = N(pal.ink); g.fillRect(hx + 0.2, hy - 0.4, 0.5, 0.5);
+}));
+
+// ---------- Lagen: Seuche, Fest, Aufstand, schwacher Glaube ----------
+// Ruhendes für den Ortsstempel (villages.js); was sich bewegt, zeichnet marks.js darüber: Rauchfähnchen, Girlanden, Fackelflammen
+// Tuch vor der Tür: hängt vom Dachrand, Falten und Flecken
+export function drape(K, r, v) {
+  const w = r * 0.72, x = (v - 0.6) * r * 0.24, y0 = -r * 0.66, y1 = r * 0.36, c = PLIGHT.cloth[v * 2.99 | 0]; K.line([[x - w * 0.72, y0], [x + w * 0.72, y0 + r * 0.05]], 0.9, K.M.wood);
+  const p = P((q) => { q.moveTo(x - w * 0.6, y0 + 0.2); q.lineTo(x + w * 0.6, y0 + 0.5); q.quadraticCurveTo(x + w * 0.5, 0, x + w * 0.68, y1); q.quadraticCurveTo(x + w * 0.3, y1 - 1.4, x, y1 + 0.5); q.quadraticCurveTo(x - w * 0.34, y1 - 1.2, x - w * 0.62, y1 + 0.3); q.quadraticCurveTo(x - w * 0.48, 0, x - w * 0.6, y0 + 0.2); q.closePath(); }); K.pc(p, c, { lift: 1.4, tex: K.tex(0.24) });
+  lines(K, 0.4, tone(c, K.pal.shade, 0.3), (q) => { for (const u of [-0.24, 0.2]) { q.moveTo(x + u * w, y0 + 1.6); q.quadraticCurveTo(x + u * w * 1.3, 0, x + u * w * 1.1, y1 - 1.6); } }); K.g.fillStyle = K.N(PLIGHT.stain); K.g.fill(P((q) => { for (const [a, b, s] of [[-0.14, 0.3, 0.12], [0.26, 0.62, 0.09], [0.02, 0.76, 0.07]]) { const X = x + a * w * 1.6, Y = y0 + (y1 - y0) * b; q.moveTo(X + s * r, Y); q.arc(X, Y, s * r, 0, TAU); } }));
+}
+// Absperrseil mit Lappen zwischen zwei Punkten
+export function rags(K, [ax, ay], [bx, by]) { const mx = (ax + bx) / 2, my = (ay + by) / 2 + 2.4, at = (t) => [(1 - t) ** 2 * ax + 2 * t * (1 - t) * mx + t * t * bx, (1 - t) ** 2 * ay + 2 * t * (1 - t) * my + t * t * by]; K.line([0, 0.25, 0.5, 0.75, 1].map(at), 0.7, K.M.wood); [0.2, 0.5, 0.8].forEach((t, k) => { const [x, y] = at(t); K.pc(P((p) => poly(p, [[x - 1.3, y], [x + 1.3, y], [x + 1.5, y + 3.6], [x + 0.2, y + 2.9], [x - 1.2, y + 4]])), PLIGHT.cloth[k], { lift: 0.8, edge: 0.25 }); }); }
+export const pot = (K) => { K.cyl(0, 0, 2.6, 2.6, CRAFT.clay, { top: K.M.dark, ry: 1 }); spots(K, PLIGHT.herb, [[-0.8, -3, 1, 0.7], [0.9, -3.2, 1, 0.7]], 0.3); };
+// Läden, die schief hängen, und Papierstreifen über Löchern in der Wand
+export function shutters(K, r, v) {
+  const board = (x, y, w, h, a, c) => { const n = Math.cos(a), s = Math.sin(a), at = (u, q) => [x + n * u - s * q, y + s * u + n * q]; K.pc(P((p) => poly(p, [at(-w / 2, -h / 2), at(w / 2, -h / 2), at(w / 2, h / 2), at(-w / 2, h / 2)])), c, { lift: 0.9, edge: 0.25 }); K.g.strokeStyle = rgba(K.pal.shade, 0.4); K.g.lineWidth = 0.4; K.g.beginPath(); for (const q of [-0.2, 0.2]) { K.g.moveTo(...at(-w * 0.4, q * h)); K.g.lineTo(...at(w * 0.4, q * h)); } K.g.stroke(); }, wood = K.ep === 'neu' ? K.M.stone : tone(K.M.wood, K.M.roof2, 0.35);
+  board(-r * 0.6, -r * 0.1, r * 0.32, r * 0.5, 0.3 + v * 0.2, wood); board(r * 0.56, -r * 0.16, r * 0.3, r * 0.48, -0.14 - v * 0.26, wood); { const { g } = K; g.save(); g.rotate(-0.44 - v * 0.2); for (const [x, y, l] of [[0, -r * 0.04, r * 0.8], [r * 0.3, r * 0.2, r * 0.5]]) K.pc(rect(x - l / 2, y - r * 0.09, l, r * 0.19), WEAR.tape, { lift: 0.5, edge: 0.2 }); g.restore(); }
+}
+// Festtafel, Papierschnipsel auf dem Boden
+export const table = (K) => { for (const x of [-5.6, 5.6]) K.line([[x, 1], [x, -2.4]], 1, K.M.wood); K.pc(P((p) => { p.moveTo(-7.4, -4.4); p.lineTo(7.4, -4.4); p.lineTo(7.8, -1.4); for (let k = 0; k < 5; k++) p.quadraticCurveTo(7.8 - (k + 0.5) * 3.12, 0.4, 7.8 - (k + 1) * 3.12, -1.4); p.closePath(); }), CRAFT.cloth[0], { lift: 1.2 }); K.cyl(-4.6, -4.6, 1.1, 1.8, CRAFT.clay, { top: K.M.dark, ry: 0.5 }); spots(K, CRAFT.dough, [[-1.4, -5.4, 1.9, 1.2]], 0.5); spots(K, CRAFT.tomato, [[2.2, -5.2, 0.9], [3.6, -5.2, 0.9], [2.9, -6.2, 0.9]], 0.4); K.cyl(5.8, -4.6, 0.9, 2, CRAFT.brass, { top: null, ry: 0.4 }); };
+export const confetti = (K, x, y, r, seed, cols) => cols.forEach((c, k) => { K.g.fillStyle = K.N(c); K.g.fill(P((p) => { for (let i = 0; i < 16; i++) { const a = hash2(seed + k, i, 1) * TAU, d = r * Math.sqrt(hash2(seed + k, i, 2)), u = x + Math.cos(a) * d, v = y + Math.sin(a) * d * 0.8, b = hash2(seed + k, i, 3) * 3, q = Math.cos(b) * 1.25, s = Math.sin(b) * 1.25; poly(p, [[u - q, v - s], [u + s * 0.6, v - q * 0.6], [u + q, v + s], [u - s * 0.6, v + q * 0.6]]); } })); });
+// Aufstand: Barrikade aus Brettern, Kisten und Fässern, umgestürzter Karren, Fackelstange (Flamme in marks.js)
+export function barricade(K, v) {
+  const plank = (x0, y0, x1, y1, c = K.M.wood) => K.line([[x0, y0], [x1, y1]], 1.9, c), soft = tone(K.M.wood, K.M.roof2, 0.5), d = v < 0.5 ? 1 : -1; K.cast(-10, 9, 1, 9); goods[K.ep][1](K, -6.6 * d, -0.4); goods[K.ep][0](K, 6.4 * d, -0.2); if (K.ep === 'neu') K.pc(P((p) => { p.arc(0, -2.2, 3.2, 0, TAU); p.moveTo(1.4, -2.2); p.arc(0, -2.2, 1.4, 0, TAU, true); }), K.M.dark, { lift: 1 }); else goods[K.ep][0](K, 0, -0.6);
+  plank(-10.4, 1.6, 4, -8.6, soft); plank(10, 1.8, -3.4, -9.4); plank(-11, -2.4, 10.6, -4, soft); plank(-8, 2.4, 8.6, 1); for (const x of [-9, -3.4, 3, 8.8]) K.line([[x, 1.4], [x + (x < 0 ? -2 : 2), -7.6]], 1.1, K.M.wood); K.pc(P((p) => poly(p, [[-2.6, -7.4], [3.4, -8.2], [3.8, -4.4], [-2.2, -3.6]])), PLIGHT.poster, { lift: 0.9, edge: 0.3 }); K.g.fillStyle = K.N(PLIGHT.ink); K.g.fill(P((p) => { poly(p, [[0, -7.2], [1.2, -7.4], [1, -5.4], [0.4, -5.3]]); p.moveTo(1.3, -4.7); p.arc(0.8, -4.7, 0.5, 0, TAU); }));
+}
+export function wreck(K) {
+  const { ep, M } = K, c = ep === 'neu' ? M.sheet2 : tone(M.wood, M.roof2, 0.4); K.cast(-8, 6, 1, 7); if (ep === 'stamm') { lines(K, 1.1, M.wood, (p) => { seg(p, -8.6, 0.8, 4, -9); seg(p, -5, 2, 7.6, -7.2); for (const t of [0.15, 0.45, 0.75]) seg(p, -8.6 + 12.6 * t, 0.8 - 9.8 * t, -5 + 12.6 * t, 2 - 9.2 * t); }); goods.stamm[0](K, 5.6, 1.8); spots(K, CRAFT.gourd, [[-1.4, 3, 1.3], [1.6, 3.4, 1.1], [8.8, 3, 1.2]], 0.6); return; }
+  K.pc(P((p) => poly(p, [[-7.6, 1], [-6, -7], [3.4, -8.4], [4.8, -0.4]])), c, { lift: 1.4, tex: K.tex() }); lines(K, 0.5, M.dark, (p) => { for (const t of [0.3, 0.6]) seg(p, -7.6 + t * 1.6, 1 - t * 8, 4.8 - t * 1.4, -0.4 - t * 8); }); wheel(K, -4.4, -8.4, 3); wheel(K, 3, -9.6, 3); K.line([[4.6, -2], [10.4, 1.4]], 1, M.wood);
+  if (ep === 'mittel') { spots(K, CRAFT.straw, [[-3, 2.8, 2.6, 1.1], [1.6, 3.2, 2.2, 0.9], [7, 3, 1.6, 0.7]], 0.4); } else spots(K, M.roof2, [[-3.4, 2.8, 1.7, 1.2], [1.4, 3.4, 1.5, 1.1]], 0.7);
+}
+export const torch = (K) => { K.line([[0, 1], [0, -9]], 1.2, K.M.wood); K.pc(P((p) => poly(p, [[-1.7, -11.6], [1.7, -11.6], [0.9, -8.4], [-0.9, -8.4]])), K.ep === 'neu' ? K.M.stone : K.M.wood, { lift: 0.7, edge: 0.25 }); };
+// Lampion in Kultfarbe, hängt an (0, -3.4)
+export const lampion = (L) => once(`lampion${L.color}`, () => bake(5, 6, 5, (g, S) => {
+  piece(g, S, oval(0, 0, 2.9, 3.1), L.paper, { lift: 0, shade: L.cut, light: L.core, dark: L.cut, edge: 0.45 }); g.strokeStyle = rgba(L.cut, 0.55); g.lineWidth = 0.4; for (const y of [-1.3, 0, 1.3]) { g.beginPath(); g.ellipse(0, y - 0.4, 2.6 - Math.abs(y) * 0.5, 0.7, 0, 0, Math.PI); g.stroke(); }
+  g.fillStyle = L.core; g.fill(oval(-0.5, -0.3, 1.1, 1.6)); g.fillStyle = L.cut; g.fillRect(-1.1, -3.7, 2.2, 0.9); g.fillRect(-0.9, 2.8, 1.8, 0.7); g.fillRect(-0.2, 3.4, 0.4, 1.6);
 }));

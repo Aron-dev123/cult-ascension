@@ -99,3 +99,5 @@ export const FIELD = {
   mittel: { soil: '#bfa477', groove: '#977a50', sprout: '#a9bf72', green: '#b4b45c', ripe: '#e6bf58', stub: '#ecd9a4', dry: ['#d3bd95', '#a08058', '#a8864e'] },
   neu: { soil: '#7d6754', groove: '#5f4d40', sprout: '#9fb97a', green: '#749a68', ripe: '#b9604c', stub: '#a08a70', dry: ['#b7a184', '#85705a', '#a1845c'] },
 };
+// Lagen im Ort: Tücher, Flecken, Kräuter und Rauch der Seuche, Plakat und Schrift des Aufstands
+export const PLIGHT = { cloth: ['#94a56b', '#7f9159', '#a9b483'], stain: '#5a6a3c', herb: '#6f8a4a', smoke: '#c3cda2', smokeEdge: '#6c7a4c', poster: '#f1e4c8', ink: '#6a2f2a' };
