@@ -80,7 +80,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 
 **F · Abnahme Phase 4**
 - ✅ **20a** Skill `code-review` (high) über `src/core`, `src/game`, `src/ui`, `src/main.js`. Bestätigte Funde sofort als Liste in `docs/FUNDE.md` schreiben.
-- 🔨 **20b1** Dasselbe über `src/render`, Grundlagen und Boden (renderer, sprites, view, paper, patterns, terrain, territory, roads, scars, decor, rise, effects, marks, labels).
+- ✅ **20b1** Dasselbe über `src/render`, Grundlagen und Boden (renderer, sprites, view, paper, patterns, terrain, territory, roads, scars, decor, rise, effects, marks, labels).
 - ✅ **20b2** Orte und Bauten (villages, landmarks, props, works, structures).
 - ✅ **20b3** Anführer, Landschaft, Tiere, Wetter, Teilchen (leaders, gait, birds, wildlife, scenery, weather, particles, marvels). `people.js` und `figures.js` folgen in 31.
 - 🔨 **21** Funde dort einzeln beheben und abhaken, geteilt in 21a und 21b. Danach alles grün.

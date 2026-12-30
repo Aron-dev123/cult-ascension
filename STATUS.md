@@ -49,7 +49,7 @@ Verlauf: 23.12. abends auf Wunsch des Nutzers pausiert, 26.12. weiter mit fester
 | Umbau 5 | 5E Landschaft (fertig: L1 bis L20, Tiere, Boote, Brücken, Ruinen, Wetter, Wasser) | Opus |
 | Umbau 5 | Schritte 12 bis 15: Orte (fertig: O1 bis O15) | Opus |
 | Umbau 5 | Schritte 16 bis 19: Menschen (fertig: M1 bis M13) | Opus |
-| Umbau 5 | Schritte 20b1, 20b2, 20b3: Code-Prüfung der Grafik (läuft) | 3 × Opus |
+| Umbau 5 | Schritte 20b1, 20b2, 20b3: Code-Prüfung der Grafik (fertig: 43 Fehler, davon 7 wichtig) | 3 × Opus |
 | Umbau 5 | Schritt 30a: Aufräumen von Logik und Oberfläche (läuft) | Opus |
 | Umbau 6 | Schritt 35: Stil nur anhand von Bildern (fertig: 27 Funde; Noten 8, 7, 6, 8) | Opus |
 | Umbau 6 | Schritte 36a, 36b, 36c: Fehler, Handybedienung, Lesbarkeit je Epoche (läuft) | 3 × Sonnet |
