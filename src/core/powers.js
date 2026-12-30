@@ -11,6 +11,7 @@ import { addScandal } from './epochrules.js';
 import { hitThrone, throneShaken } from './rise.js';
 import { split } from './faith.js';
 import { updateNet } from './network.js';
+import { variants } from './rumors.js';
 
 export const POWER_IDS = ['vision', 'fuelle', 'schleier', 'zeichen', 'zorn', 'ruf', 'zwietracht', 'wegbruch'];
 const ATTACKS = ['zorn', 'zwietracht', 'wegbruch'];
@@ -148,7 +149,7 @@ const EFFECT = {
       }
       gained += gain(state, cid, s, n);
       if (s.f[cid]) addFaith(s, cid, p.faith);
-      if (healed && cid === 0) logMsg(state, `${s.name} ist geheilt. Die Menschen jubeln dir zu!`, 'good');
+      if (healed && cid === 0) logMsg(state, variants('geheilt', state, { s: s.name }), 'good');
     }
     return { gained, boosted: m > 1 };
   },
@@ -195,7 +196,7 @@ const EFFECT = {
     addFaith(s, victim, -p.faith);
     if (s.f[victim] >= p.heresyFrom && s.faith[victim] < HERESY.faithBelow) split(state, state.cults[victim], s);
     else s.heresy[victim] = Math.max(s.heresy[victim] || 0, HERESY.time * 0.5);
-    if (victim === 0) logMsg(state, `Jemand sät Zwietracht in ${s.name}! Glaube −${p.faith}.`, 'bad');
+    if (victim === 0) logMsg(state, variants('zwietracht', state, { s: s.name, n: p.faith }), 'bad');
   },
 
   wegbruch(state, cid, x, y, p, { r }) {

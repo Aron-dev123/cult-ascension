@@ -16,6 +16,7 @@ import { $ } from './ui/dom.js';
 import { mountIcons } from './ui/icons.js';
 import { Hud } from './ui/hud.js';
 import { Flags } from './ui/flags.js';
+import { Bubbles } from './ui/bubbles.js';
 import { Coach } from './ui/coach.js';
 import { riseBar } from './ui/risebar.js';
 import { showDecision, pausesGame } from './ui/cards.js';
@@ -41,7 +42,7 @@ const g = {
   state: null, cam: makeCamera(), renderer: new Renderer($('game')), sound: new Sound(), meta: loadMeta(), prefs: loadPrefs(),
   // Oberflächenzustand: offene Karte, Auswahl, Bau- und Zielvorschau, Tempo
   ui: { sheet: null, selected: null, selBuilding: null, selLeader: null, build: null, target: null, send: null, pickFor: null, open: new Set(), fresh: { buildings: new Set(), powers: new Set(), me: new Set() }, slim: null, speed: 1, paused: false },
-  hud: null, flags: new Flags(), coach: new Coach(), glide: null, motif: null, draft: null, step: 1, page: null,
+  hud: null, flags: new Flags(), bubbles: new Bubbles(), coach: new Coach(), glide: null, motif: null, draft: null, step: 1, page: null,
   started: false,     // false, solange nur das Titelbild über einer Vorschau-Welt liegt
   resumable: false,   // ein echtes Spiel (gestartet oder geladen) liegt hinter dem Menü
   test: false,        // ?start=: nie speichern, echter Spielstand bleibt unberührt
@@ -64,12 +65,14 @@ const g = {
     g.renderer.setWorld(st); g.hud.last = {}; g.hud.queue = []; g.hud.banners.length = 0;
     clearSelection(g.ui); for (const s of Object.values(g.ui.fresh)) s.clear();
     const L = st.cults[PLAYER].leader;
-    g.hud.hidePanel(); $('hud').classList.remove('hidden');
+    g.bubbles.clear(); g.hud.hidePanel(); $('hud').classList.remove('hidden');
     // Der Anführer steht mitten in der freien Kartenfläche, nicht unter Kopf oder Leiste
     const zoom = window.innerWidth < 700 ? 0.75 : 0.9, a = g.hud.freeArea();
     Object.assign(g.cam, { zoom, x: L.x - ((a.x0 + a.x1) / 2 - g.cam.w / 2) / zoom, y: L.y - ((a.y0 + a.y1) / 2 - g.cam.h / 2) / zoom, follow: false }); g.glide = null;
     clampCamera(g.cam);
   },
+  // Was von der Karte frei zu sehen ist: für Sprechblasen und Fahnen
+  view: () => ({ cam: g.cam, area: g.area || (g.area = g.hud.freeArea()), cards: [g.coach.stack, g.coach.band] }),
   startDraft() {
     const o = toOptions(g.draft, g.meta); g.hud.closeOverlay(); g.start(o); g.sound.play('ascend');
     const me = g.state.cults[PLAYER];
@@ -207,7 +210,7 @@ function loop(updateKeys) {
     if (!hud.overlayOpen && !state.outcome) { if (state.duel) g.showDuel(false); else if (state.challenge) { g.sound.play('decision'); hud.overlay(duelPreview(state, state.challenge.from, true), { cls: 'fight' }); } }
     // Vollbilder decken die Karte ab: Sie braucht dann keine Rechenzeit
     if (!document.body.classList.contains('titled')) { try { renderer.draw(state, cam, ui, now / 1000, dt); broken = 0; } catch (e) { if (!broken++) console.error('Zeichnen', e); } }
-    if (!hud.overlayOpen) g.coach.place(cam, g.area || (g.area = hud.freeArea()));
+    if (!hud.overlayOpen) { g.coach.place(cam, g.area || (g.area = hud.freeArea())); g.bubbles.update(g.view()); }
 
     saveT += dt; uiT += dt; soundT += dt; trialT += dt;
     if (saveT > SAVE_EVERY) { saveT = 0; if (!hud.overlayOpen) g.persist(); }

@@ -9,6 +9,7 @@ import { canLightFire, canGiveGift, canBroadcast, inBroadcastArea, isLit } from 
 import { canFeast } from '../core/doctrine.js';
 import { canSetHeart, inNet } from '../core/network.js';
 import { dayPhase, isNight } from '../core/clock.js';
+import { landmarkOf, townStory } from '../core/data/stories.js';
 import { esc, tile, tag, head, pct, sign, dec } from './dom.js';
 import { icon } from './icons.js';
 import { cultSigil } from './sigil.js';
@@ -83,7 +84,8 @@ export function townCard(state, s, ui) {
   if (ui.pickFor === s.id) return discipleChoice(state, s);
   const [often, rare] = townActions(state, s);
   return `${head(esc(s.name), `${SIZE_NAMES[s.size]} mit ${Math.floor(s.pop)} Bewohnern`, `<span class="mini">${cultSigil(c, top === null ? 0 : c.tier)}</span>`)}
-    <div class="scroll">${sharesHtml(state, s)}<div class="tiles">${often.join('')}</div>${chips(state, s)}${faithHtml(state, s, ui.open.has('faith'))}${lordHtml(state, s)}${rare.length ? `<div class="tiles">${rare.join('')}</div>` : ''}</div>`;
+    <div class="scroll">${sharesHtml(state, s)}<div class="tiles">${often.join('')}</div>${chips(state, s)}${faithHtml(state, s, ui.open.has('faith'))}${lordHtml(state, s)}${rare.length ? `<div class="tiles">${rare.join('')}</div>` : ''}
+    <div class="sage"><b>${esc(landmarkOf(state, s.id).name)}</b><p>${esc(townStory(state, s.id))}</p></div></div>`;
 }
 
 // Wen schickst du hierher?

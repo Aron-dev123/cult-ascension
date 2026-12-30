@@ -1,6 +1,7 @@
 // Weihe und Pilgernetz: Welche Orte sind geweiht, welche hängen am Herzort?
 import { HOLY } from './config.js';
 import { logMsg } from './state.js';
+import { variants } from './rumors.js';
 
 // ---------- Weihe ----------
 
@@ -25,14 +26,14 @@ function hallow(state, s, cid) {
   s.holy = cid;
   delete s.holyT[cid];
   state.fx.push({ type: 'holy', cid, sid: s.id, x: s.x, y: s.y });
-  if (cid === 0) logMsg(state, `${s.name} ist dir geweiht.`, 'good');
+  if (cid === 0) logMsg(state, variants('geweiht', state, { s: s.name }), 'good');
 }
 
 export function unhallow(state, s) {
   const cid = s.holy;
   s.holy = null;
   state.fx.push({ type: 'unholy', cid, sid: s.id, x: s.x, y: s.y });
-  if (cid === 0) logMsg(state, `${s.name} ist nicht länger geweiht.`, 'bad');
+  if (cid === 0) logMsg(state, variants('entweiht', state, { s: s.name }), 'bad');
 }
 
 export const holyPlaces = (state, cid) => state.settlements.filter((s) => s.holy === cid);

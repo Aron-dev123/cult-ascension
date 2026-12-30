@@ -19,7 +19,7 @@ import { tickNetwork } from './network.js';
 import { buildingIncome, conversion, cultIncome, defectRate, placeIncome } from './economy.js';
 import { tickEpoch, winterNight } from './epochrules.js';
 import { tickRise, endRise, leaveBunds } from './rise.js';
-import { tickTales } from './rumors.js';
+import { tickTales, variants } from './rumors.js';
 import { POWER_IDS } from './powers.js';
 
 const WANDER_SPEED = 45;
@@ -85,7 +85,7 @@ function respawn(state, cult) {
   cult.leader.x = home.x + 30; cult.leader.y = home.y + 30;
   cult.leader.dead = 0;
   state.fx.push({ type: 'respawn', cid: cult.id, x: cult.leader.x, y: cult.leader.y });
-  if (cult.isPlayer) logMsg(state, `Du kehrst in ${home.name} zurück!`, 'good');
+  if (cult.isPlayer) logMsg(state, variants('rueckkehr', state, { s: home.name }), 'good');
 }
 
 // ---------- Wanderer ----------

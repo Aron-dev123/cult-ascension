@@ -4,6 +4,7 @@ import { DOCTRINES, COMMANDMENTS } from '../core/data/doctrines.js';
 import { TRAITS } from '../core/data/traits.js';
 import { EPOCHS } from '../core/data/epochs.js';
 import { riseClaim, riseStatus } from '../core/info.js';
+import { epithet } from '../core/legend.js';
 import { discipleSlots } from '../core/disciples.js';
 import { esc, head, btn, pct, mmss } from './dom.js';
 import { icon, win } from './icons.js';
@@ -27,7 +28,7 @@ export function disciplesHtml(state) {
 export function meSheet(state, ui) {
   const me = state.cults[0], D = DOCTRINES[me.doctrine], open = ui.open.has('lehre'), claim = riseClaim(state, 0), r = riseStatus(state, 0), holy = state.settlements.filter((s) => s.holy === 0);
   const heart = state.settlements[me.heart];
-  return `${head(esc(me.name), `Anführer ${me.leaderName === 'Du' ? 'bist du' : esc(me.leaderName)}, ${TIERS[me.tier].name}`, `<span class="mini">${cultSigil(me, me.tier)}</span>`)}<div class="scroll">
+  return `${head(esc(me.name), `Anführer ${me.leaderName === 'Du' ? 'bist du' : esc(me.leaderName)}, ${TIERS[me.tier].name}`, `<span class="mini">${cultSigil(me, me.tier)}</span>`)}<div class="scroll">${epithet(state, 0) ? `<p class="nick">Der Kult ${epithet(state, 0)}</p>` : ''}
     <button class="line tap" data-act="toggle" data-id="lehre" aria-expanded="${open}">${icon(`l_${me.doctrine}`, 'ink')}<span><b>${D.name}</b>${open ? `<br>${D.rule} <span class="bad">${D.drawback}</span>` : ''}</span>${icon('auf', `ink chev${open ? ' up' : ''}`)}</button>
     ${me.commandments.map((g) => `<div class="line" data-k="g${g}">${icon(`g_${g}`, 'ink')}<span><b>${COMMANDMENTS[g].name}.</b> ${COMMANDMENTS[g].desc}</span></div>`).join('')}
     ${state.epoch === 'neu' ? `<div class="line">${icon('skandal', 'ink')}<span>Skandal <b>${Math.floor(me.scandal)}</b> von 100${me.scandal > 70 ? ', gleich kommt alles heraus' : ''}</span><span class="perf hot" style="--p:${(me.scandal / 100).toFixed(2)}"></span></div>` : ''}

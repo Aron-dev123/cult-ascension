@@ -6,6 +6,7 @@ import { hash2, seedFromString } from './rng.js';
 import { BLESSINGS, OMENS, TRIALS } from './data/trials.js';
 import { DOCTRINE_IDS, FREE_DOCTRINES } from './data/doctrines.js';
 import { EPOCH_IDS } from './data/epochs.js';
+import { legendLines } from './legend.js';
 
 export { BLESSINGS, OMENS, TRIALS };
 
@@ -103,7 +104,7 @@ export function finishRun(state, meta, date = new Date()) {
     meta.hall.unshift({
       name: me.name, god: me.god, leaderName: me.leaderName, sigil: me.sigil, color: me.color, doctrine: me.doctrine,
       commandments: me.commandments, epoch: state.epoch, difficulty: state.difficulty, omens: state.omens,
-      time: Math.round(state.wonAt), followers: Math.floor(me.followers), date: dayKey(date),
+      tale: legendLines(state), time: Math.round(state.wonAt), followers: Math.floor(me.followers), date: dayKey(date),
     });
     meta.hall.length = Math.min(meta.hall.length, META.hallMax);
   }

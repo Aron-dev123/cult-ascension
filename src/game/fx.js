@@ -7,6 +7,7 @@ import { buzz } from '../ui/prefs.js';
 
 const OWN = new Set(['preach', 'convert', 'build', 'holy', 'unholy', 'netlink', 'fire', 'gift', 'feast', 'broadcast', 'scandal', 'commandment', 'charter', 'disciple', 'guard', 'defect']);
 const SEEN = new Set(['build', 'destroy', 'ruin', 'fire', 'feast', 'gift', 'cut', 'spotTaken', 'schism', 'guard']);   // auch fremde, wenn sie im Bild sind
+const FORYOU = new Set(['drohung', 'triumph', 'erhebung']);
 const BUZZ = { unlock: 18, holy: 25, decision: 20, ascend: [30, 50, 70], rise: [60, 60, 60, 60, 140], riseAct: [40, 60, 90], riseHit: 90, death: 160, scandal: [60, 40, 60], betray: 80, victory: [60, 60, 60, 60, 240], defeat: 260 };
 
 export function handleFx(g) {
@@ -32,6 +33,16 @@ export function handleFx(g) {
       case 'riseHit': if (own || visible(e)) sound.play('riseHit'); if (own) hud.toast(`Rückschlag: Deine Erhebung fällt um ${Math.round(e.loss)}.`, 'bad', 'zorn'); else if (e.by === me) hud.toast(`Treffer! Die Erhebung von ${name(e.cid)} fällt um ${Math.round(e.loss)}.`, 'good', 'zorn'); break;
       case 'riseEnd': sound.play('riseEnd'); skip = !e.won; if (!e.won) hud.banner(own ? 'Dein Licht erlischt' : `${name(e.cid)} ist gescheitert`, own ? 'Der Thron wartet auf einen neuen Versuch.' : 'Der Himmel ist wieder frei.', '', own ? 'dunkel' : ''); break;
       case 'spot': sound.play('spot'); break;
+      // Rivalen reden auf der Karte. Was dir gilt, hörst du auch, wenn sie gerade nicht im Bild sind.
+      case 'say': { const c = state.cults[e.cid], L = c.leader;
+        if (!g.bubbles.show('say', { name: c.leaderName, text: e.text, color: c.color }, () => (c.alive && L.dead <= 0 ? { x: L.x, y: L.y, up: 58 } : null), g.view()) && FORYOU.has(e.group)) hud.toast(`${c.leaderName}: „${e.text}“`, 'info', 'absicht');
+        break; }
+      // Beinamen: der eigene als Meldung, die der Rivalen stehen auf ihrer Karte
+      case 'epithet': if (own) { hud.toast(`Man kennt dich jetzt als den Kult ${e.text}.`, 'good', 'kulte'); sound.play('spot'); } break;
+      // Gerüchte hängen am Ort. Ist er nicht im Bild, kommt eine Meldung, aber nur, wenn oben nichts steht (nachlesen: Kulte)
+      case 'rumor': { const s = e.sid === null ? null : state.settlements[e.sid];
+        if (!(s && g.bubbles.show('rumor', { text: e.text, ic: 'geruecht' }, () => ({ x: s.x, y: s.y, up: 40 }), g.view())) && !hud.shown.length && !hud.queue.length) hud.toast(e.text, 'info', 'geruecht');
+        break; }
       case 'eclipse': case 'event': case 'decision': sound.play(e.type); break;
       case 'death': if (own) sound.play('hurt'); break;
       case 'betray': if (e.target === me) sound.play('defect'); break;

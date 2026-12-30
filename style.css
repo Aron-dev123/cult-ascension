@@ -100,6 +100,18 @@ kbd { display: none; font: 700 12px/1 var(--font); padding: 3px 5px; border-radi
 .rise .btn { flex: none; min-width: 76px; padding: 4px 9px; font-size: 14px; }
 
 /* Fahnen am Rand und Lochring um das Ziel eines Hinweises */
+/* Papierblasen auf der Karte: --x = Stelle der Spitze, --t = Farbe des Sprechers */
+#bubbles { position: fixed; inset: 0; z-index: 2; pointer-events: none; } .over #bubbles, .choosing #bubbles { display: none; }
+.bubble { position: absolute; left: 0; top: 0; width: max-content; max-width: 224px; padding: 7px 12px 8px 14px; font-size: 14.2px; font-weight: 600; line-height: 1.26; --t: var(--mid); animation: blase 0.2s ease-out; transform-origin: var(--x) 100%; filter: drop-shadow(0 3px 5px rgba(24, 12, 34, 0.45)); }
+.bubble::before { display: none; } .bubble::after { background: linear-gradient(90deg, var(--t) 0 5px, transparent 5px), var(--soft) 0 0 / 128px, var(--sheet); }
+.bubble b { display: block; font: 400 13px/1.2 var(--title); letter-spacing: 0.02em; } .bubble.rumor span { font-style: italic; } .bubble .ic { display: inline-block; vertical-align: -3px; width: 16px; height: 16px; margin-right: 5px; }
+.bubble i { position: absolute; left: var(--x); top: calc(100% - 3px); margin-left: -8px; border: 8px solid transparent; border-top: 13px solid var(--sheet); border-bottom: 0; } .bubble.below { transform-origin: var(--x) 0; } .bubble.below i { top: auto; bottom: calc(100% - 3px); border-top: 0; border-bottom: 13px solid var(--sheet); }
+.bubble.out { opacity: 0; transition: opacity 0.2s; } @keyframes blase { from { opacity: 0; transform: scale(0.6); } }
+.talk { font-style: italic; padding-left: 10px; border-left: 3px dotted rgba(90, 60, 80, 0.4); }
+.nick { font: 400 14.5px/1.25 var(--title) !important; color: var(--cut); }
+.sage { margin-top: 10px; padding-top: 8px; border-top: 2px dotted rgba(90, 60, 80, 0.3); font-size: 14.2px; color: var(--ink2); } .sage b { font: 400 13.5px/1.2 var(--title); color: var(--ink); } .sage p { margin: 2px 0 0 !important; font-style: italic; }
+.tale { margin: 8px 0; background: var(--soft) 0 0 / 128px, var(--sheet2); box-shadow: inset 0 0 0 1px rgba(90, 60, 80, 0.18); } .tale summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px; font-weight: 700; cursor: pointer; list-style: none; } .tale summary::-webkit-details-marker { display: none; } .tale .chev { margin-left: auto; } .tale[open] .chev { transform: rotate(180deg); } .tale p { padding: 0 12px; margin: 0 0 7px; font-style: italic; line-height: 1.36; }
+.god { flex-wrap: wrap; } .god .body { flex: 1; } .god .tale { flex: 1 0 100%; margin: 2px 0 0; }
 #flags { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
 .flag { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; display: grid; place-items: center; pointer-events: auto; background: var(--glow), var(--front); border-radius: 50%; box-shadow: 0 0 0 2px var(--warm), 0 4px 10px rgba(20, 8, 30, 0.6); } .flag.bad { box-shadow: 0 0 0 2.5px #ff7a68, 0 4px 10px rgba(20, 8, 30, 0.6); } .flag.gold { box-shadow: 0 0 0 2.5px var(--lit), 0 0 12px rgba(255, 190, 70, 0.7); }
 .flag > i { position: absolute; inset: 0; } .flag > i::after { content: ''; position: absolute; left: calc(100% + 4px); top: 50%; margin-top: -8px; border: 8px solid transparent; border-left: 11px solid var(--warm); border-right: 0; } .flag.bad > i::after { border-left-color: #ff7a68; }

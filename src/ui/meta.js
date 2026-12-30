@@ -5,6 +5,7 @@ import { EPOCHS } from '../core/data/epochs.js';
 import { DOCTRINES } from '../core/data/doctrines.js';
 import { DIFFICULTY } from '../core/data/personalities.js';
 import { BLESSINGS, OMENS, TRIALS, relicsFor, omenFactor } from '../core/meta.js';
+import { legendLines } from '../core/legend.js';
 import { esc, btn, mmss } from './dom.js';
 import { icon, win } from './icons.js';
 import { sigilSvg, cultSigil } from './sigil.js';
@@ -46,7 +47,7 @@ export function trialsPage(meta) {
 }
 
 export function hallPage(meta) {
-  const body = meta.hall.length ? `<div class="grid hall">${meta.hall.map((h, k) => `<article class="sheet god" data-k="${k}"><span class="halo ${glowClass()}">${sigilSvg(h.sigil, h.color, 3)}</span><div class="body"><b>${esc(h.god)}</b><span>${esc(h.name)}</span><span>${DOCTRINES[h.doctrine]?.name ?? ''}, ${EPOCHS[h.epoch]?.name ?? ''}, ${DIFFICULTY[h.difficulty]?.name ?? ''}</span><span>Erhoben nach ${mmss(h.time)} mit ${h.followers} Anhängern${h.omens?.length ? `, trotz ${h.omens.map((o) => OMENS[o]?.name).join(' und ')}` : ''}</span></div></article>`).join('')}</div>`
+  const body = meta.hall.length ? `<div class="grid hall">${meta.hall.map((h, k) => `<article class="sheet god" data-k="${k}"><span class="halo ${glowClass()}">${sigilSvg(h.sigil, h.color, 3)}</span><div class="body"><b>${esc(h.god)}</b><span>${esc(h.name)}</span><span>${DOCTRINES[h.doctrine]?.name ?? ''}, ${EPOCHS[h.epoch]?.name ?? ''}, ${DIFFICULTY[h.difficulty]?.name ?? ''}</span><span>Erhoben nach ${mmss(h.time)} mit ${h.followers} Anhängern${h.omens?.length ? `, trotz ${h.omens.map((o) => OMENS[o]?.name).join(' und ')}` : ''}</span></div>${Array.isArray(h.tale) ? tale(h.tale) : ''}</article>`).join('')}</div>`
     : `<div class="empty-page"><span class="halo ${glowClass()}">${sigilSvg({ shape: 2, rays: 7, rot: 0, ring: true }, '#8d8096', 1)}</span><p class="lead">Noch ist keine Seite beschrieben. Vollende eine Erhebung, dann steht dein Gott hier.</p></div>`;
   return book('buch', '', body);
 }
@@ -88,6 +89,9 @@ function nextGoal(meta) {
   return t ? `<button class="goal" data-act="page" data-page="pruefungen">${win(`t_${t}`)}<span><b>Nächste Prüfung: ${TRIALS[t].name}</b><small>${TRIALS[t].desc}</small></span>${icon('weiter', 'ink')}</button>` : '';
 }
 
+// Die Legende der Runde zum Aufklappen, aus den echten Ereignissen erzählt
+const tale = (lines) => (lines?.length ? `<details class="tale"><summary>${icon('buch', 'ink')}Die Legende deines Kults${icon('auf', 'ink chev')}</summary>${lines.map((l) => `<p>${esc(l)}</p>`).join('')}</details>` : '');
+
 export function endScreen(state, meta, run, before, { won, reason, by = null }) {
   const me = state.cults[0], foe = by !== null ? state.cults[by] : null, star = won ? me : foe ?? me;
   const title = won ? 'Du bist ein Gott' : foe ? `${esc(foe.leaderName)} ist ein Gott` : reason === 'duel' ? 'Der letzte Funke ist aus' : 'Niemand hört mehr zu';
@@ -95,7 +99,7 @@ export function endScreen(state, meta, run, before, { won, reason, by = null }) 
     : foe ? 'Die Geschichte wird ohne dich erzählt. Du kommst darin vor, aber nur in einer Fußnote.' : reason === 'duel' ? 'Du bist ohne Seelenfunken gefallen. Deine Leute gehen nach Hause und reden nicht darüber.' : 'Deine letzten Anhänger haben sich abgewandt. Einer hat noch gewunken.';
   return `<div class="end ${won ? 'won' : 'lost'}" data-screen="ende"><div class="stage ${stageClass(state.epoch, won ? 'sieg' : 'niederlage', star)}">
       <div class="fighter solo"><i class="fig ${figClass({ epoch: state.epoch, cult: star, tier: won || foe ? 3 : 0, pose: won || foe ? 'goettlich' : 'faellt' })}"></i></div><h1>${title}</h1></div>
-    <div class="sheet card"><p>${text}</p>${relicRows(state, run, before)}${nextGoal(meta)}
+    <div class="sheet card"><p>${text}</p>${tale(legendLines(state))}${relicRows(state, run, before)}${nextGoal(meta)}
       <div class="row">${won ? btn('win-continue', 'Weiterspielen') : btn('title', 'Zum Titel')}${btn('menu-new', 'Neue Runde', { cls: 'primary' })}</div></div></div>`;
 }
 
