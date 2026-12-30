@@ -1,0 +1,258 @@
+diff --git a/src/main.js b/src/main.js
+index 65ad075..771184e 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -73,7 +73,7 @@ const g = {
+     clampCamera(g.cam);
+   },
+   // Was von der Karte frei zu sehen ist: für Sprechblasen und Fahnen
+-  view: () => ({ cam: g.cam, area: g.area || (g.area = g.hud.freeArea()), cards: [g.coach.stack, g.coach.band] }),
++  view: () => ({ cam: g.cam, area: g.area || (g.area = g.hud.freeArea()), cards: [g.coach.stack, g.coach.band], labels: g.renderer.labels }),
+   startDraft() {
+     const o = toOptions(g.draft, g.meta); g.hud.closeOverlay(); g.start(o); g.sound.play('ascend');
+     const me = g.state.cults[PLAYER];
+@@ -127,8 +127,10 @@ function onTap(sx, sy, at) {
+     if (to === undefined) g.say('Tippe auf einen Ort oder deinen Thron.', 'warn'); else g.act('send', { did: ui.send, sid: to });
+     return;
+   }
+-  const foe = best(state.cults.filter((c) => !c.isPlayer && c.alive && c.leader.dead <= 0).map((c) => ({ ...leaderSpot(c), c })), offL);
+-  const rival = foe && offL(foe) <= Math.min(b ? offB(b) : Infinity, s ? offS(s) : Infinity) ? foe.c : undefined;
++  // Zu einem Rivalen gehört auch sein Namensstreifen. Wer genau darauf tippt, meint ihn, egal was darunter liegt
++  const offF = (o) => { const d = g.renderer.labels.gap(o.c.id, x, y, cam.zoom); return d === 0 ? -1 : Math.min(offL(o), Math.max(0, d - 8) / cam.zoom); };
++  const foe = best(state.cults.filter((c) => !c.isPlayer && c.alive && c.leader.dead <= 0).map((c) => ({ ...leaderSpot(c), c })), offF);
++  const rival = foe && offF(foe) <= Math.min(b ? offB(b) : Infinity, s ? offS(s) : Infinity) ? foe.c : undefined;
+   const again = s && ui.selected === s.id;
+   clearSelection(ui);
+   if (rival) ui.selLeader = rival.id;
+diff --git a/src/render/labels.js b/src/render/labels.js
+index 6c9fd19..1cc82f7 100644
+--- a/src/render/labels.js
++++ b/src/render/labels.js
+@@ -75,8 +75,11 @@ const grow = (r, m) => [r[0] - m, r[1] - m, r[2] + m, r[3] + m];
+ 
+ // Gerechnet wird in CSS-Pixeln relativ zur Welt (Weltmaß × Zoom); Lagen bleiben je Schild gemerkt.
+ export class Labels {
+-  constructor() { this.town = new Map(); this.lead = new Map(); }
+-  clear() { this.town.clear(); this.lead.clear(); }
++  // signs und people = Lage aller Schilder und Figuren im letzten Bild, denen die Sprechblasen ausweichen
++  constructor() { this.town = new Map(); this.lead = new Map(); this.signs = []; this.people = []; }
++  clear() { this.town.clear(); this.lead.clear(); this.signs = []; this.people = []; }
++  // Abstand einer Kartenstelle zum Namensstreifen eines Anführers in Bildpunkten: Der Streifen gehört zur Figur, auch wenn er ausgewichen ist
++  gap(id, x, y, z) { const b = this.lead.get(id)?.box; return b ? Math.hypot(Math.max(b[0] - x * z, 0, x * z - b[2]), Math.max(b[1] - y * z, 0, y * z - b[3])) : Infinity; }
+ 
+   draw(ctx, state, towns, cults, look, z, t, dt, night = 0) {
+     const ease = (u, to, v) => (dt > 0 ? u + (to - u) * Math.min(1, dt * v) : to), k = figureScale(z) * z, seenT = new Set(), seenL = new Set();
+@@ -103,8 +106,9 @@ export class Labels {
+       if (best !== m.at && all[m.at] - all[best] > 0.12 && (t - m.since > 0.6 || t < m.since)) { m.at = best; m.since = t; }
+       m.dx = ease(m.dx, spots[m.at][0], 11); m.dy = ease(m.dy, spots[m.at][1], 11);
+       if (far) pointer(ctx, p.x, p.y - up, r + 1, p.x + m.dx, p.y + m.dy, z);
+-      signs.push(box([m.dx, m.dy])); e.put(ctx, (p.x + m.dx) / z, (p.y + m.dy) / z, 1 / z);
++      signs.push((m.box = box([m.dx, m.dy]))); e.put(ctx, (p.x + m.dx) / z, (p.y + m.dy) / z, 1 / z);
+     }
++    this.signs = signs; this.people = people;
+     for (const id of this.town.keys()) if (!seenT.has(id)) this.town.delete(id);
+     for (const id of this.lead.keys()) if (!seenL.has(id)) this.lead.delete(id);
+   }
+diff --git a/src/ui/bubbles.js b/src/ui/bubbles.js
+index 819d44f..a714d76 100644
+--- a/src/ui/bubbles.js
++++ b/src/ui/bubbles.js
+@@ -1,9 +1,11 @@
+ // Papierblasen auf der Karte: Rivalen sagen etwas, in einem Ort wird getuschelt.
+ // Höchstens eine Blase zugleich, Rivalen gehen vor. Ohne freien Platz meldet show() false, dann kann eine Meldung daraus werden.
++// Eine Blase weicht Schildern und deiner Figur aus: zur Seite, höher oder unter den Sprecher. Sie wechselt träge und gleitet, damit nichts zittert.
+ import { esc } from './dom.js';
+ import { icon } from './icons.js';
+ 
+-const WIDE = 224, EDGE = 8, TAIL = 11;
++const WIDE = 224, EDGE = 8, TAIL = 11, LIFT = 64, STAY = 600;
++const share = (l, t, w, h, r) => Math.max(0, Math.min(l + w, r[2]) - Math.max(l, r[0])) * Math.max(0, Math.min(t + h, r[3]) - Math.max(t, r[1])) / ((r[2] - r[0]) * (r[3] - r[1]));
+ 
+ export class Bubbles {
+   constructor() {
+@@ -18,24 +20,36 @@ export class Bubbles {
+     el.className = `bubble sheet ${kind}`; if (color) el.style.setProperty('--t', color);
+     el.innerHTML = `${name ? `<b>${esc(name)}</b>` : ''}<span>${ic ? icon(ic, 'ink') : ''}${esc(text)}</span><i></i>`;
+     this.root.append(el);
+-    const b = { el, at, h: el.offsetHeight, w: el.offsetWidth, until: performance.now() + 2400 + text.length * 52 };
++    const b = { el, at, h: el.offsetHeight, w: Math.min(el.offsetWidth, WIDE), spot: -1, dx: 0, dy: 0, since: 0, last: 0, until: performance.now() + 2400 + text.length * 52 };
+     if (!this.put(b, view)) { el.remove(); return false; }
+     old?.el.remove(); if (kind === 'say') { this.list.get('rumor')?.el.remove(); this.list.delete('rumor'); }
+     this.list.set(kind, b);
+     return true;
+   }
+ 
+-  // Legt die Blase über den Punkt, notfalls darunter. Zu nah am Rand oder unter einem Kärtchen: kein Platz.
+-  put(b, { cam, area, cards }) {
++  // Legt die Blase an den Punkt. false = Sprecher zu nah am Rand oder nirgends Platz neben Kärtchen und Rand
++  put(b, { cam, area, cards, labels }) {
+     const p = b.at(); if (!p) return false;
+-    const x = (p.x - cam.x) * cam.zoom + cam.w / 2, y = (p.y - cam.y) * cam.zoom + cam.h / 2, up = p.up * cam.zoom, w = Math.min(b.w, WIDE);
++    const { w, h } = b, z = cam.zoom, ox = cam.w / 2 - cam.x * z, oy = cam.h / 2 - cam.y * z, x = p.x * z + ox, y = p.y * z + oy, now = performance.now();
+     if (x < area.x0 + 14 || x > area.x1 - 14 || y < area.y0 + 10 || y > area.y1 - 6) return false;
+-    const left = Math.max(area.x0 + EDGE, Math.min(area.x1 - EDGE - w, x - w / 2));
+-    const free = (top) => top > area.y0 + 4 && top + b.h < area.y1 - 4 && cards.every((c) => !(c?.height > 0) || left > c.right || left + w < c.left || top > c.bottom + 2 || top + b.h < c.top);
+-    let top = y - up - TAIL - b.h, below = false;
+-    if (!free(top)) { top = y + 26 * Math.min(1, cam.zoom) + TAIL; below = true; if (!free(top)) return false; }
+-    b.el.classList.toggle('below', below);
+-    b.el.style.translate = `${left.toFixed(1)}px ${top.toFixed(1)}px`;
++    const on = (r) => [r[0] + ox, r[1] + oy, r[2] + ox, r[3] + oy], me = labels.people.find((o) => o.c.isPlayer), keep = labels.signs.map(on); if (me) keep.push(on(me.box));
++    const leftOf = (dx) => Math.max(area.x0 + EDGE, Math.min(area.x1 - EDGE - w, x + dx - w / 2));
++    const free = (l, t) => t > area.y0 + 4 && t + h < area.y1 - 4 && cards.every((c) => !(c?.height > 0) || l > c.right || l + w < c.left || t > c.bottom + 2 || t + h < c.top);
++    // Zwölf Lagen: über oder unter dem Sprecher, mittig oder seitlich, dicht dran oder so weit weg, dass die Schilder frei bleiben
++    const side = w / 2 - 24, spots = [];
++    for (const far of [0, 1]) for (const under of [0, 1]) for (const dx of [0, side, -side]) {
++      const l = leftOf(dx), base = under ? 26 * Math.min(1, z) + TAIL : -p.up * z - TAIL - h; let dy = base;
++      if (far) for (let i = 0; i < 4; i++) for (const r of keep) if (share(l - 2, y + dy - 2, w + 4, h + 4, r) > 0) dy = under ? r[3] + 3 - y : r[1] - 3 - h - y;
++      const away = Math.abs(dy - base), t = y + dy;
++      spots.push({ dx, dy, under, cost: away > LIFT || !free(l, t) ? Infinity : keep.reduce((c, r) => c + share(l, t, w, h, r), 0) + away * 0.003 + (dx ? 0.06 : 0) + under * 0.09 });
++    }
++    let best = 0; spots.forEach((s, i) => { if (s.cost < spots[best].cost) best = i; });
++    if (spots[best].cost === Infinity) return false;
++    const fresh = b.spot < 0;
++    if (fresh || spots[b.spot].cost === Infinity || (spots[b.spot].cost - spots[best].cost > 0.12 && now - b.since > STAY)) { b.spot = best; b.since = now; }
++    const s = spots[b.spot], k = fresh ? 1 : Math.min(1, (now - b.last) * 0.011), left = leftOf((b.dx += (s.dx - b.dx) * k)); b.dy += (s.dy - b.dy) * k; b.last = now;
++    b.el.classList.toggle('below', !!s.under);
++    b.el.style.translate = `${left.toFixed(1)}px ${(y + b.dy).toFixed(1)}px`;
+     b.el.style.setProperty('--x', `${Math.max(16, Math.min(w - 16, x - left)).toFixed(1)}px`);
+     return true;
+   }
+diff --git a/src/ui/coach.js b/src/ui/coach.js
+index dc4d901..c7f8586 100644
+--- a/src/ui/coach.js
++++ b/src/ui/coach.js
+@@ -5,14 +5,23 @@ import { icon } from './icons.js';
+ import { isWide, isFlat } from './skin.js';
+ 
+ export class Coach {
+-  constructor() { this.tip = null; this.el = null; this.clip = null; this.stack = null; }
++  constructor() {
++    this.tip = null; this.el = null; this.clip = null; this.stack = null;
++    // Erhebungsband und Angebot stehen länger: Um ihre Höhe wird die offene Karte niedriger (--karte-h in style.css).
++    // Steht viel da, kommt nur eine Meldung zugleich (Hud.room), dann genügt der halbe Streifen
++    const band = $('risebar'), offer = $('offer'), eyes = new ResizeObserver(() => {
++      const b = band.offsetHeight, o = isWide() ? 0 : offer.offsetHeight, one = o || (b && band.children.length > 1 && !isWide());
++      document.documentElement.style.setProperty('--fest', `${(b && b + 6) + (o && o + 6) - (one ? 66 : 0)}px`);
++    });
++    eyes.observe(band); eyes.observe(offer);
++  }
+   // busy = gerade stehen Meldungen da
+   show(tip, busy = false) {
+     // Knopf suchen, der gerade wirklich zu sehen ist
+     this.el = null;
+     for (const s of tip?.sel || []) { const b = document.querySelector(s); if (b && b.offsetParent !== null && !b.closest('.hidden')) { this.el = b; break; } }
+     this.clip = this.el?.closest('.scroll') || null;
+-    if (tip && document.body.matches('.paneled, .deciding') && !isWide() && !isFlat() && !this.el?.closest('#panel') && (busy || this.gap() < 64)) tip = null;
++    if (tip && document.body.matches('.paneled, .deciding') && !isWide() && !isFlat()) { const room = this.gap(); if (room < 64 || (busy && (room < 130 || !this.el?.closest('#panel')))) tip = null; }
+     const el = $('coach'), key = tip ? tip.key + tip.text : null;
+     this.tip = tip;
+     if (this.key !== key) {
+@@ -24,9 +33,9 @@ export class Coach {
+   }
+   // Freie Höhe zwischen den Kärtchen oben und der offenen Karte
+   gap() {
+-    const card = document.querySelector(document.body.classList.contains('deciding') ? '#decision' : '#panel'); let y = $('topstack').getBoundingClientRect().top;
++    const card = document.querySelector(document.body.classList.contains('deciding') ? '#decision' : '#panel'); let y = $('topstack').offsetTop;   // offset…: mitten im Aufklappen stünde die Karte sonst scheinbar tiefer
+     for (const id of ['note', 'risebar', 'offer']) y += $(id).offsetHeight ? $(id).offsetHeight + 6 : 0;
+-    return card.getBoundingClientRect().top - y;
++    return card.offsetTop - y;
+   }
+   // Je Bild: Ring an das Ziel legen (nur eine Verschiebung, kostet fast nichts)
+   place(cam, area) {
+diff --git a/style.css b/style.css
+index 9e0f384..f3039f8 100644
+--- a/style.css
++++ b/style.css
+@@ -10,6 +10,9 @@
+   --font: Barlow, 'Avenir Next', system-ui, sans-serif; --title: Stanze, Barlow, system-ui, sans-serif;
+   --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+   --bar: 86px; --head: 103px;
++  /* Zwischen Kopfzeile und offener Karte bleibt immer ein Streifen für zwei lange Meldungen oder Hinweis und Meldung, darüber
++     --fest = was Erhebungsband und Angebot zusätzlich brauchen (ui/coach.js). Höher als --karte-h wird keine Karte, der Inhalt rollt. */
++  --karte-h: max(180px, calc(100dvh - var(--st) - var(--head) - 138px - var(--fest, 0px) - var(--sb) - var(--bar) - 10px));
+   --glow: radial-gradient(circle at 50% 52%, rgba(255, 206, 96, 0.4), rgba(255, 190, 70, 0.08) 62%, transparent 72%);
+   --gold: radial-gradient(ellipse at 50% 46%, var(--core) 0, var(--warm) 38%, var(--lit) 80%, var(--deep) 100%);
+ }
+@@ -60,11 +63,11 @@ kbd { display: none; font: 700 12px/1 var(--font); padding: 3px 5px; border-radi
+ #top::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: var(--st); background: var(--front); }
+ #top button { pointer-events: auto; }
+ #tier, #sys, #res { position: absolute; z-index: 1; }
+-#tier { left: calc(var(--sl) + 6px); top: calc(var(--st) + 2px); display: flex; align-items: center; gap: 8px; text-align: left; min-height: 54px; }
++#tier { left: calc(var(--sl) + 6px); top: var(--st); max-width: calc(100vw - var(--sl) - var(--sr) - 158px); display: flex; align-items: center; gap: 8px; text-align: left; min-height: 54px; }
+ #emblem { position: relative; width: 56px; height: 56px; display: block; flex: none; } #emblem .sigil { position: absolute; inset: 5px; width: 46px; height: 46px; } .prog { position: absolute; inset: 0; } .prog circle { fill: #120a22; } .prog circle.on { fill: var(--warm); }
+ #tier-label { display: flex; align-items: center; gap: 6px; font: 400 17.5px/1.1 var(--title); color: var(--core); text-shadow: -1px -1px 0 #0d0718; }
+ .souls { display: inline-flex; } .souls .ic { width: 15px; height: 15px; margin-right: -2px; }
+-#tier-next { display: block; font-size: 14.5px; font-weight: 700; color: #ffe9b8; margin-top: 3px; white-space: nowrap; }
++#tier > span:last-child { min-width: 0; } #tier-next { display: block; font-size: 14.5px; line-height: 1.06; font-weight: 700; color: #ffe9b8; margin-top: 2px; text-wrap: balance; }
+ #sys { right: calc(var(--sr) + 6px); top: calc(var(--st) + 4px); display: flex; gap: 3px; }
+ .sysbtn { width: 44px; height: 46px; display: grid; place-items: center; position: relative; }
+ .sysbtn::before { content: ''; position: absolute; inset: 3px 2px; background: var(--mid); clip-path: var(--cut-c); } .sysbtn .ic { position: relative; width: 25px; height: 25px; }
+@@ -132,10 +135,11 @@ kbd { display: none; font: 700 12px/1 var(--font); padding: 3px 5px; border-radi
+ .act.fresh::after { content: ''; position: absolute; left: 14%; top: 14px; width: 13px; height: 13px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 9px var(--lit), 0 0 0 2px var(--front); }
+ 
+ /* ---------- Infofeld ---------- */
++#panel, #decision:not(.big, .slim) .card { display: flex; flex-direction: column; max-height: var(--karte-h); } :is(#panel, #decision:not(.slim) .card) > :not(.scroll) { flex: none; } :is(#panel, #decision .card) > .scroll { min-height: 0; }
+ #panel { position: fixed; z-index: 3; left: 8px; right: 8px; bottom: calc(var(--sb) + var(--bar) + 4px); max-width: 460px; margin: 0 auto; }
+ #panel.unfold { animation: auf 0.22s ease-out; transform-origin: 50% 100%; } @keyframes auf { from { transform: perspective(700px) rotateX(38deg) translateY(20px); opacity: 0; } }
+ #panel.fold { animation: weg-klapp 0.15s ease-in forwards; transform-origin: 50% 100%; pointer-events: none; } @keyframes weg-klapp { to { transform: perspective(700px) rotateX(46deg) translateY(26px); opacity: 0; } }
+-#panel > .scroll { max-height: min(46vh, 470px); } @media (max-height: 700px) and (orientation: portrait) { #panel > .scroll { max-height: 37vh; } } .deciding:not(.wide) #panel { visibility: hidden; }
++#panel > .scroll { max-height: min(46vh, 470px); } .deciding:not(.wide) #panel { visibility: hidden; }
+ .close, .later { position: absolute; z-index: 2; right: 5px; top: 6px; width: 48px; height: 48px; display: grid; place-items: center; } .close .ic, .later .ic { width: 20px; height: 20px; }
+ #panel p { line-height: 1.34; margin: 5px 0; } .fine { font-size: 13.4px; color: var(--ink2); } .fine .ic { display: inline-block; vertical-align: -4px; width: 17px; height: 17px; }
+ #panel h4, .pause h4 { display: flex; align-items: center; gap: 7px; font: 400 16.5px/1.2 var(--title); margin: 13px 0 5px; padding-top: 10px; border-top: 2px dotted rgba(90, 60, 80, 0.35); }
+@@ -230,7 +234,7 @@ kbd { display: none; font: 700 12px/1 var(--font); padding: 3px 5px; border-radi
+ .fighter { position: absolute; bottom: 2%; width: 58%; height: 96%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; } .fighter.a { left: -4%; } .fighter.b { right: -4%; } .fighter.solo { left: 8%; width: 84%; height: 100%; bottom: 3%; }
+ .fig { display: block; width: 100%; flex: 1; min-height: 0; background-size: contain; background-repeat: no-repeat; background-position: center bottom; } .fighter .fig { margin-bottom: -4.5%; position: relative; z-index: 1; animation: atmen 3.4s ease-in-out infinite; transform-origin: 50% 100%; } .fighter.b .fig { animation-delay: -1.3s; } @keyframes atmen { 50% { transform: scaleY(1.012) rotate(0.5deg); } }
+ .stack { display: flex; flex-direction: column; align-items: center; width: min(58%, 210px); } .stack i { display: block; width: 100%; height: 5px; margin-top: -1px; border-radius: 40% 40% 8px 8px / 60% 60% 5px 5px; background: rgba(43, 20, 40, 0.28); } .stack i.on { background: linear-gradient(#fffdf0 0 35%, var(--c) 36%); box-shadow: 0 1px 1px rgba(40, 10, 30, 0.7); } .stack i:nth-child(even) { width: 95%; }
+-.ouch { position: absolute; z-index: 3; top: 20%; font: 400 34px/1 var(--title); color: #fff; text-shadow: 0 0 3px #7d101c, 0 2px 0 #7d101c, 0 0 14px #ff5a4a; animation: ouch 0.9s ease-out both; } @keyframes ouch { from { transform: translateY(16px) scale(0.6); opacity: 0; } 30% { transform: scale(1.15); opacity: 1; } }
++.ouch { position: absolute; z-index: 3; bottom: 24%; font: 400 34px/1 var(--title); color: #fff; text-shadow: 0 0 3px #7d101c, 0 2px 0 #7d101c, 0 0 14px #ff5a4a; animation: ouch 0.9s ease-out both; } @keyframes ouch { from { transform: translateY(16px) scale(0.6); opacity: 0; } 30% { transform: scale(1.15); opacity: 1; } }
+ .clash .a.p-schlag .fig { animation: hieb 0.55s ease-out; } .clash .b.p-schlag .fig { animation: hiebb 0.55s ease-out; } .clash .hit .fig { animation: treffer 0.5s ease-out 0.12s both; } .clash .p-goettlich .fig, .clash .p-zeichen .fig { animation: heben 0.6s ease-out; }
+ @keyframes hieb { 40% { transform: translateX(34%) rotate(9deg); } } @keyframes hiebb { 40% { transform: translateX(-34%) rotate(-9deg); } } @keyframes treffer { 25% { transform: translateX(-6%) rotate(-7deg); } 55% { transform: translateX(5%) rotate(4deg); } } @keyframes heben { 40% { transform: translateY(-7%) scale(1.06); } }
+ /* Göttliche Züge (ui/divine.js): gebackene Papierteile vor und hinter den Figuren. --u = eine Einheit der Figur auf dieser Bühne, --x und --y = Lage zum Fußpunkt */
+@@ -261,7 +265,7 @@ kbd { display: none; font: 700 12px/1 var(--font); padding: 3px 5px; border-radi
+ }
+ /* ---------- Schreibtisch: Karten rechts, Meldungen links ---------- */
+ @media (min-width: 900px) and (min-height: 520px) {
+-  .act { max-width: 128px; } #tier-label { font-size: 21px; } #sys { gap: 7px; }
++  :root { --karte-h: max(200px, calc(100dvh - 226px - var(--fest, 0px))); } .act { max-width: 128px; } #tier { max-width: calc(50vw - 196px); } #tier-label { font-size: 21px; } #sys { gap: 7px; }
+   #res { left: 50%; right: auto; transform: translateX(-50%); top: calc(var(--st) + 14px); gap: 12px; } .chip { width: 112px; } #top::before { opacity: 1; }
+   #panel, #decision:not(.big) { left: auto; right: 16px; bottom: 122px; width: 400px; margin: 0; } #panel > .scroll { max-height: calc(100vh - 330px); } #decision:not(.big) { right: auto; left: 50%; transform: translateX(-50%); width: 470px; } .deciding #panel { visibility: visible !important; }
+   #topstack { left: 16px; transform: none; width: 370px; } #risebar { position: fixed; top: calc(var(--st) + 96px); left: 50vw; transform: translateX(-50%); width: 460px; margin-left: -16px; } .over #topstack { left: 50%; transform: translateX(-50%); }
+@@ -272,26 +276,30 @@ kbd { display: none; font: 700 12px/1 var(--font); padding: 3px 5px; border-radi
+ /* Schmal: Im Duell zählt der Name, den Rang zeigt der Schein der Figur */
+ @media (max-width: 480px) { .plates { gap: 16px; } .plate small { display: none; } .plate b { white-space: normal; } }
+ /* Handy: Liegt eine Karte offen, wird das Band der Erhebung schmal */
+-@media (max-width: 899px) and (orientation: portrait) { .paneled .rise .btn, .deciding .rise .btn, .paneled .rsub, .deciding .rsub { display: none; } .paneled .rise, .deciding .rise { grid-template-columns: 1fr; padding: 4px 11px 4px 9px; } .paneled .rbody, .deciding .rbody { min-height: 44px; } .rbody .mini { width: 40px; height: 40px; } }
++@media (max-width: 899px) and (orientation: portrait), (max-height: 519px) and (orientation: landscape) { .paneled .rise .btn, .deciding .rise .btn, .paneled .rsub, .deciding .rsub { display: none; } .paneled .rise, .deciding .rise { grid-template-columns: 1fr; padding: 4px 11px 4px 9px; } .paneled .rbody, .deciding .rbody { min-height: 44px; } .rbody .mini { width: 40px; height: 40px; } }
+ /* ---------- Handy quer: Leiste links, Karten rechts, alles flach ---------- */
+ @media (max-height: 519px) and (orientation: landscape) {
+-  :root { --bar: 0px; --head: 68px; }
+-  #top { height: calc(var(--st) + 64px); } #top::before { height: calc(var(--st) + 64px); background-size: 100% 64px; } #tier { top: calc(var(--st) - 4px); left: calc(var(--sl) + 4px); } #emblem { transform: scale(0.8); } #tier-label { font-size: 16.5px; } #tier-next { font-size: 14px; margin-top: 1px; } #sys { top: calc(var(--st) - 1px); }
+-  #res { left: 50%; right: auto; transform: translateX(-46%); top: calc(var(--st) + 1px); gap: 3px; } .chip { width: 84px; }
++  /* Hinweis und Meldungen haben die Spalte zwischen Leiste und Karte für sich */
++  :root { --bar: 0px; --head: 68px; --karte-w: clamp(288px, calc((100vw - var(--sl) - var(--sr) - 104px) * 0.55), 368px); --karte-h: calc(100dvh - var(--st) - var(--sb) - 70px); }
++  #top { height: calc(var(--st) + 64px); } #top::before { height: calc(var(--st) + 64px); background-size: 100% 64px; } #emblem { transform: scale(0.8); } #tier-label { font-size: 16.5px; } #tier-next { font-size: 14px; margin-top: 1px; }
++  /* Eine Zeile: Wird es eng, bricht der Text links um, statt unter die Werte zu laufen */
++  #top { display: flex; gap: 6px; padding: var(--st) calc(var(--sr) + 6px) 0 calc(var(--sl) + 4px); } #tier, #res, #sys { position: relative; inset: auto; flex: none; } #tier { flex: 0 1 auto; min-width: 0; max-width: none; margin-top: -4px; } #res { margin: 1px auto 0; gap: 3px; } #sys { order: 1; margin-top: -1px; } .chip { width: clamp(76px, 10vw, 84px); }
+   #bar { top: calc(var(--st) + 56px); bottom: 0; right: auto; left: 0; width: calc(var(--sl) + 92px); height: auto; padding: 6px 12px 4px calc(var(--sl) + 2px); flex-direction: column; gap: 3px; justify-content: space-evenly; } #bar::before { height: auto; bottom: 0; right: 0; background-size: 100% 100%; background-position: right; } #bar::after { display: none; }
+   .act { flex: 1; width: 76px; max-height: 66px; height: auto; min-height: 44px; margin: 0; padding-top: 8px; font-size: 13px; } .act .ic { width: 27px; height: 27px; } .act.on { transform: translateX(6px); } .act kbd { display: none; }
+-  #panel, #decision:not(.big) { left: auto; right: calc(var(--sr) + 8px); top: calc(var(--st) + 62px); bottom: auto; width: min(368px, 46vw); margin: 0; } #panel > .scroll, #decision .scroll { max-height: calc(100vh - 142px); } .ph { min-height: 52px; padding-top: 5px; padding-bottom: 9px; } .close, .later { top: 0; }
+-  #topstack { left: calc(var(--sl) + 104px); transform: none; width: min(340px, 40vw); } .over #topstack { left: 50%; transform: translateX(-50%); bottom: 12px; } #decision.big { padding: 6px; } #decision.big .card { width: min(100%, 800px); } #decision.big .scroll { max-height: calc(100vh - 76px); } .choosing .opts { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
++  #panel, #decision:not(.big) { left: auto; right: calc(var(--sr) + 8px); top: calc(var(--st) + 62px); bottom: auto; width: var(--karte-w); margin: 0; } #panel > .scroll, #decision .scroll { max-height: none; } .ph { min-height: 52px; padding-top: 5px; padding-bottom: 9px; } .close, .later { top: 0; }
++  #topstack { left: calc(var(--sl) + 104px); transform: none; width: min(340px, calc(100vw - var(--sl) - var(--sr) - 120px - var(--karte-w))); } .over #topstack { left: 50%; transform: translateX(-50%); bottom: 12px; } #decision.big { padding: 6px; } #decision.big .card { width: min(100%, 800px); } #decision.big .scroll { max-height: calc(100vh - 76px); } .choosing .opts { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+   #banner { top: 22%; padding: 11px 16px; } #banner .sigil { width: 64px; height: 64px; } #banner .big { font-size: 30px; } #banner .small { font-size: 15px; }
+   .design { height: 128px; } .big-sigil { width: 116px; height: 116px; } .design .fig { height: 122px; } .start { display: grid; grid-template-columns: 230px 1fr; gap: 0 18px; align-items: start; } .start h3 { grid-column: 1 / -1; } .start .chips { margin-top: 0; }
+   .tmenu { left: auto; right: calc(var(--sr) + 14px); transform: none; bottom: 12px; width: 300px; } .bhead { min-height: 50px; padding-top: 2px; padding-bottom: 8px; } .epochs, .cols, .docs, .grid { grid-template-columns: 1fr 1fr; } .epochs { grid-template-columns: repeat(3, 1fr); } .bfoot { padding: 6px 14px 7px; } .bfoot .btn { min-height: 44px; }
+   .duel { width: min(100%, 830px); grid-template: auto minmax(0, 1fr) auto / 1fr 1fr; align-items: center; gap: 4px 12px; } .duel h2, .dhead { grid-column: 1 / -1; font-size: 18px; } .duel .stage { grid-row: 2; align-self: stretch; } .duel .plates { grid-row: 3; } .duel .card { grid-row: 2 / 4; grid-column: 2; } #overlay .pause { width: min(100%, 760px); } .pause .scroll { display: grid; grid-template-columns: 1fr 1.25fr; gap: 0 22px; align-items: start; max-height: calc(100vh - 78px); } .pause .scroll > div:last-child h4 { border: 0; margin-top: 0; } .stakes li { padding: 2px 0; font-size: 13.4px; } .move { min-height: 78px; }
+   .end { max-width: 830px; grid-template: minmax(0, 1fr) / 1fr 1fr; align-items: center; } .end .stage { position: sticky; top: calc(var(--st) + 6px); align-self: start; height: calc(100vh - var(--st) - var(--sb) - 24px); height: calc(100dvh - var(--st) - var(--sb) - 24px); } .end h1 { font-size: 27px; }
+ }
++/* Kleine Handys quer: In der schmalen Spalte zählt der Text */
++@media (max-width: 700px) and (max-height: 519px) and (orientation: landscape) { #coach > .ic, .toast .ic { display: none; } #tier { gap: 6px; } #tier-label { font-size: 15.5px; gap: 3px; } .souls .ic { width: 12px; } }
+ /* Kleine Handys: Duell und Gründung ohne Rollen */
+ @media (max-height: 700px) and (orientation: portrait) {
+   .strip { height: 42px; } .epoch span { padding: 3px 11px 6px; } .bbody { gap: 8px; padding-top: 9px; } .design { height: 150px; } .big-sigil { width: 134px; height: 134px; } .design .fig { height: 146px; }
+-  #panel > .scroll { max-height: 42vh; } .tmenu .btn { min-height: 48px; } .minis button { min-height: 52px; } .tmenu .fine { display: none; } .duel h2 { font-size: 22px; } .duel { gap: 5px; } .move { min-height: 80px; } .stakes li { padding: 2.5px 0; font-size: 13.8px; }
++  .tmenu .btn { min-height: 48px; } .minis button { min-height: 52px; } .tmenu .fine { display: none; } .duel h2 { font-size: 22px; } .duel { gap: 5px; } .move { min-height: 80px; } .stakes li { padding: 2.5px 0; font-size: 13.8px; }
+ }
+ /* ---------- Weniger Bewegung ---------- */
+ .ruhig *, .ruhig *::before, .ruhig *::after { animation-duration: 0.01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }
