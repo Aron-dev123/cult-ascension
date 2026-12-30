@@ -88,3 +88,38 @@ Anführer verdeckt den Ort; Rang und Gebäudestufe fehlen; Fläche und Mehrheit 
 Nacht verschluckt Straßen (Wege als Lichtperforation); Neuzeit-Häuser in Blau/Rot lesen sich als fremder Besitz.
 Übernommene Informations-Ideen (ohne Stilmischung): Straßen werden im Gebiet ausgespart, ein gestanzter Ring zeigt die Anteile samt Ungebundenen, gepunktete Lichtlinien zeigen das Pilgernetz.
 Kulturell heikel und zu ersetzen: Totempfahl, totenschädelartige Masken, Hörner, afrikanisch klingende Ortsnamen, „Regenzauber". Neu: „Klangmast" statt Totem, „Wolkenruf" statt Regenzauber, erfundene Silben für Orte und Namen.
+
+## Überholt durch den Umbau
+- „Grafik: Holzschnitt-Stil" ist durch den Leuchtkasten ersetzt (STYLE.md).
+- „Tag und Nacht nur als Darstellung" gilt nicht mehr: Die Uhr (`core/clock.js`) ist Spielregel. Predigt, Glaube und Grafik lesen dieselben Werte.
+- „Sparmodus statt Qualitätsmenü" gilt weiter, wirkt aber anders: Bei zähem Lauf entfallen zuerst Funkeln und Vögel, danach sinkt die Auflösung.
+
+## Gott wird man nur durch die Erhebung
+Die oberste Stufe hat keine Anhängerschwelle mehr. Damit ist die im Auftrag genannte Schwäche behoben (Sofortsieg bei vielen Anhängern,
+Rivalen ohne Gefahr): Auch Rivalen können sich erheben, und das Finale lässt sich stören.
+
+## Der Anspruch sinkt in späten Runden
+Ab Minute 30 braucht die Erhebung je Minute 3 % weniger Anhänger, höchstens die Hälfte, damit keine Partie im Gleichstand stecken bleibt.
+Der Thron kann nicht zerstört werden.
+
+## Rivalen spielen nach denselben Regeln
+Die KI nutzt dieselben Befehle und Kosten wie der Spieler. Die Schwierigkeit ändert Einkommen, Denktempo, Zahl der Rivalen,
+ihre Seelenfunken, ab wann sie sich erheben und wie viele sich gegen dich zusammentun. Balancing-Änderungen samt Gründen: docs/BALANCING.md.
+
+## Alte Spielstände werden nicht fortgesetzt
+Der Spielstand hat Version 2. Ein Stand der Version 1 endet mit einem Hinweis und wird in Reliquien umgerechnet. Reliquien und Segen bleiben.
+
+## Standbild und Module für die Grafik
+Ruhendes liegt in einem Standbild mit ringförmig belegten Flächen: Beim Verschieben der Kamera wird nur der neue Streifen gemalt.
+Zusätze hängen sich über `renderer.layers`, `renderer.miracles` und `renderer.fx` ein, ohne `renderer.js` zu ändern.
+Menschen, Tiere, Wetter und Landschaft sind reine Darstellung und stehen nicht im Spielstand.
+
+## Geschichten mit eigenem Würfel
+Gerüchte und Legenden erkennen Taten am Vergleich des Spielstands, nicht an `state.fx`. So hängt nichts davon ab, wann die Oberfläche
+die Liste leert. Ihr Zufall (`state.tale.rng`) ist vom Spiel-Zufall getrennt.
+
+## Kulturell heikle Namen ersetzt
+„Klangmast" statt Totem, „Wolkenruf" statt Regenzauber, erfundene Silben für Orte.
+
+## Zwei freie Schriften
+Barlow Semi Condensed und Saira Stencil One (beide OFL) liegen in `fonts/`.

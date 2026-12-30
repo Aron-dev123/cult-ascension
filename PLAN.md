@@ -4,7 +4,7 @@ Browserspiel in der Draufsicht. Du gründest einen erfundenen Kult, prägst mit 
 und erhebst dich zum Gott, bevor es ein Rivale tut. Alles ist erfunden: Kulte, Götter, Zeichen.
 Keine realen Religionen und keine realen religiösen Zeichen. Ton: leicht ironisch, ohne Blut und Grausamkeit.
 
-Alle Zahlen stehen in `src/core/config.js`. Die Werte hier sind Startwerte; nach dem Balancing gilt `config.js`.
+Alle Zahlen stehen in `src/core/config.js`. Weicht eine Zahl hier ab, gilt `config.js`.
 
 ## 1. Spielbogen
 
@@ -32,10 +32,10 @@ Alles ist vorbelegt, „Los geht's" reicht. Die Lehre ändert Regeln:
 
 | id | Lehre | Regel | Nachteil | Göttlicher Zug im Duell |
 |---|---|---|---|---|
-| `wurzel` | Lehre der Wurzel | Gebäude −20 % Kosten; geweihte Orte wehren Abwerbung zur Hälfte ab | Anführer 12 % langsamer | **Fels**: nächste Runde kein Schaden an dir |
+| `wurzel` | Lehre der Wurzel | Gebäude −20 % Kosten; geweihte Orte wehren Abwerbung zur Hälfte ab | Anführer 12 % langsamer | **Fels**: diese und die nächste Runde kein Schaden an dir |
 | `glut` | Lehre der Glut | Predigten wirken ×1,1, stehlen doppelt von Rivalen und nehmen ihnen am Ort 8 Glauben (Schutz gegen Abwerbung hilft auch dagegen); Zorn −30 % Kosten | Glaube sinkt 15 % schneller | **Flamme**: Schlag mit doppeltem Schaden |
 | `weg` | Lehre des Weges | Anführer 20 % schneller; jeder zweite bekehrte Wanderer bringt einen Begleiter mit; Netz reicht über einen ungeweihten Ort hinweg | Tempel bekehren 60 % langsamer | **Ausweichen**: diese Runde trifft nichts, du siehst den nächsten Zug |
-| `fest` | Lehre des Festes | Aktion **Fest** am Ort (25 Opfergaben): Glaube +25, Ermüdung weg, 60 s vierfache Mundpropaganda | Opfergaben-Einkommen −5 % | **Rausch**: Gleichstand zählt diese Runde als Sieg |
+| `fest` | Lehre des Festes | Aktion **Fest** am Ort (25 Opfergaben): Glaube +25, Ermüdung weg, 60 s vierfache Mundpropaganda | Opfergaben-Einkommen −5 % | **Rausch**: du ahmst den Gegner nach, der Gleichstand zählt als dein Sieg |
 | `schleier` | Lehre des Schleiers | Rivalen sehen deine Zahlen nicht und werben nur ab, wenn dein Glaube dort unter 65 liegt | Mundpropaganda halbiert | **Trugbild**: Gegner spielt zufällig, dein Hinweis ist diese Runde wahr |
 | `waage` | Lehre der Waage | Pakte kosten die Hälfte, bringen beiden 0,5 Opfergaben/s und gelten doppelt so lange; Paktpartner treten dem Bund gegen deine Erhebung erst bei, wenn der Pakt abläuft; bei Entscheidungen eine zusätzliche dritte Möglichkeit | Predigten stehlen nur halb | **Ausgleich**: beide Lebenspunkte werden gemittelt |
 
@@ -83,12 +83,13 @@ Fällt der Glaube am Einsatzort 20 s lang unter 25, läuft der Jünger zum stär
 
 ### 2.4 Die Erhebung (Finale)
 1. **Anspruch:** Halbgott, ≥ 420 Anhänger, ≥ 4 Orte im Pilgernetz. Dann darfst du auf einem Kraftort einen **Thron** errichten (150 Opfergaben, 120 Einfluss, 20 s Bauzeit).
-2. **Beginn:** Am fertigen Thron startest du die Erhebung. Alle erfahren davon. Fortschritt 0 → 100, Grundtempo 5 Minuten, je nach Hingabe im Netz ×0,6 bis ×1,4.
+2. **Beginn:** Am fertigen Thron startest du die Erhebung. Alle erfahren davon. Fortschritt 0 → 100, Grundtempo 330 s (5,5 Minuten), je nach Hingabe im Netz ×0,6 bis ×1,4.
 3. **Halten:** Der Anführer muss am Thron bleiben (160 Umkreis), oder ein Jünger hält ihn mit weniger Tempo. Sonst steht der Fortschritt still und sinkt langsam.
-4. **Stören:** Jeder fremde Anführer in 160 Umkreis bremst um 40 %. Zorn auf den Thron −12, verlorenes Duell −35, unter 60 % des Anspruchs steht alles still. Der Thron kann nicht zerstört, nur beschädigt werden.
+4. **Stören:** Jeder fremde Anführer in 160 Umkreis bremst um 40 %. Zorn auf den Thron −10 (jeder weitere Treffer derselben Erhebung wirkt nur 0,8-mal so stark, danach prallt Zorn 80 s ab), verlorenes Duell −35, unter 60 % des Anspruchs steht alles still. Der Thron kann nicht zerstört, nur beschädigt werden.
 5. **Drei Akte:** ab 0 **Der Ruf** (Wanderer strömen zum Thron), ab 33 **Die Zeichen** (die übrigen Kulte schließen einen Bund gegen dich, dir bieten sie ihn an, wenn ein Rivale sich erhebt), ab 66 **Die lange Nacht** (die Sonne geht nicht mehr auf, Wunder kosten alle die Hälfte).
 6. **Letztes Aufbegehren** bei 90: Der stärkste Gegner fordert zum Duell am Thron, egal wie weit er weg ist. Erhebt sich ein Rivale, bekommst du dieses Recht als letzte Chance.
 7. Mehrere Erhebungen zugleich sind möglich: dann ist es ein Wettlauf.
+8. Ab Minute 30 sinkt die nötige Anhängerzahl je Minute um 3 %, höchstens auf die Hälfte. Wer sich dem Duell am Thron entzieht, verliert 20.
 
 KI-Kulte streben die Erhebung ab einer Mindestzeit an (Leicht und Normal 28, Schwer 24 Minuten), je nach Wesen bis zu 3 Minuten früher (Eiferer) oder gut 2 Minuten später (Baumeister), damit nicht alle zugleich losziehen.
 
@@ -116,7 +117,7 @@ KI-Kulte streben die Erhebung ab einer Mindestzeit an (Leicht und Normal 28, Sch
 |---|---|---|---|---|
 | `altar` | Feuerstelle / Schrein / Kiosk | Start | 25 | Glaubensziel +20, Mundpropaganda ×1,5, Licht |
 | `tempel` | Steinkreis / Tempel / Versammlungshalle | Start | 80 | bekehrt Ungebundene, Opfergaben |
-| `statue` | Totem / Standbild / Leuchtsäule | 20 Anh. | 60 | Einfluss, halber Rivalendruck, Neuzeit: Sendegebiet |
+| `statue` | Klangmast / Standbild / Leuchtsäule | 20 Anh. | 60 | Einfluss, halber Rivalendruck, Neuzeit: Sendegebiet |
 | `herberge` | Langhaus / Pilgerherberge / Gästehaus | 60 Anh. | 70 | zieht Wanderer in 420 Umkreis an und bekehrt sie; Orte in Reichweite dürfen 20 % größer werden |
 | `heilhaus` | Kräuterzelt / Spital / Klinik | 60 Anh. | 65 | Orte in Reichweite sind seuchenfest, Ermüdung klingt doppelt so schnell ab |
 | `warte` | Ausguck / Glockenturm / Sendemast | Prophet | 75 | zeigt Absichten der Rivalen, fängt alle 120 s einen Zorn oder Wegbruch in Reichweite ab |
@@ -125,7 +126,8 @@ KI-Kulte streben die Erhebung ab einer Mindestzeit an (Leicht und Normal 28, Sch
 | `thron` | Himmelsstein / Hoher Stuhl / Weltbühne | Anspruch | 150 + 120 Einfluss | Erhebung (2.4), nur auf Kraftort |
 
 Je drei Ausbaustufen (Thron keine). Neue Gebäude haben **Bauzeit** (8–20 s) und wirken erst danach.
-Zerstörte Gebäude hinterlassen für 180 s eine **Ruine**.
+Zerstörte Gebäude hinterlassen für 180 s eine **Ruine**. Jedes weitere eigene Gebäude derselben Art kostet 30 % des Grundpreises mehr.
+Ausbau: 60 und 120 Opfergaben. Jeder weitere Speicher bringt die Hälfte.
 
 ### Wunder (8)
 | id | Stamm / Mittel / Neu | ab Anhängern | Kosten | Wirkung |
@@ -133,9 +135,9 @@ Zerstörte Gebäude hinterlassen für 180 s eine **Ruine**.
 | `vision` | Ahnenruf / Lichtvision / Massenvision | 40 | 30 | um dich: Glaube +25, bekehrt 6 % Ungebundene und alle Wanderer |
 | `fuelle` | Herdensegen / Volle Scheunen / Gratisproben | 90 | 45 | Ort: 60 s dreifache Opfergaben, Bewohner +8 % |
 | `schleier` | Rauchwand / Nebelschleier / Funkstille | 150 | 50 | Ort: 60 s keine fremde Predigt, kein Abwerben, Glaube fällt nicht |
-| `zeichen` | Regenzauber / Heilquelle / Heilungsshow | 260 | 80 | Gebiet: bekehrt 10 % Ungebundene, 5 % Zweifler, heilt Seuche |
+| `zeichen` | Wolkenruf / Heilquelle / Heilungsshow | 260 | 80 | Gebiet: bekehrt 10 % Ungebundene, 5 % Zweifler, heilt Seuche |
 | `zorn` | Blitz der Ahnen / Himmelsfeuer / Blackout | 260 | 180 | zerstört ein fremdes Gebäude, trifft den Thron oder reißt 25 % eines Orts an dich |
-| `ruf` | Großes Trommeln / Glockenruf / Eilmeldung | 330 | 90 | 6 % der Bewohner und alle Wanderer aus 700 Umkreis ziehen in den Zielort |
+| `ruf` | Großes Trommeln / Glockenruf / Eilmeldung | 330 | 70 | 6 % der Bewohner und alle Wanderer aus 700 Umkreis ziehen in den Zielort |
 | `zwietracht` | Flüstergeister / Zerrspiegel / Gerüchtewelle | 390 | 120 | fremder Ort: Glaube −35, bei großen Gemeinden sofort Ketzerei |
 | `wegbruch` | Erdriss / Brückensturz / Straßensperre | 450 | 100 | Straße 90 s unterbrochen: trennt Pilgernetze, bremst Anführer |
 
@@ -186,22 +188,153 @@ state = {
 }
 ```
 
+Dazu im Zustand: `phase`, `dark` (Uhr), `kraftorte`, `econT`, `queue`, `next` (nächstes Ereignis), `eclipseFrom`, `deeds`, `rumors`, `tale` (Geschichten), `wonder` (Überraschung), `startSettlement`, `tut` (Tutorial, liest nur die Oberfläche).
+
 **Uhr** (`core/clock.js`): `DAY_LENGTH`, `dayPhase(state)` 0..1, `isNight(state)`, `nightness(state)` 0..1 (berücksichtigt Finsternis, lange Nacht, Wolfswinter, Omen). Die Grafik nutzt genau diese Werte.
 
 **Befehle** (geben `{ok, reason}` oder `true/false` zurück): `commandMove, commandPreach, build, upgrade, usePower(state, cid, id, target)`, `holdFeast(state, cid, sid)`, `lightFire`, `giveGift`, `broadcast`, `setHeart`, `sendDisciple(state, cid, did, sid|bid)`, `choose(state, optionId)`, `buildThrone/startRise`, Pakt- und Duellbefehle wie bisher, `duelMove(state, move)` inklusive `'goettlich'` (einmal je Duell).
 **Lesehilfen:** `can*`-Gegenstücke mit Begründung, `nextUnlock(state, cid)`, `intentText(state, cult)`, `riseClaim(state, cid)` (was noch fehlt), `faithTarget(state, s, cid)` mit Aufschlüsselung.
 
-**Effekte** `state.fx` (Ton, Partikel, Meldungen): bisherige plus `holy, unholy, netlink, cut, unlock, decision, disciple, defect, gift, charter, broadcast, scandal, feast, fire, spot, spotTaken, rise, riseAct, riseHit, riseEnd, eclipse, ruin`.
+**Effekte** `state.fx` (Ton, Partikel, Meldungen): bisherige plus `holy, unholy, netlink, cut, unlock, decision, disciple, defect, gift, charter, broadcast, scandal, feast, fire, spot, spotTaken, rise, riseAct, riseHit, riseEnd, eclipse, ruin`. Die volle Liste mit Feldern steht im Kopf von `src/core/state.js`; aus den Geschichten kommen `rumor`, `say`, `epithet`. `fx` wird nicht gespeichert.
 
 **Spielstand:** Version 2. Ein Stand der Version 1 wird nicht fortgesetzt: `loadGame` meldet `{ legacy: true, relics }`, die Partie wird in Reliquien umgerechnet und das Titelbild erklärt das freundlich. Reliquien und Segen aus `cult-ascension-meta` bleiben erhalten.
 
 ## 5. Architektur
-```
-src/core/  config, clock, rng, world (Gelände, Orte, Straßen), state, sim, network, doctrine, disciples, rise,
-           epochrules, events, powers, buildings, actions, diplomacy, duel, ai, meta, save, data/ (Epochen, Persönlichkeiten, Texte)
-src/render/ Canvas; src/ui/ DOM, Eingabe, Klang; src/main.js Schleife
-tools/     shots.mjs (ein Szenario), all.mjs (alle parallel), bot.mjs (Balancing), scenarios/
-```
+Kein Build. `index.html` lädt `src/main.js` (Schleife, verbindet alles). `src/core` kennt kein DOM und rechnet in festen Schritten von 1/30 s
+(Wirtschaft alle 0,5 s). `src/render` zeichnet auf Canvas 2D, `src/ui` baut DOM und Klang, `src/game` verbindet beides mit der Logik.
+
+### `src/core` (Regeln)
+| Datei | Inhalt |
+|---|---|
+| `config.js` | alle Spielzahlen |
+| `state.js` | neues Spiel, Kulte, Lesehilfen zum Zustand |
+| `sim.js` | Simulationsschritt, Bewegung, Wanderer, Wirtschaftstakt |
+| `clock.js` | Uhr, Tag und Nacht als Regel |
+| `rng.js` | Zufall aus Seed, Zustand liegt im Spielstand |
+| `world.js` | Gelände aus dem Seed, Orte, Kraftorte, Straßen |
+| `movement.js` | gerade Wege, Wasser und Wegbruch bremsen |
+| `actions.js` | Laufen, Predigen, Wanderer bekehren |
+| `economy.js` | was Orte, Bauten und Kulte je Sekunde bringen |
+| `faith.js` | Glaubensziel, Abfall, Ketzerei |
+| `network.js` | Weihe, Herzort, Pilgernetz |
+| `doctrine.js` | Lehren, Gebote, Fest, Schutz vor Abwerbung |
+| `disciples.js` | Jünger berufen, entsenden, überlaufen |
+| `buildings.js` | Freischalten, Bauen, Ausbau, Ruinen, Wirkung |
+| `powers.js` | die acht Wunder |
+| `epochrules.js` | Feuer und Nacht, Gunst der Herren, Sendung und Skandal |
+| `events.js` | Ereignisse und Entscheidungsszenen |
+| `decisions.js` | offene Entscheidung und Warteschlange |
+| `rise.js` | Anspruch, Thron, Erhebung, Bund, Letztes Aufbegehren |
+| `duel.js` | Duelle, göttlicher Zug, Tod und Übernahme |
+| `diplomacy.js` | Pakte und Verrat |
+| `ai.js` | Ablauf der Rivalen-KI |
+| `ai/mind.js` | Überblick, Absichten, Angriffsregeln, Drohungen |
+| `ai/goals.js` | wohin der KI-Anführer geht |
+| `ai/build.js` | was und wo die KI baut |
+| `ai/wonders.js` | welches Wunder sich lohnt |
+| `ai/daily.js` | Jünger, Feste, Feuer, Senden, Pakte nebenbei |
+| `info.js` | Lesehilfen für Oberfläche und KI, ändert nichts |
+| `meta.js` | Reliquien, Segen, Prüfungen, Buch der Götter, Tagesweissagung |
+| `save.js` | Spielstand speichern und laden |
+| `rumors.js` | erkennt Taten, Gerüchte und Sprüche der Rivalen, Fassungen der Meldungen |
+| `legend.js` | Gedächtnis der Runde, Beinamen, Legende am Ende |
+| `surprises.js` | seltene Überraschungen auf der Karte |
+| `data/` | Texte und Listen: `epochs`, `doctrines`, `traits`, `personalities`, `events`, `trials` (Segen, Omen, Prüfungen), `stories`, `rumors` |
+
+### `src/render` (Karte)
+| Datei | Inhalt |
+|---|---|
+| `renderer.js` | zeichnet ein Bild: Standbild plus Bewegtes, Anschlüsse für Module |
+| `camera.js` | Welt und Bildschirm, Zoomgrenzen |
+| `view.js` | übersetzt den Zustand in Darstellung: Zoomstufen, Himmel, Ersatzwerte |
+| `palette.js` | alle Farben |
+| `paper.js` | Fasertexturen, Bögen mit Kante und Schatten, gebackene Bildchen |
+| `patterns.js` | Lochsprachen der Kulte, gelochte Scheiben |
+| `light.js` | Tag und Nacht, weiche Lichtflecke |
+| `terrain.js` | Gelände als gestapelte Bögen in Kacheln |
+| `contours.js` | Höhenlinien als Papierkanten je Epoche |
+| `roads.js` | Straßen, Brücken, Schnitte, leuchtendes Netz |
+| `decor.js` | Bäume, Steine, Kleinkram |
+| `territory.js` | Gebiete des Glaubens mit Löchern und Anteilsring |
+| `villages.js` | Orte: Platz, Häuser, Vorstadt, Felder, Vorräte |
+| `landmarks.js` | Wahrzeichen (zehn je Epoche) und ihre Schildzeichen |
+| `props.js` | Requisiten für Orte, Fundorte und Effekte |
+| `sprites.js` | Vorrat und Verteilung für Orte, Menschen, Kraftorte |
+| `marks.js` | Zeichen am Ort (Feuer, Fest, Schleier, Aufstand) und Fundort |
+| `structures.js` | Heiligtümer backen, Bauphase, Ruine, Thron, bewegte Teile |
+| `works.js` | Bausatz und Zeichnungen der Gebäude |
+| `figures.js` | Menschen als gefaltete Figuren |
+| `people.js` | Alltag, Anlässe, Pilgerzüge und Wanderer |
+| `leaders.js` | Anführer und Jünger |
+| `gait.js` | Spuren, Zeichen und Zustände der Anführer und Jünger |
+| `labels.js` | Schilder, die einander ausweichen |
+| `effects.js` | kurze Effekte zu `state.fx` |
+| `particles.js` | Effektkasten und die Wunder |
+| `scars.js` | Spuren auf der Karte |
+| `rise.js` | die Erhebung im Bild |
+| `scenery.js` | Landmarken, Ruinen, Wasser, Kartenrahmen |
+| `wildlife.js` | Tiere, Boote, Verkehr |
+| `weather.js` | Wolken, Regen, Schnee, Wind, Dürre, Jahreszeit |
+| `birds.js` | Papiervögel |
+| `marvels.js` | Überraschungen und die Abkürzung des Scherenkinds |
+
+### `src/ui` (Oberfläche und Klang)
+| Datei | Inhalt |
+|---|---|
+| `dom.js` | kleine Helfer |
+| `input.js` | Tippen, Ziehen, Zoom, Tastatur |
+| `hud.js` | Kopfzeile, Meldungen, Ansagen, Infofeld, Vollbild |
+| `skin.js` | Papierhaut: Passepartout, Laschen, Kanten |
+| `icons.js` | eigene gestanzte Symbole |
+| `sigil.js` | Kultzeichen als SVG |
+| `town.js` | Karte eines Orts |
+| `build.js` | Baumenü, Bauplatz, Gebäudekarte, Thron |
+| `wonders.js` | Wunderauswahl und Zielen |
+| `cults.js` | Rivalen, Pakt, Duell |
+| `me.js` | eigener Kult: Lehre, Gebote, Jünger, Netz, Erhebung |
+| `cards.js` | Entscheidungskarten |
+| `risebar.js` | Band der Erhebung |
+| `flags.js` | Fahnen am Bildrand |
+| `bubbles.js` | Papierblasen auf der Karte |
+| `touch.js` | Lochwelle am Finger |
+| `coach.js` | zeigt den Hinweis und sein Ziel |
+| `tutorial.js` | wann welcher Hinweis kommt |
+| `prefs.js` | Vibration, weniger Bewegung, gelernte Hinweise |
+| `founding.js` | Kultgründung in drei Schritten |
+| `meta.js` | Titelmenü, Segen, Prüfungen, Buch, Einstellungen, Sieg und Niederlage |
+| `title.js` | Titelbild |
+| `papertown.js` | kleine Papierstadt für Titel und Epochenbilder |
+| `stage.js` | Bühnen für Duell, Sieg, Niederlage, Gründung |
+| `figure.js` | große Papierfiguren |
+| `duelui.js` | Duell als Bühne |
+| `divine.js` | Szene des göttlichen Zugs je Lehre |
+| `audio.js` | Web-Audio-Effekte, bündelt Musik und Umgebung |
+| `music.js` | erzeugte Musik je Epoche |
+| `ambience.js` | Umgebungsgeräusche |
+
+### `src/game` und `tools`
+| Datei | Inhalt |
+|---|---|
+| `game/commands.js` | was Knöpfe und Tasten auslösen |
+| `game/fx.js` | `state.fx` in Klang, Meldungen, Vibration; füttert die Musik |
+| `tools/shots.mjs`, `all.mjs` | ein Browser-Szenario bzw. alle nebeneinander (`tools/scenarios/`) |
+| `tools/bot.mjs`, `botspieler.mjs` | Balancing-Simulation |
+| `tools/sheet.mjs` | legt Bilder nebeneinander auf ein Blatt |
+
+### Grafikschichten
+Ruhendes liegt in einem **Standbild** (Tag, Nacht, Überblendung). Geändertes wird nur im betroffenen Rechteck neu gemalt
+(`renderer.invalidate(x, y, w, h)`). Module hängen sich ein, ohne `renderer.js` zu ändern:
+- `renderer.layers.still`: Ruhendes im Standbild, hängt nur vom Zustand ab, nie von der Zeit.
+- `renderer.layers.ground`: je Bild, unter Menschen und Anführern.
+- `renderer.layers.live`: je Bild, über den Figuren, unter den Effekten.
+- `renderer.layers.sky`: je Bild, über allen Effekten, unter Bedienhilfen und Schildern.
+- Aufruf `fn(ctx, state, info)` in Weltkoordinaten; `info` enthält Sichtfeld, Zoom, Stufe, Nacht, Zeit, Epoche, Palette, Sparmodus.
+- `renderer.miracles[id]` ersetzt den Ablauf eines Wunders.
+- `renderer.fx[name]` ersetzt oder ergänzt den Effekt zu einem Eintrag aus `state.fx`.
+
+### Effekte (`state.fx`)
+Die Logik legt nur Einträge `{type, …}` in `state.fx`. Je Bild liest sie zuerst `renderer.consumeFx` (Bild),
+dann `handleFx` (Klang, Meldungen, Vibration). Danach leert `main.js` die Liste.
 
 ## 6. Balancing-Ziele
 - Aktiver Bot auf Normal gewinnt in 25–40 Minuten, in allen Epochen, über mehrere Seeds.

@@ -114,7 +114,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - ⬜ **41** Funde beheben. Danach alles grün. Bleibt Ernstes offen, eine dritte Runde anhängen.
 
 **K · Live stellen**
-- 🔨 **42a** README, PLAN, STYLE und DECISIONS an den Code angleichen.
+- ✅ **42a** README, PLAN, STYLE und DECISIONS an den Code angleichen.
 - ⬜ **42b** Dokumente und `gallery.html` ein letztes Mal; „FERTIG, WENN" aus AUFTRAG.md Punkt für Punkt prüfen (Mindestmengen, nichts vom alten Stil übrig).
 - ⬜ **43** Nachher-Bilder: `EPOCH=… node tools/shots.mjs compare`, verkleinert neben die Vorher-Bilder in `docs/vergleich/`.
 - ⬜ **44** Schlussmessung nach der letzten Änderung: alles grün, FPS, Balancing (neu, falls seit Schritt 8 Regeln geändert wurden).

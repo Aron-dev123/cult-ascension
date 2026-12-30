@@ -54,7 +54,7 @@ Verlauf: 23.12. abends auf Wunsch des Nutzers pausiert, 26.12. weiter mit fester
 | Umbau 6 | Schritt 35: Stil nur anhand von Bildern (läuft) | Opus |
 | Umbau 6 | Schritte 36a, 36b, 36c: Fehler, Handybedienung, Lesbarkeit je Epoche (läuft) | 3 × Sonnet |
 | Umbau 6 | Schritt 37: Verständlichkeit für neue Spieler (läuft) | Sonnet |
-| Umbau 6 | Schritt 42a: Dokumente an den Code angleichen (läuft) | Sonnet |
+| Umbau 6 | Schritt 42a: Dokumente an den Code angleichen (fertig, geprüft) | Sonnet |
 
 ## Vorgeschichte: Stand vor dem Umbau (20.12.2026)
 - Repo, PLAN.md, DECISIONS.md

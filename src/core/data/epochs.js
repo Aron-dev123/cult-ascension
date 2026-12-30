@@ -22,7 +22,7 @@ export const EPOCHS = {
       schule: { name: 'Geschichtenkreis', desc: 'Wer hier zuhört, will bald selbst erzählen: Platz für einen Jünger mehr.' },
       thron: { name: 'Himmelsstein', desc: 'Hier beginnt deine Erhebung. Bitte nicht wackeln.' },
     },
-    upgrades: ['Knochenschmuck', 'Ahnenschädel'],
+    upgrades: ['Muschelschmuck', 'Ahnensteine'],
     powers: {
       vision: { name: 'Ahnenruf', desc: 'Die Ahnen sprechen durch dich.' },
       fuelle: { name: 'Herdensegen', desc: 'Jede Ziege wirft Zwillinge. Man dankt es dir.' },
@@ -43,7 +43,7 @@ export const EPOCHS = {
     disciples: ['Tikk', 'Emsa', 'Hurn', 'Lellu', 'Barrok', 'Sefi', 'Nedd', 'Wirrin', 'Oshk', 'Pellva', 'Jarrul', 'Milla Zweizahn', 'Der Lange Uk', 'Runa'],
     lords: [],
     // [Name, Genitiv]
-    gods: [['der Grollvater', 'des Grollvaters'], ['die Aschemutter', 'der Aschemutter'], ['der Gehörnte Hügel', 'des Gehörnten Hügels'],
+    gods: [['der Grollvater', 'des Grollvaters'], ['die Aschemutter', 'der Aschemutter'], ['der Schlafende Hügel', 'des Schlafenden Hügels'],
       ['die Rauchschlange', 'der Rauchschlange'], ['der Erste Bär', 'des Ersten Bären'], ['das Flussauge', 'des Flussauges']],
     cultForms: ['Sippe {g}', 'Kinder {g}', 'Feuer {g}', 'Pfad {g}'],
   },
