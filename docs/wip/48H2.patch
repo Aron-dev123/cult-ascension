@@ -160,7 +160,7 @@ index dc4d901..c7f8586 100644
    // Je Bild: Ring an das Ziel legen (nur eine Verschiebung, kostet fast nichts)
    place(cam, area) {
 diff --git a/style.css b/style.css
-index 9e0f384..f3039f8 100644
+index 9e0f384..ada7fc4 100644
 --- a/style.css
 +++ b/style.css
 @@ -10,6 +10,9 @@
@@ -209,21 +209,25 @@ index 9e0f384..f3039f8 100644
  .clash .a.p-schlag .fig { animation: hieb 0.55s ease-out; } .clash .b.p-schlag .fig { animation: hiebb 0.55s ease-out; } .clash .hit .fig { animation: treffer 0.5s ease-out 0.12s both; } .clash .p-goettlich .fig, .clash .p-zeichen .fig { animation: heben 0.6s ease-out; }
  @keyframes hieb { 40% { transform: translateX(34%) rotate(9deg); } } @keyframes hiebb { 40% { transform: translateX(-34%) rotate(-9deg); } } @keyframes treffer { 25% { transform: translateX(-6%) rotate(-7deg); } 55% { transform: translateX(5%) rotate(4deg); } } @keyframes heben { 40% { transform: translateY(-7%) scale(1.06); } }
  /* Göttliche Züge (ui/divine.js): gebackene Papierteile vor und hinter den Figuren. --u = eine Einheit der Figur auf dieser Bühne, --x und --y = Lage zum Fußpunkt */
-@@ -261,7 +265,7 @@ kbd { display: none; font: 700 12px/1 var(--font); padding: 3px 5px; border-radi
+@@ -261,9 +265,9 @@ kbd { display: none; font: 700 12px/1 var(--font); padding: 3px 5px; border-radi
  }
  /* ---------- Schreibtisch: Karten rechts, Meldungen links ---------- */
  @media (min-width: 900px) and (min-height: 520px) {
 -  .act { max-width: 128px; } #tier-label { font-size: 21px; } #sys { gap: 7px; }
 +  :root { --karte-h: max(200px, calc(100dvh - 226px - var(--fest, 0px))); } .act { max-width: 128px; } #tier { max-width: calc(50vw - 196px); } #tier-label { font-size: 21px; } #sys { gap: 7px; }
    #res { left: 50%; right: auto; transform: translateX(-50%); top: calc(var(--st) + 14px); gap: 12px; } .chip { width: 112px; } #top::before { opacity: 1; }
-   #panel, #decision:not(.big) { left: auto; right: 16px; bottom: 122px; width: 400px; margin: 0; } #panel > .scroll { max-height: calc(100vh - 330px); } #decision:not(.big) { right: auto; left: 50%; transform: translateX(-50%); width: 470px; } .deciding #panel { visibility: visible !important; }
+-  #panel, #decision:not(.big) { left: auto; right: 16px; bottom: 122px; width: 400px; margin: 0; } #panel > .scroll { max-height: calc(100vh - 330px); } #decision:not(.big) { right: auto; left: 50%; transform: translateX(-50%); width: 470px; } .deciding #panel { visibility: visible !important; }
++  #panel, #decision:not(.big) { left: auto; right: 16px; bottom: 122px; width: 400px; margin: 0; } #panel > .scroll { max-height: calc(100vh - 330px); } #decision:not(.big) { right: auto; left: max(50%, 629px); transform: translateX(-50%); width: 470px; } .deciding #panel { visibility: visible !important; }
    #topstack { left: 16px; transform: none; width: 370px; } #risebar { position: fixed; top: calc(var(--st) + 96px); left: 50vw; transform: translateX(-50%); width: 460px; margin-left: -16px; } .over #topstack { left: 50%; transform: translateX(-50%); }
-@@ -272,26 +276,30 @@ kbd { display: none; font: 700 12px/1 var(--font); padding: 3px 5px; border-radi
+   #decision.big .card { width: min(94vw, 980px); } .choosing .opts { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } .choosing .opt { flex-direction: column; align-items: center; text-align: center; padding: 16px 14px; } .choosing .folk { width: 130px; height: 170px; } .choosing .opt > span:nth-child(2) { flex: none; }
+   .book { padding: 0 10px; } .epochs { grid-template-columns: repeat(3, 1fr); } .strip { height: 120px; } .cols, .docs, .grid { grid-template-columns: 1fr 1fr; } .grid { grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); } .start { display: grid; grid-template-columns: 300px 1fr; gap: 0 22px; align-items: start; } .start h3 { grid-column: 1 / -1; } .start .chips { margin-top: 0; } .design { height: 240px; gap: 40px; } .big-sigil { width: 216px; height: 216px; } .design .fig { width: 210px; height: 232px; }
+@@ -272,26 +276,31 @@ kbd { display: none; font: 700 12px/1 var(--font); padding: 3px 5px; border-radi
  /* Schmal: Im Duell zählt der Name, den Rang zeigt der Schein der Figur */
  @media (max-width: 480px) { .plates { gap: 16px; } .plate small { display: none; } .plate b { white-space: normal; } }
  /* Handy: Liegt eine Karte offen, wird das Band der Erhebung schmal */
 -@media (max-width: 899px) and (orientation: portrait) { .paneled .rise .btn, .deciding .rise .btn, .paneled .rsub, .deciding .rsub { display: none; } .paneled .rise, .deciding .rise { grid-template-columns: 1fr; padding: 4px 11px 4px 9px; } .paneled .rbody, .deciding .rbody { min-height: 44px; } .rbody .mini { width: 40px; height: 40px; } }
-+@media (max-width: 899px) and (orientation: portrait), (max-height: 519px) and (orientation: landscape) { .paneled .rise .btn, .deciding .rise .btn, .paneled .rsub, .deciding .rsub { display: none; } .paneled .rise, .deciding .rise { grid-template-columns: 1fr; padding: 4px 11px 4px 9px; } .paneled .rbody, .deciding .rbody { min-height: 44px; } .rbody .mini { width: 40px; height: 40px; } }
++@media (max-width: 899px) and (orientation: portrait), (max-height: 519px) and (orientation: landscape) { :is(.paneled, .deciding) .rise .btn { display: none; } :is(.paneled, .deciding) .rise { grid-template-columns: 1fr; padding: 4px 11px 4px 9px; } :is(.paneled, .deciding) .rbody { min-height: 44px; } .rbody .mini { width: 40px; height: 40px; } }
++@media (max-width: 899px) and (orientation: portrait) { :is(.paneled, .deciding) .rise .rsub { display: none; } }
  /* ---------- Handy quer: Leiste links, Karten rechts, alles flach ---------- */
  @media (max-height: 519px) and (orientation: landscape) {
 -  :root { --bar: 0px; --head: 68px; }
@@ -233,7 +237,7 @@ index 9e0f384..f3039f8 100644
 +  :root { --bar: 0px; --head: 68px; --karte-w: clamp(288px, calc((100vw - var(--sl) - var(--sr) - 104px) * 0.55), 368px); --karte-h: calc(100dvh - var(--st) - var(--sb) - 70px); }
 +  #top { height: calc(var(--st) + 64px); } #top::before { height: calc(var(--st) + 64px); background-size: 100% 64px; } #emblem { transform: scale(0.8); } #tier-label { font-size: 16.5px; } #tier-next { font-size: 14px; margin-top: 1px; }
 +  /* Eine Zeile: Wird es eng, bricht der Text links um, statt unter die Werte zu laufen */
-+  #top { display: flex; gap: 6px; padding: var(--st) calc(var(--sr) + 6px) 0 calc(var(--sl) + 4px); } #tier, #res, #sys { position: relative; inset: auto; flex: none; } #tier { flex: 0 1 auto; min-width: 0; max-width: none; margin-top: -4px; } #res { margin: 1px auto 0; gap: 3px; } #sys { order: 1; margin-top: -1px; } .chip { width: clamp(76px, 10vw, 84px); }
++  #top { display: flex; align-items: flex-start; gap: 6px; padding: var(--st) calc(var(--sr) + 6px) 0 calc(var(--sl) + 4px); } #tier, #res, #sys { position: relative; inset: auto; flex: none; } #tier { flex: 0 1 auto; min-width: 0; max-width: none; margin-top: -4px; } #res { margin: 1px auto 0; gap: 3px; } #sys { order: 1; margin-top: -1px; } .chip { width: clamp(76px, 10vw, 84px); }
    #bar { top: calc(var(--st) + 56px); bottom: 0; right: auto; left: 0; width: calc(var(--sl) + 92px); height: auto; padding: 6px 12px 4px calc(var(--sl) + 2px); flex-direction: column; gap: 3px; justify-content: space-evenly; } #bar::before { height: auto; bottom: 0; right: 0; background-size: 100% 100%; background-position: right; } #bar::after { display: none; }
    .act { flex: 1; width: 76px; max-height: 66px; height: auto; min-height: 44px; margin: 0; padding-top: 8px; font-size: 13px; } .act .ic { width: 27px; height: 27px; } .act.on { transform: translateX(6px); } .act kbd { display: none; }
 -  #panel, #decision:not(.big) { left: auto; right: calc(var(--sr) + 8px); top: calc(var(--st) + 62px); bottom: auto; width: min(368px, 46vw); margin: 0; } #panel > .scroll, #decision .scroll { max-height: calc(100vh - 142px); } .ph { min-height: 52px; padding-top: 5px; padding-bottom: 9px; } .close, .later { top: 0; }
