@@ -5,7 +5,9 @@ import { choose, ask } from '../src/core/decisions.js';
 import { addBuilding } from '../src/core/buildings.js';
 import { addCommandment } from '../src/core/doctrine.js';
 import { addDisciple } from '../src/core/disciples.js';
-import { powerCost } from '../src/core/powers.js';
+import { powerCost, usePower } from '../src/core/powers.js';
+import { EVENTS } from '../src/core/config.js';
+import { serialize, deserialize } from '../src/core/save.js';
 import { isNight } from '../src/core/clock.js';
 import { calm, econ, run, own, fxOf, near } from './helfer/spiel.mjs';
 
@@ -122,6 +124,20 @@ test('Dürre trifft alle, ein Speicher schützt', () => {
   fire(st, 'duerre');
   assert.equal(me.offerings, 200);
   assert.equal(st.cults[1].offerings, 80);
+});
+
+test('Dürre steht im Spielstand und endet nach einem Regenwunder früher, außer in der Neuzeit', () => {
+  for (const epoch of ['mittel', 'neu']) {
+    const { st, s, me } = setup({ epoch });
+    fire(st, 'duerre');
+    assert.equal(st.drought.until, st.time + EVENTS.droughtTime);
+    const again = deserialize(serialize(st));
+    assert.deepEqual(again.drought, st.drought);
+    me.influence = 999; me.unlocked.powers = ['zeichen'];
+    usePower(st, 0, 'zeichen', { x: s.x, y: s.y });
+    assert.equal(st.drought.until, st.time + (epoch === 'neu' ? EVENTS.droughtTime : EVENTS.spellEnds));
+    assert.equal(st.wet, epoch === 'neu' ? 0 : st.time + EVENTS.spell);
+  }
 });
 
 test('Finsternis: 45 s Nacht, Wunder kosten die Hälfte', () => {

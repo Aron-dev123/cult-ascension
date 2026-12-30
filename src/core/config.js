@@ -271,7 +271,8 @@ export const EVENTS = {
   plagueDuration: 90,
   plagueLoss: 0.0015,   // Bevölkerungsverlust je Sekunde
   plagueFaith: 0.3,
-  drought: 0.2,
+  drought: 0.2, droughtTime: 150,       // Anteil der Opfergaben, Sekunden mit dürrem Land
+  spell: 14, spellEnds: 12,             // so lange regnet ein Regenwunder, so schnell endet damit die Dürre
   eclipse: 45,
   spotTime: 60, spotRange: 60, spotOfferings: 60, spotInfluence: 50,
   riotFaith: 40, riotTime: 40, riotLoss: 0.2, riotCalm: 10,

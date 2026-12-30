@@ -131,6 +131,7 @@ const WORLD_EVENT = {
   },
   duerre(state, tx) {
     for (const c of state.cults) if (!hasDone(state, c.id, 'speicher')) c.offerings *= 1 - EVENTS.drought;
+    state.drought = { from: state.time, until: state.time + EVENTS.droughtTime };
     const safe = hasDone(state, 0, 'speicher');
     happen(state, 'duerre', tx.duerre + (safe ? ' Deine Speicher sind voll.' : ''), safe ? 'info' : 'warn');
   },

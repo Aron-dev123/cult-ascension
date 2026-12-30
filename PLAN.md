@@ -181,7 +181,7 @@ state = {
   wanderers: [{ id, x, y, cid|null, target, face, kind: 'wanderer'|'pilger'|'fluechtling'|'begleiter' }],
   spot: { x, y, kind: 'gaben'|'einfluss', until }|null,
   decision: { id, kind, title, text, sid?, options: [{ id, label, hint, ok: bool }], until }|null,   // nur für den Spieler
-  forecast: { kind, at }|null, eclipse: until, winter: until, trend: until,
+  forecast: { kind, at }|null, eclipse: until, winter: until, trend: until, drought: { from, until }|null, wet: until,
   duel, challenge, pactOffer, outcome: null|'win'|'lose', won, log, fx,
 }
 ```

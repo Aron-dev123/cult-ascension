@@ -1,5 +1,5 @@
 // Wunder: Freischaltung, Kosten, Ziel, Abklingzeit, Wirkung.
-import { POWERS, HERESY, EPOCH_RULES, COMMANDMENT } from './config.js';
+import { POWERS, HERESY, EPOCH_RULES, COMMANDMENT, EVENTS } from './config.js';
 import { unaffiliated, addFollowers, addFaith, addFaithEverywhere, dist, logMsg } from './state.js';
 import { destroyBuilding, isUnlocked, intercept, wardedByFaith } from './buildings.js';
 import { convertWanderer } from './actions.js';
@@ -135,6 +135,8 @@ const EFFECT = {
   schleier(state, cid, x, y, p, { s }) { s.veil = { cid, until: state.time + p.time }; },
 
   zeichen(state, cid, x, y, p) {
+    // Regen vertreibt die Dürre. In der Neuzeit ist es nur eine Show.
+    if (state.epoch !== 'neu') { state.wet = state.time + EVENTS.spell; if (state.drought) state.drought.until = Math.min(state.drought.until, state.time + EVENTS.spellEnds); }
     const m = spectate(state, cid, x, y);
     let gained = 0;
     for (const s of state.settlements) {

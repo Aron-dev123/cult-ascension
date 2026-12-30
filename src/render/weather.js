@@ -2,7 +2,7 @@
 // Schnipseln, Dürre und die Jahreszeit der Wälder. Reine Darstellung, folgt aber dem Spiel:
 //   Wolfswinter (state.winter)        Schneefall, Schnee auf Boden und Bäumen. Kultgebiete bleiben frei: Glaube wärmt
 //   Vorzeichen (state.forecast)       Wolfswinter: erste Flocken und Wind · Dürre: Hitze und Staub · Aufstand, Seuche: Sturmwind
-//   Dürre (Ereignis)                  Wiesen vergilben und reißen auf; Regenzauber oder Heilquelle machen dem ein Ende
+//   Dürre (state.drought)                  Wiesen vergilben und reißen auf; Regenzauber oder Heilquelle machen dem ein Ende
 //   Finsternis, lange Nacht           Windstille
 //   Erhebung (rise.act ≥ 1)           Schnipsel wirbeln um den Thron
 // Dazwischen wechselt das Wetter alle 75 Sekunden nach dem Seed; im Spätherbst fällt statt Regen etwas Schnee
@@ -11,23 +11,23 @@ import { hash2 } from '../core/rng.js';
 import { WORLD } from '../core/config.js';
 import { tone, rgba, WEAR } from './palette.js';
 import { TAU, P, poly, shadow, noShadow, texture } from './paper.js';
-import { land, listen, stamp, inBox } from './scenery.js';
+import { land, stamp, inBox } from './scenery.js';
 import { eclipseOn, longNight, risesOf } from './view.js';
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), mod = (a, m) => ((a % m) + m) % m;
-const SLOT = 75, WINTER = 240, DRY = 150, YEAR = 28 * 60;   // eine Jahresrunde dauert etwa eine Partie
+const SLOT = 75, WINTER = 240, YEAR = 28 * 60;   // eine Jahresrunde dauert etwa eine Partie
 
 export const WEATHER = {
   klar: { wind: 0.2, cloud: 0.35 }, wolkig: { wind: 0.34, cloud: 0.8 }, wind: { wind: 0.78, cloud: 0.55 },
   regen: { wind: 0.4, cloud: 1, rain: 0.8 }, sturm: { wind: 1, cloud: 1, rain: 1, storm: 1 },
   flocken: { wind: 0.28, cloud: 0.8, snow: 0.6 }, winter: { wind: 0.34, cloud: 0.6, snow: 1 }, frost: { wind: 0.85, cloud: 0.7, snow: 0.3 }, duerre: { wind: 0.5, cloud: 0, heat: 1 }, still: { wind: 0.04, cloud: 0.3 },
 };
-// Wetterlage zu einem Zustand; dryUntil = Ende der letzten Dürre, wetUntil = Ende eines Regenzaubers
-export function weatherOf(state, dryUntil = 0, wetUntil = 0) {
+// Wetterlage zu einem Zustand. Ältere Spielstände kennen drought und wet noch nicht.
+export function weatherOf(state) {
   if (state.winter > state.time) return 'winter';
   if (eclipseOn(state) || longNight(state)) return 'still';
-  if (wetUntil > state.time) return 'regen';
-  const f = state.forecast?.kind; if (f === 'wolfswinter') return 'frost'; if (f === 'duerre' || dryUntil > state.time) return 'duerre'; if (f === 'aufstand' || f === 'plague') return 'wind';
+  if (state.wet > state.time) return 'regen';
+  const f = state.forecast?.kind; if (f === 'wolfswinter') return 'frost'; if (f === 'duerre' || state.drought?.until > state.time) return 'duerre'; if (f === 'aufstand' || f === 'plague') return 'wind';
   const i = Math.floor(state.time / SLOT), h = hash2(state.seed + 606, i, 1); if (i < 1) return 'klar';
   if (h >= 0.75 && state.epoch !== 'stamm' && seasonOf(state) === 3) return 'flocken';
   return h < 0.4 ? 'klar' : h < 0.58 ? 'wolkig' : h < 0.75 ? 'wind' : h < 0.94 ? 'regen' : 'sturm';
@@ -36,7 +36,7 @@ const yearOf = (state) => 0.25 + (state.time / YEAR) * 4;                // 0 Fr
 export const seasonOf = (state) => Math.floor(yearOf(state) + 0.4) & 3;
 // Schnee am Boden 0..1: wächst mit dem Wolfswinter, taut danach in einer halben Minute
 const snowDepth = (state) => (state.winter > state.time ? clamp01((state.time - (state.winter - WINTER)) / 26 + 0.05) : state.winter > 0 ? clamp01(1 - (state.time - state.winter) / 30) : 0);
-const dryDepth = (state, d) => (d.until > state.time ? clamp01((state.time - d.from) / 14 + 0.2) * clamp01((d.until - state.time) / 30) : 0);
+const dryDepth = (state, d = state.drought) => (d?.until > state.time ? clamp01((state.time - d.from) / 14 + 0.2) * clamp01((d.until - state.time) / 30) : 0);
 const step = (v, n) => Math.round(v * n) / n;
 
 // ---------- Wolken ----------
@@ -108,14 +108,13 @@ function dust(c, info, T) {
 
 // ---------- Einbau ----------
 export function installWeather(renderer) {
-  let T = null, clouds = null, dry = { from: 0, until: 0 }, wet = 0, cover = 0.3, was = -9;
-  listen(renderer, (e, state) => { if (e.type === 'event' && e.kind === 'duerre') dry = { from: state.time, until: state.time + DRY }; if (e.type === 'power' && e.id === 'zeichen' && state.epoch !== 'neu') { wet = state.time + 14; dry.until = Math.min(dry.until, state.time + 12); } });
-  const fresh = (state) => { if (T === renderer.terrain) return true; T = renderer.terrain; clouds = new Clouds(T.seed); dry = { from: 0, until: 0 }; wet = 0; was = -9; land.wind = 0.2; land.rain = land.snow = land.heat = land.storm = 0; return false; };
+  let T = null, clouds = null, cover = 0.3, was = -9;
+  const fresh = (state) => { if (T === renderer.terrain) return true; T = renderer.terrain; clouds = new Clouds(T.seed); was = -9; land.wind = 0.2; land.rain = land.snow = land.heat = land.storm = 0; return false; };
   renderer.layers.ground.push(function himmel(c, state, info) {
-    fresh(state); const kind = weatherOf(state, dry.until, wet), w = WEATHER[kind], jump = was < 0 || Math.abs(state.time - was) > 6, ease = (key, v) => { land[key] = jump ? v : land[key] + Math.max(-info.dt * v2, Math.min(info.dt * v2, v - land[key])); }, v2 = 0.3; was = state.time; land.kind = kind;
+    fresh(state); const kind = weatherOf(state), w = WEATHER[kind], jump = was < 0 || Math.abs(state.time - was) > 6, ease = (key, v) => { land[key] = jump ? v : land[key] + Math.max(-info.dt * v2, Math.min(info.dt * v2, v - land[key])); }, v2 = 0.3; was = state.time; land.kind = kind;
     const gust = land.calm ? 0 : Math.sin(info.t * 0.7) * Math.sin(info.t * 0.23) * 0.1; ease('wind', Math.max(0, w.wind)); ease('rain', w.rain ?? 0); ease('snow', w.snow ?? 0); ease('heat', w.heat ?? 0); ease('storm', w.storm ?? 0); land.wind = Math.max(0.02, land.wind + gust * info.dt); cover = jump ? w.cloud : cover + (w.cloud - cover) * Math.min(1, info.dt * 0.25);
     land.dir = hash2(state.seed + 607, Math.floor(state.time / (SLOT * 4)), 2) < 0.72 ? 1 : -1;
-    const deep = Math.max(step(snowDepth(state), 4), kind === 'flocken' && !info.lowFx ? 0.25 : 0); land.year = yearOf(state); T.setSky({ year: step(land.year, 10), frost: deep, snow: deep, dry: step(dryDepth(state, dry), 4), wet: w.rain && !info.lowFx ? 1 : 0 }); T.turn(info.view);
+    const deep = Math.max(step(snowDepth(state), 4), kind === 'flocken' && !info.lowFx ? 0.25 : 0); land.year = yearOf(state); T.setSky({ year: step(land.year, 10), frost: deep, snow: deep, dry: step(dryDepth(state), 4), wet: w.rain && !info.lowFx ? 1 : 0 }); T.turn(info.view);
     if (info.lowFx) return; clouds.move(state, land.calm ? { ...info, dt: 0 } : info, cover); clouds.shade(c, info);
   });
   renderer.layers.sky.push(function wetter(c, state, info) {

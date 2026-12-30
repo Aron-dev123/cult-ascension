@@ -127,6 +127,8 @@ export function newGame({ seed = Date.now() >>> 0, epoch = 'stamm', difficulty =
     forecast: null,
     eclipse: 0, eclipseFrom: 0,
     winter: 0,
+    drought: null,       // { from, until }: das Land ist dürr (nur Anblick, die Gaben sind schon weg)
+    wet: 0,              // bis dahin regnet es nach einem Regenwunder
     trend: 0,
     duel: null, challenge: null, pactOffer: null,
     deeds: [], rumors: [],   // Taten und Gerüchte, siehe legend.js und rumors.js

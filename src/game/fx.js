@@ -3,6 +3,7 @@ import { TIERS } from '../core/config.js';
 import { EPOCHS } from '../core/data/epochs.js';
 import { ACTS } from '../ui/build.js';
 import { cultSigil } from '../ui/sigil.js';
+import { land } from '../render/scenery.js';
 import { buzz } from '../ui/prefs.js';
 
 const OWN = new Set(['preach', 'convert', 'build', 'holy', 'unholy', 'netlink', 'fire', 'gift', 'feast', 'broadcast', 'scandal', 'commandment', 'charter', 'disciple', 'guard', 'defect']);
@@ -63,5 +64,5 @@ export function feedSound(g, menu, nightness, terrainAt, T) {
   let water = 0, forest = 0; const R = Math.min(700, cam.w / 2 / cam.zoom);
   for (let k = 0; k < 12; k++) { const a = k * 2.4, q = R * Math.sqrt((k + 1) / 12), t = terrainAt(state.seed, cam.x + Math.cos(a) * q, cam.y + Math.sin(a) * q); if (t === T.WATER) water++; else if (t === T.FOREST) forest++; }
   const near = Math.min(...state.settlements.map((s) => Math.hypot(s.x - cam.x, s.y - cam.y)));
-  sound.place({ epoch: state.epoch, night: nightness(state), water: water / 12, forest: forest / 12, town: Math.max(0, 1 - near / 420) * Math.min(1, cam.zoom + 0.3), rain: 0 });
+  sound.place({ epoch: state.epoch, night: nightness(state), water: water / 12, forest: forest / 12, town: Math.max(0, 1 - near / 420) * Math.min(1, cam.zoom + 0.3), rain: land.rain });
 }
