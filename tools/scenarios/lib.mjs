@@ -44,7 +44,8 @@ export const gemeinde = (page, o = {}) => page.evaluate(async (o) => {
   me.offerings = o.gaben ?? 190; me.influence = o.einfluss ?? 140;
   if (o.rang !== undefined) { me.tier = o.rang; me.commandmentsOffered = 9; me.recruitAt = 1e9; }
   if (o.zeit) { st.time = o.zeit; st.phase = o.phase ?? (o.zeit % 360) / 360; }
-  if (o.ruhe !== false) st.next = null;
+  // Ruhe: kein Zufallsereignis in den nächsten Minuten und keine offene Entscheidung, die eine Karte verdeckt
+  if (o.ruhe !== false) { st.next = { kind: 'pilger', sid: null, x: null, y: null, ready: false, ...st.next, at: st.time + 9999 }; if (st.decision && !['gebot', 'juenger'].includes(st.decision.kind)) st.decision = null; }
   return near.slice(0, o.orte ?? 1).map((s) => s.id);
 }, o);
 
