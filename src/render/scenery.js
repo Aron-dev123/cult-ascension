@@ -49,7 +49,45 @@ export function listen(renderer, fn) {
 export const inBox = (v, x, y, r) => x > v.x0 - r && x < v.x1 + r && y > v.y0 - r && y < v.y1 + r;
 // Nächster lebender Anführer im Umkreis r oder null
 export function leaderNear(state, x, y, r) { let best = null, d = r; for (const c of state.cults) { if (!c.alive || c.leader.dead > 0) continue; const q = Math.hypot(c.leader.x - x, c.leader.y - y); if (q < d) { d = q; best = c; } } return best; }
-export function alarmNear(x, y, age = 3) { for (const a of land.alarms) if (land.now - a.at < age && Math.hypot(a.x - x, a.y - y) < a.r) return a; return null; }
+// Jüngster Alarm in Reichweite, auf Wunsch nur von einem bestimmten Wunder
+export function alarmNear(x, y, age = 3, id = null) { for (let k = land.alarms.length - 1; k >= 0; k--) { const a = land.alarms[k]; if (land.now - a.at < age && (!id || a.id === id) && Math.hypot(a.x - x, a.y - y) < a.r) return a; } return null; }
+// Obergrenzen gerecht verteilen: Die Dinge einer Karte ({ x, y, n }) stehen in fester Rangfolge und werden der Reihe nach zugelassen,
+// solange höchstens drei von zehn möglichen Bildausschnitten über die Grenze kämen. So hängt die Auswahl nur vom Zoom ab, nie von der Kamera; beim Heranzoomen
+// kommt etwas dazu, und nichts verschwindet. Gerechnet wird einmal je Zoomstufe, von weit nach nah.
+const FAR = 0.45, STAGE = 1.12, CUT = 8, SPARE = 0.3;
+export class Share {
+  // Rangfolge: immer das Ding, das am weitesten von allen vorigen entfernt liegt, dann bleibt jede Auswahl gleichmäßig verteilt. rank geht vor
+  constructor(list) {
+    const n = list.length, X = Float64Array.from(list, (o) => o.x), Y = Float64Array.from(list, (o) => o.y), gap = Float64Array.from(list, (o) => 1e8 - (o.rank ?? 0) * 1e9), lead = Float64Array.from(list, (o) => (o.rank ?? 0) * 1e9); this.list = []; this.key = ''; this.next = 0;
+    for (let c = 0, at = gap.indexOf(Math.max(...gap)); c < n; c++) { const x = X[at], y = Y[at]; this.list.push(list[at]); gap[at] = NaN; let top = -Infinity; for (let i = 0; i < n; i++) { const d = (X[i] - x) ** 2 + (Y[i] - y) ** 2 - lead[i]; if (d < gap[i]) gap[i] = d; if (gap[i] > top) { top = gap[i]; at = i; } } }
+  }
+  // Einmal je Bild, vor show
+  frame({ view: v, zoom: z, dt }, limit) {
+    const w = Math.round((v.x1 - v.x0 - 140) * z), h = Math.round((v.y1 - v.y0 - 140) * z), key = `${w}|${h}|${limit}`; this.dt = dt; this.q = Math.max(0, Math.floor(Math.log(z / FAR) / Math.log(STAGE) + 1e-6));
+    if (key !== this.key) { this.key = key; this.next = 0; for (const o of this.list) o.from = Infinity; } while (this.next <= this.q) { const k = FAR * STAGE ** this.next; this.stage(w / k + 40, h / k + 40, limit, this.next++); }
+    return this.list;
+  }
+  stage(w, h, limit, q) {
+    const grid = (s) => { const n = s >= WORLD.size ? 1 : Math.ceil(((WORLD.size - s) / s) * CUT) + 1; return [n, n > 1 ? (WORLD.size - s) / (n - 1) : 1]; }, [nx, sx] = grid(w), [ny, sy] = grid(h), sum = new Uint16Array(nx * ny);
+    for (const old of [true, false]) for (const o of this.list) {
+      if (o.from < q !== old) continue; const n = o.n ?? 1, i0 = Math.max(0, Math.ceil((o.x - w) / sx)), i1 = Math.min(nx - 1, Math.floor(o.x / sx)), j0 = Math.max(0, Math.ceil((o.y - h) / sy)), j1 = Math.min(ny - 1, Math.floor(o.y / sy)); let bad = 0;
+      if (!old) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (sum[j * nx + i] + n > limit) bad++; if (bad > SPARE * (i1 - i0 + 1) * (j1 - j0 + 1)) continue; o.from = Math.min(o.from, q); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) sum[j * nx + i] += n;
+    }
+  }
+  has(o) { return o.from <= this.q; }
+  // Blendet beim Zoomen weich ein und aus: o.on = 0..1
+  show(o, on = o.from <= this.q) { o.on = clamp01((o.on ?? 0) + (on ? this.dt : -this.dt) * 2.5); return o.on > 0; }
+  // Herden und Schwärme: immer nur als Ganzes. Bleibt nach der Auswahl noch Platz, füllen ihn weitere, die dafür aber von außen ins Bild
+  // kommen müssen, damit nie etwas mittendrin auftaucht. near(o): in der Nähe des Bildes, count(o): so viele sind gerade zu sehen
+  groups(info, limit, near, count, must = () => false) {
+    const out = []; let room = limit; this.frame(info, limit);
+    for (const first of [true, false]) for (const o of this.list) {
+      if ((this.has(o) || must(o)) !== first) continue; if (!near(o)) { o.fresh = true; continue; }
+      const n = count(o), on = (first || o.fresh !== false || o.on > 0) && n <= room; o.fresh = false; if (on) room -= n; if (this.show(o, on)) out.push(o);
+    }
+    return out;
+  }
+}
 export const topPart = (renderer, state, s) => renderer.territory.look(state, s, renderer.t).parts[0] ?? null;
 
 const foot = (g, S, pal, x, y, rx, ry, a = 0.4) => { g.save(); g.translate(x, y); g.scale(1, ry / rx); shadow(g, S, 0, 0, rx * 0.3, pal.shade, a); g.fillStyle = rgba(pal.shade, a * 0.8); g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill(); noShadow(g); g.restore(); };
@@ -184,11 +222,13 @@ const LIVE = {
   windkraft(c, m, o) { m.turn = (m.turn ?? m.n) + o.dt * (0.1 + land.wind * 3); c.save(); c.translate(m.x + 0.6, m.y - 68.5); c.rotate(m.turn); part('rotor', o.ep, o.n).put(c, 0, 0); c.restore(); if (o.night > 0.4 && Math.sin(o.t * 2.4 + m.n) > 0.4) { c.globalCompositeOperation = 'lighter'; glow(c, m.x + 1, m.y - 73, 9, LIGHT.ember, 0.8); c.globalCompositeOperation = 'source-over'; } },
   // schnauft vor sich hin; ein Wunder in der Nähe lässt ihn ausbrechen
   geysir(c, m, o) {
-    const hit = alarmNear(m.x, m.y, 4); if (hit) m.boom = land.now; const wild = m.boom ? clamp01(1 - (land.now - m.boom) / 6) : 0, self = ((o.t + m.n * 7) % 17) < 3.4 ? 0.55 : 0, k = Math.max(wild, self), n = 4 + Math.round(k * 5), art = steam(o.n);
-    for (let i = 0; i < n; i++) { const u = (o.t * (0.32 + k * 0.4) + i / n) % 1, h = 14 + k * 70; c.globalAlpha = Math.sin(u * Math.PI) ** 0.7 * 0.92; art.put(c, m.x - 1 + Math.sin(u * 5 + i * 2.1) * 4 + u * 18 * land.wind * land.dir, m.y - 6 - u * h, 0.35 + u * (0.75 + k * 0.5)); } c.globalAlpha = 1;
+    const hit = alarmNear(m.x, m.y, 4); if (hit) m.boom = land.now; const wild = m.boom ? clamp01(1 - (land.now - m.boom) / 6) : 0, self = ((o.t + m.n * 7) % 17) < 3.4 ? 0.55 : 0, want = Math.max(wild, self), art = steam(o.n);
+    // Druck und Steigweg laufen stetig weiter, sonst springt der Dampf, wenn der Ausbruch abklingt
+    const k = (m.force = (m.force ?? want) + (want - (m.force ?? want)) * Math.min(1, o.dt * 3)); m.steam = (m.steam ?? m.n) + o.dt * (0.32 + k * 0.4);
+    for (let i = 0; i < 9; i++) { const more = clamp01(5 + k * 5 - i); if (!more) break; const u = (m.steam + i * 0.618) % 1, h = 14 + k * 70; c.globalAlpha = more * Math.sin(u * Math.PI) ** 0.7 * 0.92; art.put(c, m.x - 1 + Math.sin(u * 5 + i * 2.1) * 4 + u * 18 * land.wind * land.dir, m.y - 6 - u * h, 0.35 + u * (0.75 + k * 0.5)); } c.globalAlpha = 1;
   },
   // glimmt nach einem Himmelsfeuer in der Gegend noch lange nach
-  blitzbaum(c, m, o) { const a = alarmNear(m.x, m.y, 40), hot = Math.max(land.storm * 0.6, a?.id === 'zorn' ? 1 : 0); if (hot < 0.05) return; c.globalCompositeOperation = 'lighter'; glow(c, m.x + 3, m.y - 18, 24 + Math.sin(o.t * 6) * 3, LIGHT.ember, hot * 0.7); c.globalCompositeOperation = 'source-over'; const art = steam(true); for (let i = 0; i < 3; i++) { const u = (o.t * 0.22 + i / 3) % 1; c.globalAlpha = Math.sin(u * Math.PI) * 0.5 * hot; art.put(c, m.x + 4 + u * 14 * land.dir, m.y - 40 - u * 34, 0.4 + u * 0.6); } c.globalAlpha = 1; },
+  blitzbaum(c, m, o) { const a = alarmNear(m.x, m.y, 40, 'zorn'); if (a) m.hit = a.at; const hot = Math.max(land.storm * 0.6, m.hit ? clamp01((40 - land.now + m.hit) / 6) : 0); if (hot < 0.05) return; c.globalCompositeOperation = 'lighter'; glow(c, m.x + 3, m.y - 18, 24 + Math.sin(o.t * 6) * 3, LIGHT.ember, hot * 0.7); c.globalCompositeOperation = 'source-over'; const art = steam(true); for (let i = 0; i < 3; i++) { const u = (o.t * 0.22 + i / 3) % 1; c.globalAlpha = Math.sin(u * Math.PI) * 0.5 * hot; art.put(c, m.x + 4 + u * 14 * land.dir, m.y - 40 - u * 34, 0.4 + u * 0.6); } c.globalAlpha = 1; },
   riesenbaum(c, m, o) { if (o.night < 0.3 || o.ep === 'mittel') return; // Lichterkette in der Neuzeit, Lampions am Baumhaus der Stammeszeit
     c.globalCompositeOperation = 'lighter'; const n = o.ep === 'neu' ? 11 : 4; for (let i = 0; i < n; i++) { const a = (i / (n - 1)) * Math.PI, x = m.x + Math.cos(a) * 44, y = m.y - 74 + Math.sin(a) * 18 + (i % 2) * 3; glow(c, x, y, 7.5, i % 3 ? LIGHT.lamp : LIGHT.flame, (0.65 + 0.35 * Math.sin(o.t * 2 + i * 1.7)) * o.night); } c.globalCompositeOperation = 'source-over'; },
 };
@@ -253,21 +293,19 @@ const gleam = (color) => stamp('glanz', 'stamm', false, [-16, -4, 16, 4], (K, g)
 
 class Water {
   constructor(T) {
-    this.T = T; this.blocks = new Map(); this.shine = new Map(); this.shore = new Map();
+    this.T = T; this.shine = new Map(); const shore = [];
     // Uferpunkte aus der Kante des Sandbogens: alle rund dreißig Einheiten einer, mit Richtung zum Wasser
     for (const { o } of T.sheets[2].polys) {
       let left = 12; const m = o.length / 2;
       for (let k = 0; k < m; k++) {
         const x = o[k * 2], y = o[k * 2 + 1], j = (k + 1) % m, dx = o[j * 2] - x, dy = o[j * 2 + 1] - y, l = Math.hypot(dx, dy); let d = left;
-        while (d < l) { const X = x + (dx * d) / l, Y = y + (dy * d) / l; if (X > 40 && Y > 40 && X < WORLD.size - 40 && Y < WORLD.size - 40) { const key = Math.floor(X / 300) * 100 + Math.floor(Y / 300), a = Math.atan2(dx, -dy); let list = this.shore.get(key); if (!list) this.shore.set(key, (list = [])); list.push({ x: X, y: Y, c: Math.cos(a), s: Math.sin(a), dir: mod(Math.round((a / TAU) * ARC), ARC), ph: hash2(T.seed + 71, X, Y) * TAU }); } d += 25 + hash2(T.seed + 70, k, 3) * 16; }
+        while (d < l) { const X = x + (dx * d) / l, Y = y + (dy * d) / l; if (X > 40 && Y > 40 && X < WORLD.size - 40 && Y < WORLD.size - 40) { const a = Math.atan2(dx, -dy); shore.push({ x: X, y: Y, c: Math.cos(a), s: Math.sin(a), dir: mod(Math.round((a / TAU) * ARC), ARC), ph: hash2(T.seed + 71, X, Y) * TAU }); } d += 25 + hash2(T.seed + 70, k, 3) * 16; }
         left = d - l;
       }
     }
-  }
-  waves(bi, bj) {
-    const key = bi * 100 + bj; let list = this.blocks.get(key); if (list) return list; list = []; const T = this.T, g = 50, wet = (x, y) => T.sheetAt(x, y) <= 1;
-    for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) { const u = bi * 6 + i, v = bj * 6 + j, h = hash2(T.seed + 81, u, v); if (h > 0.62) continue; const x = (u + 0.15 + hash2(T.seed + 82, u, v) * 0.7) * g, y = (v + 0.15 + hash2(T.seed + 83, u, v) * 0.7) * g; if (x < 34 || y < 34 || x > WORLD.size - 34 || y > WORLD.size - 34 || !wet(x, y) || !wet(x - 22, y) || !wet(x + 22, y) || !wet(x, y - 10)) continue; list.push({ x, y, v: Math.floor(h * 97) % 3, ph: hash2(T.seed + 84, u, v) }); }
-    this.blocks.set(key, list); return list;
+    const waves = [], g = 50, wet = (x, y) => T.sheetAt(x, y) <= 1;
+    for (let v = 0; v < WORLD.size / g; v++) for (let u = 0; u < WORLD.size / g; u++) { const h = hash2(T.seed + 81, u, v); if (h > 0.62) continue; const x = (u + 0.15 + hash2(T.seed + 82, u, v) * 0.7) * g, y = (v + 0.15 + hash2(T.seed + 83, u, v) * 0.7) * g; if (x < 34 || y < 34 || x > WORLD.size - 34 || y > WORLD.size - 34 || !wet(x, y) || !wet(x - 22, y) || !wet(x + 22, y) || !wet(x, y - 10)) continue; waves.push({ x, y, v: Math.floor(h * 97) % 3, ph: hash2(T.seed + 84, u, v) }); }
+    this.waves = new Share(waves); this.shore = new Share(shore);
   }
   // Wasserstellen rund um einen Ort, in denen sich sein Licht spiegelt
   mirror(s) {
@@ -276,15 +314,14 @@ class Water {
     this.shine.set(s.id, list); return list;
   }
   draw(c, state, info, r) {
-    const { view: v, t, epoch: ep, level } = info, n = info.night > 0.5, far = level === 'weit', B = 300;
+    const { view: v, t, epoch: ep, level } = info, n = info.night > 0.5, far = level === 'weit';
     if (!far && !info.lowFx) {
       const crests = [0, 1, 2].map((q) => crest(ep, n, q)), foams = (this.foams ??= [[], []])[n ? 1 : 0], push = land.calm ? 0 : 1; let left = 44, foam = 40;
       // Gebiete liegen über dem Wasser: dort keine Wellen
       const lids = (this.lids ??= []); lids.length = 0; for (const s of state.settlements) if (inBox(v, s.x, s.y, 170)) { const i = r.territory.look(state, s, r.t); if (i.parts.length) lids.push(s.x, s.y, (i.r + 4) ** 2); } const dry = (x, y) => { for (let k = 0; k < lids.length; k += 3) if ((lids[k] - x) ** 2 + (lids[k + 1] - y) ** 2 < lids[k + 2]) return true; return false; };
-      for (let bj = Math.max(0, Math.floor(v.y0 / B)); bj <= Math.min(9, Math.floor(v.y1 / B)); bj++) for (let bi = Math.max(0, Math.floor(v.x0 / B)); bi <= Math.min(9, Math.floor(v.x1 / B)); bi++) {
-        for (const w of this.waves(bi, bj)) { if (left <= 0) break; if (!inBox(v, w.x, w.y, -52) || dry(w.x, w.y)) continue; const u = (land.swell * push + w.ph) % 1; left--; c.globalAlpha = Math.sin(u * Math.PI) * (0.5 + land.wind * 0.35); crests[w.v].put(c, w.x + (u - 0.5) * 26 * land.dir, w.y + (u - 0.5) * 5, 0.75 + u * 0.3); }
-        for (const w of this.shore.get(bi * 100 + bj) ?? []) { if (foam <= 0) break; if (!inBox(v, w.x, w.y, -56) || dry(w.x, w.y)) continue; const u = Math.sin(land.surf * push + w.ph), d = 7.5 + u * 3.6; foam--; c.globalAlpha = 0.35 + (1 - u) * 0.24; (foams[w.dir] ??= froth(ep, n, w.dir)).put(c, w.x + w.c * d, w.y + w.s * d); }
-      }
+      const { waves, shore } = this;
+      for (const w of waves.frame(info, left)) { if (left <= 0) break; if (!inBox(v, w.x, w.y, -52) || dry(w.x, w.y) || !waves.show(w)) continue; const u = (land.swell * push + w.ph) % 1; left--; c.globalAlpha = w.on * Math.sin(u * Math.PI) * (0.5 + land.wind * 0.35); crests[w.v].put(c, w.x + (u - 0.5) * 26 * land.dir, w.y + (u - 0.5) * 5, 0.75 + u * 0.3); }
+      for (const w of shore.frame(info, foam)) { if (foam <= 0) break; if (!inBox(v, w.x, w.y, -56) || dry(w.x, w.y) || !shore.show(w)) continue; const u = Math.sin(land.surf * push + w.ph), d = 7.5 + u * 3.6; foam--; c.globalAlpha = w.on * (0.35 + (1 - u) * 0.24); (foams[w.dir] ??= froth(ep, n, w.dir)).put(c, w.x + w.c * d, w.y + w.s * d); }
       c.globalAlpha = 1;
     }
     // Kultlicht auf dem Wasser: am Tag ein Hauch, nachts ein Teppich aus Schlitzen
@@ -299,13 +336,15 @@ class Water {
 }
 
 // ---------- Glühwürmchen: über Wiese und Wald, weichen aus, sammeln sich bei Festen ----------
-function fireflies(c, state, info, T) {
-  if (info.night < 0.35 || info.level === 'weit' || info.lowFx || land.rain > 0.4 || land.snow > 0.2) return; const { view: v, t } = info, g = 46; let left = 34; c.globalCompositeOperation = 'lighter';
-  for (let j = Math.floor(v.y0 / g); j <= v.y1 / g; j++) for (let i = Math.floor(v.x0 / g); i <= v.x1 / g && left > 0; i++) {
-    const h = hash2(T.seed + 301, i, j); if (h > 0.5) continue; const x = (i + 0.2 + hash2(T.seed + 302, i, j) * 0.6) * g, y = (j + 0.2 + hash2(T.seed + 303, i, j) * 0.6) * g, k = T.sheetAt(x, y); if (k !== 8 && k !== 9 && !(k === 3 && h < 0.1)) continue;
-    left--; const a = h * 40, b = Math.sin(t * (0.9 + h) + a); if (b < -0.2) continue; glow(c, x + Math.sin(t * 0.5 + a) * 13 + Math.sin(t * 1.3 + a * 2) * 4, y + Math.cos(t * 0.43 + a) * 9, 5.6, '#ffe88a', (b + 0.2) * 0.8 * info.night);
+// Die Schwärme der Feste sind selten und zählen für sich, sonst nähme ihnen auf großen Schirmen der Wald alles weg
+const swarm = (T) => { const list = [], g = 46, n = WORLD.size / g; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const h = hash2(T.seed + 301, i, j); if (h > 0.5) continue; const x = (i + 0.2 + hash2(T.seed + 302, i, j) * 0.6) * g, y = (j + 0.2 + hash2(T.seed + 303, i, j) * 0.6) * g, k = T.sheetAt(x, y); if (k === 8 || k === 9 || (k === 3 && h < 0.1)) list.push({ x, y, h }); } return new Share(list); };
+function fireflies(c, state, info, flies) {
+  if (info.night < 0.35 || info.level === 'weit' || info.lowFx || land.rain > 0.4 || land.snow > 0.2) return; const { view: v, t } = info; let left = 34, party = 28; c.globalCompositeOperation = 'lighter';
+  for (const o of flies.frame(info, 50)) {   // knapp die Hälfte ist gerade dunkel
+    if (left <= 0) break; const { x, y, h } = o; if (!inBox(v, x, y, -50) || !flies.show(o)) continue;
+    const a = h * 40, b = Math.sin(t * (0.9 + h) + a); if (b < -0.2) continue; left--; glow(c, x + Math.sin(t * 0.5 + a) * 13 + Math.sin(t * 1.3 + a * 2) * 4, y + Math.cos(t * 0.43 + a) * 9, 5.6, '#ffe88a', o.on * (b + 0.2) * 0.8 * info.night);
   }
-  for (const s of state.settlements) if (left > 0 && isFeast(state, s) && inBox(v, s.x, s.y, 100)) for (let k = 0; k < 14; k++) { left--; const a = t * 0.2 * (k % 2 ? 1 : -1) + k * 1.9, r = TOWN_RADIUS[s.size] + 34 + (k % 4) * 8; glow(c, s.x + Math.cos(a) * r, s.y + Math.sin(a) * r * 0.9 - 6, 6.5, '#ffe88a', (0.5 + 0.5 * Math.sin(t * 2 + k * 2)) * info.night); }
+  for (const s of state.settlements) if (party > 0 && isFeast(state, s) && inBox(v, s.x, s.y, 100)) for (let k = 0; k < 14; k++) { party--; const a = t * 0.2 * (k % 2 ? 1 : -1) + k * 1.9, r = TOWN_RADIUS[s.size] + 34 + (k % 4) * 8; glow(c, s.x + Math.cos(a) * r, s.y + Math.sin(a) * r * 0.9 - 6, 6.5, '#ffe88a', (0.5 + 0.5 * Math.sin(t * 2 + k * 2)) * info.night); }
   c.globalCompositeOperation = 'source-over';
 }
 
@@ -356,9 +395,9 @@ function frame(c, info) {
 // ---------- Einbau ----------
 // renderer.kraftSpin(i) → Drehung der schwebenden Steine am Kraftort i in rad/s (für Prüfungen)
 export function installScenery(renderer) {
-  let T = null, water = null, spin = {}, top = null, look = -1, nets = new Map(), blooms = new Map();
+  let T = null, water = null, flies = null, spin = {}, top = null, look = -1, nets = new Map(), blooms = new Map();
   renderer.kraftSpin = (i) => spin[i]?.v ?? 0;
-  const fresh = () => { if (T === renderer.terrain) return; T = renderer.terrain; water = new Water(T); spin = {}; top = null; look = -1; nets = new Map(); blooms = new Map(); store.clear(); land.alarms.length = 0; };
+  const fresh = () => { if (T === renderer.terrain) return; T = renderer.terrain; water = new Water(T); flies = null; spin = {}; top = null; look = -1; nets = new Map(); blooms = new Map(); store.clear(); land.alarms.length = 0; };
   listen(renderer, (e, state) => {
     const now = renderer.t ?? 0, at = placeOf(state, e); if (!at) return; const r = e.type === 'power' ? { zorn: 460, fuelle: 0, schleier: 150 }[e.id] ?? 270 : { death: 320, ruin: 260, destroy: 260, rise: 520, riseAct: 620, riseEnd: 520, schism: 200, scandal: 260, cut: 210, ascend: 260 }[e.type]; if (!r) return;
     land.alarms.push({ x: at.x, y: at.y, r, id: e.id ?? e.type, at: now }); if (land.alarms.length > 8) land.alarms.shift();
@@ -388,7 +427,7 @@ export function installScenery(renderer) {
     for (const m of T.marks) { if (m.gone || !inBox(info.view, m.x, m.y, 60)) continue; LIVE[m.kind]?.(c, m, o); if (RUIN.has(m.kind)) awake(c, m, o); }
     works(c, state, info, T);
   });
-  renderer.layers.live.push(function funkeln(c, state, info) { if (!land.calm) fireflies(c, state, info, T); });
+  renderer.layers.live.push(function funkeln(c, state, info) { if (!land.calm) fireflies(c, state, info, (flies ??= swarm(T))); });
 }
 // Für den Musterbogen: Bilder und die Arten einer Epoche samt beweglicher Teile
 export const MARK_ART = ART, kindsOf = (ep) => [...KINDS[ep].map((k) => k[0]), 'brocken', ...({ stamm: [], mittel: ['segel'], neu: ['rotor'] }[ep])];

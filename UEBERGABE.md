@@ -43,7 +43,6 @@ Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen*
 - **Arbeitskopien:** Ordner mit je einem `git worktree` außerhalb des Projekts, `node_modules` als Verknüpfung eine Ebene höher. Kein `git stash` (gilt für alle zugleich).
 - **Der Branch ist in Ordnung:** Auf `grosser-umbau` liegt nur Geprüftes. Letzter Gesamtlauf nach Schritt 18: 174 Tests grün, 88 von 89 Läufen grün, der rote Test ist seitdem berichtigt.
   Seitdem einzeln geprüft, aber **ohne neuen Gesamtlauf**: Schritt 19 und die Behebungen in [docs/FUNDE.md](docs/FUNDE.md).
-  Einzige Ausnahme: Regen und Schnee (`weather.js`) sind berichtigt, aber noch nicht im Bild angesehen (`TEIL=wetter`, Szenario `landschaft`).
 - **Die Bildrate ist noch nicht verlässlich gemessen** (Ziel 45).
 
 ## 2. Schrittliste
@@ -154,8 +153,8 @@ Funde stehen mit Dateiname und Zeile in `docs/funde/`, unten nur Stichworte.
   - 🔨 **48B2** `villages.js:259`, `:354` · `sprites.js:29` (zweimal) · `structures.js:86`, `:143` samt `marks.js` („Weniger Bewegung")
   - ⬜ **48B3** `villages.js:212` · `structures.js:153`, `:179` · Seuchenlöcher (35) · Vereinfachen aus 20b2
 - **48C Landschaft:** scenery, wildlife, birds, weather, marvels, particles
-  - 🔨 **48C1** Obergrenzen gleichmäßig verteilen (`scenery.js:304`, `:285`, `wildlife.js:151`, `birds.js:46`) · Regen und Schnee im Bild prüfen · `birds.js:64` · `scenery.js:189`, `:192`
-  - ⬜ **48C2** `marvels.js:120` · `particles.js:54` · „Weniger Bewegung" in scenery, marvels · Frühling mit Blütenteppich (35) · Hunde `wildlife.js:147`
+  - ✅ **48C1** Obergrenzen gleichmäßig verteilen (`scenery.js:304`, `:285`, `wildlife.js:151`, `birds.js:46`) · Regen und Schnee im Bild prüfen · `birds.js:64` · `scenery.js:189`, `:192`
+  - ⬜ **48C2** `marvels.js:120` · `particles.js:54` · „Weniger Bewegung" in scenery, marvels · Frühling mit Blütenteppich (35) · Hunde `wildlife.js:147` · Wagen wenden und halten auf dem Zählring (`Traffic`, statt 14 etwa 40) · Lichtspiegelungen gerecht verteilen · kein Regen neben der Welt
   - ⬜ **48C3** Vereinfachen aus 20b3 (scenery, wildlife, birds, particles)
 - **48D Anführer und Jünger:** leaders, gait
   - ✅ **48D1** `gait.js:50`, `:49`, `:69` · `leaders.js:137`, `:118` · am Thron stehen drei Anführer übereinander (35)

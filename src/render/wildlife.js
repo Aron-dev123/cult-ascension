@@ -6,7 +6,7 @@
 //   Boote     tragen den Wimpel des Kults, dem der nächste Hafenort gehört; bei Sturm reffen sie
 //   Verkehr   wächst mit der Einwohnerzahl an beiden Enden, staut sich vor Absperrungen und fährt nach der
 //             Reparatur weiter; auf Straßen des Pilgernetzes mit Wimpel, nachts in der Neuzeit mit Licht
-// Bewegt wird nur, was im Bild ist. Obergrenzen: 24 Tiere, 14 Fahrzeuge, 6 Boote.
+// Bewegt wird nur, was im Bild ist und gezeigt wird. Obergrenzen: 24 Tiere, 14 Fahrzeuge, 6 Boote, gerecht verteilt durch Share.
 import { hash2 } from '../core/rng.js';
 import { WORLD, TOWN_RADIUS } from '../core/config.js';
 import { isLit } from '../core/epochrules.js';
@@ -15,7 +15,7 @@ import { TAU, P, poly, shadow, noShadow } from './paper.js';
 import { oval, rect } from './works.js';
 import { figureSprite, folkFrame } from './figures.js';
 import { glow } from './light.js';
-import { land, stamp, pane, mayBake, inBox, alarmNear, topPart } from './scenery.js';
+import { land, stamp, pane, mayBake, inBox, alarmNear, topPart, Share } from './scenery.js';
 import { netRoads, roadCut, hasBounty } from './view.js';
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), mod = (a, m) => ((a % m) + m) % m;
@@ -111,8 +111,9 @@ export class Fauna {
       const H = { id, kind, sp, hx: x, hy: y, x, y, tx: x, ty: y, rest: 0, check: 0, turn: 0, mood: 'weide', all: [] };
       for (let m = 0; m < num; m++) { const a = m * 2.39996 + id, d = sp.slot ? sp.slot * Math.sqrt(m) : 0; H.all.push({ x: x + Math.cos(a) * d - (sp.row ?? 0) * m, y: y + Math.sin(a) * d * 0.7, ox: Math.cos(a) * d, oy: Math.sin(a) * d * 0.7, walk: 0, go: 0, flip: h < 0.5, small: kind === 'eber' ? (m > 1 ? 1 : 0) : kind === 'schaf' ? (m % 4 === 3 ? 3 : 0) : kind === 'bock' ? (m % 4 === 2 ? 2 : 0) : kind === 'ente' ? (m ? 1 : 0) : 0, tint: Math.floor(hash2(S + 406, id, m) * (kind === 'schaf' ? 2.12 : BEAST[kind].tints.length)), ph: hash2(S + 407, id, m) * 9, kind, up: 0 }); }
       if (sp.dog) H.all.push({ x: x + 40, y, ox: 0, oy: 0, walk: 0, go: 0, flip: false, small: 0, tint: 2, ph: 1, kind: 'hund', herder: true, up: 0 });
-      this.herds.push(H); break;
+      H.n = H.all.length; this.herds.push(H); break;
     }
+    this.share = new Share(this.herds);
     this.wolves = [];
   }
   ok(x, y, sp) { const T = this.T, k = T.sheetAt(x, y); if (x < 50 || y < 50 || x > WORLD.size - 50 || y > WORLD.size - 50) return false; if (sp.water) return k <= 1; return k >= 3 && !T.settlements.some((s) => Math.hypot(s.x - x, s.y - y) < TOWN_RADIUS[s.size] + 34) && !T.avoid.some((a) => Math.hypot(a.x - x, a.y - y) < a.r + 6) && T.roadDist(x, y) > 13; }
@@ -147,10 +148,13 @@ export class Fauna {
   pose(m, H, night) { const now = land.now; if (m.up > 0.25) return 5 + (Math.floor(now * 6 + m.ph) & 1); if (m.walk) return 1 + (Math.floor(m.go / (m.run ? 9 : 4.2)) & 1); if (H.mood === 'schlaf') return 4; if (H.mood === 'folgt') return m.kind === 'hund' ? 1 + (Math.floor(now * 5) & 1) * 0 : 0; const q = (now * 0.11 + m.ph) % 1; return q < (H.sp.water ? 0.14 : 0.62) ? 3 : 0; }
   draw(c, state, info, dt) {
     const { view: v, night, epoch: ep } = info, n = night > 0.5, list = (this.list ??= []), most = info.lowFx ? 10 : MAX_ANIMALS; list.length = 0;
-    const far = state.settlements.some((s) => hasBounty(state, s) && inBox(v, s.x, s.y, 60)) ? 420 : 90;   // zum gesegneten Ort kommen Herden auch von außerhalb des Bildes
-    for (const H of this.herds) { if (!inBox(v, H.x, H.y, far)) { H.idle = true; continue; } if (H.idle) { H.idle = false; H.mood = 'weide'; } this.step(H, state, dt, night); for (const m of H.all) if (list.length < most && inBox(v, m.x, m.y, -30)) { m.pose = this.pose(m, H, night); list.push(m); } }
+    const call = state.settlements.filter((s) => hasBounty(state, s) && inBox(v, s.x, s.y, 60)), far = call.length ? 420 : 90;   // zum gesegneten Ort kommen alle Herden der Gegend, auch von außerhalb des Bildes
+    const seen = (H) => { let k = 0; for (const m of H.all) if (inBox(v, m.x, m.y, -62)) k++; return k; };   // wirklich zu sehen; am Rand wird weiter gezeichnet
+    for (const H of this.share.groups(info, most, (H) => inBox(v, H.x, H.y, far), seen, (H) => call.some((s) => Math.hypot(s.x - H.x, s.y - H.y) < 430))) {
+      if (land.now - (H.at ?? -9) > 0.5) H.mood = 'weide'; H.at = land.now; this.step(H, state, dt, night); for (const m of H.all) if (inBox(v, m.x, m.y, -30)) { m.pose = this.pose(m, H, night); m.on = H.on; list.push(m); }
+    }
     this.prowl(state, info, dt, list); list.sort((a, b) => a.y - b.y);
-    for (const m of list) { const e = beast(m.kind, ep, n, m.pose, m.tint, m.small, m.flip); if (!e) continue; e.put(c, m.x, m.y - m.up * 30); if (m.kind === 'wolf') { c.globalCompositeOperation = 'lighter'; glow(c, m.x + (m.flip ? -11 : 11), m.y - 11, 6, LIGHT.flame, 0.85); c.globalCompositeOperation = 'source-over'; } }
+    for (const m of list) { const e = beast(m.kind, ep, n, m.pose, m.tint, m.small, m.flip); if (!e) continue; c.globalAlpha = m.on; e.put(c, m.x, m.y - m.up * 30); c.globalAlpha = 1; if (m.kind === 'wolf') { c.globalCompositeOperation = 'lighter'; glow(c, m.x + (m.flip ? -11 : 11), m.y - 11, 6, LIGHT.flame, 0.85); c.globalCompositeOperation = 'source-over'; } }
   }
   // Wolfswinter: In der Nacht schleichen Wölfe um jeden Ort, in dem kein Feuer brennt
   prowl(state, info, dt, list) {
@@ -158,7 +162,7 @@ export class Fauna {
     for (const s of state.settlements) {
       if (k >= 9 || !inBox(info.view, s.x, s.y, 60) || state.cults.some((c) => c.alive && isLit(state, s, c.id))) continue;
       const rim = Math.max(TOWN_RADIUS[s.size] + 58, info.renderer.territory.look(state, s, info.renderer.t).r + 17);
-      for (let i = 0; i < 3; i++) { const w = (this.wolves[k] ??= { kind: 'wolf', small: 0, up: 0, go: 0 }); k++; const dir = s.id & 1 ? 1 : -1, a = s.id * 2 + land.now * 0.075 * dir + i * 0.3, R = rim + (i % 2) * 11 + Math.sin(land.now * 0.4 + i + s.id) * 6, x = s.x + Math.cos(a) * R, y = s.y + Math.sin(a) * R * 0.94 + 6; if (this.T.sheetAt(x, y) < 3) continue; w.x = x; w.y = y; w.flip = -Math.sin(a) * dir < 0; w.pose = 1 + (Math.floor(land.now * 3 + i) & 1); w.tint = i & 1; list.push(w); }
+      for (let i = 0; i < 3; i++) { const w = (this.wolves[k] ??= { kind: 'wolf', small: 0, up: 0, go: 0, on: 1 }); k++; const dir = s.id & 1 ? 1 : -1, a = s.id * 2 + land.now * 0.075 * dir + i * 0.3, R = rim + (i % 2) * 11 + Math.sin(land.now * 0.4 + i + s.id) * 6, x = s.x + Math.cos(a) * R, y = s.y + Math.sin(a) * R * 0.94 + 6; if (this.T.sheetAt(x, y) < 3) continue; w.x = x; w.y = y; w.flip = -Math.sin(a) * dir < 0; w.pose = 1 + (Math.floor(land.now * 3 + i) & 1); w.tint = i & 1; list.push(w); }
     }
   }
 }
@@ -188,25 +192,28 @@ export class Traffic {
   constructor(T) {
     this.T = T; this.roads = T.roads.list.map((r) => { const cum = [0]; for (let k = 1; k < r.pts.length; k++) cum.push(cum[k - 1] + Math.hypot(r.pts[k][0] - r.pts[k - 1][0], r.pts[k][1] - r.pts[k - 1][1]));
       const len = cum.at(-1), a = TOWN_RADIUS[T.settlements[r.a]?.size ?? 1] + 14, b = len - TOWN_RADIUS[T.settlements[r.b]?.size ?? 1] - 14, mid = r.pts.reduce((m, q, k) => (Math.hypot(q[0] - r.cutAt.x, q[1] - r.cutAt.y) < m[0] ? [Math.hypot(q[0] - r.cutAt.x, q[1] - r.cutAt.y), cum[k]] : m), [1e9, len / 2])[1];
-      const n = b - a < 60 ? 0 : Math.min(T.epoch === 'mittel' ? 4 : 6, 2 + Math.floor((b - a) / (T.epoch === 'mittel' ? 140 : 90))), all = Array.from({ length: n }, (_, k) => ({ s: a + ((k + 0.3 + hash2(T.seed + 501, r.id, k) * 0.5) / n) * (b - a), dir: k % 2 ? 1 : -1, k, v: hash2(T.seed + 502, r.id, k), wait: 0, go: 0, a: 1 }));
+      const n = b - a < 60 ? 0 : Math.min(T.epoch === 'mittel' ? 4 : 6, 2 + Math.floor((b - a) / (T.epoch === 'mittel' ? 140 : 90))), all = Array.from({ length: n }, (_, k) => ({ s: a + ((k + 0.3 + hash2(T.seed + 501, r.id, k) * 0.5) / n) * (b - a), dir: k % 2 ? 1 : -1, k, v: hash2(T.seed + 502, r.id, k), wait: 0, go: 0, a: 0 }));
       return { r, cum, len, a, b, mid, all }; });
     this.net = new Map(); this.look = -9; this.at = { x: 0, y: 0, dx: 1, dy: 0 };
+    // Rang: erst auf jeder Straße der erste Wagen, dann der zweite
+    for (const R of this.roads) for (const o of R.all) { const p = this.place(R, o.s); o.x = p.x; o.y = p.y; o.rank = o.k; } this.share = new Share(this.roads.flatMap((R) => R.all));
   }
   place(R, s) { const { cum, r } = R; let k = Math.min(cum.length - 2, Math.max(0, Math.floor((s / R.len) * (cum.length - 1)))); while (k > 0 && cum[k] > s) k--; while (k < cum.length - 2 && cum[k + 1] < s) k++; const u = clamp01((s - cum[k]) / (cum[k + 1] - cum[k] || 1)), p = r.pts[k], q = r.pts[k + 1], l = cum[k + 1] - cum[k] || 1, o = this.at; o.x = p[0] + (q[0] - p[0]) * u; o.y = p[1] + (q[1] - p[1]) * u; o.dx = (q[0] - p[0]) / l; o.dy = (q[1] - p[1]) / l; return o; }
   draw(c, state, info, dt) {
-    const { view: v, night, epoch: ep, t } = info, n = night > 0.5, now = info.t; if (now - this.look > 0.6 || now < this.look) { this.look = now; this.net.clear(); for (const q of state.cults) for (const e of netRoads(state, q)) if (!this.net.has(e.id)) this.net.set(e.id, q); this.raw = new Map((state.roads ?? []).map((q) => [q.id, q])); }
-    const dark = night > 0.5 ? { stamm: 0.15, mittel: 0.4, neu: 0.75 }[ep] : 1, speed = SPEED[ep] * (1 - land.snow * 0.35), list = (this.list ??= []); list.length = 0; let left = info.lowFx ? 7 : MAX_CARS;
-    for (const R of this.roads) {
+    const { view: v, night, epoch: ep, t } = info, n = night > 0.5, now = info.t; if (now - this.look > 0.6 || now < this.look) { this.look = now; this.net.clear(); for (const q of state.cults) for (const e of netRoads(state, q)) if (!this.net.has(e.id)) this.net.set(e.id, q); this.raw = new Map((state.roads ?? []).map((q) => [q.id, q])); this.order = [...this.roads].sort((a, b) => !!roadCut(state, this.raw.get(b.r.id)) - !!roadCut(state, this.raw.get(a.r.id))); }   // der Stau vor einer Absperrung geht vor
+    const dark = night > 0.5 ? { stamm: 0.15, mittel: 0.4, neu: 0.75 }[ep] : 1, speed = SPEED[ep] * (1 - land.snow * 0.35), list = (this.list ??= []); list.length = 0; let left = info.lowFx ? 7 : MAX_CARS; this.share.frame(info, left);
+    for (const R of this.order) {
       const { r } = R; if (r.x1 < v.x0 || r.x0 > v.x1 || r.y1 < v.y0 || r.y0 > v.y1 || !R.all.length) continue;
       const cut = roadCut(state, this.raw?.get(r.id)), A = state.settlements[r.a], B = state.settlements[r.b], busy = cut ? 1 : clamp01(((A?.pop ?? 40) + (B?.pop ?? 40)) / 190 + 0.16) * dark, live = Math.max(cut ? 4 : 1, Math.round(R.all.length * busy));
       for (const o of R.all) {
+        const on = left > 0 && (cut || this.share.has(o)); if (!on && o.a < 0.06) { o.a = 0; continue; }
         // Vorausfahrender und Absperrung begrenzen den Weg
         let lim = 1e9; for (const q of R.all) if (q !== o && q.dir === o.dir && q.a > 0.1) { const d = (q.s - o.s) * o.dir; if (d > 0) lim = Math.min(lim, d - GAP[ep]); } if (cut) { const d = (R.mid - o.s) * o.dir; if (d > 0) lim = Math.min(lim, d - (ep === 'mittel' ? 46 : 36)); }
         const stay = o.wait > 0, move = stay || land.calm ? 0 : Math.min(speed * (0.8 + o.v * 0.4) * dt, Math.max(0, lim)); o.s += move * o.dir; o.go += move; o.still = !stay && move < speed * dt * 0.2;
         if ((o.dir > 0 && o.s > R.b) || (o.dir < 0 && o.s < R.a)) { o.dir *= -1; o.wait = 2 + o.v * 7; o.s = o.dir > 0 ? R.a : R.b; }
         if (stay && (o.k < live || o.a > 0)) o.wait -= dt; if (o.k >= live && stay) o.wait = Math.max(o.wait, 0.5);
         const p = this.place(R, o.s), under = state.kraftorte.some((k) => (k.x - p.x) ** 2 + (k.y - p.y) ** 2 < 1500);   // am Kraftort geht es unter dem Papier hindurch
-        o.a += ((o.wait > 0 || under ? 0 : 1) - o.a) * Math.min(1, dt * (under ? 9 : 4)); if (o.a < 0.06 || left <= 0) continue;
+        o.a += ((o.wait > 0 || under || !on ? 0 : 1) - o.a) * Math.min(1, dt * (under ? 9 : 4)); if (o.a < 0.06) continue;
         const side = ep === 'neu' ? 3 : 1.6, x = p.x - p.dy * o.dir * side, y = p.y + p.dx * o.dir * side; if (!inBox(v, x, y, -40)) continue; left--; o.x = x; o.y = y; o.ang = Math.atan2(p.dy * o.dir, p.dx * o.dir); o.cult = this.net.get(r.id) ?? null; list.push(o);
       }
     }
@@ -252,22 +259,25 @@ export class Fleet {
     for (const q of spots) {
       if (this.loops.length > 13 || this.loops.some((l) => Math.hypot(l.x - q.x, l.y - q.y) < 380)) continue; const r = q.rays.map((d, k) => Math.min(d, q.rays[(k + 1) % N], q.rays[(k + N - 1) % N]) * 0.7), id = this.loops.length, bridge = T.roads.list.some((o) => o.spans.length && o.spans.some(([a, b]) => o.pts.slice(a, b + 1).some(([x, y]) => { const a = mod(Math.atan2(y - q.y, x - q.x), TAU), d = Math.hypot(x - q.x, y - q.y); return d < r[Math.round((a / TAU) * N) % N] + 26; })));
       const list = FLEET[T.epoch], size = r.reduce((a, b) => a + b, 0) / N, num = bridge ? 1 : Math.min(3, 1 + Math.floor(size / 62)); let port = null, pd = 620; for (const s of T.settlements) { const d = Math.hypot(s.x - q.x, s.y - q.y) - size; if (d < pd) { pd = d; port = s.id; } }
-      this.loops.push({ x: q.x, y: q.y, r, k: bridge ? 0.45 : 1, port, boats: Array.from({ length: num }, (_, k) => ({ a: (k / num) * TAU + id, kind: list[(k + id) % list.length], dir: (k + id) % 2 ? 1 : -1, ph: k * 2 + id, v: 0, flip: false, go: 0 })) });
+      this.loops.push({ x: q.x, y: q.y, r, k: bridge ? 0.45 : 1, port, boats: Array.from({ length: num }, (_, k) => ({ a: (k / num) * TAU + id, kind: list[(k + id) % list.length], dir: (k + id) % 2 ? 1 : -1, ph: k * 2 + id, v: 0, flip: false, go: 0, rank: k })) });
     }
+    for (const l of this.loops) for (const b of l.boats) this.at(l, b.a, b); this.share = new Share(this.loops.flatMap((l) => l.boats));   // erst auf jedem Gewässer ein Boot
   }
   at(l, a, o) { const N = l.r.length, u = (mod(a, TAU) / TAU) * N, i = Math.floor(u), f = u - i, w = f * f * (3 - 2 * f), r = (l.r[i % N] * (1 - w) + l.r[(i + 1) % N] * w) * l.k; o.x = l.x + Math.cos(a) * r; o.y = l.y + Math.sin(a) * r; o.r = r; return o; }
   draw(c, state, info, dt, renderer) {
-    const { view: v, night, epoch: ep, t } = info, n = night > 0.5, p = (this.p ??= {}), q = (this.q ??= {}); let left = info.lowFx ? 3 : MAX_BOATS;
+    const { view: v, night, epoch: ep, t } = info, n = night > 0.5, p = (this.p ??= {}), q = (this.q ??= {}); let left = info.lowFx ? 3 : MAX_BOATS; this.share.frame(info, left);
     for (const l of this.loops) {
       if (!inBox(v, l.x, l.y, 250)) continue; const s = state.settlements[l.port], top = s ? topPart(renderer, state, s) : null, cult = top ? state.cults[top.cid] : null, party = s && s.feast > state.time;
       for (const b of l.boats) {
+        if (!this.share.show(b, left > 0 && this.share.has(b))) continue;
         const reef = land.storm > 0.4 && b.kind === 'kahn', sail = b.kind === 'kahn' ? 0.35 + land.wind * 1.3 : 1, rest = land.calm ? 0 : reef || land.storm > 0.6 ? 0.1 : n && ep !== 'neu' && !party ? 0.12 : 1; b.v += (KNOTS[b.kind] * sail * rest - b.v) * Math.min(1, dt * 0.8);
-        this.at(l, b.a, p); b.a += (b.v * dt * b.dir) / Math.max(26, p.r); this.at(l, b.a + 0.06 * b.dir, q); const dx = q.x - p.x, dy = q.y - p.y; if (left <= 0 || !inBox(v, p.x, p.y, -34)) continue; left--;
+        this.at(l, b.a, p); b.a += (b.v * dt * b.dir) / Math.max(26, p.r); this.at(l, b.a + 0.06 * b.dir, q); const dx = q.x - p.x, dy = q.y - p.y; if (!inBox(v, p.x, p.y, -34)) continue; left--;
         if (Math.abs(dx) > Math.abs(dy) * 0.12) b.flip = dx < 0; b.go += b.v * dt; const x = p.x, y = p.y, bob = land.calm ? 0 : Math.sin(t * 1.4 + b.ph) * (0.9 + land.wind);
-        c.globalAlpha = clamp01(b.v / 6); if (b.v > 1) wake(ep, n, mod(Math.round((Math.atan2(dy, dx) / TAU) * DIRS), DIRS)).put(c, x, y + 2, b.kind === 'schwan' ? 0.6 : 1); c.globalAlpha = 1;
+        c.globalAlpha = b.on * clamp01(b.v / 6); if (b.v > 1) wake(ep, n, mod(Math.round((Math.atan2(dy, dx) / TAU) * DIRS), DIRS)).put(c, x, y + 2, b.kind === 'schwan' ? 0.6 : 1); c.globalAlpha = b.on;
         const [mx, my] = MAST[b.kind], X = x + (b.flip ? -mx : mx), Y = y + my + bob; boatArt(ep, n, b.kind, (b.kind === 'einbaum' ? Math.floor(b.go / 5) : Math.floor(t * 0.7 + b.ph)) & 1, b.flip, reef).put(c, x, y + bob);
-        if (cult) { const L = cultLight(cult.color), d = (land.dir > 0) === (land.wind > 0.05) ? 1 : -1, w = Math.sin(t * 4 + b.ph) * 1.2; c.strokeStyle = info.pal.shade; c.lineWidth = 1; c.beginPath(); c.moveTo(X, Y); c.lineTo(X, Y - 9); c.stroke(); c.fillStyle = L.deep; c.strokeStyle = L.core; c.lineWidth = 0.7; c.beginPath(); c.moveTo(X, Y - 9); c.lineTo(X + d * 10, Y - 6 + w); c.lineTo(X, Y - 3); c.closePath(); c.fill(); c.stroke(); }
+        if (cult) { const L = cultLight(cult.color), d = land.dir, w = Math.sin(t * 4 + b.ph) * 1.2; c.strokeStyle = info.pal.shade; c.lineWidth = 1; c.beginPath(); c.moveTo(X, Y); c.lineTo(X, Y - 9); c.stroke(); c.fillStyle = L.deep; c.strokeStyle = L.core; c.lineWidth = 0.7; c.beginPath(); c.moveTo(X, Y - 9); c.lineTo(X + d * 10, Y - 6 + w); c.lineTo(X, Y - 3); c.closePath(); c.fill(); c.stroke(); }
         if (night > 0.3 || party) { c.globalCompositeOperation = 'lighter'; const k = party ? 5 : 1; for (let i = 0; i < k; i++) glow(c, x + (k > 1 ? (i - 2) * 9 : (b.flip ? -14 : 14)), y - 12 - (k > 1 ? Math.abs(i - 2) * -2 + 10 : 0) + bob, 15, i % 2 && cult ? cultLight(cult.color).warm : LIGHT.flame, 0.35 + night * 0.45); glow(c, x, y + 7, 20, LIGHT.flame, night * 0.3); c.globalCompositeOperation = 'source-over'; if (k === 1) { c.fillStyle = LIGHT.flame; c.strokeStyle = '#6a4f3c'; c.lineWidth = 0.8; c.beginPath(); c.rect(x + (b.flip ? -15.4 : 12.6), y - 14 + bob, 2.8, 3.8); c.fill(); c.stroke(); } }
+        c.globalAlpha = 1;
       }
     }
   }
