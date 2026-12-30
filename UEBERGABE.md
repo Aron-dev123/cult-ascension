@@ -39,7 +39,7 @@ Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen*
 - **Keine Pause:** Der Nutzer hat am 30.12. „Mach weiter" gesagt. Die Schritte der Reihe nach abarbeiten, ohne Rückfragen.
 - **Nächster Schritt:** die mit 🔨, sonst der erste ⬜ in der Liste unten. Seit 30.12. laufen viele Schritte gleichzeitig. Nach einem Abbruch:
   Schritt 19 kann halb fertig in `people.js` und `figures.js` liegen. Prüfschritte (20b, 35 bis 37) haben ihre Funde bis dahin in `docs/funde/`;
-  fehlt dort am Ende die Zeile „Fertig", den Rest neu prüfen lassen. Die Schritte 21a (Kopie `fixa`), 21b (`fixb`), 30a (`einfach`) und 39a (`fixt`) laufen in eigenen Arbeitskopien.
+  fehlt dort am Ende die Zeile „Fertig", den Rest neu prüfen lassen. Die Schritte 21a (Kopie `fixa`), 21b (`fixb`), 21c (`fixm`), 30a (`einfach`) und 39a (`fixt`) laufen in eigenen Arbeitskopien.
   `git worktree list` zeigt, wo sie liegen (nur auf demselben Rechner). Steht dort Ungesichertes, mit `git -C <Kopie> diff` ansehen, prüfen und übernehmen, sonst neu beginnen.
 
 ## 2. Schrittliste
@@ -86,6 +86,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - 🔨 **21** Funde dort einzeln beheben und abhaken, geteilt in 21a und 21b. Danach alles grün.
 - 🔨 **21a** Landschaft, Tiere, Wetter, Anführer, Teilchen: `docs/funde/20b3.md`, dazu die Stilfunde zu Jüngern, Thron und Wasser aus `35.md`.
 - 🔨 **21b** Orte, Bauten, Grundlagen: `docs/funde/20b1.md`, `20b2.md`, dazu die Stilfunde zu Orten, Nacht und Schildern aus `35.md`.
+- 🔨 **21c** Menschen (`people.js`, `figures.js`): Papierkante statt Comic-Umriss, niemand auf Dächern oder auf dem Zählring (`35.md`).
 
 **G · Übrige Details.** Vieles ist schon gebaut und nur zu prüfen; Fehlendes nachbauen.
 - ✅ **22** Gebäude G1 bis G11 (`structures.js`, `works.js`).
