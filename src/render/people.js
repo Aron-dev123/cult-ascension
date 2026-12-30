@@ -4,23 +4,27 @@
 //   Stellen   wo man etwas tun kann: haus, platz, frei, wiese, tor, feld, wasser und die Werkstücke des Orts
 //   ALLTAG    je Epoche Abläufe aus Schritten [wohin, Haltung unterwegs, Haltung dort, Sekunden]; 'drin' = im Haus
 //   ANLAESSE  was den Alltag unterbricht: Schreck, Predigt, Wunder, Anführer, Andacht, Gruß. Neue Anlässe nur dort eintragen.
+//             Dazu Flucht vor Seuche und Aufstand, Tanz beim Fest und Streit an der Grenze zweier Kulte
+//   Unterwegs Pilgerzüge auf den Straßen des Netzes (drawPilgrims) und die Wanderer des Spielstands (drawWanderer)
 // Anhänger suchen Stellen im Sektor ihres Kults; zu Platz, Tor, Feld und Wasser gehen sie und kommen zurück.
 import { hash2 } from '../core/rng.js';
 import { unaffiliated } from '../core/state.js';
 import { sectorAt } from './territory.js';
-import { figureSprite, folkFrame, variantOf, workpiece, kiteSprite, STEPS, WORK_FRAMES } from './figures.js';
+import { figureSprite, folkFrame, variantOf, workpiece, kiteSprite, ballSprite, speechSprite, raftSprite, STEPS, WORK_FRAMES } from './figures.js';
 import * as villages from './villages.js';
 import { land, listen } from './scenery.js';
 import { FOOTPRINT } from './structures.js';
 import { preachPlan } from '../core/actions.js';
 import { LEADER } from '../core/config.js';
 import { glow } from './light.js';
-import { LIGHT, rgba } from './palette.js';
+import { LIGHT, cultLight, rgba } from './palette.js';
+import { HOLE_KIND, patternOf } from './patterns.js';
+import { netRoads, isRiot, isFeast } from './view.js';
 
 export const figure = (epoch, color, night) => figureSprite(epoch, 0, 'raise', 0, color, night, 5);
 const MOST = 90;                                          // Menschen je Bild
-const PACE = { walk: 12, carry: 10, haul: 10.5, push: 9, roll: 11, run: 27, flee: 30 };   // Einheiten je Sekunde
-const STRIDE = { walk: 1.85, carry: 1.7, haul: 1.8, push: 1.8, roll: 1.85, run: 2.7, flee: 3 };   // Weg je Einzelbild: Füße rutschen nicht
+const PACE = { walk: 12, carry: 10, haul: 10.5, push: 9, roll: 11, run: 27, flee: 30, bundle: 12, cart: 9, lamp: 13 };   // Einheiten je Sekunde
+const STRIDE = { walk: 1.85, carry: 1.7, haul: 1.8, push: 1.8, roll: 1.85, run: 2.7, flee: 3, bundle: 1.85, cart: 1.8, lamp: 1.9 };   // Weg je Einzelbild: Füße rutschen nicht
 const { SETTLEMENT_RADIUS } = villages, planOf = (state, s) => (villages.settle ? villages.settle(state, s) : villages.layoutOf(s));   // settle liest zuvor die Lage am Weg und am Wasser
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -81,6 +85,7 @@ const BESIDE = { feuer: [12, 0.4], holz: [11.5, 0.6], amboss: [10.5, 0.4], kaste
 //   wohin(p, o, town)    Ziel in Ortskoordinaten { x, y } oder null (bleiben, wo man ist)
 //   mit, tut(p, o, t)    Haltung unterwegs und am Ziel;  blick(p, o) = x-Wert, zu dem man schaut
 //   eile                 Faktor auf das Tempo;  ab(p) = Verzögerung in Sekunden, damit nicht alle zugleich losgehen
+//   tut bekommt als viertes den Ort (town.dt = Sekunden dieses Bilds): So kann ein Anlass seine Leute selbst bewegen
 //   kurz                 nur innehalten: Weg und Arbeit gehen danach weiter; statt wohin zählt dann nur tut und blick
 const local = (o, s) => ({ x: o.x - s.x, y: o.y - s.y }), alive = (c) => c.alive && c.leader.dead <= 0;
 const once = (p, key, find) => { if (p.wegen !== key) { p.wegen = key; p.fest = find(); } return p.fest; };   // Ziel nur einmal je Ereignis bestimmen
@@ -107,6 +112,26 @@ export const ANLAESSE = [
       return best;
     }),
     tut: (p, o, t) => ['point', 'stand', 'point', 'raise'][Math.floor(t * 0.7 + p.seed) & 3], blick: (p, o) => o.at.x, ab: (p) => hash2(p.seed, 4, 71) * 0.35,
+  },
+  // M7 Seuche und Aufstand: Die meisten rennen zum Tor hinaus und verschwinden auf der Straße. Nach einer Weile kommt der Nächste
+  // aus einem Haus, damit die Flucht sichtbar bleibt. Beim Aufstand drängen sich Anhänger des betroffenen Kults auf dem Platz
+  {
+    id: 'flucht', mit: 'flee',
+    da: (town, state) => (isRiot(state, town.s) ? { art: 'aufstand', cid: town.s.riotCid } : town.s.plague > 0 ? { art: 'seuche' } : null),
+    wer(p, o) { const h = hash2(p.seed, 2, 81); return !p.gast && (o.art === 'seuche' ? h < 0.75 : true); },
+    bleibt: (p, o) => o.art === 'aufstand' && !p.kind && hash2(p.seed, 3, 81) < (p.cid === o.cid ? 0.75 : 0.25),
+    wohin(p, o, town) {
+      if (this.bleibt(p, o)) return once(p, 'pulk' + o.art, () => { const g = town.ground, b = town.lay.places?.aufruhr ?? g.town, l = dist(b, g.town) || 1, c = { x: b.x + ((g.town.x - b.x) / l) * Math.min(l, 17), y: b.y + ((g.town.y - b.y) / l) * Math.min(l, 17) }; for (let k = 0; k < 24; k++) { const a = p.nr * 2.4 + k * 0.8, r = 4 + (p.nr % 4) * 5 + k * 0.9, q = { x: c.x + Math.cos(a) * r, y: c.y + 4 + Math.sin(a) * r * 0.7 }; if (g.open(q.x, q.y, k < 12 ? 4 : 6)) return q; } const k = g.nearest(c.x, c.y, (i) => g.reach[i] === 1); return k < 0 ? null : g.at(k); });
+      return once(p, 'tor' + p.turn, () => {
+        const g = town.ground, tore = town.stations.filter((q) => q.art === 'tor').sort((a, b) => dist(a, p) - dist(b, p)), q = tore[Math.floor(hash2(p.seed, p.turn, 82) * Math.min(3, tore.length))]; if (!q) return null; const a = Math.atan2(q.y, q.x); let far = q;
+        for (let r = Math.hypot(q.x, q.y); r < g.R + 54; r += 6) for (const u of [0, 0.12, -0.12]) { const c = { x: Math.cos(a + u) * r, y: Math.sin(a + u) * r }; if (g.open(c.x, c.y, 3)) far = c; } return far;
+      });
+    },
+    tut(p, o, t, town) {
+      if (this.bleibt(p, o)) return ['raise', 'scold', 'raise', 'throw'][Math.floor(t * 0.6 + p.seed) & 3];
+      if (!p.fest || dist(p, p.fest) > 15) return 'stand'; p.fort ||= t; if (t > p.fort + 5 + hash2(p.seed, p.turn, 83) * 9 && !land.calm) town.indoors(p, t); return 'stand';
+    },
+    blick: (p, o) => (p.fort ? p.x * 2 : 0), ab: (p) => hash2(p.seed, 4, 81) ** 2 * 7,
   },
   // M2 Predigt: Halbkreis zum Ort hin. Wer kommt, steht einmal fest; wie viele, sagt die Wirkung aus der Logik
   {
@@ -147,12 +172,49 @@ export const ANLAESSE = [
     blick(p, o) { return this.leader(p, o).leader.x - o.s.x; },
     ab: (p) => 0.2 + hash2(p.seed, 3, 41) * 0.7,
   },
+  // M7 Fest: Tanzkreis auf dem Platz, ringsum wird geklatscht; ein Viertel geht weiter seiner Arbeit nach
+  {
+    id: 'fest', mit: 'walk', eile: 2.1,
+    da(town, state, now) {
+      if (!isFeast(state, town.s)) { town.merk.tanz = null; return null; } let m = town.merk.tanz;
+      if (!m || m.lay !== town.lay) {
+        const g = town.ground, best = town.lay.places?.tanz ?? { ...g.town, r: 13 };
+        const can = town.folk.filter((p) => !p.weg && !p.gast).sort((a, b) => dist(a, best) + hash2(a.seed, 5, 84) * 25 - dist(b, best) - hash2(b.seed, 5, 84) * 25), n = Math.min(9, Math.floor((best.r * 5.6) / 9), Math.ceil(can.length * 0.6)), seat = new Map(can.slice(0, n).map((p, k) => [p, k]));
+        const rest = can.slice(n, n + Math.ceil(can.length * 0.25)), rim = new Map(); rest.forEach((p, k) => { for (let i = 0; i < 9; i++) { const a = k * 2.2 + i * 0.7, q = { x: best.x + Math.cos(a) * (best.r + 12 + i), y: best.y + Math.sin(a) * (best.r + 11 + i) * 0.85 }; if (g.open(q.x, q.y)) { rim.set(p, q); break; } } });
+        m = town.merk.tanz = { ...best, n, seat, rim, lay: town.lay };
+      }
+      return m;
+    },
+    platz(p, o, t) { const turn = land.calm ? 0 : Math.sin(t * 0.21) * 4, a = (o.seat.get(p) / o.n) * 6.283 + turn; return { x: o.x + Math.cos(a) * o.r, y: o.y + Math.sin(a) * o.r * 0.8 }; },
+    wer: (p, o) => o.seat.has(p) || o.rim.has(p),
+    wohin(p, o, town) { if (o.rim.has(p)) return o.rim.get(p); if (p.tanzt === o) return null; const q = this.platz(p, o, town.last); if (dist(p, q) < 18) { p.tanzt = o; p.path = null; if (p.st === 'geht') p.st = 'tut'; return null; } return q; },
+    tut(p, o, t, town) { if (o.rim.has(p)) return Math.floor(t * 0.7 + p.seed) % 3 ? 'raise' : 'wave'; if (p.tanzt !== o) return 'stand'; const q = this.platz(p, o, t), d = dist(p, q), k = d ? Math.min(1, (26 * town.dt) / d) : 0; p.x += (q.x - p.x) * k; p.y += (q.y - p.y) * k; return 'dance'; },
+    blick: (p, o) => o.x, ab: (p) => hash2(p.seed, 6, 84),
+  },
+  // M6 Streit: In umkämpften Orten treffen sich zwei bis vier Leute an der Fuge zwischen zwei Sektoren, schimpfen und werfen Papier
+  {
+    id: 'streit', mit: 'walk', eile: 1.3, genau: 3,
+    da(town, state, now) {
+      const { merk } = town, { parts } = town.info; let m = merk.streit; if (m && (now > m.bis || [...m.wer.keys()].some((p) => p.weg || p.ruf?.def.id !== 'streit' && now > m.seit + 1))) m = merk.streit = null;
+      if (m) { if (!m.los && [...m.wer].every(([p, q]) => dist(p, q) < 5 && p.st === 'tut')) { m.los = now; m.bis = now + 7 + hash2(town.s.id, Math.floor(now), 91) * 4; } return m; }
+      if (land.calm || parts.length < 2 || now < (merk.ruhe ?? 0)) return null; const k = Math.floor(now * 3), i = Math.floor(hash2(town.s.id, k, 92) * parts.length), a = parts[i], b = parts[(i + parts.length - 1) % parts.length], even = Math.min(a.share, b.share) / Math.max(a.share, b.share);
+      merk.ruhe = now + 1.5; if (even < 0.2 || hash2(town.s.id, k, 93) > 0.25 + even * 0.6) return null;
+      // Stelle an der Fuge, an der zu beiden Seiten Platz ist; a.a0 ist der Winkel zwischen b (davor) und a (danach)
+      const g = town.ground, c = Math.cos(a.a0), n = Math.sin(a.a0), side = -n || 1; let at = null, low = 1e9; for (let u = 0.3; u < 1.5; u += 0.12) for (const e of [0, 6, -6, 12, -12]) { const q = { x: c * g.R * u - n * e, y: n * g.R * u + c * e }, w = Math.abs(e) * 0.03 + Math.abs(u - 0.6); if (w < low && g.open(q.x - 13, q.y) && g.open(q.x + 13, q.y) && g.open(q.x, q.y, 6)) { low = w; at = q; } } if (!at) return null;
+      const free = (cid) => town.folk.filter((p) => p.cid === cid && !p.weg && !p.gast && !p.kind && !p.ruf && !p.zu).sort((x, y) => dist(x, at) - dist(y, at)), A = free(a.cid), B = free(b.cid); if (!A.length || !B.length) return null;
+      const s = side > 0 ? 1 : -1, two = Math.min(A.length, B.length) > 2 && even > 0.5 ? 2 : 1, wer = new Map(); for (let j = 0; j < two; j++) { wer.set(A[j], { x: at.x + s * (13 + j * 7), y: at.y + j * 7 - (two - 1) * 2 }); wer.set(B[j], { x: at.x - s * (13 + j * 7), y: at.y + j * 7 - (two - 1) * 2 }); }
+      merk.ruhe = now + 14 + hash2(town.s.id, k, 94) * 10; return (merk.streit = { wer, at, los: 0, seit: now, bis: now + 14 });
+    },
+    wer: (p, o) => o.wer.has(p), wohin: (p, o) => o.wer.get(p), blick: (p, o) => o.at.x,
+    // Wer gerade redet, wechselt; die anderen werfen oder stampfen
+    tut(p, o, t) { if (!o.los) return 'stand'; const i = [...o.wer.keys()].indexOf(p), n = o.wer.size, u = Math.floor((t - o.los) / 1.5); return u % n === i ? 'scold' : (u + i) % 2 ? 'throw' : hash2(p.seed, u, 95) < 0.5 ? 'point' : 'stand'; },
+  },
   // M4 Andacht: Gläubige gehen zu einem Heiligtum ihres Kults und verneigen sich davor; je fester der Glaube, desto öfter und mehr
   {
     id: 'andacht', mit: 'walk',
     da(town, state, now) {
       const { s, ground: g, merk } = town, on = (merk.andacht ??= new Map()); for (const [p, m] of on) if (p.weg || p.cid !== m.b.cid || now > m.from + 30 || (m.knie && now > m.knie + m.lang) || !state.buildings.includes(m.b)) on.delete(p);
-      if (now < (merk.beten ?? 0)) return on.size ? on : null; merk.beten = now + 1.6;
+      if (now < (merk.beten ?? 0) || land.calm) return on.size ? on : null; merk.beten = now + 1.6;
       for (const b of state.buildings) {
         const d = dist(b, s); if (b.done > state.time || d > g.R + 125) continue; const faith = s.faith[b.cid] ?? 0, own = town.folk.filter((p) => p.cid === b.cid && !p.weg), here = [...on.values()].filter((m) => m.b === b), most = Math.min(4, Math.ceil(own.length * (faith / 100) * 0.45));
         if (here.length >= most || hash2(b.id, Math.floor(now * 5), 74) > 0.1 + (faith / 100) * 0.7) continue;
@@ -192,6 +254,7 @@ class Ground {
     this.T = T; this.s = s; this.lay = lay; this.town = pl.platz ?? { x: 0, y: 0 };
     const w = pl.wasser, l = w ? Math.hypot(w.x, w.y) : 0; this.bay = l && l < R + 10 ? { x: w.x / l, y: w.y / l, c: l + 3 } : null;   // Hafen: hinter der Uferstelle ist Wasser, auch auf dem Ortsbogen
     const solid = [...state.buildings.map((b) => ({ x: b.x - s.x, y: b.y - s.y, r: b.type === 'thron' ? 62 : b.type === 'tempel' ? 36 : 24 })), ...state.kraftorte.map((k) => ({ x: k.x - s.x, y: k.y - s.y, r: 44 }))].filter((b) => Math.hypot(b.x, b.y) < H * 1.5);
+    const heap = isRiot(state, s) && lay.riot ? [...lay.riot.sperren.map((o) => ({ x: o.x, y: o.y, w: 13 * (o.k ?? 1) + 2 })), ...(lay.riot.karren ? [{ ...lay.riot.karren, w: 11 }] : [])] : [];   // Barrikaden und umgestürzte Karren
     const trees = this.trees(H), rs = T.roads.near(s.x - H, s.y - H, s.x + H, s.y + H), spots = lay.spots, N = n + 1, wet = new Uint8Array(N * N), near = R < 50 ? 85 : 110;
     const m = lay.mark, box = lay.town?.box, mark = m && box ? { x: m.x, y: m.y, w: box.w - 1, up: box.up, dn: box.dn } : null; this.mark = mark;   // Wahrzeichen sperrt, falls der Grundriss es verrät
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i * CELL - H, y = j * CELL - H; wet[j * N + i] = this.wet(x, y) ? 1 : 0; }   // Ecken: Ufer wird nirgends angeschnitten
@@ -203,6 +266,7 @@ class Ground {
         else if (d > R + 24) { c = T.roads.dist(s.x + x, s.y + y, rs) < 12 ? 1 : 2; if (trees.some((q) => Math.abs(q.x - x) < q.r + 3 && y - q.y > -q.r * 2.2 && y < q.y + 3)) c = 5; }
       } else if (!spots.some((q) => (q.x - x) ** 2 + (q.y - y) ** 2 < near)) c = 5;
       if (mark && Math.abs(x - mark.x) < mark.w && y > mark.y - mark.up - 1 && y < mark.y + mark.dn) c = WALL;
+      if (heap.some((o) => Math.abs(x - o.x) < o.w && y > o.y - 11 && y < o.y + 4)) c = WALL;
       for (const h of lay.houses) { const dx = Math.abs(x - h.x), dy = y - h.y; if (dx < h.r * 0.82 + 1.5 && dy > -h.r * 1.15 && dy < h.r * 0.4 + 2) { c = WALL; break; } if (dx < h.r * 1.08 + 3 && dy > -h.r * 1.8 && dy < h.r * 0.62 + 4) c = Math.max(c, 5); }
       cost[j * n + i] = c;
     }
@@ -255,7 +319,7 @@ export class Crowd {
     for (const p of this.folk) { this.leave(p); if (p.zu <= 0) { if (!g.open(p.x, p.y, WALL)) { const k = g.nearest(p.x, p.y, (i) => g.reach[i] === 1); if (k >= 0) Object.assign(p, g.at(k)); } p.st = 'tut'; p.pose = 'stand'; p.until = this.last + hash2(p.seed, p.turn, 67) * 2; } else p.st = 'drin'; }
     this.lay = lay; this.sig = this.solid(state);
   }
-  solid(state) { const { s } = this; let n = 0; for (const b of state.buildings) if (Math.abs(b.x - s.x) < 170 && Math.abs(b.y - s.y) < 170) n = (n * 31 + b.id + 1) | 0; return n; }
+  solid(state) { const { s } = this; let n = isRiot(state, s) ? 1 : 0; for (const b of state.buildings) if (Math.abs(b.x - s.x) < 170 && Math.abs(b.y - s.y) < 170) n = (n * 31 + b.id + 1) | 0; return n; }
   // Wo Straßen den Ort verlassen
   gates(state, R) { const { s } = this, out = []; for (const r of state.roads ?? []) { if (r.a !== s.id && r.b !== s.id) continue; const dx = r.cx - s.x, dy = r.cy - s.y, l = Math.hypot(dx, dy) || 1; out.push({ x: (dx / l) * (R + 16), y: (dy / l) * (R + 16) }); } return out; }
   // Eigene Beete, solange der Grundriss keine Felder nennt; nicht unter dem Ortsschild
@@ -347,25 +411,26 @@ export class Crowd {
     let left = sec * (PACE[p.mit] ?? 12) * p.tempo * (p.ruf?.def.eile ?? 1);
     while (left > 0 && p.path) { const q = p.path[p.i], dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy); if (Math.abs(dx) > d * 0.25 && d > 0.4) p.flip = dx < 0; if (d > left) { p.x += (dx / d) * left; p.y += (dy / d) * left; p.go += left; return; } p.x = q.x; p.y = q.y; p.go += d; left -= d; if (++p.i >= p.path.length) { if (p.ruf) { p.path = null; p.st = 'tut'; p.klapp = now; } else this.arrive(p, now); } }
   }
+  indoors(p, now) { const doors = this.stations.filter((q) => q.art === 'haus'), d = doors[Math.floor(hash2(p.seed, ++p.turn, 85) * doors.length)]; p.fort = 0; if (!d) return; p.x = d.x; p.y = d.y; p.tuer = d.door; p.st = 'drin'; p.zu = 1; p.until = now + 0.5; p.neu = 0; }   // unbemerkt ins Haus versetzen
   jump(p, q, now) { p.x = q.x; p.y = q.y; p.a = 0; p.path = null; p.klapp = now - 9; }   // ohne Bewegung: woanders neu einblenden
   // Anlass verfolgen: Ziel ab und zu neu bestimmen, wenn es sich bewegt
   heed(p, now, t) {
     const { def, o } = p.ruf; if (now < p.ab) return; if (now > p.neu) {
       const q = def.wohin(p, o, this); if (paths.left > 0 || land.calm) p.neu = now + 0.4;
-      if (q && dist(q, p.path ? p.path[p.path.length - 1] : p) > (p.path ? 9 : 14)) { if (land.calm) this.jump(p, q, now); else if (paths.left > 0) { paths.left--; this.start(p, q, def.mit, now); } }
+      if (q && dist(q, p.path ? p.path[p.path.length - 1] : p) > (p.path ? 9 : def.genau ?? 14)) { if (land.calm) this.jump(p, q, now); else if (paths.left > 0) { paths.left--; this.start(p, q, def.mit, now); } }
     }
-    if (p.st !== 'geht') { p.pose = def.tut(p, o, t); const x = def.blick?.(p, o); if (x !== undefined) p.flip = x < p.x; }
+    if (p.st !== 'geht') { p.pose = def.tut(p, o, t, this); const x = def.blick?.(p, o); if (x !== undefined) p.flip = x < p.x; }
   }
   listen(state, now) {
     this.calls = []; for (const def of ANLAESSE) { const o = def.da(this, state, now); if (o) this.calls.push({ def, o }); }
     for (const p of this.folk) {
       const c = this.calls.find((q) => !q.def.kurz && q.def.wer(p, q.o)) ?? null, k = c ? null : this.calls.find((q) => q.def.kurz && q.def.wer(p, q.o)); p.halt = k && (p.st === 'tut' || (p.st === 'geht' && p.mit === 'walk')) && p.pose !== 'kite' ? k : null;
       if (c && p.ruf?.def === c.def) { p.ruf.o = c.o; continue; } if (!c && !p.ruf) continue;
-      this.leave(p); p.ruf = c ? { ...c } : null; if (p.st === 'geht') { p.st = 'tut'; p.pose = 'stand'; } if (c) { p.ab = now + (c.def.ab?.(p) ?? 0); p.neu = 0; p.until = Math.min(p.until, p.ab); } else p.until = now + 0.3 + hash2(p.seed, p.turn, 65) * 1.2;
+      this.leave(p); p.fort = 0; p.tanzt = null; p.ruf = c ? { ...c } : null; if (p.st === 'geht') { p.st = 'tut'; p.pose = 'stand'; } if (c) { p.ab = now + (c.def.ab?.(p) ?? 0); p.neu = 0; p.until = Math.min(p.until, p.ab); } else p.until = now + 0.3 + hash2(p.seed, p.turn, 65) * 1.2;
     }
   }
   update(state, info, now, renderer) {
-    const { s } = this, away = now - this.last > 3; let fresh = this.last < 0 || now < this.last; const dt = fresh ? 0 : Math.min(0.1, now - this.last), lay = planOf(state, s); this.last = now; this.ep = state.epoch; this.info = info; this.renderer = renderer;
+    const { s } = this, away = now - this.last > 3; let fresh = this.last < 0 || now < this.last; const dt = this.dt = fresh ? 0 : Math.min(0.1, now - this.last), lay = planOf(state, s); if (now < this.last) this.merk = {}; this.last = now; this.ep = state.epoch; this.info = info; this.renderer = renderer;
     if (this.lay !== lay || this.T !== renderer.terrain || (now > this.next && this.sig !== this.solid(state))) {
       if (away) { this.folk.length = 0; this.count = {}; this.merk = {}; fresh = true; paths.left = 40; }   // lange nicht gesehen und umgebaut: alle sind wieder mitten in etwas
       this.T = renderer.terrain; this.settle(state, this.T, lay);
@@ -397,7 +462,7 @@ export function drawPeople(ctx, state, s, look, t, night, info) {
   const dt = c.update(state, look, t, info.renderer); if (first) paths.left = 0;
   // Von weiter weg weniger Leute: Gesten sollen einzeln lesbar bleiben
   const z = info.zoom, share = (0.45 + 0.55 * clamp01((z - 0.5) / 0.7)) * (info.lowFx ? 0.6 : 1), size = sizeAt(z), dark = night > 0.5, ep = state.epoch, res = info.k > 2.4 ? 3.6 : 2.6, list = c.drawn; list.length = 0;
-  for (const p of c.folk) { const on = p.weg || p.rang < Math.max(1, Math.ceil(p.schar * share)) || (p.act?.id === 'drachen' && !info.lowFx) || (p.ruf?.def.id === 'predigt' && !info.lowFx); if (!p.weg) p.a = clamp01(p.a + (on ? dt : -dt) * 3); if (p.a > 0.02 && p.zu < 1 && shown < MOST) { shown++; list.push(p); } }
+  for (const p of c.folk) { const on = p.weg || (p.fort ? false : ['predigt', 'fest', 'streit', 'flucht'].includes(p.ruf?.def.id) && !info.lowFx) || (!p.fort && p.rang < Math.max(1, Math.ceil(p.schar * share))) || (p.act?.id === 'drachen' && !info.lowFx); if (!p.weg) p.a = clamp01(p.a + (on ? dt : -dt) * 3); if (p.a > 0.02 && p.zu < 1 && shown < MOST) { shown++; list.push(p); } }
   for (const q of c.pieces) list.push(q);
   list.sort((a, b) => a.y - b.y); for (const q of c.beds) workpiece(ep, 'beet', 0, dark, res).put(ctx, s.x + q.x, s.y + q.y, 1, q.dir < 0);
   let kites = null;
@@ -413,7 +478,15 @@ export function drawPeople(ctx, state, s, look, t, night, info) {
     if (p.a < 1) ctx.globalAlpha = p.a; if (w < 1) { ctx.transform(w, 0, 0, 1, x * (1 - w), 0); e.put(ctx, x, y, size, p.flip); ctx.transform(1 / w, 0, 0, 1, x * (1 - 1 / w), 0); } else e.put(ctx, x, y, size, p.flip); ctx.globalAlpha = 1;
     if (pose === 'kite' && !info.lowFx) (kites ??= []).push(p);
   }
+  if (c.merk.streit?.los) drawQuarrel(ctx, state, s, c.merk.streit, t, dark, info, res, size);
   if (kites) for (const p of kites) drawKite(ctx, state, s, p, t, dark, info, res, size);
+}
+
+// Papierkugeln fliegen im Bogen über die Fuge, über dem, der schimpft, klappt eine Blase mit dem Lochzeichen seines Kults auf
+function drawQuarrel(ctx, state, s, m, t, dark, info, res, size) {
+  const list = [...m.wer.keys()], n = list.length, age = t - m.los, turn = Math.floor(age / 1.5), u = (age % 1.5) / 1.5, p = list[turn % n], c = state.cults[p?.cid]; if (land.calm || age < 0) return;
+  list.forEach((q, i) => { if ((turn + i) % 2 === 0 || turn % n === i) return; const foe = list.find((o) => o.cid !== q.cid), v = (u - 0.35) / 0.5; if (v < 0 || v > 1 || !foe) return; const x0 = q.x + (foe.x > q.x ? 5 : -5), x = x0 + (foe.x - x0) * v, y = q.y - 13 + (foe.y - q.y) * v - Math.sin(v * Math.PI) * 13 + v * 4; ctx.save(); ctx.translate(s.x + x, s.y + y); ctx.rotate(v * 7); ballSprite(dark, res).put(ctx, 0, 0, size); ctx.restore(); });
+  if (!c) return; const k = Math.min(1, u * 7, (1 - u) * 9) * size * Math.max(1, 0.85 / info.zoom); if (k < 0.05) return; ctx.save(); ctx.translate(s.x + p.x, s.y + p.y - 21 * size); ctx.rotate(Math.sin(t * 9) * 0.05); ctx.scale(k, k); speechSprite(c.color, HOLE_KIND[patternOf(c)], dark, res).put(ctx, 0, 0); ctx.restore();
 }
 
 // Der Drachen steigt beim Ankommen auf und sinkt, bevor das Kind weiterläuft; er steht im Wind der Wetterlage
@@ -424,7 +497,63 @@ function drawKite(ctx, state, s, p, t, dark, info, res, size) {
   const q = k * 0.4 + 0.6; ctx.save(); ctx.globalAlpha = p.a; ctx.translate(x, y); ctx.rotate(calm ? 0 : Math.sin(t * 1.7 + p.seed) * 0.22); ctx.scale(q * d, q); kiteSprite(state.epoch, p.seed, dark, res).put(ctx, 0, 0); ctx.restore();
 }
 
+// ---------- Unterwegs ----------
+// M5 Pilgerzüge: Gläubige aus den äußeren Orten eines Netzes ziehen hintereinander am Straßenrand zum Herzort. In den Orten
+// dazwischen kehren sie ein (blenden am Ortsrand aus und wieder ein). Je fester der Glaube im Netz, desto länger der Zug.
+const trains = new WeakMap(), GAP = 11.5;
+function wayTo(T, state, net, pick) {
+  const step = new Map(), into = new Set(); for (const e of net) { const r = T.roads.byId.get(e.id); if (!r) continue; const from = e.flip ? r.b : r.a, to = e.flip ? r.a : r.b; step.set(from, { r, flip: e.flip, to }); into.add(to); }
+  const ends = [...step.keys()].filter((k) => !into.has(k)); if (!ends.length) return null; let at = ends[Math.floor(pick * ends.length) % ends.length]; const pts = [];
+  for (let guard = 0; step.has(at) && guard < 24; guard++) {
+    const { r, flip, to } = step.get(at), n = r.pts.length, ends = [state.settlements[r.a], state.settlements[r.b]];
+    for (let k = 0; k < n; k++) {
+      const i = flip ? n - 1 - k : k, p = r.pts[i], q = r.pts[clampTo(i + (flip ? -1 : 1), n)], w = r.pts[clampTo(i + (flip ? 1 : -1), n)], dx = q[0] - w[0], dy = q[1] - w[1], l = Math.hypot(dx, dy) || 1, off = r.spans.some(([u, v]) => i >= u && i <= v) ? 3 : T.roads.w + 3.4;
+      const rim = Math.min(...ends.map((o) => Math.hypot(o.x - p[0], o.y - p[1]) - villages.SETTLEMENT_RADIUS[o.size] - 5)); pts.push({ x: p[0] - (dy / l) * off, y: p[1] + (dx / l) * off, a: clamp01(rim / 12) });
+    }
+    at = to;
+  }
+  let len = 0; pts.forEach((p, i) => { if (i) len += dist(p, pts[i - 1]); p.s = len; }); return { pts, len };
+}
+const clampTo = (i, n) => Math.max(0, Math.min(n - 1, i));
+function onWay({ pts }, s) { let lo = 0, hi = pts.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (pts[m].s > s) hi = m; else lo = m; } const p = pts[lo], q = pts[hi], u = clamp01((s - p.s) / (q.s - p.s || 1)); return { x: p.x + (q.x - p.x) * u, y: p.y + (q.y - p.y) * u, a: p.a + (q.a - p.a) * u, left: q.x < p.x }; }
+export function drawPilgrims(ctx, state, info) {
+  const { renderer, view: v, t } = info, T = renderer.terrain; let all = trains.get(renderer); if (!all || all.T !== T) trains.set(renderer, (all = { T, t, list: new Map() })); const dt = land.calm ? 0 : Math.min(0.1, Math.max(0, t - all.t)); all.t = t;
+  const list = [], size = sizeAt(info.zoom), dark = info.night > 0.5, res = info.k > 2.4 ? 3.6 : 2.6;
+  for (const c of state.cults) {
+    const net = netRoads(state, c); if (!net.length) { all.list.delete(c.id); continue; }
+    let m = all.list.get(c.id); if (!m || m.net !== net) all.list.set(c.id, (m = { net, faith: c.net.reduce((a, i) => a + (state.settlements[i]?.faith[c.id] ?? 0), 0) / c.net.length, go: Array.from({ length: Math.min(info.lowFx ? 1 : 3, 1 + Math.floor(net.length / 2)) }, (_, k) => ({ k, trip: k, s: -1, way: null })) }));
+    const n = info.lowFx ? 3 : 3 + Math.round(clamp01(m.faith / 100) * 3);
+    for (const g of m.go) {
+      if (!g.way) { g.way = wayTo(T, state, net, hash2(state.seed + c.id, g.trip, 101)); if (!g.way) continue; g.s = g.s < 0 ? hash2(state.seed + c.id, g.k, 102) * g.way.len : 0; } g.s += 13 * dt;
+      if (g.s > g.way.len + n * GAP) { g.trip += 7; g.way = null; g.s = 0; continue; }
+      for (let i = 0; i < n; i++) { const s = g.s - i * GAP; if (s < 0 || s > g.way.len) continue; const p = onWay(g.way, s); if (p.a < 0.03 || p.x < v.x0 || p.x > v.x1 || p.y < v.y0 || p.y > v.y1 || list.length >= 24) continue; list.push(Object.assign(p, { i, s, c, v: variantOf(c.id * 31 + g.k * 7 + i * 13 + g.trip) })); }
+    }
+  }
+  list.sort((a, b) => a.y - b.y); for (const p of list) { const pose = p.i % 3 === 2 ? 'walk' : 'lamp'; ctx.globalAlpha = p.a; figureSprite(state.epoch, p.v, pose, land.calm ? 0 : Math.floor(p.s / STRIDE[pose] + p.i) & 3, p.c.color, dark, res).put(ctx, p.x, p.y - 5.6 * size, size, p.left); if (pose === 'lamp' && info.night > 0.2) shine(ctx, p.x, p.y, p.left, size, cultLight(p.c.color).warm, info.night * p.a); } ctx.globalAlpha = 1;
+  return list;
+}
+const shine = (ctx, x, y, left, size, color, a) => { ctx.globalCompositeOperation = 'lighter'; glow(ctx, x + (left ? -11.5 : 11.5) * size, y - 13.4 * size, 15, color, 0.75 * a); ctx.globalCompositeOperation = 'source-over'; };
+
+// M10 Wanderer des Spielstands: Bündel oder Koffer, Pilger mit Laterne, Flüchtlinge mit Karren. Ihr Weg führt geradeaus; über offenes
+// Wasser setzen sie mit Floß, Kahn oder Zeitungsboot über. Brücken und das Papier eines Kultgebiets tragen sie zu Fuß
+const gait = new WeakMap();
+function afloat(w, state, info) {
+  const { renderer } = info, T = renderer.terrain; if (T.sheetAt(w.x, w.y + 3) >= 2 || T.roadDist(w.x, w.y) < 8) return false;
+  for (const s of state.settlements) { const d = dist(s, w); if (d > 210) continue; const L = renderer.territory.look(state, s, info.t); if (d < villages.SETTLEMENT_RADIUS[s.size] + 8 || (L.parts.length && d < L.r * 0.96)) return false; } return true;
+}
+const LOAD = { wanderer: (w, ep) => (ep === 'neu' && w.id % 2 ? 'roll' : 'bundle'), pilger: () => 'lamp', fluechtling: (w) => ['cart', 'bundle', 'carry'][w.id % 3], begleiter: () => 'walk' };
 export function drawWanderer(ctx, w, state, pal, t, night, info) {
-  const c = w.cid === null ? null : state.cults[w.cid].color, pose = w.kind === 'fluechtling' ? 'carry' : 'walk';
-  figureSprite(state.epoch, variantOf(w.id * 13), pose, folkFrame(pose, t, w.id), c, night > 0.5, info.k > 2.4 ? 3.6 : 2.6).put(ctx, w.x, w.y, sizeAt(info.zoom) * 1.15, w.face < 0);
+  let m = gait.get(w); if (!m) gait.set(w, (m = { x: w.x, y: w.y, go: w.id * 3, dx: w.face < 0 ? -1 : 1, dy: 0, wet: afloat(w, state, info), at: -9, next: t + (w.id % 7) * 0.03 }));
+  const dx = w.x - m.x, dy = w.y - m.y, d = Math.hypot(dx, dy); if (d > 0.01) { m.go += Math.min(d, 6); m.x = w.x; m.y = w.y; m.dx += (dx / d - m.dx) * 0.2; m.dy += (dy / d - m.dy) * 0.2; }
+  if (t > m.next || t < m.next - 1) { m.next = t + 0.2; const wet = afloat(w, state, info); if (wet !== m.wet) { m.wet = wet; m.at = t; } }
+  const color = w.cid === null ? null : state.cults[w.cid].color, dark = night > 0.5, res = info.k > 2.4 ? 3.6 : 2.6, size = sizeAt(info.zoom) * 1.1, left = w.face < 0, load = (LOAD[w.kind] ?? LOAD.wanderer)(w, state.epoch);
+  const put = (x, y, pose, v, i) => figureSprite(state.epoch, v, pose, STEPS.has(pose) && !land.calm ? Math.floor(m.go / 4.2 + i * 1.7) & 3 : 0, color, dark, res).put(ctx, x, y - 5.6 * size, size, left);
+  if (m.wet) {
+    const bob = land.calm ? 0 : Math.sin(t * 2 + w.id), y = w.y + bob * 0.7, back = left ? 1 : -1, k = size; ctx.save(); ctx.translate(w.x, y); ctx.rotate(bob * 0.05); ctx.scale(1 - 0.7 * clamp01(1 - (t - m.at) / 0.22), 1);
+    ctx.strokeStyle = rgba('#ffffff', dark ? 0.35 : 0.7); ctx.lineWidth = 1.1; ctx.beginPath(); ctx.ellipse(0, 3.4 * k, (17 + bob) * k, 3.6 * k, 0, 0.15, Math.PI - 0.15); if (!land.calm) { ctx.moveTo(back * 18 * k, 3 * k); ctx.lineTo(back * 25 * k, 1.4 * k); ctx.moveTo(back * 18 * k, 5 * k); ctx.lineTo(back * 24 * k, 7 * k); } ctx.stroke();
+    figureSprite(state.epoch, variantOf(w.id * 13), 'sit', 0, color, dark, res).put(ctx, 0, -7.4 * k, k, left); raftSprite(state.epoch, dark, res).put(ctx, 0, 0, k); ctx.restore(); return;
+  }
+  // Eine Gruppe (n Köpfe) zieht bis zu zwei Begleiter hinter sich her
+  for (let i = Math.min(2, (w.n ?? 1) - 1); i > 0; i--) put(w.x - m.dx * 13 * i - m.dy * (i & 1 ? 3 : -3), w.y - m.dy * 11 * i + (i & 1 ? 3 : -2), i & 1 ? 'walk' : 'bundle', variantOf(w.id * 13 + i * 5), i);
+  put(w.x, w.y, load, variantOf(w.id * 13), 0); if (load === 'lamp' && night > 0.2) shine(ctx, w.x, w.y, left, size, color ? cultLight(color).warm : LIGHT.lamp, night);
 }

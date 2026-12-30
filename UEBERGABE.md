@@ -69,7 +69,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 **E · Menschen** (neu `src/render/people.js`, dazu `figures.js`). Darf gleichzeitig mit D laufen; `drawPeople` liegt noch in `sprites.js` und nutzt `layoutOf` aus `villages.js`.
 - ✅ **16** `people.js` anlegen, `drawPeople` umziehen, Gehen, Arbeiten, Kinder (M1, M8, M9).
 - ✅ **17** Predigt, Wunder, Verneigen, Winken (M2, M3, M4, M13).
-- 🔨 **18** Pilgerzüge, Streit, Flucht, Gepäck (M5, M6, M7, M10).
+- ✅ **18** Pilgerzüge, Streit, Flucht, Gepäck (M5, M6, M7, M10).
 - ⬜ **19** Bekehrte, Nachtruhe (M11, M12). Danach alles grün.
 
 **F · Abnahme Phase 4**

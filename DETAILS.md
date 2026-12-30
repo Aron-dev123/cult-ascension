@@ -26,12 +26,12 @@ Zoom: w = weit, m = mittel, n = nah.
 - [x] M2 A Z m: Bei einer Predigt sammeln sie sich im Halbkreis um den Anführer, umso mehr, je besser sie wirkt.
 - [x] M3 A Z m: Bei Wundern reißen sie die Arme hoch, laufen herbei oder weichen zurück (Zorn).
 - [x] M4 B Z m: Gläubige verneigen sich vor Heiligtümern; bei hohem Glauben öfter.
-- [ ] M5 B Z m: Pilgerzüge mit Laternen wandern auf den Straßen des Netzes zum Herzort.
-- [ ] M6 B Z m: Anhänger verschiedener Kulte streiten: Zeigefinger, Papierkugeln, kleine Sprechblasen mit Lochzeichen.
-- [ ] M7 B Z m: Bei Seuche, Aufstand und Zorn fliehen Menschen aus dem Ort.
+- [x] M5 B Z m: Pilgerzüge mit Laternen wandern auf den Straßen des Netzes zum Herzort.
+- [x] M6 B Z m: Anhänger verschiedener Kulte streiten: Zeigefinger, Papierkugeln, kleine Sprechblasen mit Lochzeichen.
+- [x] M7 B Z m: Bei Seuche, Aufstand und Zorn fliehen Menschen aus dem Ort.
 - [x] M8 B m: Arbeiten: hacken, tragen, fischen, hämmern, fegen, telefonieren je nach Epoche.
 - [x] M9 C n: Kinder rennen, lassen Drachen steigen oder folgen dem Anführer.
-- [ ] M10 B Z m: Wanderer tragen Bündel, Pilger Laternen, Flüchtlinge Karren.
+- [x] M10 B Z m: Wanderer tragen Bündel, Pilger Laternen, Flüchtlinge Karren.
 - [ ] M11 B Z m: Neu Bekehrte klappen ihren Umhang um: Papier wird hell, Kragen in Kultfarbe.
 - [ ] M12 B Z m: Nachts schlafen die meisten; in hellen Orten sitzen sie ums Licht.
 - [x] M13 C Z n: Wer den eigenen Anführer sieht, winkt; Rivalenanhänger drehen sich weg.

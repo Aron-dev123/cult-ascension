@@ -3,6 +3,7 @@
 // Jedes Einzelbild wird erst beim ersten Gebrauch gebacken; pro Bild wird nur kopiert.
 import { hash2 } from '../core/rng.js';
 import { PALETTES, LIGHT, cultLight, tone, rgba } from './palette.js';
+import { hole } from './patterns.js';
 import { TAU, bake, makeCanvas, P, poly, shadow, noShadow } from './paper.js';
 
 export const nightTone = (pal, c, k = 0.7) => tone(c, pal.night, k);
@@ -56,13 +57,14 @@ const LEGS = { stamm: '#6b5648', mittel: '#5a5160', neu: '#434855' };
 
 export const VARIANTS = ['mann', 'frau', 'kind', 'alt', 'arbeiter'];
 export const FRAMES = { stand: 1, walk: 4, raise: 2, bow: 2, sit: 1, carry: 4, hoe: 2, hammer: 2, wave: 2, point: 1, flee: 4, sleep: 1,
-  run: 4, haul: 4, push: 4, roll: 4, chop: 2, fish: 2, stoke: 2, drum: 2, sweep: 2, reap: 2, phone: 2, repair: 2, kite: 2, back: 1 };
+  run: 4, haul: 4, push: 4, roll: 4, chop: 2, fish: 2, stoke: 2, drum: 2, sweep: 2, reap: 2, phone: 2, repair: 2, kite: 2, back: 1,
+  bundle: 4, lamp: 4, cart: 4, scold: 2, throw: 2, dance: 4 };
 // Bilder je Schritt: Diese Haltungen gehören zum Gehen, der Rest wird an Ort und Stelle getan
-export const STEPS = new Set(['walk', 'carry', 'flee', 'run', 'haul', 'push', 'roll']);
-const WIDE = { push: 27, roll: 19, fish: 23, stoke: 17, sweep: 18, chop: 16, repair: 17, reap: 15, hoe: 15 };   // halbe Bildbreite, sonst 12
+export const STEPS = new Set(['walk', 'carry', 'flee', 'run', 'haul', 'push', 'roll', 'bundle', 'lamp', 'cart']);
+const WIDE = { bundle: 16, lamp: 17, cart: 27, scold: 14, push: 27, roll: 19, fish: 23, stoke: 17, sweep: 18, chop: 16, repair: 17, reap: 15, hoe: 15 };   // halbe Bildbreite, sonst 12
 export const POSES = Object.keys(FRAMES);
 // Bilder je Sekunde einer Haltung; folkFrame liefert das passende Einzelbild
-const RATE = { walk: 7, carry: 6, flee: 11, raise: 1.6, bow: 0.8, hoe: 1.8, hammer: 3, wave: 3.4, run: 11, haul: 6, push: 6, roll: 6, chop: 1.7, fish: 0.6, stoke: 1.4, drum: 4.4, sweep: 1.9, reap: 1.7, phone: 0.7, repair: 2.2, kite: 1.1 };
+const RATE = { walk: 7, carry: 6, flee: 11, raise: 1.6, bow: 0.8, hoe: 1.8, hammer: 3, wave: 3.4, run: 11, haul: 6, push: 6, roll: 6, chop: 1.7, fish: 0.6, stoke: 1.4, drum: 4.4, sweep: 1.9, reap: 1.7, phone: 0.7, repair: 2.2, kite: 1.1, bundle: 7, lamp: 6, cart: 6, scold: 3.2, throw: 1.1, dance: 5 };
 export const folkFrame = (pose, t, seed = 0) => Math.floor(t * (RATE[pose] || 1) + (seed % 7) * 0.61) % FRAMES[pose];
 
 // Winkel: 0 = Arm hängt, 1.57 = waagrecht nach außen, 3.1 = nach oben. arm = [Oberarm, Unterarm]
@@ -91,6 +93,10 @@ function stance(pose, f, ep) {
     case 'reap': return { bend: f ? 1.05 : 0.8, l: [-0.1, -0.9], r: f ? [1.1, 0.5] : [1.6, 1.7], lean: 0.8, prop: f ? 'sichel1' : 'sichel0' };
     case 'phone': return { l: f ? [1.2, 2.2] : [0.35, 0.1], r: [1.9, -2.62], prop: 'telefon' };
     case 'repair': return { sink: 2.6, sit: true, bend: 0.35, l: [0.4, -0.8], r: f ? [1.3, 1.9] : [1.2, 1.2], lean: 0.8, prop: f ? 'zange1' : 'zange0' };
+    case 'bundle': case 'lamp': case 'cart': return { ...stance(pose === 'cart' ? 'push' : 'walk', f), ...(pose === 'bundle' ? { r: [0.7, -2.3], prop: 'buendel' } : pose === 'lamp' ? { r: [1.3, 2.2], prop: 'leuchte' } : { prop: 'hausrat' }) };
+    case 'scold': return { l: [1, -1.3], r: f ? [1.5, 2.3] : [1.45, 1.5], lean: 1.4, face: 'zorn', prop: 'finger' };
+    case 'throw': return f ? { l: [0.8, 0.9], r: [1.5, 1.2], lean: 1.6, face: 'zorn' } : { l: [1.2, 1.4], r: [2.4, 3.1], lean: -0.6, face: 'zorn', prop: 'knaeuel' };
+    case 'dance': return { feet: [-1.6 - (s > 0 ? 2.4 : 0), 1.6 + (s < 0 ? 2.4 : 0)], up: [s > 0 ? 2.2 : 0, s < 0 ? 2.2 : 0], dy: up ? -1.6 : 0, l: [1.75 + s * 0.25, 2 + s * 0.3], r: [1.75 - s * 0.25, 2 - s * 0.3], lean: s * 0.7 };
     case 'back': return { l: [0.55, -0.5], r: [0.55, -0.5], back: true };   // von hinten: hört zu oder kehrt den Rücken
     case 'kite': return { l: [0.3, 0.1], r: f ? [2.5, 3] : [2.2, 2.7], lean: -0.3 };
     default: return { l: [0.25, 0.05], r: [0.25, 0.05] };
@@ -111,6 +117,7 @@ export function person(g, S, o) {
   if (q.sit) stroke([[-1.6, hemY - 0.6], [-2.6, 6.1]], 2, leg), stroke([[1.6, hemY - 0.6], [2.6, 6.1]], 2, leg);
   else (q.feet || [-1.5, 1.5]).forEach((fx, i) => { const u = q.up ? q.up[i] : 0; stroke([[i ? 1.3 : -1.3, hemY - 1.2], [fx, 6 - u]], ep === 'neu' ? 2 : 1.7, leg); g.fillStyle = tone(leg, pal.shade, 0.55); g.beginPath(); g.ellipse(fx + (q.lean ? 0.4 : (i ? 0.3 : -0.3)), 6.3 - u, 1.35, 0.8, 0, 0, TAU); g.fill(); });
   o.back?.(g, S, { hx, hy, sy, aL, aR, X });
+  if (q.prop === 'buendel') { const [x, y] = aR[2]; stroke([[x + 1.4, y + 1], [-8.4, -10.6]], 0.95, N('#7a604c')); snip(g, S, P((p) => { p.moveTo(-8.4, -10.8); p.bezierCurveTo(-13.6, -9.6, -14, -3, -9.4, -2.6); p.bezierCurveTo(-4.6, -2.8, -4.8, -9, -8.4, -10.8); p.closePath(); }), N(ep === 'neu' ? '#8fa0a0' : '#c9ae86'), opt); g.fillStyle = N(ep === 'neu' ? '#d8dcd4' : '#efdfbf'); for (const [u, v] of [[-10.6, -7], [-8, -5.4], [-10.4, -4.4]]) { g.beginPath(); g.arc(u, v, 0.65, 0, TAU); g.fill(); } }
   // Haar hinter dem Kopf
   if (form === 'frau') snip(g, S, P((p) => p.ellipse(hx, hy + 1, R * 1.12, R * 1.45, 0, 0, TAU)), hair, { ...opt, lift: 0 });
   // Umhang: links Licht, rechts Falzschatten
@@ -139,6 +146,7 @@ export function person(g, S, o) {
   g.restore();
   if (bend < 0.5 && !q.back) {
     const ey = hy + 0.35 + bend; g.fillStyle = tone(line, '#241a24', 0.5); for (const d of [-1, 1]) { g.beginPath(); g.ellipse(hx + d * 1.05, ey, 0.36, q.face === 'angst' ? 0.62 : 0.46, 0, 0, TAU); g.fill(); }
+    if (q.face === 'zorn') { g.strokeStyle = tone(line, '#241a24', 0.5); g.lineWidth = 0.45; g.beginPath(); for (const d of [-1, 1]) { g.moveTo(hx + d * 0.5, ey - 0.6); g.lineTo(hx + d * 1.7, ey - 1.25); } g.stroke(); g.beginPath(); g.ellipse(hx + 0.2, ey + 1.4, 0.7, 0.4, 0, 0, TAU); g.fill(); }
     if (q.face === 'angst') { g.beginPath(); g.ellipse(hx, ey + 1.4, 0.5, 0.6, 0, 0, TAU); g.fill(); }
   }
   const hat = o.hat ?? headwear(ep, form); if (hat && hat !== 'glatze' && hat !== 'keiner') cap(g, S, hat, hx, hy, R, N, opt, o.hatCol, hair);
@@ -147,7 +155,7 @@ export function person(g, S, o) {
   if (q.prop === 'last' && ep === 'stamm') { const s = P((p) => { p.moveTo(-4.3, hy - 2.6); p.quadraticCurveTo(-5.4, hy - 6.4, -1.6, hy - 7.4); p.quadraticCurveTo(0, hy - 6.2, 1.6, hy - 7.4); p.quadraticCurveTo(5.4, hy - 6.4, 4.3, hy - 2.6); p.quadraticCurveTo(0, hy - 1.6, -4.3, hy - 2.6); p.closePath(); }); snip(g, S, s, N(ep === 'neu' ? '#c3a37c' : '#cbb592'), opt); }
   if (q.prop?.startsWith('hacke')) { const [x, y] = aR[2], down = q.prop === 'hacke1', e = down ? [x + 5.4, 5.6] : [x + 1.6, y - 6.6]; stroke([[x - (down ? 3 : 1.4), y - (down ? 3.4 : -4)], e], 0.9, wood); stroke(down ? [[e[0] + 0.2, e[1] - 0.6], [e[0] - 2, e[1] + 0.9]] : [e, [e[0] + 2.8, e[1] + 0.8]], 1.3, iron); }
   if (q.prop?.startsWith('hammer')) { const [x, y] = aR[2], down = q.prop === 'hammer1', e = down ? [x + 3, y + 1.6] : [x + 0.6, y - 3.8], n = down ? [0.6, 1.5] : [1.6, -0.2]; stroke([[x, y], e], 0.9, wood); stroke([[e[0] - n[0], e[1] - n[1]], [e[0] + n[0], e[1] + n[1]]], 1.8, iron); }
-  const gear = q.prop && GEAR[q.prop.replace(/\d$/, '')]; if (gear) gear({ g, ep, N, wood, iron, skin, stroke, hy, L: aL[2], H: aR[2], f: +q.prop.at(-1) || 0, cut: (path, col, o2) => snip(g, S, Array.isArray(path) ? P((p) => poly(p, path)) : path, N(col), { ...opt, ...o2 }) });
+  const gear = q.prop && GEAR[q.prop.replace(/\d$/, '')]; if (gear) gear({ g, ep, N, L0: L, wood, iron, skin, stroke, hy, L: aL[2], H: aR[2], f: +q.prop.at(-1) || 0, cut: (path, col, o2) => snip(g, S, Array.isArray(path) ? P((p) => poly(p, path)) : path, N(col), { ...opt, ...o2 }) });
   if (form === 'alt' && !q.prop && !q.sit && !o.hold) { const [x, y] = aR[2]; stroke([[x + 0.4, y - 1.6], [x + 0.9, 6.2]], 0.8, wood); }
   o.hold?.(g, S, { hx, hy, sy, R, aL, aR, N, opt, stroke, skin });
 }
@@ -181,6 +189,19 @@ const GEAR = {
     if (ep === 'neu') { stroke([[x, y], [x - 1.8, 0.6]], 0.7, iron); g.save(); g.translate(x - 2.4, 5.4); g.rotate(-0.22); cut([[-3.4, -7.4], [2.6, -7.4], [2.6, 0], [-3.4, 0]], '#7d8a86', { lift: 0.8 }); g.fillStyle = N('#c5c9bd'); for (const u of [-2.2, -0.4, 1.3]) g.fillRect(u, -6.6, 0.55, 5.8); g.restore(); cut(round(x - 1.2, 5.6, 0.9), '#3d4352', { lift: 0 }); return; }
     stroke([[x, y], [x - 2, 3.6]], 0.7, wood); cut(round(x - 5, 0.8, 3.6, 2.9), ep === 'stamm' ? '#c9ae86' : '#d8c8a8', { lift: 0.6 }); cut([[x - 10, 2.6], [x - 1, 2.6], [x - 1.6, 4.8], [x - 9.4, 4.8]], '#8d6f55', { lift: 0.5 }); if (ep === 'mittel') for (const u of [-8, -3]) cut(round(x + u, 5, 1.3), '#6d5644', { lift: 0 }); else stroke([[x - 10, 5.8], [x - 0.6, 5.8]], 0.8, wood);
   },
+  // Pilgerlaterne am Stab: leuchtet in der Farbe des Kults, ohne Kult warmweiß
+  leuchte({ g, cut, stroke, wood, H: [x, y], L0 }) {
+    stroke([[x - 0.6, 6], [x + 0.7, -12.4], [x + 3.6, -12.8]], 0.95, wood); const u = x + 3.8, c = L0 ?? { cut: '#8a6a3a', warm: '#ffd88a', core: LIGHT.core };
+    const body = P((p) => poly(p, [[u - 2.5, -11.2], [u + 2.5, -11.2], [u + 2, -4.8], [u - 2, -4.8]])); g.fillStyle = c.cut; g.fill(P((p) => poly(p, [[u - 3.1, -11.9], [u + 3.1, -11.9], [u + 2.5, -4.1], [u - 2.5, -4.1]]))); g.fillStyle = c.warm; g.fill(body); g.fillStyle = LIGHT.core; g.beginPath(); g.ellipse(u, -7.8, 1.3, 2.1, 0, 0, TAU); g.fill();
+  },
+  // Handkarren mit Hausrat: Matratzenrolle, Stuhl, Topf
+  hausrat({ g, cut, stroke, wood, iron, H: [x, y], N }) {
+    const a = x + 2.6; stroke([[a + 9.4, -2], [a + 9.4, -9.4]], 0.9, wood); stroke([[a + 12.4, -2], [a + 12.4, -6]], 0.9, wood); cut([[a + 8.6, -6.6], [a + 13.2, -6.6], [a + 13.2, -5.4], [a + 8.6, -5.4]], '#9c7a58', { lift: 0.3 });
+    cut(round(a + 3.2, -4, 4.2, 3), '#d9cdb4', { lift: 0.6 }); cut(round(a + 3.2, -4, 2, 1.4), '#b9a98c', { lift: 0 }); cut(round(a + 5.6, -8, 2.7, 2.1), '#8f9aa6', { lift: 0.5 });
+    stroke([[x - 0.6, y], [a + 2.4, 2.4]], 1, wood); cut([[a - 1.4, -1.8], [a + 13.8, -1.8], [a + 12.4, 2.8], [a, 2.8]], '#8d6f55', { lift: 0.9 }); g.strokeStyle = N('#6d5644'); g.lineWidth = 0.5; g.beginPath(); g.moveTo(a - 0.6, 0.5); g.lineTo(a + 13, 0.5); g.stroke(); cut(round(a + 7, 3.4, 2.9), '#6d5644', { lift: 0.3 }); cut(round(a + 7, 3.4, 1.3), '#cdb38c', { lift: 0 });
+  },
+  finger: ({ g, H: [x, y], f, skin }) => { g.strokeStyle = skin; g.lineWidth = 0.9; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (f ? 1.6 : 2.4), y - (f ? 1.9 : 0.3)); g.stroke(); },
+  knaeuel: ({ cut, H: [x, y] }) => cut(round(x, y - 1.3, 1.7, 1.5), '#fbf4e2', { lift: 0.2 }),
   axt({ cut, stroke, wood, H: [x, y], f, ep }) {
     const e = f ? [x + 4.4, y + 3.4] : [x + 1.6, y - 4.4], b = f ? [x - 4.2, y - 2] : [x - 2.4, y + 4], col = ep === 'stamm' ? '#8e8a90' : '#b9bac4'; stroke([b, e], 1, wood);
     cut(f ? [[e[0] - 1.8, e[1] - 1.6], [e[0] + 0.6, e[1] - 2], [e[0] + 2.4, e[1] + 2], [e[0] - 1.6, e[1] + 2.6]] : [[e[0] - 0.4, e[1] - 1.4], [e[0] + 3.4, e[1] - 2.4], [e[0] + 4, e[1] + 2], [e[0], e[1] + 1.4]], col, { lift: 0.3 });
@@ -297,6 +318,26 @@ export function kiteSprite(epoch, tint, night = false, scale = 4) {
     g.fillStyle = N(dark); for (const [x, y] of [[-2, -2.4], [2, -2.4], [0, 1.4]]) { g.beginPath(); g.arc(x, y, 0.8, 0, TAU); g.fill(); }
   }, [[tone(night ? pal.night : dark, pal.shade, 0.72), 0.35]]);
   return sprites.set(key, e);
+}
+
+// ---------- Papierkugel, Sprechblase mit Lochzeichen, Floß ----------
+const small = (key, hw, hh, scale, draw, rim) => sprites.get(key) ?? sprites.set(key, cutout(hw, hh, scale, draw, [[rim, 0.4]]));
+export const ballSprite = (night, scale = 4) => small(`°${night ? 1 : 0}${scale}`, 4, 4, scale, (g, S) => { snip(g, S, P((p) => poly(p, [[-2, -1], [-0.6, -2.2], [1.4, -1.8], [2.2, 0.2], [1, 2], [-1.2, 1.8], [-2.3, 0.6]])), night ? '#b9b2c4' : '#fdf7e6', { lift: 0, shade: '#8d7a68' }); g.strokeStyle = rgba('#6b5a55', 0.5); g.lineWidth = 0.35; g.beginPath(); g.moveTo(-1.4, -0.8); g.lineTo(0.2, 0.3); g.lineTo(1.4, -0.9); g.moveTo(0.2, 0.3); g.lineTo(-0.4, 1.6); g.stroke(); }, '#5d4c50');
+// Blase: Spitze unten bei (0, 0); darin das Leitloch des Kults, darunter zwei Striche als Geschimpfe
+export function speechSprite(color, kind, night, scale = 4) {
+  const L = cultLight(color); return small(`"${color}${kind}${night ? 1 : 0}${scale}`, 11, 17, scale, (g, S) => {
+    snip(g, S, P((p) => { p.moveTo(-8, -14); p.quadraticCurveTo(0, -15.6, 8, -14); p.quadraticCurveTo(9.4, -9, 8, -4.4); p.lineTo(2.4, -3.8); p.lineTo(0, 0); p.lineTo(-1.4, -3.8); p.lineTo(-8, -4.4); p.quadraticCurveTo(-9.4, -9, -8, -14); p.closePath(); }), night ? '#d9d2da' : '#fffaf0', { lift: 0, shade: L.cut });
+    const h = new Path2D(); hole(h, kind, 0, -9.2, { keil: 2, welle: 1.4, auge: 1.9, dreieck: 2.8, punkt: 3 }[kind] ?? 2.1, kind === 'dreieck' || kind === 'keil' ? -Math.PI / 2 : 0); g.fillStyle = L.deep; g.fill(h);
+  }, L.cut);
+}
+// Kleines Wasserfahrzeug der Wanderer: Floß, Kahn, gefaltetes Zeitungsboot. Wasserlinie bei y = 3; es deckt die Beine zu
+export function raftSprite(epoch, night, scale = 4) {
+  const pal = PALETTES[epoch], N = night ? (c) => nightTone(pal, c, 0.5) : (c) => c, opt = { shade: pal.shade }; return small(`${epoch}=${night ? 1 : 0}${scale}`, 17, 11, scale, (g, S) => {
+    const cut = (pts, c, lift = 0.6) => snip(g, S, P((p) => poly(p, pts)), N(c), { ...opt, lift });
+    if (epoch === 'stamm') { for (const [y, c] of [[-2.6, '#a5835f'], [0, '#957250'], [2.6, '#866446']]) cut([[-13, y - 1.4], [13, y - 1.4], [14, y], [13, y + 1.4], [-13, y + 1.4], [-14, y]], c); for (const x of [-8, 8]) { g.strokeStyle = N('#e0c99f'); g.lineWidth = 1.1; g.beginPath(); g.moveTo(x, -4); g.lineTo(x, 4); g.stroke(); } return; }
+    if (epoch === 'mittel') { cut([[-14.6, -3.6], [14.6, -3.6], [10, 4.6], [-10, 4.6]], '#9a7855'); cut([[-14.6, -3.8], [14.6, -3.8], [14, -2.2], [-14, -2.2]], '#c4a277', 0.3); return; }
+    cut([[-15, -4.6], [-7, 5], [7, 5], [15, -4.6], [6, -1], [0, -3.4], [-6, -1]], '#f1ede0'); g.strokeStyle = N('#8d8f94'); g.lineWidth = 0.5; g.beginPath(); for (const [a, b, y] of [[-6, -1, 1], [1, 6, 1], [-5.4, -1, 2.6], [1, 5.4, 2.6]]) { g.moveTo(a, y); g.lineTo(b, y); } g.stroke();
+  }, tone(night ? pal.night : '#7a6552', pal.shade, 0.7));
 }
 
 export const clearFigures = () => sprites.clear();

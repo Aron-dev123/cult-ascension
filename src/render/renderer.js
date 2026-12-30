@@ -27,6 +27,7 @@ import { outskirts, lifeSig } from './villages.js';
 import { Labels } from './labels.js';
 import { LEADER, POWERS } from '../core/config.js';
 import { drawSettlement, drawPeople, drawKraftort, shineKraftort, drawLeader, drawDisciple, drawWanderer, clearLayoutCache, resetBakes, SETTLEMENT_RADIUS } from './sprites.js';
+import { drawPilgrims } from './people.js';
 import { drawBuildingBody, drawBuildingLive, drawBuildingGlow, drawBeam, buildingSig, clearBuildingCache, FOOTPRINT } from './structures.js';
 import { glow } from './light.js';
 import { eachHole, hole, assignPatterns } from './patterns.js';
@@ -328,6 +329,7 @@ export class Renderer {
     if (selB) this.drawRadius(ctx, state, selB, z, t, true);
     for (const b of seen.buildings) drawBuildingLive(ctx, state, b, t, night);
     if (level !== 'weit') for (const s of seen.towns) drawPeople(ctx, state, s, this.territory.look(state, s, t), t, night, info);
+    if (level !== 'weit') drawPilgrims(ctx, state, info);
     if (level !== 'weit') for (const w of state.wanderers) if (inView(w)) drawWanderer(ctx, w, state, pal, t, night, info);
     drawMarks(ctx, state, seen.towns, (s) => this.territory.look(state, s, t), pal, night, t, z);
     if (level !== 'weit') this.drawDisciples(ctx, state, inView, t, z, night);
