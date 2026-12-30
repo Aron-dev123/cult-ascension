@@ -16,7 +16,7 @@ Bei Widersprüchen gilt die jüngere Anweisung.
    Stand vor und nach jedem Schritt pushen (Wortlaut in Abschnitt 4).
 4. **Live-Gang erst am Ende:** `main` veröffentlicht die Live-Seite. Übernahme nur, wenn Tests und alle Szenarien nach der letzten Änderung
    fehlerfrei sind. Verfehlt nur ein Messwert sein Ziel, trotzdem live gehen und es dem Nutzer sagen.
-5. **Pause seit 26.12.** (Abschnitt 4). Sie endet, sobald der Nutzer sagt, dass es weitergeht, zum Beispiel „mach weiter". Die Pause vom 23.12. ist aufgehoben.
+5. **Keine Pause aktiv.** Die Pausen vom 23.12. und 26.12. sind aufgehoben (zuletzt „Mach weiter", 30.12.).
 6. Aus den älteren Aufträgen (Abschnitt 5) gelten weiter: alles frei erfunden, keine realen Religionen; ehrlich berichten, nichts als fertig
    melden, was nicht getestet ist; nichts erfinden; keine noch größeren Modelle als Opus; keine verschachtelten Subagents; je Einsatz eine Zeile in STATUS.md.
    Überholt sind dort die alten Modellnamen, die Grenze von zwei Subagents, die Meilensteine M1 bis M7 und der Holzschnitt-Stil.
@@ -323,7 +323,7 @@ Subagents noch offen haben und den genauen nächsten Schritt.
 Sag mir Bescheid, wenn alles gesichert ist, und warte dann.
 ~~~~
 
-- 26.12.2026, abends, **ausgeführt; die Pause gilt, bis der Nutzer weitermachen lässt**:
+- 26.12.2026, abends, **ausgeführt und am 30.12. aufgehoben („Mach weiter")**:
 
 ~~~~text
 Bitte pausieren. Starte keine neuen Subagents und keinen neuen Schritt. Lass laufende

@@ -10,7 +10,7 @@ Ein Limit kommt ohne Warnung. Deshalb ist die ganze Restarbeit unten in kleine, 
 
 **Wenn du hier einsteigst** (der Nutzer sagt zum Beispiel „mach weiter"):
 1. `git switch grosser-umbau`, dann `git status`. Offene Dateien sind Arbeit des vorigen Chats: ansehen, behalten, als „WIP" committen, nie verwerfen.
-   Danach `git pull`. Das gilt auch, wenn du hier schon einmal gearbeitet hast: Diese Datei ist neuer als deine Erinnerung.
+   Danach `git pull origin grosser-umbau`. Das gilt auch, wenn du hier schon einmal gearbeitet hast: Diese Datei ist neuer als deine Erinnerung.
 2. Suche den Schritt mit 🔨. Dort hat das Limit den vorigen Chat gestoppt. Er kann **gar nicht, halb oder schon ganz** gemacht sein.
    Prüfe es mit `git log --oneline --grep "Schritt 12:"` (Nummer einsetzen), mit dem Code und daran, was der Schritt verlangt.
    Ist er ganz gemacht, setze ✅ und nimm den nächsten. Sonst mach genau dort weiter.
@@ -32,7 +32,7 @@ Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen*
 
 ## 1. Wo wir stehen
 - **30.12.2026 · Branch `grosser-umbau` · Phase 4 von 6**, fast fertig. Aus Phase 5 ist die Landschaft schon fertig.
-- **Pausiert auf Wunsch des Nutzers**, es läuft nichts. Sagt der Nutzer, dass es weitergeht, ist die Pause aufgehoben.
+- **Keine Pause:** Der Nutzer hat am 30.12. „Mach weiter" gesagt. Die Schritte der Reihe nach abarbeiten, ohne Rückfragen.
 - **Nächster Schritt:** der mit 🔨, sonst der erste ⬜ in der Liste unten. Letzter inhaltlicher Commit: `3a8a9fa` (Balancing); davor `c0de241` (Landschaft), `de84726` (Oberfläche).
 
 ## 2. Schrittliste
