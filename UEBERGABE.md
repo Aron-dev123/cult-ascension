@@ -82,9 +82,9 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - 🔨 **20b1** Dasselbe über `src/render`, Grundlagen und Boden (renderer, sprites, view, paper, patterns, terrain, territory, roads, scars, decor, rise, effects, marks, labels).
 - 🔨 **20b2** Orte und Bauten (villages, landmarks, props, works, structures).
 - ✅ **20b3** Anführer, Landschaft, Tiere, Wetter, Teilchen (leaders, gait, birds, wildlife, scenery, weather, particles, marvels). `people.js` und `figures.js` folgen in 31.
-- ⬜ **21** Funde dort einzeln beheben und abhaken, geteilt in 21a und 21b. Danach alles grün.
-- ⬜ **21a** Landschaft, Tiere, Wetter, Anführer, Teilchen: `docs/funde/20b3.md`, dazu die Stilfunde zu Jüngern, Thron und Wasser aus `35.md`.
-- ⬜ **21b** Orte, Bauten, Grundlagen: `docs/funde/20b1.md`, `20b2.md`, dazu die Stilfunde zu Orten, Nacht und Schildern aus `35.md`.
+- 🔨 **21** Funde dort einzeln beheben und abhaken, geteilt in 21a und 21b. Danach alles grün.
+- 🔨 **21a** Landschaft, Tiere, Wetter, Anführer, Teilchen: `docs/funde/20b3.md`, dazu die Stilfunde zu Jüngern, Thron und Wasser aus `35.md`.
+- 🔨 **21b** Orte, Bauten, Grundlagen: `docs/funde/20b1.md`, `20b2.md`, dazu die Stilfunde zu Orten, Nacht und Schildern aus `35.md`.
 
 **G · Übrige Details.** Vieles ist schon gebaut und nur zu prüfen; Fehlendes nachbauen.
 - ✅ **22** Gebäude G1 bis G11 (`structures.js`, `works.js`).
@@ -112,7 +112,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - ✅ **37** Verständlichkeit für neue Spieler und Balancing, alle drei Epochen.
 - ⬜ **38** Skill `code-review` (high).
 - ⬜ **39** Alle Funde beheben, geteilt in 39a und 39b. Danach alles grün.
-- ⬜ **39a** Texte und Anleitung nach `docs/funde/37.md`.
+- 🔨 **39a** Texte und Anleitung nach `docs/funde/37.md`.
 - ⬜ **39b** Duellbühne, Kulissen, Rahmen aus `docs/funde/35.md` und alles aus `36a` bis `36c`, erst nach 30a.
 
 **J · Phase 6, Runde 2**
