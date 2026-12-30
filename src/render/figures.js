@@ -10,11 +10,11 @@ export const nightTone = (pal, c, k = 0.7) => tone(c, pal.night, k);
 
 // Bildervorrat mit Obergrenze in Pixeln; am längsten Unbenutztes fliegt zuerst raus
 export class Store {
-  constructor(maxPx) { this.max = maxPx; this.map = new Map(); this.px = 0; }
+  constructor(maxPx) { this.max = maxPx; this.map = new Map(); this.px = 0; this.made = this.lost = 0; }   // made, lost: wie viele Bilder neu gemalt und verdrängt wurden
   get(k) { const e = this.map.get(k); if (e) { this.map.delete(k); this.map.set(k, e); } return e; }
   set(k, e) {
-    this.map.set(k, e); this.px += e.cv.width * e.cv.height;
-    while (this.px > this.max && this.map.size > 1) { const [k0, e0] = this.map.entries().next().value; this.map.delete(k0); this.px -= e0.cv.width * e0.cv.height; }
+    this.map.set(k, e); this.made++; this.px += e.cv.width * e.cv.height;
+    while (this.px > this.max && this.map.size > 1) { const [k0, e0] = this.map.entries().next().value; this.map.delete(k0); this.lost++; this.px -= e0.cv.width * e0.cv.height; }
     return e;
   }
   clear() { this.map.clear(); this.px = 0; }
@@ -276,6 +276,10 @@ const WORKPIECES = {
     flame(3.9, h, '#e2703a'); flame(2.7, h * 0.72, LIGHT.ember); flame(1.5, h * 0.44, LIGHT.core);
     for (const [x, y] of [[-3.8, 1.4], [0, 2], [3.8, 1.5]]) cut(round(x, y, 1.9, 1.4), '#b5aca3', { lift: 0.5 });
   },
+  // Erloschene Feuerstelle: Asche, ein Rest Glut
+  glut({ g, cut, stroke, N }) {
+    for (const [x, y] of [[-5.4, -0.6], [-3, -2.4], [0.4, -3], [3.6, -2.2], [5.4, -0.4]]) cut(round(x, y, 1.9, 1.5), '#a39a92', { lift: 0.4 }); g.fillStyle = N('#4a4048'); g.beginPath(); g.ellipse(0, -0.6, 4, 1.8, 0, 0, TAU); g.fill(); stroke([[-3, 0.2], [2.8, -1.2]], 1.5, N('#4d3f3a')); for (const [x, y] of [[-1.2, -0.8], [1.4, -0.2], [0.2, -1.5]]) { g.fillStyle = '#d8602e'; g.beginPath(); g.arc(x, y, 0.6, 0, TAU); g.fill(); } for (const [x, y] of [[-3.8, 1.4], [0, 2], [3.8, 1.5]]) cut(round(x, y, 1.9, 1.4), '#b5aca3', { lift: 0.5 });
+  },
   // Halb bespannte Trommel, Fass mit Reifen, umgedrehter Farbeimer
   trommel({ g, ep, N, cut }) {
     const c = { stamm: ['#a87350', '#f0dfbd'], mittel: ['#a07c54', '#c9a878'], neu: ['#c3c7c4', '#8d959b'] }[ep], b = ep === 'neu' ? 1.12 : ep === 'mittel' ? 1.16 : 0.82;
@@ -342,5 +346,6 @@ export function raftSprite(epoch, night, scale = 4) {
 
 export const clearFigures = () => sprites.clear();
 export const figureMemory = () => sprites.px * 4;
+export const figureStats = () => ({ bilder: sprites.map.size, gemalt: sprites.made, verdraengt: sprites.lost, voll: sprites.px / sprites.max });
 // Gestalt einer Person aus einer Zahl: vor allem Erwachsene, dazu Kinder, Alte, Arbeiter
 export const variantOf = (seed) => { const h = hash2(seed, 5, 17), base = h < 0.32 ? 0 : h < 0.62 ? 1 : h < 0.74 ? 2 : h < 0.85 ? 3 : 4; return base + 5 * Math.floor(hash2(seed, 6, 17) * 3); };

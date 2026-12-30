@@ -28,7 +28,9 @@ Ein Limit kommt ohne Warnung. Deshalb ist die ganze Restarbeit unten in kleine, 
 6. Der Nutzer will das Limit ausgeschöpft haben. Deshalb oft committen; ab etwa 90 % keine Subagents mehr beginnen, die Dateien ändern.
 7. Am Ende jedes Blocks schreibt ein Sonnet-Subagent den Rest dieser Datei neu (Stand, Messwerte, Fehler), der Hauptchat prüft ihn.
    Dieser Abschnitt und die Schrittliste bleiben dabei erhalten.
-8. Mehrere Größen oder Epochen gleichzeitig aufnehmen: `ORDNER=name` legt die Bilder nach `shots/name`.
+8. Arbeitskopien (git worktree) gehören immer nur einem. Vor `git checkout -- .` oder `git clean` erst `git status` ansehen:
+   Am 30.12. hat der Hauptchat so die ungesicherte Arbeit eines Subagents gelöscht (aus dem Protokoll wiederhergestellt).
+9. Mehrere Größen oder Epochen gleichzeitig aufnehmen: `ORDNER=name` legt die Bilder nach `shots/name`.
 
 Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen** (Live-Seite), außer in Schritt 45.
 

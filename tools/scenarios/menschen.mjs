@@ -1,5 +1,5 @@
 // Menschen im Ort: gehen, arbeiten, spielen. Bilder nach shots/$ORDNER, Fehler, wenn etwas fehlt.
-//   EPOCH=stamm|mittel|neu   TEIL=alltag,taten,kinder,anteil,nacht,sparsam,predigt,wunder,andacht,gruss,zug,wanderer,streit,flucht,fest,zeit,dauer (Standard: alles, je Teil unter 60 s)
+//   EPOCH=stamm|mittel|neu   TEIL=alltag,taten,kinder,anteil,nacht,sparsam,predigt,wunder,andacht,gruss,zug,wanderer,streit,flucht,fest,bekehrt,schlaf,vorrat,zeit,dauer (Standard: alles, je Teil unter 60 s)
 //   TEIL=bogen zeigt alle Einzelbilder der Haltungen und Werkstücke, Tag und Nacht
 const ep = process.env.EPOCH || 'stamm', only = process.env.TEIL ? process.env.TEIL.split(',') : null, want = (t) => (only ? only.includes(t) : t !== 'bogen');
 export const query = `?start=${ep}`;
@@ -7,14 +7,14 @@ export const query = `?start=${ep}`;
 export default async function (page, v, shot) {
   if (!v.isMobile) return 'nur Handy-Format';
   await page.setViewportSize({ width: 375, height: 700 }); const ev = (f, a) => page.evaluate(f, a), wait = (t) => page.waitForTimeout(t), out = [], missing = [];
-  if (want('bogen')) { if (process.env.HALTUNG) await auswahl(page); else await bogen(page); return `${ep}: Bogen`; }
+  if (want('bogen')) { if (process.env.HALTUNG === 'umklappen') await umklappen(page); else if (process.env.HALTUNG) await auswahl(page); else await bogen(page); return `${ep}: Bogen`; }
   await ev(async () => {
-    const { step } = await import('./src/core/sim.js'), { choose } = await import('./src/core/decisions.js'), { crowdOf } = await import('./src/render/people.js'), g = window.__game, st = g.state;
+    const { step } = await import('./src/core/sim.js'), { choose } = await import('./src/core/decisions.js'), { crowdOf, poseOf } = await import('./src/render/people.js'), g = window.__game, st = g.state;
     for (let i = 0; i < 30 * 60 * 3; i++) { step(st, 1 / 30); st.fx.length = 0; if (st.challenge) st.challenge.until = 0; if (st.decision) choose(st, st.decision.fallback ?? st.decision.options.find((o) => o.ok !== false).id); }
     const home = st.settlements[st.startSettlement], me = st.cults[0]; home.f = { 0: home.pop * 0.7 }; home.faith[0] = 88; home.holy = 0; me.tier = 1; me.recruitAt = 1e9; st.tut = { step: 999, since: 0 }; st.forecast = null; st.winter = 0; st.wonder = null; st.drought = null; st.phase = 0.25; for (const s of st.settlements) { s.plague = 0; s.riot = 0; s.feast = 0; }
     for (const c of st.cults) if (Math.hypot(c.leader.x - home.x, c.leader.y - home.y) < 400) { c.leader.x = home.x + 260; c.leader.y = home.y - 200; }
     setInterval(() => { st.decision = null; st.queue = []; }, 15); g.ui.paused = true; g.cam.follow = false; g.renderer.slowFor = -1e9; g.renderer.lowFx = false; g.meta.tipsOff = true;
-    Object.assign(window, { __home: home, __crowd: crowdOf, __look: (s, zoom, dy = 0, dx = 0) => { g.cam.x = s.x + dx; g.cam.y = s.y + dy; g.cam.zoom = zoom; } });
+    Object.assign(window, { __home: home, __crowd: crowdOf, __pose: poseOf, __look: (s, zoom, dy = 0, dx = 0) => { g.cam.x = s.x + dx; g.cam.y = s.y + dy; g.cam.zoom = zoom; } });
   });
   const look = async (zoom, t = 1500, dy = 0, dx = 0) => { await ev(([z, dy, dx]) => window.__look(window.__home, z, dy, dx), [zoom, dy, dx]); await wait(t); };
   const cut = (name, w = 150, h = 130, dy = 0) => page.screenshot({ path: `shots/${process.env.ORDNER || ''}/menschen-${ep}-${name}.png`, clip: { x: 187 - w / 2, y: 350 - h / 2 + dy, width: w, height: h } });
@@ -44,7 +44,9 @@ export default async function (page, v, shot) {
           if (o.geht) { const far = c.stations.filter((q) => q.art === (art === 'haus' ? 'tor' : 'haus')).sort((a, b) => Math.hypot(b.x - at.x, b.y - at.y) - Math.hypot(a.x - at.x, a.y - at.y))[0]; p.x = far.x; p.y = far.y; p.st = 'tut'; c.start(p, at, act.los[o.k][1], t); c.walk(p, 2.2, t); g.cam.x = s.x + p.x + (p.flip ? -4 : 4); } else { p.x = at.x; p.y = at.y; p.st = 'tut'; c.arrive(p, t); p.until = t + 60; g.cam.x = s.x + p.x + (at.dir || 0) * 6; }
           g.cam.y = s.y + p.y - 6; window.__p = p; return true;
         }, o);
-        if (!ok) { missing.push(`Stelle für ${o.pose}`); continue; } await wait(o.geht ? 420 : 520); await page.waitForFunction(() => !window.__p.wartet); const now = await ev(() => { const p = window.__p; return { st: p.st, pose: p.st === 'geht' ? p.mit : p.pose, a: p.a, zu: p.zu, weg: p.weg, ruf: p.ruf?.def.id, act: p.act?.id }; }); if (now.pose !== o.pose || now.a < 0.9) missing.push(`${o.pose} bei Zoom ${zoom}: ${JSON.stringify(now)}`); await cut(`tat-${o.pose}-${zoom > 1 ? 'nah' : 'mittel'}`);
+        if (!ok) { missing.push(`Stelle für ${o.pose}`); continue; } await wait(o.geht ? 420 : 520); // Reihen wie [stand, raise, bow] laufen mit der Bilduhr: warten, bis die gesuchte Haltung dran, gebacken und eingeblendet ist
+        await page.waitForFunction((want) => { const p = window.__p; p.until = Math.max(p.until, performance.now() / 1000 + 20); return !p.wartet && p.a > 0.9 && (p.st === 'geht' ? p.mit : p.st === 'tut' ? window.__pose(p, window.__game.renderer.t) : null) === want; }, o.pose, { timeout: 20000, polling: 50 }).catch(() => {});
+        const now = await ev(() => { const p = window.__p; return { st: p.st, pose: p.st === 'geht' ? p.mit : window.__pose(p, window.__game.renderer.t), a: p.a, zu: p.zu, weg: p.weg, ruf: p.ruf?.def.id, act: p.act?.id }; }); if (now.pose !== o.pose || now.a < 0.9) missing.push(`${o.pose} bei Zoom ${zoom}: ${JSON.stringify(now)}`); await cut(`tat-${o.pose}-${zoom > 1 ? 'nah' : 'mittel'}`);
       }
     }
     out.push('Tätigkeiten: ' + list.map((o) => o.pose).join(', '));
@@ -119,6 +121,35 @@ export default async function (page, v, shot) {
   if (want('fest')) {
     await ev(() => { const h = window.__home; h.f = { 0: h.pop * 0.8 }; h.feast = window.__game.state.time + 60; h.feastBy = null; }); await place(400, -300); await look(1.5, 5000, 6); for (let k = 0; k < 14 && (await F('fest', 'dance')) < 4; k++) await wait(500); await part('fest'); const n = await F('fest', 'dance'); const a = await ev(() => window.__crowd(window.__home).folk.filter((p) => p.tanzt).map((p) => [p.x, p.y])); await wait(1500); const b = await ev(() => window.__crowd(window.__home).folk.filter((p) => p.tanzt).map((p) => [p.x, p.y])), way = a.reduce((x, p, i) => x + Math.hypot(p[0] - (b[i]?.[0] ?? 0), p[1] - (b[i]?.[1] ?? 0)), 0) / Math.max(1, a.length); out.push(`Fest: ${n} tanzen, jeder ${way.toFixed(0)} Einheiten in 1,5 s`); if (n < 3 || way < 2) missing.push('Tanz ' + JSON.stringify([n, way, await ev(() => { const c = window.__crowd(window.__home); return [c.merk.tanz?.n, c.merk.tanz?.r, c.folk.filter((p) => p.ruf?.def.id === 'fest').map((p) => [p.st, !!p.tanzt, p.x | 0, p.y | 0].join())]; })])); await ev(() => { window.__home.feast = 0; }); await wait(1500); if (await F('fest')) missing.push('Fest endet nicht');
   }
+  // Wartet auf einen Zustand statt auf eine feste Zeit, damit der Teil auch unter Last besteht
+  const until = async (f, arg, ms = 45000) => { try { await page.waitForFunction(f, arg, { timeout: ms, polling: 100 }); return true; } catch { return false; } };
+  const calm = () => ev(() => { const h = window.__home; Object.assign(h, { plague: 0, riot: 0, feast: 0, lit: 0, holy: null }); });
+  if (want('bekehrt')) {
+    await calm(); await place(400, -300); await ev(() => { const h = window.__home; h.f = { 0: h.pop * 0.15 }; h.faith = { 0: 80, 1: 80 }; }); await look(1.7, 1500, 6); await until(() => window.__crowd(window.__home).folk.filter((p) => p.cid === null).length > 4);
+    for (const [name, f] of [['ungebunden', { 0: 0.85 }], ['kultwechsel', { 1: 0.85 }]]) {
+      await wait(1200); await ev(() => { const S = (window.__wende = { max: 0, wer: new Set() }); window.__uhr = setInterval(() => { const t = performance.now() / 1000, l = window.__crowd(window.__home).folk.filter((p) => t >= p.wende && t < p.wende + 0.9 && !p.weg); S.max = Math.max(S.max, l.length); l.forEach((p) => S.wer.add(p)); }, 30); }); await ev((f) => { const h = window.__home; h.f = Object.fromEntries(Object.entries(f).map(([c, u]) => [c, h.pop * u])); }, f);
+      const on = await until(() => { const t = performance.now() / 1000; return window.__crowd(window.__home).folk.some((p) => p.zu <= 0 && p.a > 0.9 && t > p.wende + 0.25 && t < p.wende + 0.5); }); await ev(() => { const t = performance.now() / 1000, h = window.__home, p = window.__crowd(h).folk.find((p) => p.zu <= 0 && t > p.wende && t < p.wende + 0.9); if (p && window.__game.renderer.lowFx === false) window.__wer = [p.x, p.y]; }); await part(`bekehrt-${name}`);
+      await until(() => { const t = performance.now() / 1000; return window.__crowd(window.__home).folk.every((p) => t > p.wende + 2); }, null, 15000); const r = await ev(() => { clearInterval(window.__uhr); return { max: window.__wende.max, n: window.__wende.wer.size, falsch: window.__crowd(window.__home).folk.filter((p) => !p.weg && p.kehrt).length }; }); out.push(`Bekehrt (${name}): ${r.n} klappen um, höchstens ${r.max} zugleich`); if (!on || r.n < 3 || r.max > 4 || r.falsch) missing.push(`Bekehrung ${name} ${JSON.stringify(r)}`);
+    }
+  }
+  if (want('schlaf')) {
+    const zahl = () => ev(() => { const l = window.__crowd(window.__home).folk.filter((p) => !p.weg && !p.gast); return { n: l.length, drin: l.filter((p) => p.st === 'drin' && p.until === Infinity).length, sitzt: l.filter((p) => p.ruf?.def.id === 'nacht' && ['sit', 'sleep', 'stand'].includes([p.pose].flat()[0]) && p.ruf.o.seat.has(p) && p.st === 'tut').length }; });
+    await calm(); await place(400, -300); await ev(() => { const h = window.__home; h.f = { 0: h.pop * 0.7 }; h.faith = { 0: 80 }; window.__game.state.phase = 0.4; }); await look(1.5, 1500, 8); await ev(() => { window.__game.state.phase = 0.6; }); await wait(3500); const a = await zahl();
+    await ev(() => { window.__game.state.phase = 0.8; }); if (!(await until(() => { const l = window.__crowd(window.__home).folk.filter((p) => !p.weg); return l.filter((p) => p.st === 'drin' && p.until === Infinity).length > l.length * 0.6; }))) missing.push('Nachtruhe'); await wait(500); const b = await zahl(); await part('nacht-dunkel');
+    await ev(() => { window.__home.lit = window.__game.state.time + 1e6; }); if (!(await until(() => { const l = window.__crowd(window.__home).folk.filter((p) => !p.weg); return l.filter((p) => p.st === 'tut' && p.ruf?.def.id === 'nacht' && [p.pose].flat().some((q) => q === 'sit' || q === 'sleep')).length >= l.length * 0.3; }))) missing.push('am Licht sitzen'); await wait(1500); const c = await zahl(); await part('nacht-hell');
+    out.push(`Nacht: abends ${a.drin} von ${a.n} im Haus, tief in der Nacht ${b.drin} von ${b.n}, mit Nachtfeuer ${c.drin} im Haus und ${c.sitzt} am Licht`);
+    await ev(() => { window.__home.lit = 0; window.__game.state.phase = 0.2; }); if (!(await until(() => window.__crowd(window.__home).folk.every((p) => p.weg || p.until !== Infinity && p.ruf?.def.id !== 'nacht')))) missing.push('Aufwachen');
+    // Dürre: niemand erntet, stattdessen wird gegossen und um Regen gebeten
+    await ev(() => { const st = window.__game.state; st.phase = 0.25; st.drought = { from: st.time - 5, until: st.time + 1e6 }; }); if (!(await until(() => window.__crowd(window.__home).folk.some((p) => p.act?.duerr && p.st === 'tut' && p.ziel?.art === 'feld'), null, 60000))) missing.push('Dürre'); await until(() => !window.__crowd(window.__home).folk.some((p) => ['hoe', 'reap'].includes(p.pose)), null, 25000); await part('duerre'); const d = await ev(() => window.__crowd(window.__home).folk.filter((p) => ['hoe', 'reap'].includes(p.pose) && p.st === 'tut').length); if (d) missing.push(`${d} ernten trotz Dürre`); await ev(() => { window.__game.state.drought = null; });
+  }
+  // Figurenvorrat im gewöhnlichen Alltag: Wie viele Bilder werden je Sekunde neu gemalt, wie viele verdrängt?
+  if (want('vorrat')) {
+    await calm(); await ev(() => { const st = window.__game.state; [...st.settlements].sort((a, b) => b.size - a.size).slice(0, 3).forEach((h) => { h.f = { 0: h.pop * 0.4, 1: h.pop * 0.3, 2: h.pop * 0.1 }; }); window.__gross = [...st.settlements].sort((a, b) => b.size - a.size)[0]; });
+    for (const [name, zoom, gross, phase] of [['klein nah', 1.5, 0, 0.25], ['groß nah', 1.25, 1, 0.25], ['groß mittel', 0.8, 1, 0.25], ['übersicht', 0.5, 1, 0.25], ['groß nah nachts', 1.25, 1, 0.8]]) {
+      await ev(([z, g, ph]) => { window.__game.state.phase = ph; window.__look(g ? window.__gross : window.__home, z); }, [zoom, gross, phase]); await wait(9000); const r = await ev(async () => { const { figureStats } = await import('./src/render/figures.js'), a = figureStats(), t = performance.now(); let n = 0; await new Promise((f) => { const go = () => { n++; performance.now() - t < 9000 ? requestAnimationFrame(go) : f(); }; go(); }); const b = figureStats(), s = (performance.now() - t) / 1000; return { neu: (b.gemalt - a.gemalt) / s, weg: (b.verdraengt - a.verdraengt) / s, n: b.bilder, voll: b.voll, fps: n / s }; });
+      out.push(`Vorrat ${name}: ${r.neu.toFixed(1)} neu gemalt je Sekunde, ${r.weg.toFixed(1)} verdrängt; ${r.n} Bilder, ${(r.voll * 100).toFixed(0)} % voll; ${r.fps.toFixed(0)} Bilder/s`);
+    }
+  }
   // Rechenzeit: drawPeople für alle Orte im Bild, 600 Bilder nach 500 zum Aufwärmen, ohne Drossel; dazu ein Dauerlauf über zwei Minuten
   if (want('zeit')) for (const [name, zoom] of [['mittel', 0.5], ['mittel', 0.8], ['nah', 1.5]]) {
     await look(zoom, 2500); const r = await ev(async () => { const { drawPeople, drawPilgrims, drawWanderer } = await import('./src/render/people.js'), g = window.__game, R = g.renderer, st = g.state, i = R.info, v = i.view, towns = st.settlements.filter((s) => s.x > v.x0 && s.x < v.x1 && s.y > v.y0 && s.y < v.y1), c = R.ctx, looks = towns.map((s) => R.territory.look(st, s, R.t)); c.save(); c.setTransform(i.k, 0, 0, i.k, -v.x0 * i.k, -v.y0 * i.k); let t = R.t; const ms = []; for (let k = 0; k < 1100; k++) { t += 1 / 60; const a = performance.now(); towns.forEach((s, q) => drawPeople(c, st, s, looks[q], t, 0, { ...i, t })); drawPilgrims(c, st, { ...i, t }); for (const w of st.wanderers) if (w.x > v.x0 && w.x < v.x1 && w.y > v.y0 && w.y < v.y1) drawWanderer(c, w, st, R.pal, t, 0, { ...i, t }); const d = performance.now() - a; if (k >= 500) ms.push(d); if (k % 60 === 0) { c.getImageData(0, 0, 1, 1); await new Promise((f) => setTimeout(f, 0)); } } c.restore(); ms.sort((a, b) => a - b); return { ms: ms.reduce((a, b) => a + b, 0) / ms.length, max: ms[Math.floor(ms.length * 0.98)], orte: towns.length, leute: towns.reduce((a, s) => a + window.__crowd(s).drawn.length, 0) }; });
@@ -147,6 +178,15 @@ async function auswahl(page) {
     return cv.toDataURL('image/png');
   }, process.env.HALTUNG.split(','));
   (await import('node:fs')).writeFileSync('shots/menschen/auswahl.png', Buffer.from(url.split(',')[1], 'base64'));
+}
+// TEIL=bogen HALTUNG=umklappen: das Umklappen des Umhangs in sechs Schritten, je Epoche ungebunden → Kult, Kult → Kult, Kult → ungebunden
+async function umklappen(page) {
+  const url = await page.evaluate(async () => {
+    const F = await import('./src/render/figures.js'), { unfold } = await import('./src/render/people.js'), { PALETTES } = await import('./src/render/palette.js'), cv = document.createElement('canvas'); cv.width = 1500; cv.height = 510; const c = cv.getContext('2d'); F.pace.full = true; c.scale(4, 4);
+    ['stamm', 'mittel', 'neu'].forEach((ep, r) => { c.fillStyle = PALETTES[ep].land1; c.fillRect(0, r * 42.5, 375, 42.5); [[null, '#ffb52e', 0], ['#ffb52e', '#e84855', 1], ['#e84855', null, 4]].forEach(([a, b, v], g) => [0.02, 0.25, 0.45, 0.65, 0.85, 1].forEach((u, i) => { const x = 11 + g * 125 + i * 20.5, y = r * 42.5 + 23, f = (col, pose) => F.figureSprite(ep, v, pose, 0, col, false, 8); if (u < 1) unfold(c, f(a, 'stand'), f(b, 'stand'), x, y, 1, false, u, b); else f(b, b ? 'raise' : 'stand').put(c, x, y); })); });
+    return cv.toDataURL('image/png');
+  });
+  (await import('node:fs')).writeFileSync('shots/menschen/umklappen.png', Buffer.from(url.split(',')[1], 'base64'));
 }
 async function bogen(page) {
   const url = await page.evaluate(async (ep) => {
