@@ -75,12 +75,12 @@ Zoom: w = weit, m = mittel, n = nah.
 - [x] A1 A Z m: Rang an Scheiben, Größe und Schweben erkennbar.
 - [x] A2 A Z m: Lehre an Umhang und Beigabe erkennbar.
 - [x] A3 B Z m: Persönlichkeit an Haltung und Gefolge erkennbar.
-- [ ] A4 A Z m: Spur in der Welt: kurz leuchtende Lochtritte in Kultform.
-- [ ] A5 B m: Laufbewegung: Umhang schwingt, Stab tippt, im Wasser Papierboot.
-- [ ] A6 B Z m: Absicht der Rivalen als kleines Zeichen über dem Kopf (wenn Späher oder Warte sie sieht).
-- [ ] A7 B Z m: Erschöpft nach Duell: geknickter Umhang, langsames Atmen.
-- [ ] A8 B Z m: Tod und Wiederkehr: Figur faltet sich zusammen, Laterne bleibt; entfaltet sich am Herzort.
-- [ ] A9 B Z m: Jünger mit Gegenstand der Begabung und eigener Tätigkeit am Ort.
+- [x] A4 A Z m: Spur in der Welt: kurz leuchtende Lochtritte in Kultform.
+- [x] A5 B m: Laufbewegung: Umhang schwingt, Stab tippt, im Wasser Papierboot.
+- [x] A6 B Z m: Absicht der Rivalen als kleines Zeichen über dem Kopf (wenn Späher oder Warte sie sieht).
+- [x] A7 B Z m: Erschöpft nach Duell: geknickter Umhang, langsames Atmen.
+- [x] A8 B Z m: Tod und Wiederkehr: Figur faltet sich zusammen, Laterne bleibt; entfaltet sich am Herzort.
+- [x] A9 B Z m: Jünger mit Gegenstand der Begabung und eigener Tätigkeit am Ort.
 - [x] A10 C Z n: Sprüche in kleinen Papierblasen, passend zu Persönlichkeit und Lage.
 
 ## Wunder und Duelle (`src/render/miracles.js` neu anlegen, `src/ui/duelui.js`)

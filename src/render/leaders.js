@@ -130,6 +130,8 @@ const ringArt = (c, R, teeth, depth, inner, col, k) => once(`r${c.color}${patter
 const backArt = (c, R, rays) => once(`h${c.color}${c.isPlayer}${R}${rays}`, () => bake(R * 1.3 + 4, R * 1.3 + 4, 3, (g, S) => { const L = cultLight(c.color), m = rays ? rays * 4 : 96, f = (e) => P((p) => { for (let i = 0; i <= m; i++) { const a = (i / m) * TAU, z = i % 4, d = rays ? (z === 0 ? R : z === 2 ? R * 0.93 : R * 0.84) : R; p.lineTo(Math.cos(a) * (d + e), Math.sin(a) * (d + e)); } p.closePath(); }); shadow(g, S, 3, 5, 7, '#2a2342', 0.55); g.fillStyle = CREAM; g.fill(f(0)); noShadow(g); piece(g, S, f(0), CREAM, { lift: 0, edge: 0.6, dark: L.cut }); g.strokeStyle = c.isPlayer ? GOLD : L.deep; g.lineWidth = c.isPlayer ? 1.5 : 0.9; g.stroke(f(-0.9)); const q = g.createRadialGradient(0, 0, 0, 0, 0, R); q.addColorStop(0, '#ffffff'); q.addColorStop(0.62, L.core); q.addColorStop(1, rgba(L.warm, 0.5)); g.fillStyle = q; g.beginPath(); g.arc(0, 0, R * (rays ? 0.8 : 0.88), 0, TAU); g.fill(); }));
 const spin = (ctx, e, x, y, a, k) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); e.put(ctx, 0, 0, k); ctx.restore(); };
 
+// Zustände, die gait.js je Bild aus dem Spielstand liest: erschöpft nach einem Duell, auf dem Wasser (Kult-Nummern)
+export const mood = { weary: new Set(), afloat: new Set() };
 export function drawLeader(ctx, cult, pal, t, zoom, epoch, night = 0) {
   const F = cult.leader; if (F.dead > 0) return;
   const k = Math.max(1.12, 0.54 / zoom), moving = !!F.task && (F.task.kind === 'move' || F.channel === 0), preach = !!F.task && F.task.kind === 'preach' && F.channel > 0, L = cultLight(cult.color), tier = Math.min(3, cult.tier || 0), dir = F.face < 0 ? -1 : 1, seed = cult.id * 1.7;
@@ -146,7 +148,9 @@ export function drawLeader(ctx, cult, pal, t, zoom, epoch, night = 0) {
     for (let i = 0; i < n; i++) { const [dx, dy, v, p] = crew[i], pose = moving ? (p === 'carry' ? 'carry' : 'walk') : preach ? 'raise' : p; figureSprite(epoch, v, pose, folkFrame(pose, t, i * 3 + cult.id), cult.color, false, sc).put(ctx, x + dx * dir * k * 0.96, y + dy * k * 0.9, 1, dir < 0 || dx > 0); }
   }
   const pose = preach ? 'predigt' : moving ? (Math.sin(t * 8 + seed) > 0 ? 'geh1' : 'geh2') : 'steh', beat = preach ? 3.4 : moving ? 4 : 0.55, tap = Math.max(0, Math.sin(t * beat * 1.6 + seed)) ** (moving || preach ? 1 : 6) * 2.2, sc = k * ctx.getTransform().a > 4.6 ? 5 : 3.4;
-  ctx.save(); ctx.translate(x, y - bob * k); ctx.scale(dir * k, k);
+  // Erschöpft: geknickt, tiefer Atem, der Stab stützt
+  const weary = mood.weary.has(cult.id) && !preach, breath = weary ? Math.sin(t * 1.1 + seed) * 0.022 : 0;
+  ctx.save(); ctx.translate(x, y - bob * k); ctx.scale(dir * k, k); if (weary) { ctx.translate(0, 13); ctx.transform(1, 0, -0.13, 0.9 + breath, 0, 0); ctx.translate(0, -13); }
   if (doctrineOf(cult) === 'glut') drawFlame(ctx, cult.color, FIRE[0] + 0.3, FIRE[1] + 1 - tap, 0.95, t, seed);
   gearArt(epoch, cult, sc).put(ctx, 0, -tap); bodyArt(epoch, cult, pose, sc).put(ctx, 0, 0); ctx.restore();
   if (tier === 3) for (let i = 0; i < 6; i++) { const a = t * 0.3 + (i / 6) * TAU; ctx.save(); ctx.translate(x + Math.cos(a) * 36.5 * k, hy + (Math.sin(a) * 36.5 + Math.sin(t * 1.7 + i) * 1.4) * k); ctx.rotate(Math.sin(t + i * 2) * 0.25 + a + Math.PI / 2); sheetArt(cult).put(ctx, 0, 0, 0.92 * k); ctx.restore(); }

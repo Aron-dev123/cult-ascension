@@ -37,6 +37,7 @@ import { installMarvels, clearMarvels } from './marvels.js';
 import { installScenery } from './scenery.js';
 import { installWildlife } from './wildlife.js';
 import { installWeather } from './weather.js';
+import { installGait, clearGait } from './gait.js';
 import { skyOf, levelOf, roadsOf, fixedRoads, placeOf } from './view.js';
 import { buildingStats, siteInfo, reach } from '../core/buildings.js';
 
@@ -135,7 +136,7 @@ export class Renderer {
     this.changed = []; this.sigs = new Map(); this.built = new Map(); this.lastCut = new Map(); this.walk = new Map();
     this.scars = new Scars(); this.rise = new Rise(); this.labels = new Labels(); this.birds = new Birds();
     installMarvels(this);
-    installScenery(this); installWildlife(this); installWeather(this);
+    installScenery(this); installWildlife(this); installWeather(this); installGait(this);
     this.sky = { night: 0, dusk: 0, disc: 0, at: -1 }; this.fullFor = 0;
     // Bleibt das Bild länger zäh (unter ~33 Bildern/s), entfallen Funkeln und Vögel, danach sinkt die Auflösung
     this.slowFor = 0; this.lowFx = false; this.maxDpr = 2;
@@ -148,7 +149,7 @@ export class Renderer {
     this.terrain = new TerrainCache(state.seed, state.epoch, state.settlements, state.kraftorte, fixedRoads(state));
     this.territory = new Territory(this.terrain);
     this.pal = PALETTES[state.epoch];
-    clearLayoutCache(); clearBuildingCache(); clearMarvels(); assignPatterns(state.cults);
+    clearLayoutCache(); clearBuildingCache(); clearMarvels(); clearGait(); assignPatterns(state.cults);
     this.changed.length = 0; this.sigs.clear(); this.built.clear(); this.lastCut.clear(); this.walk.clear();
     this.particles.clear(); this.scars.clear(); this.rise.clear(); this.labels.clear(); this.sky.at = -1;
   }
@@ -324,7 +325,7 @@ export class Renderer {
     const selB = state.buildings.find((b) => b.id === ui.selBuilding);
     if (selB) this.drawRadius(ctx, state, selB, z, t, true);
     for (const b of seen.buildings) drawBuildingLive(ctx, state, b, t, night);
-    if (level !== 'weit') for (const s of seen.towns) drawPeople(ctx, state, s, this.territory.look(state, s, t), t, night);
+    if (level !== 'weit') for (const s of seen.towns) drawPeople(ctx, state, s, this.territory.look(state, s, t), t, night, info);
     if (level !== 'weit') for (const w of state.wanderers) if (inView(w)) drawWanderer(ctx, w, state, pal, t, night);
     drawMarks(ctx, state, seen.towns, (s) => this.territory.look(state, s, t), pal, night, t, z);
     if (level !== 'weit') this.drawDisciples(ctx, state, inView, t, z, night);

@@ -76,7 +76,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 
 **G · Übrige Details.** Vieles ist schon gebaut und nur zu prüfen; Fehlendes nachbauen.
 - ✅ **22** Gebäude G1 bis G11 (`structures.js`, `works.js`).
-- 🔨 **23** Anführer und Jünger A1 bis A10 (`leaders.js`).
+- ✅ **23** Anführer und Jünger A1 bis A10 (`leaders.js`).
 - ✅ **24** Wunder und Duelle W1 bis W9 (`effects.js`, `src/ui/duelui.js`).
 - ✅ **25** Oberfläche und Klang K1 bis K10 (`src/ui/`). **Ton nie abspielen.**
 - ✅ **26** Grafikschwächen: Geschenk und Bekehrung blass auf Gold; Zorn und Wegbruch je Epoche fast gleich; Finsternisscheibe wuchtig; Wagen fahren über den Kraftort.
