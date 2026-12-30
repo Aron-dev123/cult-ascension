@@ -56,7 +56,7 @@ const LEGS = { stamm: '#6b5648', mittel: '#5a5160', neu: '#434855' };
 
 export const VARIANTS = ['mann', 'frau', 'kind', 'alt', 'arbeiter'];
 export const FRAMES = { stand: 1, walk: 4, raise: 2, bow: 2, sit: 1, carry: 4, hoe: 2, hammer: 2, wave: 2, point: 1, flee: 4, sleep: 1,
-  run: 4, haul: 4, push: 4, roll: 4, chop: 2, fish: 2, stoke: 2, drum: 2, sweep: 2, reap: 2, phone: 2, repair: 2, kite: 2 };
+  run: 4, haul: 4, push: 4, roll: 4, chop: 2, fish: 2, stoke: 2, drum: 2, sweep: 2, reap: 2, phone: 2, repair: 2, kite: 2, back: 1 };
 // Bilder je Schritt: Diese Haltungen gehören zum Gehen, der Rest wird an Ort und Stelle getan
 export const STEPS = new Set(['walk', 'carry', 'flee', 'run', 'haul', 'push', 'roll']);
 const WIDE = { push: 27, roll: 19, fish: 23, stoke: 17, sweep: 18, chop: 16, repair: 17, reap: 15, hoe: 15 };   // halbe Bildbreite, sonst 12
@@ -91,6 +91,7 @@ function stance(pose, f, ep) {
     case 'reap': return { bend: f ? 1.05 : 0.8, l: [-0.1, -0.9], r: f ? [1.1, 0.5] : [1.6, 1.7], lean: 0.8, prop: f ? 'sichel1' : 'sichel0' };
     case 'phone': return { l: f ? [1.2, 2.2] : [0.35, 0.1], r: [1.9, -2.62], prop: 'telefon' };
     case 'repair': return { sink: 2.6, sit: true, bend: 0.35, l: [0.4, -0.8], r: f ? [1.3, 1.9] : [1.2, 1.2], lean: 0.8, prop: f ? 'zange1' : 'zange0' };
+    case 'back': return { l: [0.55, -0.5], r: [0.55, -0.5], back: true };   // von hinten: hört zu oder kehrt den Rücken
     case 'kite': return { l: [0.3, 0.1], r: f ? [2.5, 3] : [2.2, 2.7], lean: -0.3 };
     default: return { l: [0.25, 0.05], r: [0.25, 0.05] };
   }
@@ -128,14 +129,15 @@ export function person(g, S, o) {
   if (o.sash) { const Q = o.sash; snip(g, S, P((p) => poly(p, [[a - 0.1, sy + 0.2], [a + 1.6, sy - 0.8], [wide * 0.92, hemY - 1.6], [wide * 0.96, hemY + 0.6]])), Q.deep, { shade: Q.cut, lift: 0.5, light: Q.warm }); }
   // Arme, Kragen
   for (const m of [aL, aR]) { stroke(m, 1.75, sleeve); g.fillStyle = skin; g.beginPath(); g.arc(m[2][0], m[2][1], 1.05, 0, TAU); g.fill(); }
-  if (L) snip(g, S, P((p) => poly(p, [[a + 0.2, sy - 0.7], [b - 0.2, sy - 0.7], [b - 0.1, sy + 0.7], [X(0, sy) + bend * 0.8, sy + 2.9], [a + 0.1, sy + 0.7]])), L.deep, { ...opt, lift: 0.5 });
+  if (L) snip(g, S, P((p) => poly(p, [[a + 0.2, sy - 0.7], [b - 0.2, sy - 0.7], [b - 0.1, sy + 0.7], [X(0, sy) + bend * 0.8, sy + (q.back ? 1.5 : 2.9)], [a + 0.1, sy + 0.7]])), L.deep, { ...opt, lift: 0.5 });
   // Kopf
   const head = P((p) => p.ellipse(hx, hy, R, R * 1.06, 0, 0, TAU)); snip(g, S, head, skin, { ...opt, lift: 0.7, dark: tone(skin, line, 0.5) });
   g.save(); g.clip(head);
   g.fillStyle = hair; if (o.hat !== 'glatze') { g.beginPath(); g.ellipse(hx, hy - R * (bend ? 0.35 : 0.72), R * 1.2, R * (bend ? 0.95 : 0.66), 0, 0, TAU); g.fill(); }
-  if (form === 'alt') { g.fillStyle = N('#efe9df'); g.beginPath(); g.ellipse(hx, hy + R * 0.95, R * 0.78, R * 0.6, 0, 0, TAU); g.fill(); }
+  if (q.back && o.hat !== 'glatze') { g.fillRect(hx - R * 1.2, hy - R * 1.2, R * 2.4, R * 1.75); }
+  if (form === 'alt' && !q.back) { g.fillStyle = N('#efe9df'); g.beginPath(); g.ellipse(hx, hy + R * 0.95, R * 0.78, R * 0.6, 0, 0, TAU); g.fill(); }
   g.restore();
-  if (bend < 0.5) {
+  if (bend < 0.5 && !q.back) {
     const ey = hy + 0.35 + bend; g.fillStyle = tone(line, '#241a24', 0.5); for (const d of [-1, 1]) { g.beginPath(); g.ellipse(hx + d * 1.05, ey, 0.36, q.face === 'angst' ? 0.62 : 0.46, 0, 0, TAU); g.fill(); }
     if (q.face === 'angst') { g.beginPath(); g.ellipse(hx, ey + 1.4, 0.5, 0.6, 0, 0, TAU); g.fill(); }
   }

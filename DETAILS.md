@@ -23,9 +23,9 @@ Zoom: w = weit, m = mittel, n = nah.
 
 ## Menschen (`src/render/people.js`, neu anlegen)
 - [x] M1 A m: Menschen gehen zwischen Häusern, Feldern und Platz, statt zu stehen.
-- [ ] M2 A Z m: Bei einer Predigt sammeln sie sich im Halbkreis um den Anführer, umso mehr, je besser sie wirkt.
-- [ ] M3 A Z m: Bei Wundern reißen sie die Arme hoch, laufen herbei oder weichen zurück (Zorn).
-- [ ] M4 B Z m: Gläubige verneigen sich vor Heiligtümern; bei hohem Glauben öfter.
+- [x] M2 A Z m: Bei einer Predigt sammeln sie sich im Halbkreis um den Anführer, umso mehr, je besser sie wirkt.
+- [x] M3 A Z m: Bei Wundern reißen sie die Arme hoch, laufen herbei oder weichen zurück (Zorn).
+- [x] M4 B Z m: Gläubige verneigen sich vor Heiligtümern; bei hohem Glauben öfter.
 - [ ] M5 B Z m: Pilgerzüge mit Laternen wandern auf den Straßen des Netzes zum Herzort.
 - [ ] M6 B Z m: Anhänger verschiedener Kulte streiten: Zeigefinger, Papierkugeln, kleine Sprechblasen mit Lochzeichen.
 - [ ] M7 B Z m: Bei Seuche, Aufstand und Zorn fliehen Menschen aus dem Ort.
@@ -34,7 +34,7 @@ Zoom: w = weit, m = mittel, n = nah.
 - [ ] M10 B Z m: Wanderer tragen Bündel, Pilger Laternen, Flüchtlinge Karren.
 - [ ] M11 B Z m: Neu Bekehrte klappen ihren Umhang um: Papier wird hell, Kragen in Kultfarbe.
 - [ ] M12 B Z m: Nachts schlafen die meisten; in hellen Orten sitzen sie ums Licht.
-- [ ] M13 C Z n: Wer den eigenen Anführer sieht, winkt; Rivalenanhänger drehen sich weg.
+- [x] M13 C Z n: Wer den eigenen Anführer sieht, winkt; Rivalenanhänger drehen sich weg.
 
 ## Landschaft (`src/render/wildlife.js`, `scenery.js`, `weather.js`, alle neu anlegen)
 - [x] L1 A m: Tiere je Epoche: Langhalsherden und Wildschweine / Schafe, Störche / Tauben, Stadtfüchse, Hunde. *Stamm: Langhälse, Bachen mit Frischlingen, Großohr-Antilopen. Mittel: Schafe mit Hund, Störche, Gänsemarsch. Neu: Füchse, Hunde. Enten überall, Tauben in `birds.js`.*

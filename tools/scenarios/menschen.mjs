@@ -1,5 +1,5 @@
 // Menschen im Ort: gehen, arbeiten, spielen. Bilder nach shots/$ORDNER, Fehler, wenn etwas fehlt.
-//   EPOCH=stamm|mittel|neu   TEIL=alltag,taten,kinder,anteil,nacht,sparsam,zeit,dauer (Standard: alles, je Teil unter 60 s)
+//   EPOCH=stamm|mittel|neu   TEIL=alltag,taten,kinder,anteil,nacht,sparsam,predigt,wunder,andacht,gruss,zeit,dauer (Standard: alles, je Teil unter 60 s)
 //   TEIL=bogen zeigt alle Einzelbilder der Haltungen und Werkstücke, Tag und Nacht
 const ep = process.env.EPOCH || 'stamm', only = process.env.TEIL ? process.env.TEIL.split(',') : null, want = (t) => (only ? only.includes(t) : t !== 'bogen');
 export const query = `?start=${ep}`;
@@ -13,7 +13,7 @@ export default async function (page, v, shot) {
     for (let i = 0; i < 30 * 60 * 3; i++) { step(st, 1 / 30); st.fx.length = 0; if (st.challenge) st.challenge.until = 0; if (st.decision) choose(st, st.decision.fallback ?? st.decision.options.find((o) => o.ok !== false).id); }
     const home = st.settlements[st.startSettlement], me = st.cults[0]; home.f = { 0: home.pop * 0.7 }; home.faith[0] = 88; home.holy = 0; me.tier = 1; me.recruitAt = 1e9; st.tut = { step: 999, since: 0 }; st.forecast = null; st.winter = 0; st.wonder = null; st.drought = null; st.phase = 0.25; for (const s of st.settlements) { s.plague = 0; s.riot = 0; s.feast = 0; }
     for (const c of st.cults) if (Math.hypot(c.leader.x - home.x, c.leader.y - home.y) < 400) { c.leader.x = home.x + 260; c.leader.y = home.y - 200; }
-    g.ui.paused = true; g.cam.follow = false; g.renderer.slowFor = -1e9; g.renderer.lowFx = false; g.meta.tipsOff = true;
+    setInterval(() => { st.decision = null; st.queue = []; }, 15); g.ui.paused = true; g.cam.follow = false; g.renderer.slowFor = -1e9; g.renderer.lowFx = false; g.meta.tipsOff = true;
     Object.assign(window, { __home: home, __crowd: crowdOf, __look: (s, zoom, dy = 0, dx = 0) => { g.cam.x = s.x + dx; g.cam.y = s.y + dy; g.cam.zoom = zoom; } });
   });
   const look = async (zoom, t = 1500, dy = 0, dx = 0) => { await ev(([z, dy, dx]) => window.__look(window.__home, z, dy, dx), [zoom, dy, dx]); await wait(t); };
@@ -61,6 +61,37 @@ export default async function (page, v, shot) {
   if (want('anteil')) {
     await ev(() => { const h = window.__st = [...window.__game.state.settlements].sort((a, b) => b.size - a.size || b.pop - a.pop)[0]; h.f = { 0: h.pop * 0.42, 1: h.pop * 0.3, 2: h.pop * 0.12 }; h.faith = { 0: 70, 1: 60, 2: 55 }; h.holy = null; window.__home = h; });
     await look(1.25, 1600); await shot(`${ep}-anteil-nah`); const r = await ev(async () => { const { sectorAt } = await import('./src/render/territory.js'), h = window.__home, c = window.__crowd(h); let own = 0, n = 0; for (let k = 0; k < 40; k++) { await new Promise((f) => setTimeout(f, 200)); for (const p of c.folk) if (p.cid !== null && p.st === 'tut') { n++; if (sectorAt(c.info.parts, Math.atan2(p.y, p.x)).cid === p.cid) own++; } } return own / n; }); out.push(`Anteil: ${(r * 100).toFixed(0)} % der ruhenden Anhänger stehen im eigenen Sektor`); if (r < 0.6) missing.push('Sektoren'); await look(0.8, 1300); await shot(`${ep}-anteil-mittel`);
+  }
+  // Anlässe: Predigt (frisch und ermüdet), Wunder, Zorn, Andacht, Gruß. Alles über echte Spieldaten
+  const part = (name) => cut(name, 270, 270), folk = (f) => ev(f);
+  const place = (x, y) => ev(([x, y]) => { const L = window.__game.state.cults[0].leader, h = window.__home; Object.assign(L, { x: h.x + x, y: h.y + y, task: null, channel: 0, dead: 0 }); }, [x, y]);
+  if (want('predigt')) {
+    await look(1.25, 1200, 14); const size = [];
+    for (const [name, tired, x, y] of [['frisch', 0, 90, 66], ['muede', 6, 90, 66], ['oben', 0, 80, -78]]) {
+      await place(x, y); await ev((t) => { const h = window.__home; h.f = { 0: h.pop * 0.3 }; h.fatigue = { 0: t }; window.__game.state.cults[0].tier = 1; }, tired); await wait(900);
+      await ev(async () => { const { commandPreach } = await import('./src/core/actions.js'), g = window.__game; commandPreach(g.state, 0, window.__home.id); g.ui.paused = false; }); await wait(2700); await part(`predigt-${name}`);
+      const r = await folk(() => { const c = window.__crowd(window.__home), m = c.merk.predigt, l = c.folk.filter((p) => p.ruf?.def.id === 'predigt'); return { n: l.length, da: l.filter((p) => p.st === 'tut').length, soll: m?.n ?? 0 }; }); size.push(r.soll); out.push(`Predigt ${name}: ${r.n} Zuhörer, ${r.da} schon am Platz`);
+      await wait(900); if (name === 'frisch') await part('predigt-jubel'); const j = await folk(() => window.__crowd(window.__home).folk.filter((p) => p.ruf?.def.id === 'predigt' && p.pose === 'raise').length); if (!j) missing.push(`Jubel ${name}`); await ev(() => { window.__game.ui.paused = true; }); await place(400, -300); await wait(5200); if (await folk(() => window.__crowd(window.__home).folk.some((p) => p.ruf?.def.id === 'predigt'))) missing.push('Predigt endet nicht');
+    }
+    if (!(size[0] > size[1])) missing.push(`gute Predigt zieht nicht mehr Leute an (${size})`);
+  }
+  if (want('wunder')) {
+    await look(1.25, 1000); await place(400, -300);
+    for (const [name, id, x, y] of [['vision', 'vision', 70, 30], ['zeichen', 'zeichen', 0, 0], ['zorn', 'zorn', 34, 24], ['zwietracht', 'zwietracht', 0, 0]]) {
+      const before = await folk(() => window.__crowd(window.__home).folk.map((p) => [p.seed, p.x, p.y])); await ev(([id, x, y]) => { const g = window.__game, h = window.__home; g.state.fx.push({ type: 'power', id, x: h.x + x, y: h.y + y, cid: 0, radius: 200, gained: 0 }); }, [id, x, y]); await wait(name === 'zorn' ? 1100 : 0); if (name === 'zorn') await part('wunder-zorn-flucht'); await wait(3200); await part(`wunder-${name}`);
+      const r = await ev(([x, y, before]) => { const m = new Map(before.map(([s, x, y]) => [s, { x, y }])), F = window.__crowd(window.__home).folk.filter((p) => m.has(p.seed) && p.ruf), d = (q) => Math.hypot(q.x - x, q.y - y), avg = (l) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length); return { n: F.length, arme: F.filter((p) => p.pose === 'raise').length, art: F[0]?.ruf.def.id, vor: avg(F.map((p) => d(m.get(p.seed)))), nach: avg(F.map(d)) }; }, [x, y, before]);
+      out.push(`Wunder ${name}: ${r.n} reagieren (${r.art}), ${r.arme} mit erhobenen Armen, Abstand ${r.vor.toFixed(0)} → ${r.nach.toFixed(0)}`); const harm = id[0] === 'z' && id !== 'zeichen'; if (r.n < 2 || r.art !== (harm ? 'schreck' : 'wunder') || (harm && r.nach < r.vor + 5) || (!harm && !r.arme)) missing.push(`Wunder ${name}`); await wait(5500);
+    }
+  }
+  if (want('andacht')) {
+    await place(400, -300); await ev(() => { const g = window.__game, st = g.state, h = window.__home, c = window.__crowd(h); let at = null; for (let k = 0; k < 40 && !at; k++) { const a = 0.2 + k * 0.5, q = { x: Math.cos(a) * (c.ground.R + 62), y: Math.sin(a) * (c.ground.R + 52) }; if (q.y > -20 && [0, 1, 2, 3].every((i) => c.ground.T.sheetAt(h.x + q.x + [22, -22, 0, 0][i], h.y + q.y + [0, 0, 22, -22][i]) >= 3)) at = q; } at ??= { x: 96, y: 40 }; window.__b = { id: 99901, cid: 0, type: 'altar', x: h.x + at.x, y: h.y + at.y, level: 1, kraft: false, hill: false, born: 0, done: 0, guard: 0 }; st.buildings.push(window.__b); h.f = { 0: h.pop * 0.9 }; });
+    const rate = {}; for (const f of [95, 20]) { await ev((f) => { const h = window.__home; h.faith = { 0: f }; h.fatigue = {}; window.__crowd(h).merk.andacht?.clear(); }, f); await look(1.25, 9000, 24, 34); let n = 0, best = 0, max = 0; for (let k = 0; k < 30; k++) { await wait(400); const b = await folk(() => window.__crowd(window.__home).folk.filter((p) => p.ruf?.def.id === 'andacht' && p.pose === 'bow' && p.st === 'tut').length); n += b; if (f === 95 && b > best) { best = b; await part('andacht'); } max = Math.max(max, b); } rate[f] = n / 30; out.push(`Andacht bei Glaube ${f}: im Mittel ${(n / 30).toFixed(1)}, höchstens ${max} verneigen sich`); }
+    if (!(rate[95] > rate[20])) missing.push('Andacht folgt dem Glauben nicht ' + JSON.stringify(rate)); await ev(() => { const st = window.__game.state; st.buildings = st.buildings.filter((b) => b.id !== 99901); });
+  }
+  if (want('gruss')) {
+    await ev(() => { const h = window.__home; h.f = { 0: h.pop * 0.5, 1: h.pop * 0.35 }; h.faith = { 0: 80, 1: 70 }; }); await place(400, -300); await look(1.5, 2500, 10); let wave = 0, back = 0;
+    await ev(() => { const g = window.__game, L = g.state.cults[0].leader, h = window.__home; let k = 0; window.__uhr = setInterval(() => { L.x = h.x + 100 - k * 0.7; L.y = h.y + 34; if (++k > 200) clearInterval(window.__uhr); }, 33); }); for (let k = 0; k < 14; k++) { await wait(450); const r = await folk(() => { const l = window.__crowd(window.__home).folk.filter((p) => p.halt); return [l.filter((p) => p.cid === 0).length, l.filter((p) => p.cid === 1).length]; }); if (r[0] && r[1] && r[0] + r[1] > wave + back) { [wave, back] = r; await part('gruss'); } }
+    out.push(`Gruß: ${wave} winken, ${back} kehren den Rücken`); if (!wave || !back) missing.push('Gruß'); await place(400, -300); await wait(6000); if (await folk(() => window.__crowd(window.__home).folk.some((p) => p.halt))) missing.push('Gruß endet nicht');
   }
   // Rechenzeit: drawPeople für alle Orte im Bild, 600 Bilder nach 500 zum Aufwärmen, ohne Drossel; dazu ein Dauerlauf über zwei Minuten
   if (want('zeit')) for (const [name, zoom] of [['mittel', 0.5], ['mittel', 0.8], ['nah', 1.5]]) {

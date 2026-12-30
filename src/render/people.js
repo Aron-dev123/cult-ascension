@@ -3,14 +3,17 @@
 //   Ground    begehbarer Grund: Häuser, Wasser, Bauwerke und Bäume sperren, Wege werden darum herum gesucht
 //   Stellen   wo man etwas tun kann: haus, platz, frei, wiese, tor, feld, wasser und die Werkstücke des Orts
 //   ALLTAG    je Epoche Abläufe aus Schritten [wohin, Haltung unterwegs, Haltung dort, Sekunden]; 'drin' = im Haus
-//   ANLAESSE  was den Alltag unterbricht (heute: Kinder laufen dem Anführer nach). Neue Anlässe nur dort eintragen.
+//   ANLAESSE  was den Alltag unterbricht: Schreck, Predigt, Wunder, Anführer, Andacht, Gruß. Neue Anlässe nur dort eintragen.
 // Anhänger suchen Stellen im Sektor ihres Kults; zu Platz, Tor, Feld und Wasser gehen sie und kommen zurück.
 import { hash2 } from '../core/rng.js';
 import { unaffiliated } from '../core/state.js';
 import { sectorAt } from './territory.js';
 import { figureSprite, folkFrame, variantOf, workpiece, kiteSprite, STEPS, WORK_FRAMES } from './figures.js';
 import * as villages from './villages.js';
-import { land } from './scenery.js';
+import { land, listen } from './scenery.js';
+import { FOOTPRINT } from './structures.js';
+import { preachPlan } from '../core/actions.js';
+import { LEADER } from '../core/config.js';
 import { glow } from './light.js';
 import { LIGHT, rgba } from './palette.js';
 
@@ -62,6 +65,7 @@ export const ALLTAG = {
     { id: 'plausch', w: 2.5, max: 4, los: [['platz', 'walk', PLAUSCH, 8]] },
   ],
 };
+const HEIM = { id: 'heim', los: [['haus', 'walk', 'drin', 1]] };
 export const SPIEL = [
   { id: 'drachen', w: 4, max: 1, los: [['wiese', 'run', 'kite', 20]] },
   { id: 'toben', w: 3, max: 9, los: [['frei', 'run', 'stand', 0.5], ['frei', 'run', 'wave', 0.9], ['frei', 'run', 'stand', 0.4], ['frei', 'run', 'raise', 1.2]] },
@@ -72,22 +76,109 @@ const PIECES = { stamm: ['feuer', 'trommel', 'holz'], mittel: ['amboss', 'tromme
 const BESIDE = { feuer: [12, 0.4], holz: [11.5, 0.6], amboss: [10.5, 0.4], kasten: [12.5, 1], trommel: [0, -1.8] };
 
 // ---------- Anlässe: gehen dem Alltag vor, der erste passende gilt ----------
-//   da(town, state)      Angaben zum Anlass oder null; dreimal je Sekunde gefragt
+//   da(town, state, now) Angaben zum Anlass oder null; dreimal je Sekunde gefragt. town.merk ist das Gedächtnis des Orts
 //   wer(p, o)            betrifft es diesen Menschen? p.cid = Kult oder null, p.kind = Kind
 //   wohin(p, o, town)    Ziel in Ortskoordinaten { x, y } oder null (bleiben, wo man ist)
 //   mit, tut(p, o, t)    Haltung unterwegs und am Ziel;  blick(p, o) = x-Wert, zu dem man schaut
 //   eile                 Faktor auf das Tempo;  ab(p) = Verzögerung in Sekunden, damit nicht alle zugleich losgehen
+//   kurz                 nur innehalten: Weg und Arbeit gehen danach weiter; statt wohin zählt dann nur tut und blick
+const local = (o, s) => ({ x: o.x - s.x, y: o.y - s.y }), alive = (c) => c.alive && c.leader.dead <= 0;
+const once = (p, key, find) => { if (p.wegen !== key) { p.wegen = key; p.fest = find(); } return p.fest; };   // Ziel nur einmal je Ereignis bestimmen
+// Wunder mithören: die letzten Treffer je Zeichenfläche, Zeit in Bildsekunden
+const HARM = new Set(['zorn', 'wegbruch', 'zwietracht']), heard = new WeakMap();
+function wonders(renderer) {
+  let l = heard.get(renderer); if (l) return l; heard.set(renderer, (l = []));
+  listen(renderer, (e) => { if (e.type !== 'power' || e.x === undefined) return; l.push({ id: e.id, x: e.x, y: e.y, cid: e.cid, r: e.radius ?? 120, at: renderer.t ?? 0, harm: HARM.has(e.id) }); if (l.length > 6) l.shift(); }); return l;
+}
+const hitNear = (town, now, harm, age) => wonders(town.renderer).findLast((e) => e.harm === harm && now - e.at < age && now >= e.at && dist(e, town.s) < town.ground.R + (harm ? 60 : e.r * 0.8)) ?? null;
+// Halbkreis um einen Punkt, offen vom Ort weg: freie Plätze, vorderste Reihe zuerst
+function halfRing(town, L, n) {
+  const out = [], a0 = Math.atan2(-L.y, -L.x); for (let row = 0; row < 5 && out.length < n; row++) { const r = 43 + row * 11, m = Math.floor((2.7 * r) / 11.5); for (let k = 0; k <= m && out.length < n; k++) { const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (11.5 / r) + (row % 2 ? 5.7 / r : 0), q = { x: L.x + Math.cos(a) * r, y: L.y + 5 + Math.sin(a) * r * 0.92, row }; if (town.ground.open(q.x, q.y) && out.every((o) => dist(o, q) > 9)) out.push(q); } } return out;
+}
 const SIDES = [0.05, 3.09, 0.5, 2.64, -0.42, 3.56];         // neben dem Anführer: nicht hinter seinem Schein, nicht auf seinem Namen
 export const ANLAESSE = [
+  // M3 Zorn, Wegbruch, Zwietracht: weg vom Einschlag, dann aus sicherer Entfernung hinzeigen
+  {
+    id: 'schreck', mit: 'flee', da(town, state, now) { const e = hitNear(town, now, true, 8); return e && { e, at: local(e, town.s) }; },
+    wer: (p, o) => dist(p, o.at) < 95 || p.wegen === o.e,
+    wohin: (p, o, town) => once(p, o.e, () => {
+      const a0 = Math.atan2(p.y - o.at.y, p.x - o.at.x), l = 100 + hash2(p.seed, 2, 71) * 25; let best = null, far = dist(p, o.at) + 8;
+      for (const u of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.9, -1.9]) for (const k of [1, 0.75]) { const q = { x: o.at.x + Math.cos(a0 + u) * l * k, y: o.at.y + Math.sin(a0 + u) * l * k }, d = dist(q, o.at) - Math.abs(u) * 14; if (d > far && town.ground.open(q.x, q.y)) { far = d; best = q; } }
+      return best;
+    }),
+    tut: (p, o, t) => ['point', 'stand', 'point', 'raise'][Math.floor(t * 0.7 + p.seed) & 3], blick: (p, o) => o.at.x, ab: (p) => hash2(p.seed, 4, 71) * 0.35,
+  },
+  // M2 Predigt: Halbkreis zum Ort hin. Wer kommt, steht einmal fest; wie viele, sagt die Wirkung aus der Logik
+  {
+    id: 'predigt', mit: 'walk', eile: 2.5,
+    da(town, state, now) {
+      const { s, merk } = town, c = state.cults.find((o) => alive(o) && o.leader.task?.kind === 'preach' && o.leader.task.sid === s.id && dist(o.leader, s) < LEADER.preachRange + 150); let m = merk.predigt;
+      if (c) {
+        // Noch unterwegs? Dann sammelt man sich schon dort, wo er stehen bleiben wird
+        let L = local(c.leader, s); const d = Math.hypot(L.x, L.y) || 1, k = d > LEADER.preachRange ? (LEADER.preachRange * 0.55) / d : 1; L = { x: L.x * k, y: L.y * k };
+        if (!m || m.cid !== c.id || dist(m.L, L) > 14) {
+          const q = Math.min(1, preachPlan(state, c.id, s).total / (Math.max(20, s.pop) * 0.03)), rows = halfRing(town, L, 3 + Math.round(q * 14)), can = town.folk.filter((p) => !p.weg && !p.gast);
+          can.sort((a, b) => hash2(a.seed, 6, 72) + (a.cid !== null && a.cid !== c.id ? 0.6 : 0) - hash2(b.seed, 6, 72) - (b.cid !== null && b.cid !== c.id ? 0.6 : 0)); can.length = Math.min(can.length, rows.length, Math.max(2, Math.round(can.length * (0.3 + q * 0.6))));
+          // Zieht die Predigt mehr Leute an, als gerade draußen sind, kommen Zuhörer aus den Häusern dazu
+          const inn = Math.max(1, s.pop - (s.f[c.id] ?? 0)) / Math.max(1, s.pop); for (let k = 0; can.length < rows.length && k < 9; k++) { const p = town.guest(L, hash2(s.id * 31 + k, Math.floor(now), 77) < inn && preachPlan(state, c.id, s).free > 0 ? null : c.id, now, k); if (!p) break; can.push(p); }
+          const seat = new Map(); for (const q of rows) { let i = 0; for (let k = 1; k < can.length; k++) if (dist(can[k], q) < dist(can[i], q)) i = k; if (can.length) seat.set(can.splice(i, 1)[0], q); }
+          m = merk.predigt = { cid: c.id, L, seat, n: seat.size, rows };
+        }
+        m.until = now + 4.5; m.redet = c.leader.channel > 0; m.jubel = false;
+      } else if (m) { m.jubel ||= m.redet; if (!m.jubel || now > m.until) m = merk.predigt = null; }
+      return m;
+    },
+    wer: (p, o) => o.seat.has(p), wohin: (p, o) => o.seat.get(p), blick: (p, o) => o.L.x, ab: (p) => hash2(p.seed, 7, 72) * 0.5,
+    tut(p, o, t) { const q = o.seat.get(p); if (o.jubel) return p.cid === null || p.cid === o.cid ? 'raise' : 'stand'; if (q.y > o.L.y + 12) return 'back'; if (q.row === 0 && (p.kind || hash2(p.seed, 8, 72) < 0.3)) return 'sit'; return p.cid === o.cid && Math.floor(t * 0.6 + p.seed) % 4 === 0 ? 'raise' : 'stand'; },
+  },
+  // M3 übrige Wunder: ein Teil läuft herbei, alle heben die Arme; Rivalenanhänger zeigen nur hin
+  {
+    id: 'wunder', mit: 'run', da(town, state, now) { const e = hitNear(town, now, false, 7); return e && { e, at: local(e, town.s) }; }, wer: () => true,
+    wohin: (p, o, town) => once(p, o.e, () => { if (hash2(p.seed, 2, 73) > 0.6 && dist(p, o.at) > 34) return null; for (let k = 0; k < 9; k++) { const a = p.nr * 2.4 + k * 0.7, r = 40 + (p.nr % 3) * 9 + k * 2, q = { x: o.at.x + Math.cos(a) * r, y: o.at.y + 4 + Math.sin(a) * r * 0.85 }; if (town.ground.open(q.x, q.y)) return q; } return null; }),
+    tut: (p, o, t) => (p.cid === null || p.cid === o.e.cid ? (Math.floor(t * 0.8 + p.seed) % 5 ? 'raise' : 'wave') : Math.floor(t * 0.5 + p.seed) & 1 ? 'point' : 'stand'), blick: (p, o) => o.at.x, ab: (p) => 0.15 + hash2(p.seed, 4, 73) * 0.7,
+  },
   {
     id: 'anfuehrer', mit: 'run', eile: 1.25,
-    da(town, state) { const { s, ground } = town, list = state.cults.filter((c) => c.alive && c.leader.dead <= 0 && dist(c.leader, s) < ground.R + 78); return list.length ? { list, s } : null; },
+    da(town, state) { const { s, ground } = town, list = state.cults.filter((c) => alive(c) && dist(c.leader, s) < ground.R + 78); return list.length ? { list, s } : null; },
     leader: (p, o) => (p.cid === null ? o.list[0] : o.list.find((c) => c.id === p.cid)),
     wer(p, o) { return p.kind && !!this.leader(p, o); },
     wohin(p, o, town) { const L = this.leader(p, o).leader, lx = L.x - o.s.x, ly = L.y - o.s.y; for (let k = 0; k < 6; k++) { const a = SIDES[(p.nr + k) % 6], r = 43 + (p.nr % 3) * 6, q = { x: lx + Math.cos(a) * r, y: ly + 4 + Math.sin(a) * r }; if (town.ground.open(q.x, q.y)) return q; } const g = town.ground, k = g.nearest(lx, ly, (i) => g.reach[i] === 1 && g.cost[i] < 3 && Math.hypot(g.at(i).x - lx, g.at(i).y - ly) > 40 + (p.nr % 3) * 6); return k < 0 ? null : g.at(k); },
     tut: (p, o, t) => ['wave', 'raise', 'wave', 'stand'][Math.floor(t * 0.5 + p.seed) & 3],
     blick(p, o) { return this.leader(p, o).leader.x - o.s.x; },
     ab: (p) => 0.2 + hash2(p.seed, 3, 41) * 0.7,
+  },
+  // M4 Andacht: Gläubige gehen zu einem Heiligtum ihres Kults und verneigen sich davor; je fester der Glaube, desto öfter und mehr
+  {
+    id: 'andacht', mit: 'walk',
+    da(town, state, now) {
+      const { s, ground: g, merk } = town, on = (merk.andacht ??= new Map()); for (const [p, m] of on) if (p.weg || p.cid !== m.b.cid || now > m.from + 30 || (m.knie && now > m.knie + m.lang) || !state.buildings.includes(m.b)) on.delete(p);
+      if (now < (merk.beten ?? 0)) return on.size ? on : null; merk.beten = now + 1.6;
+      for (const b of state.buildings) {
+        const d = dist(b, s); if (b.done > state.time || d > g.R + 125) continue; const faith = s.faith[b.cid] ?? 0, own = town.folk.filter((p) => p.cid === b.cid && !p.weg), here = [...on.values()].filter((m) => m.b === b), most = Math.min(4, Math.ceil(own.length * (faith / 100) * 0.45));
+        if (here.length >= most || hash2(b.id, Math.floor(now * 5), 74) > 0.1 + (faith / 100) * 0.7) continue;
+        const p = own.filter((o) => !o.kind && !o.ruf && o.st === 'tut' && (!o.act || o.k === 0) && !on.has(o)).sort((x, y) => dist(x, local(b, s)) - dist(y, local(b, s)))[Math.floor(hash2(b.id, Math.floor(now), 75) * 3)]; if (!p) continue;
+        // Platz vor dem Heiligtum auf der Seite des Orts; ist es zu weit draußen, vom Ortsrand aus
+        const at = local(b, s), a0 = Math.atan2(-at.y, -at.x), f = (FOOTPRINT[b.type] ?? 26) + 8; let q = null;
+        for (let k = 0; k < 24 && !q; k++) { const a = a0 + [0.45, -0.45, 0.95, -0.95][k % 4], r = f + Math.floor(k / 4) * 13, c = { x: at.x + Math.cos(a) * r, y: at.y + 6 + Math.sin(a) * r }; if (g.open(c.x, c.y) && here.every((m) => dist(m.q, c) > 10)) q = c; }
+        if (q) on.set(p, { b, q, x: at.x, from: now, knie: 0, lang: 5 + (faith / 100) * 4 });
+      }
+      return on.size ? on : null;
+    },
+    wer: (p, o) => o.has(p), wohin: (p, o) => o.get(p)?.q ?? null, blick: (p, o) => o.get(p)?.x,
+    tut(p, o, t) { const m = o.get(p); if (m && !m.knie && dist(p, m.q) < 15) m.knie = t; return m?.knie ? 'bow' : 'stand'; },
+  },
+  // M13 Gruß: Wer den eigenen Anführer kommen sieht, winkt; Anhänger anderer Kulte kehren ihm den Rücken zu. Einmal je Begegnung
+  {
+    id: 'gruss', kurz: true,
+    da(town, state, now) {
+      const near = state.cults.filter((c) => alive(c) && dist(c.leader, town.s) < town.ground.R + 110), on = (town.merk.gruss ??= new Map());
+      for (const p of town.folk) {
+        const m = on.get(p), c = p.cid === null ? null : near.filter((o) => dist(local(o.leader, town.s), p) < (m?.cid === o.id ? 105 : 72)).sort((a, b) => dist(local(a.leader, town.s), p) - dist(local(b.leader, town.s), p))[0]; if (!c) { on.delete(p); continue; }
+        if (m?.cid === c.id) { m.x = c.leader.x - town.s.x; if (c.id === p.cid && now > m.until + 16) m.until = now + 2.2; continue; } on.set(p, { cid: c.id, own: c.id === p.cid, x: c.leader.x - town.s.x, until: now + 2.6 + hash2(p.seed, 9, 76) * 1.8, now });
+      }
+      return { on, now };
+    },
+    wer: (p, o) => o.now < (o.on.get(p)?.until ?? 0), tut: (p, o) => (o.on.get(p)?.own ? 'wave' : 'back'), blick: (p, o) => o.on.get(p)?.x,
   },
 ];
 
@@ -146,7 +237,7 @@ class Ground {
 
 // ---------- Schar eines Orts ----------
 export class Crowd {
-  constructor(s) { this.s = s; this.folk = []; this.count = {}; this.drawn = []; this.next = 0; this.last = -9; this.calls = []; }
+  constructor(s) { this.s = s; this.folk = []; this.count = {}; this.drawn = []; this.next = 0; this.last = -9; this.calls = []; this.merk = {}; }
   // Grundriss oder Bauwerke haben sich geändert: Grund und Stellen neu bestimmen, wer unterwegs ist, sucht neu
   settle(state, T, lay) {
     const { s } = this, g = this.ground = new Ground(state, s, lay, T), R = g.R, pl = lay.places ?? {}, ep = state.epoch, list = this.stations = [];
@@ -192,13 +283,13 @@ export class Crowd {
   // Zahlen je Gruppe nachführen: Übertritte wechseln nur die Farbe, wer dazukommt, tritt aus einem Haus
   census(info, now, fresh) {
     const { s, folk } = this, want = new Map(); for (const p of info.parts) want.set(p.cid, Math.min(12, Math.ceil(s.f[p.cid] / 5))); want.set(null, Math.min(6, Math.ceil(unaffiliated(s) / 9)));
-    const have = new Map(); for (const p of folk) if (!p.weg) have.set(p.cid, (have.get(p.cid) ?? 0) + 1);
+    const have = new Map(); for (const p of folk) if (!p.weg && !p.gast) have.set(p.cid, (have.get(p.cid) ?? 0) + 1);
     for (const [cid, n] of have) for (let over = n - (want.get(cid) ?? 0); over > 0; over--) {
-      const p = folk.findLast((o) => !o.weg && o.cid === cid), to = [...want].find(([c, w]) => c !== cid && w > (have.get(c) ?? 0)); have.set(cid, have.get(cid) - 1);
+      const p = folk.findLast((o) => !o.weg && !o.gast && o.cid === cid), to = [...want].find(([c, w]) => c !== cid && w > (have.get(c) ?? 0)); have.set(cid, have.get(cid) - 1);
       if (to) { p.von = cid; p.wende = now; p.cid = to[0]; have.set(to[0], (have.get(to[0]) ?? 0) + 1); } else p.weg = now;
     }
     for (const [cid, n] of want) for (let i = have.get(cid) ?? 0; i < n; i++) this.join(cid, i, now, fresh);
-    const rank = new Map(); for (const p of folk) { const i = rank.get(p.cid) ?? 0; p.rang = i; p.schar = want.get(p.cid) ?? 1; rank.set(p.cid, i + 1); }
+    const rank = new Map(); for (const p of folk) { if (p.gast) continue; const i = rank.get(p.cid) ?? 0; p.rang = i; p.schar = want.get(p.cid) ?? 1; rank.set(p.cid, i + 1); }
   }
   join(cid, i, now, fresh) {
     const seed = this.s.id * 53 + i * 7 + (cid ?? 9) * 3 + (fresh ? 0 : Math.floor(now) * 11), v = variantOf(seed), kind = this.folk.filter((o) => o.cid === cid && o.kind && !o.weg).length < Math.floor((i + 3) / 5);
@@ -210,6 +301,13 @@ export class Crowd {
     this.take(p, at); p.x = at.x; p.y = at.y; this.arrive(p, now); p.until = now + hash2(seed, 9, 3) * p.act.los[p.k][3];
     if (p.st === 'rein') { p.st = 'drin'; p.zu = 1; } else if (hash2(seed, 10, 3) < 0.5 && !land.calm) { this.advance(p, now); if (p.st === 'geht') this.walk(p, hash2(seed, 11, 3) * 5, now); if (p.st === 'rein') { p.st = 'drin'; p.zu = 1; } }
   }
+
+  // Gast eines Anlasses: tritt aus einem nahen Haus, zählt nicht zur Schar und geht danach wieder hinein
+  guest(at, cid, now, k) {
+    const doors = this.stations.filter((q) => q.art === 'haus').sort((a, b) => dist(a, at) - dist(b, at)), door = doors[k % Math.min(4, doors.length)]; if (!door) return null; const n = this.folk.length; this.join(cid, n, now, false); const p = this.folk[n];
+    Object.assign(p, { gast: true, seed: p.seed + k * 97, kind: false, v: p.v % 5 === 2 ? p.v - 1 : p.v, x: door.x, y: door.y, tuer: door.door, until: now, a: 1, rang: 0, schar: 1 }); return p;
+  }
+  home(p, now) { const doors = this.stations.filter((q) => q.art === 'haus').sort((a, b) => dist(a, p) - dist(b, p)); if (!doors.length) { p.weg = now; return; } this.leave(p); p.act = HEIM; this.count.heim = (this.count.heim ?? 0) + 1; p.k = 0; this.take(p, doors[0]); this.start(p, doors[0], 'walk', now); }
 
   // ---------- Entscheiden ----------
   mine(p, q) { const { parts } = this.info; return p.cid === null || !parts.length || sectorAt(parts, q.a).cid === p.cid; }
@@ -232,7 +330,7 @@ export class Crowd {
   }
   // Nächster Schritt des Ablaufs. Wege zu suchen kostet, deshalb nur wenige je Bild
   advance(p, now) {
-    if (paths.left <= 0) { p.until = now + 0.05; return; } paths.left--;
+    if (paths.left <= 0) { p.until = now + 0.05; return; } paths.left--; if (p.gast) { this.home(p, now); return; }
     if (p.act && p.k + 1 < p.act.los.length) p.k++; else this.choose(p, now); if (!p.act) { p.pose = 'stand'; return; }
     const to = this.pick(p, p.act.los[p.k][0]); if (!to) { this.leave(p); p.until = now + 1 + hash2(p.seed, p.turn, 63); p.turn++; p.pose = 'stand'; return; }
     this.take(p, to); this.start(p, to, p.act.los[p.k][1], now);
@@ -253,22 +351,23 @@ export class Crowd {
   // Anlass verfolgen: Ziel ab und zu neu bestimmen, wenn es sich bewegt
   heed(p, now, t) {
     const { def, o } = p.ruf; if (now < p.ab) return; if (now > p.neu) {
-      p.neu = now + 0.4; const q = def.wohin(p, o, this);
+      const q = def.wohin(p, o, this); if (paths.left > 0 || land.calm) p.neu = now + 0.4;
       if (q && dist(q, p.path ? p.path[p.path.length - 1] : p) > (p.path ? 9 : 14)) { if (land.calm) this.jump(p, q, now); else if (paths.left > 0) { paths.left--; this.start(p, q, def.mit, now); } }
     }
     if (p.st !== 'geht') { p.pose = def.tut(p, o, t); const x = def.blick?.(p, o); if (x !== undefined) p.flip = x < p.x; }
   }
   listen(state, now) {
-    this.calls = []; for (const def of ANLAESSE) { const o = def.da(this, state); if (o) this.calls.push({ def, o }); }
+    this.calls = []; for (const def of ANLAESSE) { const o = def.da(this, state, now); if (o) this.calls.push({ def, o }); }
     for (const p of this.folk) {
-      const c = this.calls.find((q) => q.def.wer(p, q.o)) ?? null; if (c && p.ruf?.def === c.def) { p.ruf.o = c.o; continue; } if (!c && !p.ruf) continue;
+      const c = this.calls.find((q) => !q.def.kurz && q.def.wer(p, q.o)) ?? null, k = c ? null : this.calls.find((q) => q.def.kurz && q.def.wer(p, q.o)); p.halt = k && (p.st === 'tut' || (p.st === 'geht' && p.mit === 'walk')) && p.pose !== 'kite' ? k : null;
+      if (c && p.ruf?.def === c.def) { p.ruf.o = c.o; continue; } if (!c && !p.ruf) continue;
       this.leave(p); p.ruf = c ? { ...c } : null; if (p.st === 'geht') { p.st = 'tut'; p.pose = 'stand'; } if (c) { p.ab = now + (c.def.ab?.(p) ?? 0); p.neu = 0; p.until = Math.min(p.until, p.ab); } else p.until = now + 0.3 + hash2(p.seed, p.turn, 65) * 1.2;
     }
   }
   update(state, info, now, renderer) {
-    const { s } = this, away = now - this.last > 3; let fresh = this.last < 0 || now < this.last; const dt = fresh ? 0 : Math.min(0.1, now - this.last), lay = planOf(state, s); this.last = now; this.ep = state.epoch; this.info = info;
+    const { s } = this, away = now - this.last > 3; let fresh = this.last < 0 || now < this.last; const dt = fresh ? 0 : Math.min(0.1, now - this.last), lay = planOf(state, s); this.last = now; this.ep = state.epoch; this.info = info; this.renderer = renderer;
     if (this.lay !== lay || this.T !== renderer.terrain || (now > this.next && this.sig !== this.solid(state))) {
-      if (away) { this.folk.length = 0; this.count = {}; fresh = true; paths.left = 40; }   // lange nicht gesehen und umgebaut: alle sind wieder mitten in etwas
+      if (away) { this.folk.length = 0; this.count = {}; this.merk = {}; fresh = true; paths.left = 40; }   // lange nicht gesehen und umgebaut: alle sind wieder mitten in etwas
       this.T = renderer.terrain; this.settle(state, this.T, lay);
     }
     if (now > this.next || fresh) { this.next = now + 0.33; this.census(info, now, fresh || !this.folk.length); this.listen(state, now); }
@@ -277,8 +376,9 @@ export class Crowd {
       // Haus: hineinklappen, drinnen warten, mit dem nächsten Weg in der Hand herausklappen
       if (calm && p.zu > 0) { p.zu = 0; p.st = 'tut'; p.pose = 'stand'; }
       if (p.st === 'rein') { p.zu = clamp01(p.zu + dt * 3); if (p.zu >= 1) p.st = 'drin'; continue; }
-      if (p.st === 'drin') { if (now < p.until) continue; if (p.ruf) { p.st = 'raus'; p.mit = 'walk'; } else { this.advance(p, now); if (p.st === 'geht') p.st = 'raus'; } continue; }
+      if (p.st === 'drin') { if (p.gast && !p.ruf) { p.weg = now; p.a = 0; continue; } if (now < p.until) continue; if (p.ruf) { p.st = 'raus'; p.mit = 'walk'; } else { this.advance(p, now); if (p.st === 'geht') p.st = 'raus'; } continue; }
       if (p.st === 'raus') { p.zu = clamp01(p.zu - dt * 3); if (p.zu <= 0) { p.st = p.path ? 'geht' : 'tut'; p.klapp = now - 9; } continue; }
+      if (p.halt) { const x = p.halt.def.blick(p, p.halt.o); if (x !== undefined) p.flip = x < p.x; continue; }
       if (p.ruf) this.heed(p, now, now); else if (calm) { if (p.st === 'geht') { this.jump(p, p.path[p.path.length - 1], now); this.arrive(p, now); if (p.st === 'rein') { p.st = 'tut'; p.pose = 'stand'; } } continue; }
       if (p.st === 'geht') { if (!p.wartet) this.walk(p, dt, now); } else if (!p.ruf && now >= p.until) this.advance(p, now);
     }
@@ -297,7 +397,7 @@ export function drawPeople(ctx, state, s, look, t, night, info) {
   const dt = c.update(state, look, t, info.renderer); if (first) paths.left = 0;
   // Von weiter weg weniger Leute: Gesten sollen einzeln lesbar bleiben
   const z = info.zoom, share = (0.45 + 0.55 * clamp01((z - 0.5) / 0.7)) * (info.lowFx ? 0.6 : 1), size = sizeAt(z), dark = night > 0.5, ep = state.epoch, res = info.k > 2.4 ? 3.6 : 2.6, list = c.drawn; list.length = 0;
-  for (const p of c.folk) { const on = p.weg || p.rang < Math.max(1, Math.ceil(p.schar * share)) || (p.act?.id === 'drachen' && !info.lowFx); if (!p.weg) p.a = clamp01(p.a + (on ? dt : -dt) * 3); if (p.a > 0.02 && p.zu < 1 && shown < MOST) { shown++; list.push(p); } }
+  for (const p of c.folk) { const on = p.weg || p.rang < Math.max(1, Math.ceil(p.schar * share)) || (p.act?.id === 'drachen' && !info.lowFx) || (p.ruf?.def.id === 'predigt' && !info.lowFx); if (!p.weg) p.a = clamp01(p.a + (on ? dt : -dt) * 3); if (p.a > 0.02 && p.zu < 1 && shown < MOST) { shown++; list.push(p); } }
   for (const q of c.pieces) list.push(q);
   list.sort((a, b) => a.y - b.y); for (const q of c.beds) workpiece(ep, 'beet', 0, dark, res).put(ctx, s.x + q.x, s.y + q.y, 1, q.dir < 0);
   let kites = null;
@@ -306,7 +406,7 @@ export function drawPeople(ctx, state, s, look, t, night, info) {
       const still = land.calm || p.stueck !== 'feuer'; workpiece(ep, p.stueck, still ? 0 : Math.floor(t * 6 + p.x) % WORK_FRAMES.feuer, dark, res).put(ctx, s.x + p.x, s.y + p.y, size, p.dir < 0);
       if (p.stueck === 'feuer') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, s.x + p.x, s.y + p.y - 5, still ? 17 : 17 + Math.sin(t * 9 + p.x) * 1.6, LIGHT.ember, 0.3 + night * 0.45); ctx.globalCompositeOperation = 'source-over'; } continue;
     }
-    const go = p.st === 'geht' || p.st === 'raus', pose = go ? p.mit : Array.isArray(p.pose) ? p.pose[Math.floor(t * 0.45 + p.seed * 0.37) % p.pose.length] : p.pose, steps = STEPS.has(pose);
+    const go = !p.halt && (p.st === 'geht' || p.st === 'raus'), pose = p.halt ? p.halt.def.tut(p, p.halt.o, t) : go ? p.mit : Array.isArray(p.pose) ? p.pose[Math.floor(t * 0.45 + p.seed * 0.37) % p.pose.length] : p.pose, steps = STEPS.has(pose);
     const f = land.calm ? 0 : steps ? (p.st === 'geht' ? Math.floor(p.go / STRIDE[pose]) & 3 : 0) : folkFrame(pose, t, p.seed), e = figureSprite(ep, p.v, pose, f, p.cid === null ? null : state.cults[p.cid].color, dark, res); p.wartet = go && !STEPS.has(e.pose);
     // Papier klappt: durch die Tür schmal werden, bei jeder neuen Haltung kurz wenden
     const u = p.zu, q = 1 - 0.55 * clamp01(1 - (t - p.klapp) / 0.16), w = (1 - u) * q; let x = s.x + p.x, y = s.y + p.y - 5.6 * size; if (u > 0 && p.tuer) { x += (p.tuer.x - p.x) * u; y += (p.tuer.y - p.y) * u; }
