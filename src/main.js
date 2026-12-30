@@ -133,7 +133,7 @@ function onTap(sx, sy) {
   refresh();
   // Verdeckt die Karte das Angetippte, rückt es ins freie Feld
   const o = rival?.leader || b || s;
-  if (o) { const a = g.hud.freeArea(), px = (o.x - cam.x) * cam.zoom + cam.w / 2, py = (o.y - cam.y) * cam.zoom + cam.h / 2; if (py > a.y1 - 50 || py < a.y0 + 20 || px > a.x1 - 30 || px < a.x0 + 20) g.focus(o.x, o.y); }
+  if (o) { const a = g.hud.freeArea(), px = (o.x - cam.x) * cam.zoom + cam.w / 2, py = (o.y - cam.y) * cam.zoom + cam.h / 2; if (py > a.y1 - 50 || py < a.y0 + 50 || px > a.x1 - 30 || px < a.x0 + 20) g.focus(o.x, o.y); }
 }
 
 // ---------- Oberfläche auffrischen ----------

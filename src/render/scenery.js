@@ -21,7 +21,7 @@ import { netRoads, placeOf, roadCut, roadHealed, isFeast } from './view.js';
 
 // ---------- Gemeinsames ----------
 export const GOLD = '#ffcf4a';
-export const land = { wind: 0.25, dir: 1, rain: 0, snow: 0, heat: 0, storm: 0, calm: false, alarms: [], now: 0, phase: 0 };
+export const land = { wind: 0.25, dir: 1, rain: 0, snow: 0, heat: 0, storm: 0, calm: false, alarms: [], now: 0, phase: 0, swell: 0, surf: 0 };
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const mod = (a, m) => ((a % m) + m) % m;
 export const TOWN = [34, 46, 62];
@@ -279,12 +279,12 @@ class Water {
   draw(c, state, info, r) {
     const { view: v, t, epoch: ep, level } = info, n = info.night > 0.5, far = level === 'weit', B = 300;
     if (!far && !info.lowFx) {
-      const crests = [0, 1, 2].map((q) => crest(ep, n, q)), foams = (this.foams ??= [[], []])[n ? 1 : 0], push = land.calm ? 0 : 1, speed = 0.05 + land.wind * 0.05; let left = 44, foam = 40;
+      const crests = [0, 1, 2].map((q) => crest(ep, n, q)), foams = (this.foams ??= [[], []])[n ? 1 : 0], push = land.calm ? 0 : 1; let left = 44, foam = 40;
       // Gebiete liegen über dem Wasser: dort keine Wellen
       const lids = (this.lids ??= []); lids.length = 0; for (const s of state.settlements) if (inBox(v, s.x, s.y, 170)) { const i = r.territory.look(state, s, r.t); if (i.parts.length) lids.push(s.x, s.y, (i.r + 4) ** 2); } const dry = (x, y) => { for (let k = 0; k < lids.length; k += 3) if ((lids[k] - x) ** 2 + (lids[k + 1] - y) ** 2 < lids[k + 2]) return true; return false; };
       for (let bj = Math.max(0, Math.floor(v.y0 / B)); bj <= Math.min(9, Math.floor(v.y1 / B)); bj++) for (let bi = Math.max(0, Math.floor(v.x0 / B)); bi <= Math.min(9, Math.floor(v.x1 / B)); bi++) {
-        for (const w of this.waves(bi, bj)) { if (left <= 0) break; if (!inBox(v, w.x, w.y, -52) || dry(w.x, w.y)) continue; const u = (t * speed * push + w.ph) % 1; left--; c.globalAlpha = Math.sin(u * Math.PI) * (0.5 + land.wind * 0.35); crests[w.v].put(c, w.x + (u - 0.5) * 26 * land.dir, w.y + (u - 0.5) * 5, 0.75 + u * 0.3); }
-        for (const w of this.shore.get(bi * 100 + bj) ?? []) { if (foam <= 0) break; if (!inBox(v, w.x, w.y, -56) || dry(w.x, w.y)) continue; const u = Math.sin(t * (0.7 + land.wind * 0.5) * push + w.ph), d = 7.5 + u * 3.6; foam--; c.globalAlpha = 0.35 + (1 - u) * 0.24; (foams[w.dir] ??= froth(ep, n, w.dir)).put(c, w.x + w.c * d, w.y + w.s * d); }
+        for (const w of this.waves(bi, bj)) { if (left <= 0) break; if (!inBox(v, w.x, w.y, -52) || dry(w.x, w.y)) continue; const u = (land.swell * push + w.ph) % 1; left--; c.globalAlpha = Math.sin(u * Math.PI) * (0.5 + land.wind * 0.35); crests[w.v].put(c, w.x + (u - 0.5) * 26 * land.dir, w.y + (u - 0.5) * 5, 0.75 + u * 0.3); }
+        for (const w of this.shore.get(bi * 100 + bj) ?? []) { if (foam <= 0) break; if (!inBox(v, w.x, w.y, -56) || dry(w.x, w.y)) continue; const u = Math.sin(land.surf * push + w.ph), d = 7.5 + u * 3.6; foam--; c.globalAlpha = 0.35 + (1 - u) * 0.24; (foams[w.dir] ??= froth(ep, n, w.dir)).put(c, w.x + w.c * d, w.y + w.s * d); }
       }
       c.globalAlpha = 1;
     }

@@ -149,13 +149,15 @@ export class Renderer {
     this.terrain?.free(); this.territory?.free(); this.front?.free(); this.back?.free(); this.front = this.back = null;
     this.world = this.worldKey(state);
     this.terrain = new TerrainCache(state.seed, state.epoch, state.settlements, state.kraftorte, fixedRoads(state));
-    this.territory = new Territory(this.terrain);
+    this.territory = new Territory(this.terrain); this.fitTiles();
     this.pal = PALETTES[state.epoch];
     clearLayoutCache(); clearBuildingCache(); clearMarvels(); clearGait(); assignPatterns(state.cults);
     this.changed.length = 0; this.sigs.clear(); this.built.clear(); this.lastCut.clear(); this.walk.clear();
     this.particles.clear(); this.scars.clear(); this.rise.clear(); this.labels.clear(); this.sky.at = -1;
   }
 
+  // Platz für die Bodenkacheln passend zum Schirm, sonst verdrängen sich sichtbare Kacheln endlos gegenseitig
+  fitTiles() { if (this.terrain) this.terrain.limit = Math.max(7e6, this.canvas.width * this.canvas.height * 5); }
   resize(cam) {
     this.cam = cam;
     this.dpr = Math.min(window.devicePixelRatio || 1, this.maxDpr);
@@ -163,7 +165,7 @@ export class Renderer {
     cam.h = window.innerHeight;
     this.canvas.width = Math.round(cam.w * this.dpr);
     this.canvas.height = Math.round(cam.h * this.dpr);
-    if (this.terrain) this.terrain.limit = Math.max(7e6, this.canvas.width * this.canvas.height * 5);
+    this.fitTiles();
     this.front?.free(); this.back?.free(); this.front = this.back = null; this.pool.length = 0;
   }
   invalidate(x, y, w, h) { this.changed.push({ x, y, w, h }); }

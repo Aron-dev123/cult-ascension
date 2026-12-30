@@ -28,7 +28,7 @@ function townSprite(state, s, info, lod, night) {
   // plot.key steht für Lage, Grundriss, Wahrzeichen und Zahl der Häuser
   const plot = settle(state, s), key = `${state.epoch}${s.id}:${lod}:${night ? 1 : 0}`, sig = `${info.parts.map((p) => `${p.cid},${p.share},${Math.round(p.faith / 25)}${p.grade ? '' : '!'}`).join('|')}|${s.holy ?? '-'}|${plot.key}|${Object.values(covered(state, s)).join(';')}|${lod ? lifeSig(state, s, night) : ''}`;
   const hit = towns.get(key);
-  if (hit && hit.sig === sig) return hit;
+  if (hit && hit.sig === sig) { hit.stale = false; return hit; }
   if (bakes >= (lod ? 1 : 2) && !pace.full) { if (hit) hit.stale = true; return hit; }
   bakes++;
   if (hit) { towns.map.delete(key); towns.px -= hit.cv.width * hit.cv.height; }

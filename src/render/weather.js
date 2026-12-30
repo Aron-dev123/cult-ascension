@@ -64,10 +64,14 @@ class Clouds {
 }
 
 // ---------- Niederschlag und Wind: an die Welt gebunden, im Sichtfeld umlaufend ----------
+// Wege von Regen, Schnee und Schnipseln werden je Bild aufsummiert, in Bruchteilen des Sichtfelds: „Geschwindigkeit × Uhrzeit“ ließe
+// alles springen, sobald sich Wind oder Zoom ändern
+const way = { rx: 0, ry: 0, sx: 0, sy: 0, wx: 0, wy: 0 }, frac = (a) => a - Math.floor(a);
 function rain(c, info) {
-  const { view: v, t, zoom: z } = info, W = v.x1 - v.x0, H = v.y1 - v.y0, n = Math.round((info.lowFx ? 30 : 86) * land.rain), k = 1 / Math.max(0.5, z) ** 0.75, len = 17 * k, w = 1.3 * k, sl = land.dir * (0.12 + land.wind * 0.42), strip = new Path2D(), dark = new Path2D();
+  const { view: v, t, zoom: z } = info, W = v.x1 - v.x0, H = v.y1 - v.y0, n = Math.round((info.lowFx ? 30 : 86) * land.rain), k = 1 / Math.max(0.5, z) ** 0.75, len = 17 * k, w = 1.3 * k, sl = land.dir * (0.12 + land.wind * 0.42), sx = v.x0 / W, sy = v.y0 / H, strip = new Path2D(), dark = new Path2D();
+  way.rx += (info.dt * k * sl) / W; way.ry += (info.dt * k) / H;
   for (let i = 0; i < n; i++) {
-    const vy = (330 + hash2(i, 1, 7) * 130) * k, x = v.x0 + mod(hash2(i, 2, 7) * W + vy * sl * t - v.x0, W), y = v.y0 + mod(hash2(i, 3, 7) * H + vy * t - v.y0, H), l = len * (0.7 + hash2(i, 4, 7) * 0.6), dx = l * sl;
+    const vy = 330 + hash2(i, 1, 7) * 130, x = v.x0 + frac(hash2(i, 2, 7) + vy * way.rx - sx) * W, y = v.y0 + frac(hash2(i, 3, 7) + vy * way.ry - sy) * H, l = len * (0.7 + hash2(i, 4, 7) * 0.6), dx = l * sl;
     for (const [p, d] of [[dark, 1.1 * k], [strip, 0]]) { p.moveTo(x - w + d, y + d); p.lineTo(x + w + d, y + d); p.lineTo(x + w - dx + d, y - l + d); p.lineTo(x - w - dx + d, y - l + d); p.closePath(); }
   }
   c.globalAlpha = 0.42; c.fillStyle = info.pal.shade; c.fill(dark); c.globalAlpha = 0.95 - info.night * 0.4; c.fillStyle = tone(info.pal.water2, '#ffffff', 0.62); c.fill(strip);
@@ -77,7 +81,8 @@ function rain(c, info) {
 }
 function snow(c, info) {
   const { view: v, t, zoom: z } = info, W = v.x1 - v.x0, H = v.y1 - v.y0, n = Math.round((info.lowFx ? 30 : 74) * land.snow), k = 1 / Math.max(0.5, z) ** 0.7, dots = new Path2D(), dark = new Path2D();
-  for (let i = 0; i < n; i++) { const vy = (26 + hash2(i, 1, 17) * 26) * k, x = v.x0 + mod(hash2(i, 2, 17) * W + land.dir * land.wind * 60 * k * t + Math.sin(t * 0.8 + i) * 14 - v.x0, W), y = v.y0 + mod(hash2(i, 3, 17) * H + vy * t - v.y0, H), r = (1.2 + hash2(i, 4, 17) * 1.7) * k, f = r * (0.45 + 0.55 * Math.abs(Math.sin(t * 1.6 + i * 2))); dark.moveTo(x + f + k * 1.4, y + k * 2.2); dark.ellipse(x + k * 1.4, y + k * 2.2, f, r, 0, 0, TAU); dots.moveTo(x + f, y); dots.ellipse(x, y, f, r, 0, 0, TAU); }
+  way.sx += (info.dt * land.dir * land.wind * 60 * k) / W; way.sy += (info.dt * k) / H;
+  for (let i = 0; i < n; i++) { const x = v.x0 + frac(hash2(i, 2, 17) + way.sx + (Math.sin(t * 0.8 + i) * 14 - v.x0) / W) * W, y = v.y0 + frac(hash2(i, 3, 17) + (26 + hash2(i, 1, 17) * 26) * way.sy - v.y0 / H) * H, r = (1.2 + hash2(i, 4, 17) * 1.7) * k, f = r * (0.45 + 0.55 * Math.abs(Math.sin(t * 1.6 + i * 2))); dark.moveTo(x + f + k * 1.4, y + k * 2.2); dark.ellipse(x + k * 1.4, y + k * 2.2, f, r, 0, 0, TAU); dots.moveTo(x + f, y); dots.ellipse(x, y, f, r, 0, 0, TAU); }
   c.globalAlpha = 0.24; c.fillStyle = info.pal.shade; c.fill(dark); c.globalAlpha = 0.95 - info.night * 0.25; c.fillStyle = '#ffffff'; c.fill(dots); c.globalAlpha = 1;
 }
 const LEAVES = { 0: ['#f4ded4', '#fff6e2', '#c6d19c'], 1: ['#9cb08c', '#b9c49a', '#e9e2cf'], 2: ['#b3925f', '#a9805f', '#bba56c'], 3: ['#a58d6c', '#c9bba6', '#94806a'] };
@@ -90,7 +95,8 @@ function scrap(paths, dark, i, x, y, a, f, s, leaf) {
 function wind(c, state, info) {
   const { view: v, t, zoom: z, epoch: ep } = info, n = Math.round(clamp01((land.wind - 0.42) * 2.4) * (info.lowFx ? 8 : 20)), rises = risesOf(state).filter((r) => r.act >= 1 && inBox(v, r.x, r.y, 60)); if (!n && !rises.length) return;
   const W = v.x1 - v.x0, H = v.y1 - v.y0, k = 1 / Math.max(0.5, z) ** 0.7, paths = [new Path2D(), new Path2D(), new Path2D()], dark = new Path2D(), leafy = ep !== 'neu', cols = land.heat > 0.4 ? ['#cda95e', '#b08a50', '#e0c99a'] : leafy ? LEAVES[seasonOf(state)] : WEAR.scrap;
-  for (let i = 0; i < n; i++) { const vx = (90 + hash2(i, 1, 27) * 70) * land.dir * land.wind * k, x = v.x0 + mod(hash2(i, 2, 27) * W + vx * t - v.x0, W), y = v.y0 + mod(hash2(i, 3, 27) * H + 14 * t + Math.sin(t * 1.3 + i * 2) * 22 - v.y0, H); scrap(paths, dark, i, x, y, t * (1.2 + hash2(i, 4, 27)) + i, 0.25 + 0.75 * Math.abs(Math.cos(t * 2.3 + i)), (3.8 + hash2(i, 5, 27) * 3) * k, leafy && i % 4 !== 1); }
+  way.wx += (info.dt * land.dir * land.wind * k) / W; way.wy += (info.dt * 14) / H;
+  for (let i = 0; i < n; i++) { const x = v.x0 + frac(hash2(i, 2, 27) + (90 + hash2(i, 1, 27) * 70) * way.wx - v.x0 / W) * W, y = v.y0 + frac(hash2(i, 3, 27) + way.wy + (Math.sin(t * 1.3 + i * 2) * 22 - v.y0) / H) * H; scrap(paths, dark, i, x, y, t * (1.2 + hash2(i, 4, 27)) + i, 0.25 + 0.75 * Math.abs(Math.cos(t * 2.3 + i)), (3.8 + hash2(i, 5, 27) * 3) * k, leafy && i % 4 !== 1); }
   // Erhebung: die Schnipsel kreisen um den Thron
   for (const r of rises) for (let i = 0; i < 18; i++) { const u = (t * 0.09 * (1 + r.act * 0.4) + i / 18) % 1, a = t * (0.6 + r.act * 0.25) + i * 2.39996, d = 62 + (1 - u) * 96; scrap(paths, dark, i, r.x + Math.cos(a) * d, r.y - u * 74 + Math.sin(a) * d * 0.6, a * 2, 0.3 + 0.7 * Math.abs(Math.cos(t * 2 + i)), (3 + (i % 3)) * Math.sin(u * Math.PI) ** 0.5 * k, false); }
   c.globalAlpha = 0.28; c.fillStyle = info.pal.shade; c.fill(dark); c.globalAlpha = 1 - info.night * 0.35; paths.forEach((p, i) => { c.fillStyle = cols[i]; c.fill(p); }); c.globalAlpha = 1;
@@ -113,6 +119,7 @@ export function installWeather(renderer) {
   renderer.layers.ground.push(function himmel(c, state, info) {
     fresh(state); const kind = weatherOf(state), w = WEATHER[kind], jump = was < 0 || Math.abs(state.time - was) > 6, ease = (key, v) => { land[key] = jump ? v : land[key] + Math.max(-info.dt * v2, Math.min(info.dt * v2, v - land[key])); }, v2 = 0.3; was = state.time; land.kind = kind;
     const gust = land.calm ? 0 : Math.sin(info.t * 0.7) * Math.sin(info.t * 0.23) * 0.1; ease('wind', Math.max(0, w.wind)); ease('rain', w.rain ?? 0); ease('snow', w.snow ?? 0); ease('heat', w.heat ?? 0); ease('storm', w.storm ?? 0); land.wind = Math.max(0.02, land.wind + gust * info.dt); cover = jump ? w.cloud : cover + (w.cloud - cover) * Math.min(1, info.dt * 0.25);
+    land.swell += info.dt * (0.05 + land.wind * 0.05); land.surf += info.dt * (0.7 + land.wind * 0.5);   // Wellen und Schaum ebenso aufsummiert
     land.dir = hash2(state.seed + 607, Math.floor(state.time / (SLOT * 4)), 2) < 0.72 ? 1 : -1;
     const deep = Math.max(step(snowDepth(state), 4), kind === 'flocken' && !info.lowFx ? 0.25 : 0); land.year = yearOf(state); T.setSky({ year: step(land.year, 10), frost: deep, snow: deep, dry: step(dryDepth(state), 4), wet: w.rain && !info.lowFx ? 1 : 0 }); T.turn(info.view);
     if (info.lowFx) return; clouds.move(state, land.calm ? { ...info, dt: 0 } : info, cover); clouds.shade(c, info);

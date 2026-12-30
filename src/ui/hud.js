@@ -177,11 +177,14 @@ export class Hud {
   freeArea() {
     const W = window.innerWidth, H = window.innerHeight, a = { x0: 0, y0: $('top').offsetHeight, x1: W, y1: H }, rise = H > W ? $('risebar').offsetHeight : 0;
     a.y0 += rise;
+    // Der Hinweis des Tutorials liegt oben über der Karte und fängt Tipps ab
+    const tip = $('coach'), box = tip?.offsetParent; if (box && H > W) a.y0 = Math.max(a.y0, box.offsetTop + tip.offsetTop + tip.offsetHeight);
     const bar = $('bar').getBoundingClientRect();
     if (bar.height > bar.width) a.x0 = bar.right; else a.y1 = bar.top + 28;
     for (const id of ['panel', 'decision']) {
       const el = $(id); if (el.classList.contains('hidden') || el.classList.contains('fold')) continue;
-      const r = el.getBoundingClientRect(); if (!r.width) continue;
+      // offset… statt getBoundingClientRect: Mitten im Aufklappen stünde die Karte sonst scheinbar viel tiefer
+      const r = { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth }; if (!r.width) continue;
       if (r.left > W * 0.4) a.x1 = Math.min(a.x1, r.left); else if (r.top > H * 0.3) a.y1 = Math.min(a.y1, r.top);
     }
     return a;

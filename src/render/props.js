@@ -114,12 +114,12 @@ export function field(K, w, h, seed, { grow, rich, dry, full }) {
   // Ernte: Garben, Kürbisse, Kisten am vorderen Rand; bei Fülle liegt auch der Weg davor voll
   const load = dry ? 0 : (grow > 3 ? 1 + rich : 0) + (full ? 2 : 0); for (let k = 0; k < load; k++) { const x = ((k + 0.5) / load - 0.5) * w * 1.5, v = h - 0.4 + (k % 2); if (ep === 'mittel') sheaf(K, x, v, 0.92); else if (ep === 'stamm') { gourd(K, x - 1.6, v - 0.8, 2.2); gourd(K, x + 1.8, v - 0.2, 1.8); } else { K.box(x, v + 0.6, 5, 2.8, 2.4, { front: M.roof2, cast: false }); spots(K, C.ripe, [[x - 1, v - 2.8, 1], [x + 0.9, v - 3, 1], [x + 0.2, v - 3.6, 0.9]], 0.4); } }
   function crop(k0, n, X, Y, r) {
-    if (!dry && grow === 0) { if (ep === 'stamm') spots(K, tone(C.soil, CRAFT.shine, 0.16), Array.from({ length: n }, (_, k) => [X(k), Y, 1.7, 1]), 0.4); else if (ep === 'neu') spots(K, CRAFT.white, [[X(0) - 0.6, Y - 1.6, 0.9, 1.2]], 0.3); return; }
+    if (dry < 2 && grow === 0) { if (ep === 'stamm') spots(K, tone(C.soil, CRAFT.shine, 0.16), Array.from({ length: n }, (_, k) => [X(k), Y, 1.7, 1]), 0.4); else if (ep === 'neu') spots(K, CRAFT.white, [[X(0) - 0.6, Y - 1.6, 0.9, 1.2]], 0.3); return; }
     const s = dry > 1 ? 2 : grow > 3 ? 0 : grow, tall = (dry ? 0.8 : 1) * (full ? 1.2 : 1) * (0.92 + rich * 0.06);
     if (ep === 'mittel') {
       if (dry > 1) { lines(K, 0.8, C.dry[2], (p) => { for (let k = 0; k < n; k += 1.6) { const x = X(k), d = r1(k * 9 | 0, r) < 0.5 ? -1 : 1; p.moveTo(x, Y + 0.8); p.quadraticCurveTo(x, Y - 4, x + d * 2.4, Y - 2.6); p.quadraticCurveTo(x + d * 3.4, Y - 1.4, x + d * 2, Y - 1); } }); return; }
       if (grow > 3) { lines(K, 0.8, C.stub, (p) => { for (let k = 0; k < n; k++) seg(p, X(k), Y + 0.8, X(k) + 0.2, Y - 0.8); }); return; }
-      const l = [0, 2, 3.8, 5.4][s] * tall, col = pick([0, C.sprout, C.green, C.ripe][s]); lines(K, 0.9, col, (p) => { for (let k = 0; k < n; k++) seg(p, X(k), Y + 0.8, X(k) + (dry ? 1.6 : 0.5) + (r1(k, r) - 0.5) * 0.8, Y - l); });
+      const l = [0, 2, 3.8, 5.4][s] * tall, col = pick([C.sprout, C.sprout, C.green, C.ripe][s]); lines(K, 0.9, col, (p) => { for (let k = 0; k < n; k++) seg(p, X(k), Y + 0.8, X(k) + (dry ? 1.6 : 0.5) + (r1(k, r) - 0.5) * 0.8, Y - l); });
       if (s > 1) { g.fillStyle = N(tone(col, CRAFT.shine, s > 2 ? 0.34 : 0.12)); g.fill(P((p) => { for (let k = 0; k < n; k++) { const x = X(k) + (dry ? 1.8 : 0.6), v = Y - l - 0.8; p.moveTo(x + 0.8, v); p.ellipse(x, v, 0.8, s > 2 ? 1.7 : 1.1, 0.2, 0, TAU); } })); } return;
     }
     if (dry > 1) { lines(K, 0.9, C.dry[2], (p) => { for (let k = 0; k < n; k++) { const x = X(k), d = k % 2 ? 1 : -1; p.moveTo(x, Y + 0.8); p.quadraticCurveTo(x + d * 0.4, Y - 2.4, x + d * 2, Y - 2); p.arc(x + d * 1.6, Y - 1.1, 0.9, -1, d > 0 ? 2 : -4, d < 0); } }); return; }
