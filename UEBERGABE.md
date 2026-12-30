@@ -75,7 +75,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - ⬜ **21** Funde dort einzeln beheben und abhaken. Danach alles grün.
 
 **G · Übrige Details.** Vieles ist schon gebaut und nur zu prüfen; Fehlendes nachbauen.
-- ⬜ **22** Gebäude G1 bis G11 (`structures.js`, `works.js`).
+- 🔨 **22** Gebäude G1 bis G11 (`structures.js`, `works.js`).
 - ⬜ **23** Anführer und Jünger A1 bis A10 (`leaders.js`).
 - ✅ **24** Wunder und Duelle W1 bis W9 (`effects.js`, `src/ui/duelui.js`).
 - ✅ **25** Oberfläche und Klang K1 bis K10 (`src/ui/`). **Ton nie abspielen.**
