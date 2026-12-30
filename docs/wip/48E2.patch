@@ -195,7 +195,7 @@ index 469ff7a..f35c6b2 100644
  
  // Fundort: aufgeschnittener Boden mit Beute, hoher goldener Wimpel, ringsum ein Kranz, der mit der Zeit erlischt.
 diff --git a/src/render/people.js b/src/render/people.js
-index 583da0b..fb33b61 100644
+index 583da0b..26a06d8 100644
 --- a/src/render/people.js
 +++ b/src/render/people.js
 @@ -36,6 +36,8 @@ function inside(b, x, y) {
@@ -327,7 +327,7 @@ index 583da0b..fb33b61 100644
 +// zu sehen ist, bleibt, bis er ausgeblendet ist; Neue kommen erst dazu, wenn Platz ist. others = Pilger und Wanderer des vorigen Bilds
 +let frameAt = -1, opened = 0, need = 0, shown = 0, room = MOST, fair = 1, others = 0;
 +function openFrame(t) {
-+  const most = MOST - others, goal = Math.min(1, (most * 0.92) / Math.max(1, need)); if (goal === 1 || Math.abs(goal - fair) > 0.04) fair = goal;
++  const most = MOST - others, goal = Math.min(1, (most * 0.95) / Math.max(1, need)); if (goal === 1 || Math.abs(goal - fair) > 0.04) fair = goal;
 +  room = most - shown; frameAt = t; need = shown = opened = 0; paths.left = 3;
 +}
  export function drawPeople(ctx, state, s, look, t, night, info) {
