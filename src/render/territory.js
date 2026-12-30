@@ -115,7 +115,9 @@ export class Territory {
   idle(state, now) {
     for (const s of state.settlements) { if (this.patches.has(`${s.id}:0`)) continue; const i = this.look(state, s, now); if (i.parts.length || i.lobes.length) { this.job = this.build(state, s, 0, i, now, true); return; } }
   }
-  drop(key) { const p = this.patches.get(key); if (p) { this.dirty.push(p); this.patches.delete(key); p.body.width = p.body.height = 0; } }
+  // Rechteck samt weichem Lichthof, der nachts um m über das Bild hinausragt
+  stain(p) { this.dirty.push({ x: p.x - p.m, y: p.y - p.m, w: p.w + p.m * 2, h: p.h + p.m * 2 }); }
+  drop(key) { const p = this.patches.get(key); if (p) { this.stain(p); this.patches.delete(key); p.body.width = p.body.height = 0; } }
   work(steps) { while (this.job && steps-- > 0) if (this.job.next().done) this.job = null; }
 
   *build(state, s, lod, info, now, quiet = false) {
@@ -243,16 +245,19 @@ export class Territory {
     l.globalCompositeOperation = 'destination-out'; l.fillStyle = 'rgba(0,0,0,0.86)'; for (const q of sheets) l.fill(q.outer); l.globalCompositeOperation = 'source-over';
     for (const q of sheets) cast(q.open, 7, q.L.deep, 0.25 + 0.45 * q.faith);
 
-    const key = `${s.id}:${lod}`, old = this.patch(s.id, lod); if (old && !quiet) this.dirty.push(old);
+    const key = `${s.id}:${lod}`, old = this.patch(s.id, lod); if (old && !quiet) this.stain(old);
     const patch = { sig: info.sig, body, light, m, at: now, used: now, x: s.x + x0, y: s.y + y0, w, h, ox: s.x, oy: s.y, r: info.r, town, spots, sheets: sheets.map((q) => ({ inner: q.inner, open: q.open, L: q.L, faith: q.faith })), faith: parts.length ? parts[0].faith : 0 };
     this.patches.delete(key); this.patches.set(key, patch);
     let sum = 0; for (const p of this.patches.values()) sum += p.body.width * p.body.height;
     for (const [k, p] of [...this.patches].sort((a, b) => a[1].used - b[1].used)) { if (sum < this.limit || now - p.used < 2) break; if (k.endsWith(':0')) continue; sum -= p.body.width * p.body.height; this.patches.delete(k); p.body.width = p.body.height = 0; }
-    if (!quiet) this.dirty.push(patch);
+    if (!quiet) this.stain(patch);
   }
 
   // In Weltkoordinaten. Fehlt die passende Detailstufe noch, hilft eine andere aus.
   patch(id, lod) { for (const l of [lod, 1, 0, 2]) { const p = this.patches.get(`${id}:${l}`); if (p) return p; } }
+
+  // Reicht das Gebiet eines Orts samt Lichthof in den Ausschnitt v? Lichtinseln ferner Heiligtümer ragen weit hinaus
+  hits(id, lod, v) { const p = this.patch(id, lod); return !!p && p.x - p.m < v.x1 && p.x + p.w + p.m > v.x0 && p.y - p.m < v.y1 && p.y + p.h + p.m > v.y0; }
 
   // Gebiete ins Standbild; night 0 oder 1
   draw(ctx, state, list, lod, night, now) {

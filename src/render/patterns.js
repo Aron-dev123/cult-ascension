@@ -1,6 +1,6 @@
 // Lochsprachen der Kulte. Jeder Kult stanzt sein eigenes Muster ins Papier; die Art folgt
 // aus seinem Zeichen (Form und Ring), Dichte aus den Strahlen, Drehung aus rot.
-// assignPatterns sorgt je Partie dafür, dass nie zwei lebende Kulte dieselbe Sprache sprechen.
+// assignPatterns sorgt je Partie dafür, dass nie zwei Kulte dieselbe Sprache sprechen.
 import { hash2 } from '../core/rng.js';
 import { TAU, makeCanvas, shadow, noShadow, P } from './paper.js';
 import { cultLight, rgba, tone } from './palette.js';
@@ -12,12 +12,10 @@ export const HOLE_KIND = ['keil', 'punkt', 'welle', 'auge', 'dreieck', 'sichel',
 const N = PATTERN_NAMES.length, chosen = new WeakMap();
 const wish = (cult) => (((cult.sigil?.shape ?? 0) * 2 + (cult.sigil?.ring ? 1 : 0)) % N + N) % N;
 export function patternOf(cult) { return chosen.get(cult) ?? wish(cult); }
-// Vergibt die Sprachen in fester Reihenfolge (Kultnummer); wer zu spät kommt, nimmt die nächste freie.
+// Vergibt die Sprachen in fester Reihenfolge (Kultnummer); wer zu spät kommt, nimmt die nächste freie. Auch erloschene Kulte
+// behalten ihre: Sonst bekäme ein abtrünniger Kult nach dem Laden eine andere als im laufenden Spiel.
 export function assignPatterns(cults) {
-  const used = new Set();
-  for (const c of cults) {
-    if (chosen.has(c)) { if (c.alive !== false) used.add(chosen.get(c)); continue; }
-  }
+  const used = new Set(cults.filter((c) => chosen.has(c)).map((c) => chosen.get(c)));
   for (const c of cults) {
     if (chosen.has(c)) continue;
     let k = wish(c); for (let q = 0; q < N && used.has(k); q++) k = (k + 3) % N;

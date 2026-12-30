@@ -25,7 +25,7 @@ import { FX } from './effects.js';
 import { drawMarks, drawSpot } from './marks.js';
 import { outskirts, lifeSig } from './villages.js';
 import { Labels } from './labels.js';
-import { LEADER, POWERS, TOWN_RADIUS } from '../core/config.js';
+import { LEADER, POWERS, TOWN_RADIUS, WORLD } from '../core/config.js';
 import { aideSpot, leaderSpot } from './leaders.js';
 import { drawSettlement, drawPeople, drawKraftort, shineKraftort, drawLeader, drawDisciple, drawWanderer, clearLayoutCache, resetBakes } from './sprites.js';
 import { drawPilgrims } from './people.js';
@@ -46,7 +46,8 @@ import { buildingStats, siteInfo, reach } from '../core/buildings.js';
 
 const TAU = Math.PI * 2;
 const NIGHTS = 24, DUSKS = 8, TILE = 160, STRIPS = 10;   // Stufen der Überblendung, Mischkachel, Streifen je Vollbild
-const DUSK = [176, 82, 58];
+const DUSK = [176, 82, 58], TABLE = '#191423';   // Abendrot; Leuchttisch neben der Welt (wie frame() in scenery.js)
+const duskAt = (d) => `rgba(${DUSK},${(d / DUSKS) * 0.14})`;
 const unwind = (c) => { for (let i = 0; i < 40; i++) c.restore(); };   // räumt offene save() und clip() eines gescheiterten Zeichners ab
 
 // ---------- Standbild ----------
@@ -55,9 +56,9 @@ const unwind = (c) => { for (let i = 0; i < 40; i++) c.restore(); };   // räumt
 // Ebenen: 0 = Tag, 1 = Nacht, 'mix' = Überblendung, die kachelweise in feinen Stufen nachzieht.
 class Still {
   constructor(paint, pool) { this.paint = paint; this.pool = pool; this.layers = new Map(); }
-  // src = Stufe der Bodenkacheln, aus der dieses Standbild gemalt wird (0 = Übersicht)
-  open(w, h, k, x, y, src) { this.w = w; this.h = h; this.k = k; this.src = src; this.V = { x0: x, y0: y, x1: x + w, y1: y + h }; return this; }
-  canvas() { const i = this.pool.findIndex((c) => c.width === this.w && c.height === this.h); return i >= 0 ? this.pool.splice(i, 1)[0] : makeCanvas(this.w, this.h); }
+  // src = Stufe der Bodenkacheln, aus der dieses Standbild gemalt wird (0 = Übersicht), cover = Fassung des Belags
+  open(w, h, k, x, y, src, cover) { this.w = w; this.h = h; this.k = k; this.src = src; this.cover = cover; this.V = { x0: x, y0: y, x1: x + w, y1: y + h }; return this; }
+  canvas() { const i = this.pool.findIndex((c) => c.width === this.w && c.height === this.h); if (i >= 0) return this.pool.splice(i, 1)[0]; for (const c of this.pool.splice(0)) c.width = c.height = 0; return makeCanvas(this.w, this.h); }
   layer(n) {
     let L = this.layers.get(n);
     if (!L) {
@@ -109,7 +110,7 @@ class Still {
     const M = this.layers.get('mix'), q = this.q, d = this.d, D = this.layers.get(0), N = this.layers.get(1), c = M.ctx;
     if (q < NIGHTS && D) c.drawImage(D.cv, x, y, w, h, x, y, w, h);
     if (q > 0 && N) { c.globalAlpha = D ? q / NIGHTS : 1; c.drawImage(N.cv, x, y, w, h, x, y, w, h); c.globalAlpha = 1; }
-    if (d) { c.fillStyle = `rgba(${DUSK},${(d / DUSKS) * 0.14})`; c.fillRect(x, y, w, h); }
+    if (d) { c.fillStyle = duskAt(d); c.fillRect(x, y, w, h); }
   }
   blend(r) { if (this.layers.has('mix')) this.split(...r, (x, y, w, h) => this.blendAt(x, y, w, h)); }
   // Stufe setzen (q Nacht 0..24, d Dämmerung 0..8) und einige Kacheln nachziehen; Reihenfolge verstreut, damit nichts wandert
@@ -169,7 +170,7 @@ export class Renderer {
     this.canvas.width = Math.round(cam.w * this.dpr);
     this.canvas.height = Math.round(cam.h * this.dpr);
     this.fitTiles();
-    this.front?.free(); this.back?.free(); this.front = this.back = null; this.pool.length = 0;
+    this.zoomWas = null;   // wie nach dem Zoomen: Das alte Standbild bleibt, bis das neue in der neuen Größe fertig ist
   }
   invalidate(x, y, w, h) { this.changed.push({ x, y, w, h }); }
   memory() {
@@ -217,12 +218,12 @@ export class Renderer {
     c.setTransform(k, 0, 0, k, -gx, -gy);
     part(() => T.roads.drawStill(c, state, v, zoom, night, pal));
     part(() => this.rise.drawStill(c, state, v));
-    part(() => this.territory.draw(c, state, state.settlements.filter((s) => near(s, 240)), lod, night, t));
+    part(() => this.territory.draw(c, state, state.settlements.filter((s) => near(s, 120) || this.territory.hits(s.id, lod, v)), lod, night, t));
     part(() => this.scars.drawStill(c, state, v, night, lod));
     part(() => state.kraftorte.forEach((o, i) => near(o, 100) && drawKraftort(c, o, pal, i, night)));
     if (T.hasDecor(k)) part(() => T.drawDecor(c, v, k, night));
     for (const s of state.settlements) if (near(s, 110)) part(() => { if (!drawSettlement(c, state, s, this.territory.look(state, s, t), lod, night)) this.invalidate(s.x - 105, s.y - 105, 210, 210); });
-    const bs = state.buildings.filter((b) => near(b, 220)).sort((a, b) => a.y - b.y);
+    const bs = state.buildings.filter((b) => near(b, 255)).sort((a, b) => a.y - b.y);
     for (const b of bs) part(() => { if (!drawBuildingBody(c, state, b, lod, night, { lazy: true })) this.invalidate(...this.boxOf(b)); });
     for (const b of bs) part(() => { if (b.type === 'statue') drawBeam(c, state, b, night); if (night) drawBuildingGlow(c, state, b, night); });
     const info = { ...this.info, view: v, zoom, level, lod, night, k };
@@ -233,8 +234,8 @@ export class Renderer {
   guard(c, fn, reset) {
     try { fn(); } catch (e) { const id = String(e?.stack ?? e); if (!this.failed.has(id) && this.failed.size < 50) { this.failed.add(id); console.error('Zeichnen', e); } unwind(c); reset(); }
   }
-  // Rechteck, in dem ein Bauwerk samt Lichtkegel Spuren im Standbild hinterlässt
-  boxOf(b) { const r = b.type === 'statue' ? 190 : b.type === 'thron' ? 150 : 90; return [b.x - r, b.y - r, r * 2, r * 2]; }
+  // Rechteck, in dem ein Bauwerk samt Lichtkegel und Lichthof Spuren im Standbild hinterlässt
+  boxOf(b) { const r = b.type === 'statue' ? 255 : b.type === 'thron' ? 190 : 100; return [b.x - r, b.y - r, r * 2, r * 2]; }
   each(name, ctx, info) { const m = ctx.getTransform(); for (const fn of this.layers[name]) this.guard(ctx, () => { ctx.save(); fn(ctx, this.state, info); ctx.restore(); }, () => ctx.setTransform(m)); }
 
   // Hält das Standbild aktuell und kopiert es auf den Schirm. Liefert die gezeigte Nachtstufe 0..1.
@@ -242,31 +243,34 @@ export class Renderer {
     const W = this.canvas.width, H = this.canvas.height, M = Math.round(48 * this.dpr), w = W + M * 2, h = H + M * 2, lead = M >> 1;
     let q = Math.round(sky.night * NIGHTS); const d = Math.round(sky.dusk * DUSKS), F = this.front;
     if (this.zoomWas !== k) { this.zoomWas = k; this.zoomAt = t; }
-    const far = F && (Math.abs(px - M - F.V.x0) > w * 0.6 || Math.abs(py - M - F.V.y0) > h * 0.6), fits = F && F.k === k && !far;
+    const T = this.terrain, z = F ? k / F.k : 1, far = F && (Math.abs(px + W / 2 - ((F.V.x0 + F.V.x1) / 2) * z) > w * 0.6 || Math.abs(py + H / 2 - ((F.V.y0 + F.V.y1) / 2) * z) > h * 0.6);
+    const fits = F && z === 1 && F.w === w && F.h === h && !far, old = F && F.cover !== T.cover;   // old: Schnee, Dürre oder Regen haben gewechselt
     // Boden bestellen. src = Stufe, aus der er lückenlos zu malen ist; fit = Stufe, die zum Maßstab passt
-    const T = this.terrain, fit = tileFor(k), src = T.aim({ x0: (px - lead) / k, y0: (py - lead) / k, x1: (px + W + lead) / k, y1: (py + H + lead) / k }, k, (160 * this.dpr) / k, F?.src);
-    const B = this.back; if (B && (B.k !== k || (B.src !== fit && (fits || src === fit)) || (!fits && (Math.abs(px - M - B.V.x0) > M || Math.abs(py - M - B.V.y0) > M)))) { B.free(); this.back = null; }
+    const fit = tileFor(k), src = T.aim({ x0: (px - lead) / k, y0: (py - lead) / k, x1: (px + W + lead) / k, y1: (py + H + lead) / k }, k, (160 * this.dpr) / k, F?.src);
+    const B = this.back; if (B && (B.k !== k || B.w !== w || B.h !== h || B.cover !== T.cover || (B.src !== fit && (src === fit || (fits && !old))) || (!fits && (Math.abs(px - M - B.V.x0) > M || Math.abs(py - M - B.V.y0) > M)))) { B.free(); this.back = null; }
     this.soft = fit > 0 && src !== fit;
     if (fits) {
-      // Alle Kacheln da: das ganze Bild hinter den Kulissen scharf aufbauen und auf einmal wechseln
-      if (src === fit && F.src !== fit) this.back ??= this.fresh(w, h, k, F.V.x0, F.V.y0, fit);
-      if (this.back) { this.back.follow(px, py, px + W, py + H, lead); this.grow(steps, q, d); }
+      // Alle Kacheln da oder neuer Belag: das ganze Bild hinter den Kulissen in Streifen aufbauen und auf einmal wechseln
+      const sharp = src === fit && F.src !== fit; if (sharp || old) this.back ??= this.fresh(w, h, k, F.V.x0, F.V.y0, src === fit ? fit : F.src);
+      if (this.back) { this.back.follow(px, py, px + W, py + H, lead); this.grow(sharp ? steps * 2 : steps, q, d); }
       return this.keep(ctx, px, py, W, H, q, d, steps, lead);
     }
-    // Neuer Maßstab oder Sprung: in Streifen aufbauen, solange das alte Bild skaliert zeigen. War es scharf, darf es auf die Kacheln am Rand
+    // Neuer Maßstab, neue Größe oder Sprung: in Streifen aufbauen, solange das alte Bild skaliert zeigen. War es scharf, darf es auf die Kacheln am Rand
     // kurz warten, sonst würde die Mitte erst matt und dann wieder scharf
     const since = t - this.zoomAt, wait = F && !far && F.src === fit && src !== fit && since < 0.7;
     if (!this.back && (!F || far || since > 0.11) && !wait) this.back = this.fresh(w, h, k, px - M, py - M, src);
-    if (this.back && this.grow(steps, q, d)) return this.keep(ctx, px, py, W, H, q, d, steps, lead);
-    T.draw(ctx, { x0: px / k, y0: py / k, x1: (px + W) / k, y1: (py + H) / k }, k, px, py, 0, false);
-    if (q > 0) { ctx.globalAlpha = (q / NIGHTS) * this.pal.nightA; ctx.fillStyle = this.pal.night; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
-    if (F) F.show(ctx, px, py, W, H, k / F.k);
+    if (this.back && this.grow(steps * 2, q, d)) return this.keep(ctx, px, py, W, H, q, d, steps, lead);
+    // Bis dahin rings um das alte Bild: Tisch, Übersicht mit Belag, Nacht und Abendrot wie im fertigen Bild
+    ctx.fillStyle = TABLE; ctx.fillRect(0, 0, W, H); T.draw(ctx, { x0: px / k, y0: py / k, x1: (px + W) / k, y1: (py + H) / k }, k, px, py, 0);
+    if (q > 0) { ctx.globalAlpha = (q / NIGHTS) * this.pal.nightA; ctx.fillStyle = this.pal.night; ctx.fillRect(-px, -py, WORLD.size * k, WORLD.size * k); ctx.globalAlpha = 1; }
+    if (d) { ctx.fillStyle = duskAt(d); ctx.fillRect(0, 0, W, H); }
+    if (F) F.show(ctx, px, py, W, H, z);
     return q / NIGHTS;
   }
-  fresh(w, h, k, x, y, src) { return new Still((...a) => this.paint(...a), this.pool).open(w, h, k, x, y, src); }
+  fresh(w, h, k, x, y, src) { return new Still((...a) => this.paint(...a), this.pool).open(w, h, k, x, y, src, this.terrain.cover); }
   // Baut das nächste Standbild weiter; ist es fertig, löst es das gezeigte ab
-  grow(steps, q, d) {
-    const B = this.back, need = q === 0 ? [0] : q === NIGHTS ? [1] : [0, 1]; let left = steps * 2;
+  grow(left, q, d) {
+    const B = this.back, need = q === 0 ? [0] : q === NIGHTS ? [1] : [0, 1];
     for (const n of need) { while (left > 0 && !B.ready(n)) { B.work(n, 1); left--; } if (!B.ready(n)) return false; }
     this.front?.free(); this.front = B; this.back = null; B.shade(q, d, 1e9); return true;
   }
@@ -288,7 +292,7 @@ export class Renderer {
   watch(state, seen, zoom, t) {
     const mark = (r) => { for (const F of [this.front, this.back]) if (F && (r.lod ?? F.src) === F.src) F.touch([Math.floor(r.x * F.k) - 1, Math.floor(r.y * F.k) - 1, Math.ceil((r.x + r.w) * F.k) + 1, Math.ceil((r.y + r.h) * F.k) + 1]); };
     let grown = false;   // ein Ort ist gewachsen: Vorstadthäuser verdrängen Bäume
-    for (const s of seen.towns) { const sig = this.territory.look(state, s, t).sig + Math.round(s.pop / 8) + this.territory.ringSig(state, s) + lifeSig(state, s); if (this.sigs.get(s.id) !== sig) { this.sigs.set(s.id, sig); grown = true; this.changed.push({ x: s.x - 105, y: s.y - 105, w: 210, h: 210 }); } }
+    for (const s of seen.lit) { const sig = this.territory.look(state, s, t).sig + Math.round(s.pop / 8) + this.territory.ringSig(state, s) + lifeSig(state, s); if (this.sigs.get(s.id) !== sig) { this.sigs.set(s.id, sig); grown = true; this.changed.push({ x: s.x - 105, y: s.y - 105, w: 210, h: 210 }); } }
     const now = new Map(state.buildings.map((b) => [b.id, { sig: buildingSig(state, b), box: this.boxOf(b) }]));
     let moved = now.size !== this.built.size;
     for (const m of [now, this.built]) for (const [id, v] of m) if (now.get(id)?.sig !== this.built.get(id)?.sig) { this.invalidate(...v.box); moved = true; }

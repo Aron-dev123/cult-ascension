@@ -37,8 +37,10 @@ Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen*
 ## 1. Wo wir stehen
 - **30.12.2026 · Branch `grosser-umbau` · Phase 4 von 6**, dazu vorgezogene Teile aus Phase 5 (Schritte 22 bis 28).
 - **Es läuft weiter seit 30.12.2026, 15 Uhr**, mit 5 bis 6 Subagents gleichzeitig. Regeln für sie: [docs/SUBAGENTS.md](docs/SUBAGENTS.md).
-- **So steigst du ein:** Abschnitt L der Schrittliste. Jedes Paket hat eine Zeile. Bei 🔨 zuerst nachsehen, ob es committet ist (`git log --grep "48A1"`) oder ein Zwischenstand
-  in `docs/wip/<Paket>.patch` liegt (`git apply --3way`, ansehen, prüfen). Sonst neu vergeben, Funde und Dateien stehen dort.
+- **So steigst du ein:** Abschnitt L der Schrittliste, jedes Paket hat eine Zeile. Bei 🔨 zuerst `git log --grep "48A3"` und `docs/wip/<Paket>.patch` ansehen. Liegt dort ein Patch:
+  `git apply --3way`, durchlesen, Szenarien des Bereichs, Bilder ansehen, übernehmen, Patch löschen. Fehlt etwas aus der Paketzeile, den Rest neu vergeben.
+  Aufträge an Subagents: Pfad der Arbeitskopie, Paketzeile, Funde in `docs/funde/`, erlaubte Dateien des Bereichs, [docs/SUBAGENTS.md](docs/SUBAGENTS.md) als Regeln.
+- **Arbeitskopien:** Ordner mit je einem `git worktree` außerhalb des Projekts, `node_modules` als Verknüpfung eine Ebene höher. Kein `git stash` (gilt für alle zugleich).
 - **Der Branch ist in Ordnung:** Auf `grosser-umbau` liegt nur Geprüftes. Letzter Gesamtlauf nach Schritt 18: 174 Tests grün, 88 von 89 Läufen grün, der rote Test ist seitdem berichtigt.
   Seitdem einzeln geprüft, aber **ohne neuen Gesamtlauf**: Schritt 19 und die Behebungen in [docs/FUNDE.md](docs/FUNDE.md).
   Einzige Ausnahme: Regen und Schnee (`weather.js`) sind berichtigt, aber noch nicht im Bild angesehen (`TEIL=wetter`, Szenario `landschaft`).
@@ -144,9 +146,9 @@ Funde stehen mit Dateiname und Zeile in `docs/funde/`, unten nur Stichworte.
 - ✅ **48-0** Gemeinsames vorab: Ortsradius `TOWN_RADIUS` in `config.js`, tote Ersatzspuren (`addLocal`) entfernt, `aideSpot` in `leaders.js` für Jünger und ihr Zeichen.
 - **48A Grundlagen:** renderer, terrain, territory, roads, scars, rise, view, patterns, decor, light, effects
   - ✅ **48A1** `territory.js:247` Gebiete zwölffach neu · `terrain.js:244` schwarze Wälder samt Vereinfachen 241–246 · `paint` mit `try/finally` · Kacheln verschieden scharf (35)
-  - 🔨 **48A2** Übergänge: `renderer.js:241` (Streifen, Rechteck), `:167` (Größenänderung), `:222` (Lichtkegel 255) · `territory.js:243` (Lichthof) · `patterns.js:16` (Muster nach Laden)
+  - ✅ **48A2** Übergänge: `renderer.js:241` (Streifen, Rechteck), `:167` (Größenänderung), `:222` (Lichtkegel 255) · `territory.js:243` (Lichthof) · `patterns.js:16` (Muster nach Laden)
   - ⬜ **48A3** `roads.js:175` · „Weniger Bewegung" in renderer, rise · `renderer.js:284`, `:370` · `rise.js:59`, `:86`
-  - ⬜ **48A4** Stil (35): Gebiet über Wasser, graue Vielecke, Sicheln, Enthüllung, Schilder über Effekten, Frühling/Sommer · Vereinfachen aus 20b1
+  - ⬜ **48A4** (dazu: Belag von Schnee und Dürre liegt weit draußen über, nah unter den Bäumen; `frame()` aus `scenery.js` auch ins Zwischenbild) Stil (35): Gebiet über Wasser, graue Vielecke, Sicheln, Enthüllung, Schilder über Effekten, Frühling/Sommer · Vereinfachen aus 20b1
 - **48B Orte und Bauten:** villages, landmarks, props, structures, works, sprites, marks
   - ✅ **48B1** Stil (35): Ort nachts Braunoliv, Ort überladen (höchstens zwei Schmuckarten, Zählring frei), Wimpelkette, Tafeln und Flammen beim Aufstand
   - 🔨 **48B2** `villages.js:259`, `:354` · `sprites.js:29` (zweimal) · `structures.js:86`, `:143` samt `marks.js` („Weniger Bewegung")

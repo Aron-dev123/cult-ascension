@@ -75,7 +75,7 @@ export class TerrainCache {
     this.roads = new Roads(seed, epoch, settlements, roads, (x, y) => this.field.at(this.field.e, x, y));
     this.sets = { rock: rockSprites(epoch), tuft: tuftSprites(epoch), tiny: tinySprites(epoch), reed: reedSprites(epoch) };
     this.sky = { year: 0.3, frost: 0, snow: 0, dry: 0, wet: 0 }; this.redo = [];   // Jahreszeit 0..4, Anteil verschneiter Bäume, Schnee und Dürre am Boden 0..1
-    this.grown = new Map(); this.turning = null; this.brisk = false;   // Lage, in der die Bäume eines Blocks auf der Übersicht stehen; Block in Arbeit
+    this.cover = 0; this.grown = new Map(); this.turning = null; this.brisk = false;   // Fassung des ganzen Bilds (neuer Belag); Lage, in der die Bäume eines Blocks auf der Übersicht stehen; Block in Arbeit
     this.marks = placeMarks(this);   // Landmarken: hier stehen keine Bäume
     this.tiles = new Map(); this.blocks = new Map(); this.limit = MAX_PIXELS;
     this.want = new Set(); this.goal = ''; this.source = 0;   // gebrauchte Kacheln, Kennung dieses Bedarfs, lückenlose Stufe
@@ -236,7 +236,7 @@ export class TerrainCache {
   // Neue Lage melden (Werte in groben Stufen); die Übersicht zieht danach Block für Block nach
   setSky(q) {
     const s = this.sky, ground = q.snow !== s.snow || q.dry !== s.dry || q.wet !== s.wet, trees = q.year !== s.year || q.frost !== s.frost || q.dry !== s.dry; if (!ground && !trees) return;
-    this.sky = { ...s, ...q }; if (ground) this.dirty.push({ x: 0, y: 0, w: WORLD.size, h: WORLD.size });
+    this.sky = { ...s, ...q }; if (ground) this.cover++;
     if (trees) for (const nr of this.grown.keys()) if (!this.redo.includes(nr)) this.redo.push(nr);   // wer noch wartet, bleibt vorn
   }
   // Je Aufruf ein Schritt, auf schnellen Geräten zwei (brisk), sichtbare Blöcke zuerst. Angefasst wird nur, wo Bäume ihre Fassung wechseln
@@ -250,8 +250,8 @@ export class TerrainCache {
   }
   // Alle Bäume auf einmal in die Übersicht (Beginn einer Runde)
   plant() {
-    const n = Math.ceil(WORLD.size / BLOCK); this.drawDecor(this.overview.getContext('2d', { alpha: false }), { x0: 0, y0: 0, x1: WORLD.size, y1: WORLD.size }, 1, 0, []); this.redo.length = 0;
-    for (let j = 0; j < n; j++) { for (let i = 0; i < n; i++) this.grown.set(i * 100 + j, this.sky); this.dirty.push({ x: 0, y: j * BLOCK, w: WORLD.size, h: BLOCK }); }
+    const n = Math.ceil(WORLD.size / BLOCK); this.drawDecor(this.overview.getContext('2d', { alpha: false }), { x0: 0, y0: 0, x1: WORLD.size, y1: WORLD.size }, 1, 0, []); this.redo.length = 0; this.cover++;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) this.grown.set(i * 100 + j, this.sky);
   }
   // Rechteck um alle Bäume eines Blocks, die auf der Übersicht noch in alter Fassung stehen
   turned(nr) {
@@ -333,7 +333,7 @@ export class TerrainCache {
 
   // Boden für den Weltausschnitt v in eine Fläche, deren linke obere Ecke bei (gx, gy) Gerätepixeln
   // liegt; k = Gerätepixel je Welteinheit, lod = Stufe aus aim(). Fehlt am Rand eine Kachel, hilft die Übersicht aus.
-  draw(ctx, v, k, gx, gy, lod, cover = true) {
+  draw(ctx, v, k, gx, gy, lod) {
     const S = TILES[0].scale;
     if (lod === 0) {
       // etwas größer als gefragt, sonst zeichnen sich die Ränder der Teilstücke in der Vergrößerung ab
@@ -348,7 +348,7 @@ export class TerrainCache {
         else ctx.drawImage(this.overview, ti * size * S, tj * size * S, size * S, size * S, sx, sy, ex - sx, ey - sy);
       }
     }
-    if (cover) this.drawCover(ctx, v, k, gx, gy);
+    this.drawCover(ctx, v, k, gx, gy);
   }
   hasDecor(k) { return tileFor(k) > 0; }  // in der Übersicht kleben die Bäume schon
 
