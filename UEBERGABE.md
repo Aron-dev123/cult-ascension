@@ -36,11 +36,16 @@ Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen*
 
 ## 1. Wo wir stehen
 - **30.12.2026 · Branch `grosser-umbau` · Phase 4 von 6**, dazu vorgezogene Teile aus Phase 5 (Schritte 22 bis 28).
-- **Keine Pause:** Der Nutzer hat am 30.12. „Mach weiter" gesagt. Die Schritte der Reihe nach abarbeiten, ohne Rückfragen.
-- **Nächster Schritt:** die mit 🔨, sonst der erste ⬜ in der Liste unten. Seit 30.12. laufen viele Schritte gleichzeitig. Nach einem Abbruch:
-  Schritt 19 kann halb fertig in `people.js` und `figures.js` liegen. Prüfschritte (20b, 35 bis 37) haben ihre Funde bis dahin in `docs/funde/`;
-  fehlt dort am Ende die Zeile „Fertig", den Rest neu prüfen lassen. Die Schritte 21a (Kopie `fixa`), 21b (`fixb`), 21c (`fixm`), 30a (`einfach`) und 39a (`fixt`) laufen in eigenen Arbeitskopien.
-  `git worktree list` zeigt, wo sie liegen (nur auf demselben Rechner). Steht dort Ungesichertes, mit `git -C <Kopie> diff` ansehen, prüfen und übernehmen, sonst neu beginnen.
+- **PAUSE seit 30.12.2026, 13:16 Uhr** (Wunsch des Nutzers, Limit fast voll). Weiter geht es, sobald er „mach weiter" sagt. Es läuft kein Subagent mehr.
+- **So steigst du ein, in dieser Reihenfolge:**
+  1. **30a** übernehmen: `git apply --3way docs/wip/30a.patch`, durchsehen, `npm test`, Szenarien der Oberfläche. Danach den Patch löschen.
+  2. **21a**: `git apply docs/wip/21a.patch`, im Bild ansehen (`TEIL=juenger node tools/shots.mjs gallery mobil`), Patch löschen, Rest der Liste.
+  3. Gleichzeitig verteilen, je ein Subagent mit eigener Arbeitskopie: **21a**, **21b**, **21c**, **39a**, danach **39b**.
+  4. Alles grün (`npm test`, `KERNE=4 node tools/all.mjs`), dann 30b bis 34 (FPS nur messen, wenn sonst nichts läuft), 38, zweite Runde (40), live stellen (42b bis 47).
+- **Der Branch ist in Ordnung:** Auf `grosser-umbau` liegt nur Geprüftes. Letzter Gesamtlauf nach Schritt 18: 174 Tests grün, 88 von 89 Läufen grün, der rote Test ist seitdem berichtigt.
+  Seitdem einzeln geprüft, aber **ohne neuen Gesamtlauf**: Schritt 19 und die Behebungen in [docs/FUNDE.md](docs/FUNDE.md).
+  Einzige Ausnahme: Regen und Schnee (`weather.js`) sind berichtigt, aber noch nicht im Bild angesehen (`TEIL=wetter`, Szenario `landschaft`).
+- **Die Bildrate ist noch nicht verlässlich gemessen** (Ziel 45).
 
 ## 2. Schrittliste
 Befehle in Bash; in PowerShell `$env:EPOCH='neu'; node …`. Bilder landen in `shots/` und werden immer selbst angesehen.
@@ -83,10 +88,14 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - ✅ **20b1** Dasselbe über `src/render`, Grundlagen und Boden (renderer, sprites, view, paper, patterns, terrain, territory, roads, scars, decor, rise, effects, marks, labels).
 - ✅ **20b2** Orte und Bauten (villages, landmarks, props, works, structures).
 - ✅ **20b3** Anführer, Landschaft, Tiere, Wetter, Teilchen (leaders, gait, birds, wildlife, scenery, weather, particles, marvels). `people.js` und `figures.js` folgen in 31.
-- 🔨 **21** Funde dort einzeln beheben und abhaken, geteilt in 21a und 21b. Danach alles grün.
+- ⬜ **21** Funde dort einzeln beheben und abhaken, geteilt in 21a und 21b. Danach alles grün.
 - 🔨 **21a** Landschaft, Tiere, Wetter, Anführer, Teilchen: `docs/funde/20b3.md`, dazu die Stilfunde zu Jüngern, Thron und Wasser aus `35.md`.
-- 🔨 **21b** Orte, Bauten, Grundlagen: `docs/funde/20b1.md`, `20b2.md`, dazu die Stilfunde zu Orten, Nacht und Schildern aus `35.md`.
-- 🔨 **21c** Menschen (`people.js`, `figures.js`): Papierkante statt Comic-Umriss, niemand auf Dächern oder auf dem Zählring (`35.md`).
+  Angefangen: `docs/wip/21a.patch` ersetzt den heiklen Zollstock durch ein Winkelmaß und berichtigt Spiegel und Feder. Ungeprüft, noch nicht im Bild angesehen. Alles Weitere offen.
+  **Das Winkelmaß muss vor dem Live-Gang drin sein** (der Zollstock hat die Form einer verbotenen Rune).
+- ⬜ **21b** Orte, Bauten, Grundlagen: `docs/funde/20b1.md`, `20b2.md`, dazu die Stilfunde zu Orten, Nacht und Schildern aus `35.md`.
+  Noch nichts geändert. Zuerst die offenen wichtigen Funde: `territory.js:247` (Gebiete werden zwölffach neu gemalt), `terrain.js:244` (Wälder werden schwarz), dann `paint` in `renderer.js` mit `try/finally` absichern.
+- ⬜ **21c** Menschen (`people.js`, `figures.js`): Papierkante statt Comic-Umriss, niemand auf Dächern oder auf dem Zählring (`35.md`).
+  Noch nichts geändert.
 
 **G · Übrige Details.** Vieles ist schon gebaut und nur zu prüfen; Fehlendes nachbauen.
 - ✅ **22** Gebäude G1 bis G11 (`structures.js`, `works.js`).
@@ -100,6 +109,8 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 
 **H · Abschluss Phase 5**
 - 🔨 **30a** Aufräumen wie im Skill `simplify` über `src/core`, `src/game`, `src/ui`, `src/main.js`, danach alles grün.
+  Fast fertig: `docs/wip/30a.patch` (35 Dateien, Stand 9234cd2). Laut Subagent ist das Verhalten gleich geblieben (Fingerabdrücke). Es fehlen: Durchsicht, `npm test`, Szenarien der Oberfläche.
+  Der Patch fing gerade an, den Zettel zu berichtigen, der nicht von selbst verschwindet (`hud.js`), das bitte nachprüfen.
 - ⬜ **30b** Dasselbe über `src/render` nach den Listen „Vereinfachen" aus 20b1 bis 20b3, zusammen mit Schritt 21.
 - ⬜ **31** Skill `code-review` (high), Funde in `docs/FUNDE.md`.
 - ⬜ **32** Funde beheben. Danach alles grün.
@@ -108,13 +119,15 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 
 **I · Phase 6, Runde 1.** Frische Subagents, die den Chat nicht kennen; Funde in `docs/FUNDE.md`.
 - ✅ **35** Stil: Ein Subagent sieht nur Bilder und beschreibt ihn. Klingt es beliebig oder uneinheitlich, überarbeiten.
-- 🔨 **36a** Fehler, Handybedienung und Lesbarkeit (auch für 29): Stammeszeit.
+- ✅ **36a** Fehler, Handybedienung und Lesbarkeit (auch für 29): Stammeszeit.
 - 🔨 **36b** Dasselbe: Mittelalter.
-- 🔨 **36c** Dasselbe: Neuzeit.
+  Fast fertig, Rest steht in `docs/funde/36b.md` unter „Nicht geprüft“.
+- ✅ **36c** Dasselbe: Neuzeit.
 - ✅ **37** Verständlichkeit für neue Spieler und Balancing, alle drei Epochen.
 - ⬜ **38** Skill `code-review` (high).
 - ⬜ **39** Alle Funde beheben, geteilt in 39a und 39b. Danach alles grün.
-- 🔨 **39a** Texte und Anleitung nach `docs/funde/37.md`.
+- ⬜ **39a** Texte und Anleitung nach `docs/funde/37.md`.
+  Noch nichts geändert. Erst 30a übernehmen, weil beide dieselben Dateien ändern.
 - ⬜ **39b** Duellbühne, Kulissen, Rahmen aus `docs/funde/35.md` und alles aus `36a` bis `36c`, erst nach 30a.
 
 **J · Phase 6, Runde 2**

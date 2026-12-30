@@ -113,17 +113,22 @@ const titleCult = () => { const c = g.resumable ? g.state.cults[0] : g.draft.cul
 // ---------- Karte antippen ----------
 function onTap(sx, sy) {
   if (g.hud.overlayOpen || pausesGame(g.state)) return;
-  const { state, cam, ui } = g, [x, y] = toWorld(cam, sx, sy), near = (o, r) => Math.hypot(o.x - x, o.y - y) <= r + 18 / cam.zoom;
+  const { state, cam, ui } = g, [x, y] = toWorld(cam, sx, sy);
   g.sound.play('tap');
   if (ui.build || ui.target) { Object.assign(ui.build || ui.target, { x, y }); refresh(); return; }
-  const s = state.settlements.filter((o) => near(o, RADIUS[o.size])).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
-  const b = state.buildings.filter((o) => near(o, o.type === 'tempel' || o.type === 'thron' ? 38 : 20)).sort((a, c) => Math.hypot(a.x - x, a.y - y) - Math.hypot(c.x - x, c.y - y))[0];
+  // Getroffen ist, was dem Finger am nächsten liegt. Kleines bekommt Spielraum, aber höchstens 26 Einheiten: Sonst schluckt weit
+  // herausgezoomt ein Heiligtum den Tipp auf den Ort daneben. Bei Gleichstand geht das Kleinere vor
+  const away = (o, r, slack = 0) => Math.max(0, Math.hypot(o.x - x, o.y - y) - r - slack), slack = Math.min(18 / cam.zoom, 26);
+  const best = (list, off) => list.filter((o) => off(o) <= 18 / cam.zoom).sort((p, q) => off(p) - off(q) || Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y))[0];
+  const offS = (o) => away(o, RADIUS[o.size]), offB = (o) => away(o, o.type === 'tempel' || o.type === 'thron' ? 38 : 20, slack), offL = (o) => away(o, 14, slack);
+  const s = best(state.settlements, offS), house = best(state.buildings, offB), b = house && (!s || offB(house) <= offS(s)) ? house : undefined;
   if (ui.send !== null) {
     const to = b?.type === 'thron' && b.cid === PLAYER ? b.id : s?.id;
     if (to === undefined) g.say('Tippe auf einen Ort oder deinen Thron.', 'warn'); else g.act('send', { did: ui.send, sid: to });
     return;
   }
-  const rival = state.cults.find((c) => !c.isPlayer && c.alive && c.leader.dead <= 0 && near(c.leader, 14));
+  const foe = best(state.cults.filter((c) => !c.isPlayer && c.alive && c.leader.dead <= 0).map((c) => c.leader), offL);
+  const rival = foe && offL(foe) <= Math.min(b ? offB(b) : Infinity, s ? offS(s) : Infinity) ? state.cults.find((c) => c.leader === foe) : undefined;
   const again = s && ui.selected === s.id;
   clearSelection(ui);
   if (rival) ui.selLeader = rival.id;

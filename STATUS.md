@@ -50,11 +50,11 @@ Verlauf: 23.12. abends auf Wunsch des Nutzers pausiert, 26.12. weiter mit fester
 | Umbau 5 | Schritte 12 bis 15: Orte (fertig: O1 bis O15) | Opus |
 | Umbau 5 | Schritte 16 bis 19: Menschen (fertig: M1 bis M13) | Opus |
 | Umbau 5 | Schritte 20b1, 20b2, 20b3: Code-Prüfung der Grafik (fertig: 43 Fehler, davon 7 wichtig) | 3 × Opus |
-| Umbau 5 | Schritt 30a: Aufräumen von Logik und Oberfläche (läuft) | Opus |
+| Umbau 5 | Schritt 30a: Aufräumen von Logik und Oberfläche (angehalten, fast fertig, Patch in `docs/wip/`) | Opus |
 | Umbau 6 | Schritt 35: Stil nur anhand von Bildern (fertig: 27 Funde; Noten 8, 7, 6, 8) | Opus |
-| Umbau 6 | Schritte 36a, 36b, 36c: Fehler, Handybedienung, Lesbarkeit je Epoche (läuft) | 3 × Sonnet |
+| Umbau 6 | Schritte 36a, 36b, 36c: Fehler, Handybedienung, Lesbarkeit je Epoche (a und c fertig, b fast) | 3 × Sonnet |
 | Umbau 6 | Schritt 37: Verständlichkeit für neue Spieler (fertig: 30 Funde) | Sonnet |
-| Umbau 6 | Schritte 21a, 21b, 21c, 39a: Funde beheben (läuft) | 4 × Opus |
+| Umbau 6 | Schritte 21a, 21b, 21c: Funde beheben (kurz nach dem Start angehalten) | 3 × Opus |
 | Umbau 6 | Schritt 42a: Dokumente an den Code angleichen (fertig, geprüft) | Sonnet |
 
 ## Vorgeschichte: Stand vor dem Umbau (20.12.2026)

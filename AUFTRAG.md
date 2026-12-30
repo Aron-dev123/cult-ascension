@@ -16,7 +16,7 @@ Bei Widersprüchen gilt die jüngere Anweisung.
    Stand vor und nach jedem Schritt pushen (Wortlaut in Abschnitt 4).
 4. **Live-Gang erst am Ende:** `main` veröffentlicht die Live-Seite. Übernahme nur, wenn Tests und alle Szenarien nach der letzten Änderung
    fehlerfrei sind. Verfehlt nur ein Messwert sein Ziel, trotzdem live gehen und es dem Nutzer sagen.
-5. **Keine Pause aktiv.** Die Pausen vom 23.12. und 26.12. sind aufgehoben (zuletzt „Mach weiter", 30.12.).
+5. **Pause seit 30.12. mittags** (Limit fast voll). Sie endet, sobald der Nutzer „mach weiter" sagt, dann ohne Rückfragen weiterarbeiten.
 6. Aus den älteren Aufträgen (Abschnitt 5) gelten weiter: alles frei erfunden, keine realen Religionen; ehrlich berichten, nichts als fertig
    melden, was nicht getestet ist; nichts erfinden; keine noch größeren Modelle als Opus; keine verschachtelten Subagents; je Einsatz eine Zeile in STATUS.md.
    Seit 30.12. so viele Subagents gleichzeitig, wie Dateien und Limit hergeben (Abschnitt 4).
@@ -360,6 +360,7 @@ nicht für Vorgehen und Schrittliste.
 teile mal die Arbeit auf, dass es schneller geht. Spawne ruhig mehr Subagenten, bis das
 Limit voll ist. Einfach, dass die Arbeit schneller geht.
 ~~~~
+- 30.12.2026, etwas später: „Okay, Limit ist fast voll, mach mal bitte Pause und update den Stand."
 
 
 ## 5. Ältere Aufträge (Vorgeschichte, soweit nicht überholt)
