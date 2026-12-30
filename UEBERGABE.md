@@ -12,7 +12,7 @@ Ein Limit kommt ohne Warnung. Deshalb ist die ganze Restarbeit unten in kleine, 
 1. `git switch grosser-umbau`, dann `git status`. Offene Dateien sind Arbeit des vorigen Chats: ansehen, behalten, als „WIP" committen, nie verwerfen.
    Danach `git pull`. Das gilt auch, wenn du hier schon einmal gearbeitet hast: Diese Datei ist neuer als deine Erinnerung.
 2. Suche den Schritt mit 🔨. Dort hat das Limit den vorigen Chat gestoppt. Er kann **gar nicht, halb oder schon ganz** gemacht sein.
-   Prüfe es mit `git log --oneline --grep "Schritt 12:"` (Nummer einsetzen), mit dem Code und mit „Fertig, wenn".
+   Prüfe es mit `git log --oneline --grep "Schritt 12:"` (Nummer einsetzen), mit dem Code und daran, was der Schritt verlangt.
    Ist er ganz gemacht, setze ✅ und nimm den nächsten. Sonst mach genau dort weiter.
 3. Gibt es kein 🔨, beginne mit dem ersten ⬜. Sag dem Nutzer in einem Satz, bei welchem Schritt du einsteigst.
 
@@ -33,7 +33,7 @@ Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen*
 ## 1. Wo wir stehen
 - **30.12.2026 · Branch `grosser-umbau` · Phase 4 von 6**, fast fertig. Aus Phase 5 ist die Landschaft schon fertig.
 - **Pausiert auf Wunsch des Nutzers**, es läuft nichts. Sagt der Nutzer, dass es weitergeht, ist die Pause aufgehoben.
-- **Nächster Schritt: 1.** Letzter inhaltlicher Commit: `3a8a9fa` (Balancing); davor `c0de241` (Landschaft), `de84726` (Oberfläche).
+- **Nächster Schritt:** der mit 🔨, sonst der erste ⬜ in der Liste unten. Letzter inhaltlicher Commit: `3a8a9fa` (Balancing); davor `c0de241` (Landschaft), `de84726` (Oberfläche).
 
 ## 2. Schrittliste
 Befehle in Bash; in PowerShell `$env:EPOCH='neu'; node …`. Bilder landen in `shots/` und werden immer selbst angesehen.
