@@ -23,7 +23,7 @@ import { visibleRect } from './camera.js';
 import { Particles, MIRACLES } from './particles.js';
 import { FX } from './effects.js';
 import { drawMarks, drawSpot } from './marks.js';
-import { outskirts } from './villages.js';
+import { outskirts, lifeSig } from './villages.js';
 import { Labels } from './labels.js';
 import { LEADER, POWERS } from '../core/config.js';
 import { drawSettlement, drawPeople, drawKraftort, shineKraftort, drawLeader, drawDisciple, drawWanderer, clearLayoutCache, resetBakes, SETTLEMENT_RADIUS } from './sprites.js';
@@ -263,7 +263,7 @@ export class Renderer {
   watch(state, seen, zoom, t) {
     const mark = (r) => { for (const F of [this.front, this.back]) if (F) F.touch([Math.floor(r.x * F.k) - 1, Math.floor(r.y * F.k) - 1, Math.ceil((r.x + r.w) * F.k) + 1, Math.ceil((r.y + r.h) * F.k) + 1]); };
     let grown = false;   // ein Ort ist gewachsen: Vorstadthäuser verdrängen Bäume
-    for (const s of seen.towns) { const sig = this.territory.look(state, s, t).sig + Math.round(s.pop / 8) + this.territory.ringSig(state, s); if (this.sigs.get(s.id) !== sig) { this.sigs.set(s.id, sig); grown = true; this.changed.push({ x: s.x - 105, y: s.y - 105, w: 210, h: 210 }); } }
+    for (const s of seen.towns) { const sig = this.territory.look(state, s, t).sig + Math.round(s.pop / 8) + this.territory.ringSig(state, s) + lifeSig(state, s); if (this.sigs.get(s.id) !== sig) { this.sigs.set(s.id, sig); grown = true; this.changed.push({ x: s.x - 105, y: s.y - 105, w: 210, h: 210 }); } }
     const now = new Map(state.buildings.map((b) => [b.id, { sig: buildingSig(state, b), box: this.boxOf(b) }]));
     let moved = now.size !== this.built.size;
     for (const m of [now, this.built]) for (const [id, v] of m) if (now.get(id)?.sig !== this.built.get(id)?.sig) { this.invalidate(...v.box); moved = true; }

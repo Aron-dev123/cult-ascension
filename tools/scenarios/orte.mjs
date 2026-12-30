@@ -1,6 +1,8 @@
-// Orte: Grundrisse, Wahrzeichen mit Zeichen auf dem Schild, Wachstum, Zoomstufen bei Tag und Nacht, Backzeit.
-//   EPOCH=stamm|mittel|neu   TEIL=plan,marke,wachstum,zoom,zeit (Standard: alles)
-// Bricht ab, wenn ein Grundriss oder ein Wahrzeichen fehlt, ein Haus im Wasser steht oder beim Wachsen umzieht.
+// Orte: Grundrisse, Wahrzeichen mit Zeichen auf dem Schild, Wachstum, Zoomstufen bei Tag und Nacht, Backzeit,
+// Felder über den Tag, bei Dürre und Fülle, Vorräte nach Einkommen, Kleinkram.
+//   EPOCH=stamm|mittel|neu   TEIL=plan,marke,wachstum,zoom,feld,vorrat,kram,zeit (Standard: alles)
+// Bricht ab, wenn ein Grundriss oder ein Wahrzeichen fehlt, ein Haus im Wasser steht oder beim Wachsen umzieht,
+// ein Feld auf einem Weg oder im Wasser liegt oder das Bild einem Wechsel (Reife, Dürre, Einkommen) nicht von selbst folgt.
 import { soll } from './lib.mjs';
 const ep = process.env.EPOCH || 'stamm', only = process.env.TEIL?.split(','), want = (t) => !only || only.includes(t);
 export const query = `?start=${ep}`;
@@ -18,13 +20,15 @@ export default async function (page, v, shot) {
     const paint = (id) => { const c = makeCanvas(120, 120), x = c.getContext('2d'); x.setTransform(2, 0, 0, 2, 60, 90); M.MARKS[id]?.art(kit(x, 2, st.epoch, cultLight('#ffcf4a'), {})); return x.getImageData(0, 0, 120, 120).data.reduce((n, a, i) => n + (i % 4 === 3 && a > 40 ? 1 : 0), 0); };
     return {
       ids: LANDMARKS[st.epoch].map((m) => ({ id: m.id, name: m.name, papier: paint(m.id), zeichen: M.hasSign(m.id) })),
-      towns: st.settlements.map((s) => { const q = V.siteOf(st, s), l = V.layoutOf(s); return { id: s.id, size: s.size, plan: q.plan, soll: landmarkOf(st, s.id).id, ist: l.mark?.id ?? null, ways: q.ways.length, tore: l.places.tore.length, nass: l.houses.filter((h) => isWater(st.seed, s.x + h.x, s.y + h.y + h.r * 0.5) && !(l.town.bay && !h.sub)).length, rand: s.x > 260 && s.y > 320 && s.x < 2740 && s.y < 2680 }; }),
+      towns: st.settlements.map((s) => { const q = V.siteOf(st, s), l = V.layoutOf(s); return { id: s.id, size: s.size, plan: q.plan, soll: landmarkOf(st, s.id).id, ist: l.mark?.id ?? null, ways: q.ways.length, tore: l.places.tore.length, nass: l.houses.filter((h) => isWater(st.seed, s.x + h.x, s.y + h.y + h.r * 0.5) && !(l.town.bay && !h.sub)).length, felder: l.places.felder.length, vorrat: !!l.town.store, kram: l.town.props.length, falsch: l.places.felder.filter((f) => [[0, 0], [-1, 1], [1, 1], [-1, -1], [1, -1]].some(([a, b]) => isWater(st.seed, s.x + f.x + a * f.w, s.y + f.y + b * f.h) || g.renderer.terrain.roadDist(s.x + f.x + a * f.w, s.y + f.y + b * f.h) < 5)).length, rand: s.x > 260 && s.y > 320 && s.x < 2740 && s.y < 2680 }; }),
     };
   });
   const look = async (id, zoom, phase = 0.25, t = 1300) => { await ev((a) => window.__look(...a), [id, zoom, phase]); await wait(t); }, best = (list) => [...list].sort((a, b) => b.rand - a.rand || b.size - a.size || a.id - b.id)[0];
 
   const PLANS = ['ring', 'strasse', 'hang', 'hafen', 'kreuzung'];
   for (const t of world.towns) { soll(t.soll === t.ist, `Ort ${t.id} zeigt sein Wahrzeichen ${t.soll} (gezeichnet: ${t.ist})`); soll(!t.nass, `Ort ${t.id}: kein Haus im Wasser`); soll(t.tore === t.ways, `Ort ${t.id}: ein Tor je Weg`); }
+  for (const t of world.towns) soll(!t.falsch, `Ort ${t.id}: kein Feld auf Weg oder Wasser`);
+  soll(world.towns.filter((t) => t.felder > 1 && t.vorrat).length >= world.towns.length * 0.85, 'Fast jeder Ort hat Felder und einen Vorratsplatz'); out.push(`${world.towns.reduce((n, t) => n + t.felder, 0)} Felder, ${world.towns.filter((t) => t.vorrat).length} Stapel, ${world.towns.reduce((n, t) => n + t.kram, 0)} Kleinteile in ${world.towns.length} Orten`);
   for (const m of world.ids) { soll(m.papier > 900, `Wahrzeichen ${m.id} ist gezeichnet (${m.papier} Bildpunkte)`); soll(m.zeichen, `Zeichen fürs Schild: ${m.id}`); }
   for (const p of PLANS) soll(world.towns.some((t) => t.plan === p), `Grundriss ${p} kommt vor`);
   out.push(PLANS.map((p) => `${p} ${world.towns.filter((t) => t.plan === p).length}`).join(', '));
@@ -40,6 +44,18 @@ export default async function (page, v, shot) {
     }
   }
   if (want('zoom')) { const id = best(world.towns.filter((t) => t.size === 1)).id; for (const [tag, phase] of [['tag', 0.25], ['nacht', 0.75]]) for (const [name, z] of [['weit', 0.3], ['mittel', 0.8], ['nah', 2]]) { await look(id, z, phase, phase > 0.5 ? 3200 : 1800); await shot(`${ep}-zoom-${name}-${tag}`); } }
+  // Ein Ort unter wechselnden Umständen: Der Stempel muss sich jedes Mal von selbst erneuern
+  const home = best(world.towns.filter((t) => t.size === 1 && t.felder > 2 && t.kram > 2)), change = async (name, zoom, phase, tun, arg) => {
+    const was = await ev((id) => { const g = window.__game; return window.__V.lifeSig(g.state, g.state.settlements[id]); }, home.id); await ev(([src, id, arg]) => { const st = window.__game.state; new Function('st', 's', 'arg', src)(st, st.settlements[id], arg); }, [tun, home.id, arg]); await look(home.id, zoom, phase, phase > 0.5 ? 3000 : 1300);
+    const r = await ev((id) => { const g = window.__game, V = window.__V, s = g.state.settlements[id]; return { sig: V.lifeSig(g.state, s), seen: g.renderer.sigs.get(id) ?? '' }; }, home.id); soll(r.seen.endsWith(r.sig), `${name}: renderer.watch() kennt lifeSig (${r.sig})`); await shot(`${ep}-${name}`); return r.sig !== was;
+  }, fill = 'const c = Object.keys(s.f).sort((a, b) => s.f[b] - s.f[a])[0] ?? 0; for (const k in s.f) if (k !== c) delete s.f[k]; s.f[c] = s.pop * arg[0]; s.faith[c] = arg[1]; st.cults[c].offerings = arg[2] ?? 120;';
+  if (want('feld')) {
+    await ev((id) => { const st = window.__game.state, s = st.settlements[id]; s.f = { 0: s.pop * 0.7 }; s.faith = { 0: 70 }; st.cults[0].offerings = 120; }, home.id); const go = async (n, phase, tun) => soll(await change(`feld-${n}`, 1.5, phase, tun), `Feld ändert sich: ${n}`);
+    await look(home.id, 1.5, 0.99); await go('1-morgen', 0.06, ''); await go('2-mittag', 0.3, ''); await go('3-abend', 0.46, ''); await go('4-duerre', 0.3, 'st.drought = { from: st.time - 30, until: st.time + 90 };'); await go('5-fuelle', 0.3, 'st.drought = null; s.bounty = st.time + 60; s.bountyBy = 0;'); await go('6-nacht', 0.75, 's.bounty = 0;');
+    const beds = await ev(async (id) => { const { crowdOf } = await import('./src/render/people.js'), c = crowdOf(window.__game.state.settlements[id]); return c ? c.beds.length : -1; }, home.id); soll(beds === 0, `Die Ersatzbeete der Menschen entfallen (${beds})`);
+  }
+  if (want('vorrat')) { let k = 0; for (const [share, faith, n] of [[0.1, 40, 0], [0.45, 60, 2], [1, 98, 4]]) { await change(`vorrat-${++k}`, 2.2, 0.3, fill, [share, faith]); const v = await ev((id) => window.__V.lifeOf(window.__game.state, window.__game.state.settlements[id]).vorrat, home.id); soll(v >= n && v <= n + 1, `Vorrat Stufe ${v} bei ${share * 100} % Anhängern (erwartet ab ${n})`); } await change('vorrat-4-fuelle', 2.2, 0.3, 's.bounty = st.time + 60; s.bountyBy = 0;'); await ev((id) => { window.__game.state.settlements[id].bounty = 0; }, home.id); }
+  if (want('kram')) for (const [k, size] of [0, 2, 1].entries()) { const t = [...world.towns.filter((q) => q.size === size && q.rand)].sort((a, b) => b.kram - a.kram)[0]; await look(t.id, [2.4, 1.9, 2.2][k], 0.3); await shot(`${ep}-kram-${k + 1}`); }
   if (want('zeit')) {
     const ms = await ev(async () => { const { bake } = await import('./src/render/paper.js'), g = window.__game, st = g.state, V = window.__V, res = []; for (const s of st.settlements) { const info = g.renderer.territory.look(st, s, g.renderer.t), h = V.halfOf(st, s); let b = 1e9; for (let i = 0; i < 4; i++) { const t = performance.now(), sp = bake(h, h, 3.4, (c, q) => V.drawVillage(c, q, st, s, info, false, 2)); sp.cv.getContext('2d').getImageData(0, 0, 1, 1); b = Math.min(b, performance.now() - t); } res.push([b, s.size]); } return [0, 1, 2].map((z) => { const l = res.filter((r) => r[1] === z).map((r) => r[0]); return `${(l.reduce((a, c) => a + c, 0) / l.length).toFixed(0)}/${Math.max(...l).toFixed(0)}`; }); });
     out.push(`Backen nah, Mittel/Höchstwert in ms: Weiler ${ms[0]}, Dorf ${ms[1]}, Stadt ${ms[2]}`);

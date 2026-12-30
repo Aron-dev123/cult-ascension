@@ -8,15 +8,15 @@ Zoom: w = weit, m = mittel, n = nah.
 - [x] O1 A Z m: Jeder Ort hat einen eigenen Grundriss (Ring, Straßendorf, Hang, Hafen, Kreuzung) passend zu Straßen und Ufer.
 - [x] O2 A Z w/m: Jeder Ort hat ein eigenes Wahrzeichen (aus 10 je Epoche), das auch auf dem Ortsschild als kleines Zeichen steht.
 - [x] O3 A Z m: Der Ort wächst sichtbar mit der Bevölkerung: mehr Häuser, zweiter Ring, Vorstadt.
-- [ ] O4 B Z m: Felder oder Gärten am Rand, deren Reife der Tageszeit und den Opfergaben folgt; bei Dürre braun und eingerollt.
-- [ ] O5 B Z n: Vorratsstapel wachsen mit dem Einkommen des Orts, bei Wunder „Fülle" quellen sie über.
+- [x] O4 B Z m: Felder oder Gärten am Rand, deren Reife der Tageszeit und den Opfergaben folgt; bei Dürre braun und eingerollt.
+- [x] O5 B Z n: Vorratsstapel wachsen mit dem Einkommen des Orts, bei Wunder „Fülle" quellen sie über.
 - [ ] O6 A Z m: Seuche: grünliche Tücher vor den Türen, Rauchfähnchen, leere Plätze.
 - [ ] O7 A Z m: Fest: Girlanden zwischen den Häusern, Lampions, Tanzkreis.
 - [ ] O8 A Z m: Der herrschende Kult hängt sein Zeichen auf: Banner am Platz, Lochfenster in Kultform, Bodenrosette.
 - [ ] O9 B Z m: Umkämpfter Ort: zwei Bannerfarben, abgerissene Plakate, Kreidestriche auf dem Platz.
 - [ ] O10 B Z m: Glaube unter 30: dunkle Fenster, schiefe Fensterläden, zugeklebte Löcher.
 - [ ] O11 B Z m: Aufstand: umgestürzte Karren, Fackeln, geballte Menschengruppe.
-- [ ] O12 C n: Wäscheleinen, Zäune, Brunnen, Holzstapel, Karren, Bänke, Hühner je nach Epoche.
+- [x] O12 C n: Wäscheleinen, Zäune, Brunnen, Holzstapel, Karren, Bänke, Hühner je nach Epoche.
 - [ ] O13 B Z n: Fenster gehen abends nacheinander an, nachts aus, in hellen Orten bleiben sie an.
 - [ ] O14 B Z m: Mittelalter: Sitz der Herrin mit Fahne in der Farbe des Freibriefs.
 - [ ] O15 B Z m: Herzort: Laternenkranz und doppelter Rand.

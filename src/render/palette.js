@@ -86,3 +86,16 @@ export const LIGHT = { core: '#fffbea', flame: '#ffd88a', ember: '#ff8a3c', lamp
 
 // Papier der Spuren und Hilfsmittel: Klebeband, Ruß, Absperrung, Risslicht
 export const WEAR = { tape: '#efe6cf', tapeEdge: '#b9a98a', soot: '#1c1113', ash: '#3a2a2a', stripe: '#4a4152', ember: '#ff8a34', scrap: ['#f2ead9', '#d9cfbd', '#c9bba6', '#e4ddd0'] };
+
+// Bunte, gedämpfte Papiere für Wahrzeichen und Ortsleben (landmarks.js, props.js, villages.js); nie als Kultfarbe
+export const CRAFT = {
+  clay: '#c08f72', rust: '#a8604c', glaze: '#d3978f', dough: '#c99a66', brass: '#c39a4e', bone: '#fbf4e4', white: '#ffffff', shine: '#fffdf0',
+  fish: '#c3cbd0', fin: '#8f9ea8', moss: '#8fae74', felt: '#8fbf86', smoke: '#e3e2e0', swirl: '#c9c8ca', shells: ['#f0d3c0', '#e3c5b2', '#d9b3a4'],
+  straw: '#e4c67e', gourd: '#cf8f55', tomato: '#b9604c', cloth: ['#f8f1e2', '#d9cbb4', '#c8b0a0', '#dfe0da'], hen: ['#f6efe2', '#c99a72', '#a77a5c'], dove: ['#c9ccd2', '#aab0b9', '#dfe0e2'],
+};
+// Felder: Erde, Furche, junger Trieb, volles Grün, reif, Stoppel; dry = Erde, Riss und Blatt bei Dürre
+export const FIELD = {
+  stamm: { soil: '#a98a6c', groove: '#86694f', sprout: '#9db36f', green: '#7f9d63', ripe: '#cf8f55', stub: '#c9b48c', dry: ['#c9b08a', '#94785a', '#a07a4e'] },
+  mittel: { soil: '#bfa477', groove: '#977a50', sprout: '#a9bf72', green: '#b4b45c', ripe: '#e6bf58', stub: '#ecd9a4', dry: ['#d3bd95', '#a08058', '#a8864e'] },
+  neu: { soil: '#7d6754', groove: '#5f4d40', sprout: '#9fb97a', green: '#749a68', ripe: '#b9604c', stub: '#a08a70', dry: ['#b7a184', '#85705a', '#a1845c'] },
+};

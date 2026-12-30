@@ -1,7 +1,9 @@
-// Orte: Papierplatz mit eigener Schnittkante, Wege, Häuser, Wahrzeichen (landmarks.js), Mitte, Vorstadt und Kleinteile.
-// Den Anteilsring legt territory.js darum. Erweiterbar: PLANS (Grundrisse), HOUSES, CENTERS (Mitte), PROPS (Kleinteile).
+// Orte: Papierplatz mit eigener Schnittkante, Wege, Häuser, Wahrzeichen (landmarks.js), Mitte, Vorstadt,
+// Felder, Vorräte und Kleinkram (Zeichnungen in props.js).
+// Den Anteilsring legt territory.js darum. Erweiterbar: PLANS (Grundrisse), HOUSES, CENTERS (Mitte), YARD (Kleinkram, props.js).
 import { hash2 } from '../core/rng.js';
-import { elevation, roadPoint, WATER_LEVEL } from '../core/world.js';
+import { elevation, roadPoint, terrainAt, T, WATER_LEVEL } from '../core/world.js';
+import { placeIncome } from '../core/economy.js';
 import { landmarkOf } from '../core/data/stories.js';
 import { PALETTES, cultLight, tone, rgba } from './palette.js';
 import { TAU, piece, P, poly, shadow, noShadow, texture } from './paper.js';
@@ -10,7 +12,8 @@ import { sectorAt } from './territory.js';
 import { nightTone } from './figures.js';
 import { kit, arch, oval, rect, sheetPath, FOOTPRINT } from './works.js';
 import { MARKS, markBox } from './landmarks.js';
-import { fixedRoads } from './view.js';
+import { fixedRoads, hasBounty } from './view.js';
+import { YARD, field, stock } from './props.js';
 
 export const SETTLEMENT_RADIUS = [34, 46, 62];
 const GROUND = { stamm: '#efe4d1', mittel: '#f3ecdc', neu: '#dedfde' };
@@ -83,11 +86,11 @@ export function siteOf(state, s) {
   let pair = null, best = 2.2; ways.forEach((a, i) => ways.forEach((b, j) => { const g = gapOf(a.a, b.a); if (j > i && g > best) { best = g; pair = [a, b]; } }));
   const plan = PLANS[s.plan] ? s.plan : wet?.port ? 'hafen' : ways.length > 3 || (ways.length === 3 && s.size && open > 0.9) ? 'kreuzung' : rise > 0.082 || (mid > 0.62 && rise > 0.05) ? 'hang' : pair ? 'strasse' : 'ring';
   const far = [...state.kraftorte.map((k) => [k.x - s.x, k.y - s.y, 62]), ...state.settlements.filter((o) => o !== s && Math.hypot(o.x - s.x, o.y - s.y) < 300).map((o) => [o.x - s.x, o.y - s.y, SETTLEMENT_RADIUS[o.size] + 34])];
-  const site = { key, id: s.id, x: s.x, y: s.y, R, size: s.size, ways, wet, pair, plan, up: { x: ux / rise * 2, y: uy / rise * 2 }, mark: s.landmark ?? landmarkOf(state, s.id).id, dry: (x, y) => high(x, y) > WATER_LEVEL + 0.012 && far.every((f) => Math.hypot(f[0] - x, f[1] - y) > f[2]) };
+  const site = { key, id: s.id, x: s.x, y: s.y, R, size: s.size, ways, wet, pair, plan, up: { x: ux / rise * 2, y: uy / rise * 2 }, mark: s.landmark ?? landmarkOf(state, s.id).id, dry: (x, y) => high(x, y) > WATER_LEVEL + 0.012 && far.every((f) => Math.hypot(f[0] - x, f[1] - y) > f[2]), soil: (x, y) => ({ [T.FOREST]: 16, [T.HILL]: 9, [T.SAND]: 7 })[terrainAt(state.seed, s.x + x, s.y + y)] ?? 0 };
   sites.set(s.id, site); return site;
 }
 // Ohne Karte (Musterbogen, erster Aufruf vor dem Zeichnen): Ring ohne Wege
-const bare = (s) => ({ key: '-', id: s.id, R: SETTLEMENT_RADIUS[s.size], size: s.size, ways: [], wet: null, pair: null, plan: PLANS[s.plan] ? s.plan : 'ring', up: { x: 0, y: -1 }, mark: s.landmark ?? null, dry: () => true });
+const bare = (s) => ({ key: '-', id: s.id, R: SETTLEMENT_RADIUS[s.size], size: s.size, ways: [], wet: null, pair: null, plan: PLANS[s.plan] ? s.plan : 'ring', up: { x: 0, y: -1 }, mark: s.landmark ?? null, dry: () => true, soil: () => 0 });
 
 // ---------- Grundrisse ----------
 // (Lage) -> { platz, marks: [mögliche Stellen des Wahrzeichens], houses: [Bauplätze, wichtigste zuerst], streets: [Linien], paved: [x, y, rx, ry], … }
@@ -128,6 +131,7 @@ export const PLANS = {
 
 // ---------- Bebauung ----------
 const hits = (pts, x0, y0, x1, y1) => pts.reduce((n, [x, y]) => n + (x > x0 && x < x1 && y > y0 && y < y1 ? 1 : 0), 0);
+const touch = (pts, x0, y0, x1, y1) => { for (const [x, y] of pts) if (x > x0 && x < x1 && y > y0 && y < y1) return true; return false; };
 const clash = (a, b, m = 1.1) => ((a.x - b.x) / ((a.r + b.r) * m)) ** 2 + ((a.y - b.y) / ((a.r + b.r) * m * 0.76)) ** 2 < 1;
 // Alle Bauplätze eines Orts in fester Reihenfolge: Wächst der Ort, kommen hinten welche dazu, keiner zieht um
 function plot(q) {
@@ -156,31 +160,83 @@ function plot(q) {
   const beyond = ({ x, y, r }) => { const w = r * 1.3, t = r * 1.5, b = r * 1.05, nx = Math.max(0, Math.abs(x) - w), ny = y > 0 ? Math.max(0, y - t) : Math.max(0, -y - b); return Math.hypot(nx, ny) >= R + RIM && Math.abs(x) + w < REACH - 2 && y - r * 1.9 > 2 - REACH && y + b < REACH - 3 && !(y < -R - 10 && Math.abs(x) < 46) && q.dry(x - w, y + b) && q.dry(x + w, y + b) && q.dry(x, y - r * 0.4) && !hits(lines, x - w - 4.4, y - r * 0.7 - 3, x + w + 4.4, y + b + 4.4); };
   const stage = bay && [24, 30, 36].every((k) => !q.dry(bay.x * (k + R), bay.y * (k + R))) && !hits(lines, bay.x * (R + 28) - 15, bay.y * (R + 28) - 15, bay.x * (R + 28) + 15, bay.y * (R + 28) + 15) ? { x: bay.x, y: bay.y } : null; if (stage) for (let k = 0; k < 6; k++) lines.push([stage.x * (R + 18 + k * 4), stage.y * (R + 18 + k * 4)]);
   put(q.ways.flatMap((w, i) => alongWay(w.pts, R + 20, REACH, [16, 19, 23, 28]).map((h, k) => [h[0], h[1], h[2] + (i % 2) * 6 + (k % 2) * 9])).sort((a, b) => a[2] - b[2]), inner + OUTSKIRTS[q.size], beyond, 1.4, 7.4); slots.forEach((h, k) => { h.sub = k >= inner; });
-  return { ...d, mark, box: M, platz, slots, inner, lines, over, stage };
+  const base = { ...d, mark, box: M, platz, slots, inner, lines, over, stage };
+  base.fields = acres(q, base); return { ...base, ...yard(q, base) };
+}
+// Ist draußen Platz für ein Ding mit halber Breite w, Höhe u und Tiefe d? Nie auf dem Anteilsring, auf Wegen, im Wasser,
+// an Vorstadthäusern oder hinter dem Ortsschild
+const outside = (q, t, x, y, w, u, d) => Math.hypot(Math.max(0, Math.abs(x) - w), y > 0 ? Math.max(0, y - u) : Math.max(0, -y - d)) >= q.R + RIM && Math.abs(x) + w < REACH && Math.abs(y) + Math.max(u, d) < REACH && (y > -q.R * 0.7 || Math.abs(x) - w > 40) && !touch(t.lines, x - w - 6, y - u - 5, x + w + 6, y + d + 6) && !t.slots.slice(t.inner).some((o) => Math.abs(o.x - x) < w + o.r * 1.4 && y - u < o.y + o.r * 1.1 + 1 && y + d > o.y - o.r * 1.6 - 1) && [[-w, -u * 0.6], [w, -u * 0.6], [-w, d], [w, d], [0, 0]].every(([a, b]) => q.dry(x + a, y + b));
+function acres(q, t) {
+  const { R, id } = q, found = [], w = R > 60 ? 12 : 13.4, h = 7.4, ok = (x, y) => outside(q, t, x, y, w + 3, h + 5, h + 3);
+  const list = compass(40, (c, s) => { for (let d = R + 26; d < R + 48; d += 2) if (ok(c * d, s * d)) return { x: c * d, y: s * d, v: (d - R) * 0.4 + q.soil(c * d, s * d) - s * 5 + hash2(id, c * 90 | 0, s * 90 | 0) * 9 }; return null; }).filter(Boolean);
+  // Das zweite Feld gern neben dem ersten
+  while (found.length < (q.size ? 3 : 2) && list.length) { list.sort((a, b) => a.v - b.v); const f = list.shift(); found.push({ x: f.x, y: f.y, w: w - hash2(id, found.length, 91) * 2.4, h, k: found.length }); for (let i = list.length - 1; i >= 0; i--) { const o = list[i]; if (Math.abs(o.x - f.x) < w * 2 + 7 && Math.abs(o.y - f.y) < h * 2 + 10) list.splice(i, 1); else if (Math.hypot(o.x - f.x, o.y - f.y) < 48) o.v -= 7; } }
+  return found;
+}
+// Vorratsstapel und Kleinkram: zwischen den Häusern, wo weder Tür noch Weg, Platz oder ein künftiges Haus im Weg ist
+const CLUTTER = [['holz', 'bank', 'huehner', 'leine'], ['brunnen', 'karren', 'leine', 'huehner', 'bank', 'zaun'], ['brunnen', 'karren', 'holz', 'leine', 'huehner', 'bank', 'gefaess', 'zaun', 'bank']];
+function yard(q, t) {
+  const { R, id } = q, M = t.box, m = t.mark, homes = t.slots.slice(0, t.inner), put = [], lanes = t.lines.filter(([x, y]) => Math.hypot(x, y) < R + 8), spiral = Array.from({ length: 320 }, (_, k) => { const r = 11 + (R - 9) * Math.sqrt((k + 1) / 320), a = k * 2.39996 + id * 1.3; return [Math.cos(a) * r, Math.sin(a) * r]; });
+  const ok = (x, y, { w, u, d }) => {
+    if (Math.hypot(Math.abs(x) + w, y + d) > R + 3 || Math.hypot(Math.abs(x) + w, y - u * 0.4) > R + 4 || t.over(x - w, y + d) > -7 || t.over(x + w, y + d) > -7 || t.over(x, y - 4) > -7) return false;
+    if (Math.abs(x - t.platz.x) < w + 9 && y + d > t.platz.y - 8 && y - u * 0.5 < t.platz.y + 15) return false;
+    if (m && Math.abs(x - m.x) < w + M.w && y + d > m.y - M.up * 0.7 && y - u * 0.5 < m.y + M.dn) return false;
+    for (const o of homes) { const dx = Math.abs(x - o.x); if (dx < w + o.r * 0.94 && y + d > o.y - o.r * 1.05 && y - u * 0.45 < o.y + o.r * 0.55) return false; if (dx < w + 2.6 && y > o.y && y - u < o.y + o.r * 0.55 + 6) return false; }
+    if (put.some((o) => Math.abs(o.x - x) < w + o.w + 2.5 && y + d > o.y - o.u * 0.6 - 2 && y - u * 0.6 < o.y + o.d + 2)) return false;
+    return !touch(lanes, x - w - 3.4, y - Math.min(u, 6) - 1, x + w + 3.4, y + d + 3);
+  };
+  const place = (kind, size, near) => { let best = null, low = 1e9; for (const [x, y] of spiral) { if (!ok(x, y, size)) continue; let v = hash2(id, x * 9 | 0, y * 9 | 0) * 5; if (near) v += Math.hypot(x - near.x, y - near.y - 10) * 0.6; else { let l = 40; for (const o of homes) l = Math.min(l, Math.hypot(x - o.x, y - o.y) - o.r); v += l; } if (v < low) { low = v; best = { kind, x, y, ...size, v: hash2(id, put.length, 71) }; } } if (best) put.push(best); return best; };
+  // Der Stapel zuerst, möglichst am Platz; ist es eng, etwas kleiner
+  const store = place('vorrat', { w: 13, u: 13, d: 4, k: 1 }, t.platz) ?? place('vorrat', { w: 10, u: 10, d: 3, k: 0.78 }, t.platz) ?? place('vorrat', { w: 8, u: 8, d: 2.4, k: 0.62 }, t.platz);
+  // Kein Platz im Ort: draußen, am liebsten beim ersten Feld
+  const beside = (kind, size) => { const f = t.fields[0]; if (!f) return null; let best = null, low = 1e9; for (let k = 0; k < 72; k++) for (let e = R + 22; e < R + 46; e += 3) { const x = Math.cos(k * 0.0873) * e, y = Math.sin(k * 0.0873) * e, v = Math.hypot(x - f.x, (y - f.y) * 1.2); if (v < low && v < 74 && [...t.fields, ...put].every((o) => Math.abs(o.x - x) > size.w + o.w + 5 || (y > o.y ? y - size.u > o.y + (o.h ?? o.d) + 3 : y + size.d < o.y - (o.h ?? o.u) - 5)) && outside(q, t, x, y, size.w + 1, size.u, size.d + 2)) { low = v; best = { kind, x, y, ...size, out: true, v: hash2(id, put.length, 71) }; } } if (best) put.push(best); return best; };
+  const shed = store ?? beside('vorrat', { w: 11, u: 11, d: 4, k: 0.84 });
+  for (const kind of CLUTTER[q.size]) { if (kind === 'brunnen' && q.mark === 'ziehbrunnen') continue; const { w, u, d, big } = YARD.mittel[kind]; place(kind, { w, u, d, big: !!big }) ?? (big && !put.some((o) => o.out && o.big) ? beside(kind, { w, u, d, big: true }) : null); }
+  return { store: shed, props: put.filter((p) => p !== shed) };
 }
 export function layoutOf(s) {
   const known = sites.get(s.id), q = known && known.x === s.x && known.y === s.y && known.size === s.size ? known : bare(s), n = Math.round(2.2 + Math.round(s.pop / 8) * 0.72), key = `${s.id}|${s.size}|${q.key}|${n}|${s.plan ?? ''}`; let l = layouts.get(s.id); if (l?.key === key) return l;
-  const { R } = q, p = l?.site === q || (l && q.key === '-' && l.site.key === '-' && l.site.R === R && l.site.plan === q.plan) ? l.town : plot(q), houses = p.slots.slice(0, Math.max(3, n)).sort((a, b) => a.y - b.y), spots = [], M = p.box, m = p.mark;
+  const { R } = q, p = l?.site === q || (l && q.key === '-' && l.site.key === '-' && l.site.R === R && l.site.plan === q.plan) ? l.town : plot(q), houses = p.slots.slice(0, Math.max(3, n)).sort((a, b) => a.y - b.y), spots = [], M = p.box, m = p.mark, things = p.store ? [p.store, ...p.props] : p.props;
   // Freie Stellen für Menschen: Platz und Straßen ohne Häuser, dazu ein Streifen vor dem Ort
   for (let k = 0; k < 420 && spots.length < 60; k++) {
     const a = k * 2.39996 + s.id, d = 8 + (R + 24) * Math.sqrt((k % 140) / 140), x = Math.cos(a) * d, y = Math.sin(a) * d; if (d > R + 1 && (d < R + 23 || y < R * 0.3 || !q.dry(x, y + 4))) continue;
     if (p.over(x, y + 3) > -4 && d < R + 8) continue; if (Math.abs(x - p.platz.x) < 10 && y - p.platz.y > -9 && y - p.platz.y < 9.4) continue; if (m && Math.abs(x - m.x) < M.w + 2.4 && y > m.y - M.up * 0.8 && y < m.y + M.dn + 5) continue;
+    if (things.some((o) => Math.abs(x - o.x) < o.w + 3 && y > o.y - 5 && y < o.y + o.d + 5) || p.fields.some((f) => Math.abs(x - f.x) < f.w + 6 && Math.abs(y - f.y) < f.h + 7)) continue;
     if (houses.some((h) => Math.abs(x - h.x) < h.r * 1.08 + 3 && y - h.y > -h.r * 1.25 && y - h.y < h.r * 0.62 + 5) || spots.some((o) => Math.hypot(o.x - x, o.y - y) < 7.5)) continue; spots.push({ x, y, a: Math.atan2(y, x) });
   }
-  // Orte im Ort: Platz, Tore an den Wegen (a = Richtung nach draußen), eine Stelle am Wasser; Felder kommen mit O4
+  // Orte im Ort: Platz, Tore an den Wegen (a = Richtung nach draußen), eine Stelle am Wasser, Felder (Mitte und halbe Maße)
   const { bay } = p, w = q.wet, shore = bay ? { x: bay.x * (bay.c - 6), y: bay.y * (bay.c - 6) } : w && w.d > R + 27 ? { x: w.x * (w.d - 7), y: w.y * (w.d - 7) } : null;
-  const places = { platz: { x: p.platz.x, y: p.platz.y + 10 }, tore: q.ways.map((o) => ({ x: o.gate[0], y: o.gate[1], a: o.a })), wasser: shore, felder: [] };
-  const reach = Math.min(REACH, Math.max(R + 26, p.stage ? R + 42 : 0, ...houses.map((h) => Math.max(Math.abs(h.x) + h.r * 1.4 + 4, Math.abs(h.y) + h.r * 1.9 + 3))));
-  l = { key, site: q, town: p, plan: q.plan, mark: m, houses, spots, places, reach }; layouts.set(s.id, l); return l;
+  const places = { platz: { x: p.platz.x, y: p.platz.y + 10 }, tore: q.ways.map((o) => ({ x: o.gate[0], y: o.gate[1], a: o.a })), wasser: shore, felder: p.fields };
+  const reach = Math.min(REACH, Math.max(R + 26, p.stage ? R + 42 : 0, ...houses.map((h) => Math.max(Math.abs(h.x) + h.r * 1.4 + 4, Math.abs(h.y) + h.r * 1.9 + 3)), ...p.fields.map((f) => Math.max(Math.abs(f.x) + f.w + 5, Math.abs(f.y) + f.h + 6)), ...things.filter((o) => o.out).map((o) => Math.max(Math.abs(o.x) + o.w + 4, Math.abs(o.y) + o.u + 4))));
+  // Freie Stellen rings um den Ort für Zeichen (Körbe, Nachtfeuer): nicht auf Feldern, Vorstadthäusern und Wegen
+  const rim = [], open = (a) => { const x = Math.cos(a) * (R + 29), y = Math.sin(a) * (R + 28); return !p.fields.some((f) => Math.abs(f.x - x) < f.w + 15 && y - 17 < f.y + f.h && y + 12 > f.y - f.h - 3) && !houses.some((h) => h.sub && Math.abs(h.x - x) < h.r * 1.3 + 14 && y - 17 < h.y + h.r && y + 12 > h.y - h.r * 1.5) && !things.some((o) => o.out && Math.abs(o.x - x) < o.w + 14 && y - 17 < o.y + o.d && y + 12 > o.y - o.u) && !touch(p.lines, x - 12, y - 6, x + 12, y + 12); };
+  for (let k = 0; k < 5; k++) { const want = -0.42 + (k / 4) * (Math.PI + 0.84); for (let e = 0; e < 14; e++) { const a = want + (e % 2 ? -1 : 1) * Math.ceil(e / 2) * 0.09; if (rim.every((o) => Math.abs(o - a) > 0.5) && open(a)) { rim.push(a); break; } } }
+  l = { key, site: q, town: p, plan: q.plan, mark: m, houses, spots, places, reach, rim }; layouts.set(s.id, l); return l;
 }
 export const clearLayouts = () => { layouts.clear(); sites.clear(); };
 // Lage lesen und Bebauung liefern: vor dem Zeichnen aufrufen. halfOf = halbe Kante des Ortsstempels
 export const settle = (state, s) => { siteOf(state, s); return layoutOf(s); };
 export const halfOf = (state, s) => settle(state, s).reach;
-// Vorstadthäuser aller Orte in Weltkoordinaten [{ x, y, r }], damit dort keine Bäume stehen (für terrain.avoid)
-export const outskirts = (state) => state.settlements.flatMap((s) => settle(state, s).houses.filter((h) => h.sub).map((h) => ({ x: s.x + h.x, y: s.y + h.y, r: h.r * 1.3 + 5 })));
-// Häuser, die einem Heiligtum im Weg stehen, werden nicht gezeichnet
-export const hiddenHouses = (state, s) => { const near = state.buildings.filter((b) => Math.hypot(b.x - s.x, b.y - s.y) < 170); return near.length ? settle(state, s).houses.filter((h) => near.some((b) => Math.hypot(b.x - s.x - h.x, (b.y - s.y - h.y) * 1.2) < (FOOTPRINT[b.type] ?? 30) * 0.86 + h.r)).map((h) => h.k) : []; };
+// Vorstadthäuser und Felder aller Orte in Weltkoordinaten [{ x, y, r }], damit dort keine Bäume stehen (für terrain.avoid)
+export const outskirts = (state) => state.settlements.flatMap((s) => { const l = settle(state, s); return [...l.houses.filter((h) => h.sub).map((h) => ({ x: s.x + h.x, y: s.y + h.y, r: h.r * 1.3 + 5 })), ...l.town.fields.flatMap((f) => [-0.62, 0, 0.62].map((u) => ({ x: s.x + f.x + f.w * u, y: s.y + f.y + 3, r: f.h + 7 }))), ...[l.town.store, ...l.town.props].filter((o) => o?.out).map((o) => ({ x: s.x + o.x, y: s.y + o.y, r: o.w + 8 }))]; });
+// Was einem Heiligtum im Weg steht, wird nicht gezeichnet: Nummern der Häuser und Felder
+export function covered(state, s) {
+  const near = state.buildings.filter((b) => Math.hypot(b.x - s.x, b.y - s.y) < 170); if (!near.length) return { houses: [], fields: [] };
+  const l = settle(state, s), under = (x, y, r) => near.some((b) => Math.hypot(b.x - s.x - x, (b.y - s.y - y) * 1.2) < (FOOTPRINT[b.type] ?? 30) * 0.86 + r); return { houses: l.houses.filter((h) => under(h.x, h.y, h.r)).map((h) => h.k), fields: l.town.fields.filter((f) => under(f.x, f.y, 9)).map((f) => f.k) };
+}
+
+// ---------- Ortsleben: was Felder und Vorräte gerade zeigen ----------
+// feld 0 frisch gehackt … 3 reif, 4 abgeerntet: wächst über den Tag, volle Kassen des führenden Kults (gaben 0–2) helfen nach.
+// duerr 1 = angekündigt, 2 = da; voll = Wunder „Fülle"; vorrat 0–5 = Opfergaben, die der Ort je Sekunde bringt
+const STEPS = [0.05, 0.14, 0.28, 0.48, 0.75], CALM = { statue: 0 };
+export function lifeOf(state, s) {
+  let top = null; for (const c in s.f) if (s.f[c] >= 1 && state.cults[c] && (top === null || s.f[c] > s.f[top])) top = c;
+  const kasse = top === null ? 90 : state.cults[top].offerings, gaben = kasse < 60 ? 0 : kasse < 240 ? 1 : 2, voll = hasBounty(state, s), day = ((state.phase ?? 0.25) + hash2(s.id, 5, 81) * 0.05) % 1, duerr = state.drought?.until > state.time ? 2 : state.forecast?.kind === 'duerre' ? 1 : 0;
+  const feld = voll ? 3 : day > 0.62 && day < 0.985 ? 4 : Math.min(gaben ? 3 : 2, Math.floor(day * 5.4 + gaben * 0.7)), plain = voll ? { ...s, bounty: 0 } : s; let off = 0; for (const c in s.f) if (s.f[c] > 0.5 && state.cults[c]) off += placeIncome(state, plain, +c, CALM).off;
+  return { feld, gaben, duerr, voll, vorrat: STEPS.filter((v) => off >= v).length };
+}
+// Kurzzeichen: Ändert es sich, muss der Ort neu gemalt werden (Stempel hier, Standbild in renderer.watch)
+export const lifeSig = (state, s) => { const l = lifeOf(state, s); return `~${l.feld}${l.gaben}${l.duerr}${l.voll ? 1 : 0}${l.vorrat}`; };
 
 // ---------- Mitte und Kleinteile ----------
 export const CENTERS = {
@@ -189,11 +245,6 @@ export const CENTERS = {
   neu: { mitte(K, L) { K.pc(sheetPath('neu', 0, 0, 10, 8.4), K.M.stone, { lift: 1.2 }); K.pc(sheetPath('neu', 0, -0.6, 8, 6.6), K.M.leaf2, { lift: 0.8 }); bowl(K, L); } },
 };
 const bowl = (K, L) => { K.pc(oval(0, -0.4, 6.4, 4.8), K.M.stone, { lift: 0.6 }); if (L) K.win(oval(0, -0.4, 5, 3.6), 1); else { K.g.fillStyle = K.N(K.M.dark); K.g.fill(oval(0, -0.4, 5, 3.6)); } };
-export const PROPS = {
-  stamm: [(K) => { K.rock(-2, 1, 4.6, 5, 3, K.M.wall); K.rock(2.6, 1.6, 3.6, 4, 5, K.M.wall2); }, (K) => { K.line([[-5, 2], [-5, -5]], 0.9, K.M.wood); K.line([[5, 2], [5, -5]], 0.9, K.M.wood); K.line([[-5, -5], [5, -5]], 0.7, K.M.wood); for (const x of [-3, 0, 3]) K.leaf(x, -4.8, 5, Math.PI / 2, K.M.leaf2, 0.24); }, (K) => { for (const [x, y] of [[-2.4, 1], [2.4, 1], [0, -1.6]]) K.pc(oval(x, y, 2.4, 1.6), K.M.wood, { lift: 0.8 }); }],
-  mittel: [(K) => { K.cyl(0, 1, 2.8, 4.6, K.M.wood, { top: K.M.roof2 }); }, (K) => { for (let k = 0; k < 4; k++) K.leaf(-4.5 + k * 3, 1, 5, -1.57 + (k - 1.5) * 0.2, k % 2 ? K.M.leaf : K.M.leaf2); K.pc(rect(-6, 0, 12, 2.2), K.M.wood, { lift: 0.8 }); }, (K) => K.bench(0, 0, 9)],
-  neu: [(K) => { K.box(-1, 1, 5, 3.4, 3, { front: K.M.roof2, tex: 'wellpappe', cast: false }); K.box(2.4, 3, 4, 2.8, 2.6, { front: K.M.wall, cast: false }); }, (K) => K.bench(0, 0, 9), (K) => { K.line([[0, 2], [0, -9]], 0.9, K.M.dark); K.pc(oval(0.6, -9.6, 2, 1.4), K.M.sheet, { lift: 0.6 }); }],
-};
 
 // ---------- Boden: Wege, Terrassen, Hafenbecken ----------
 const LANE = { stamm: 4, mittel: 4.2, neu: 4.8 };
@@ -245,12 +296,12 @@ const post = { stamm: (K, big) => { K.line([[0, 1.6], [0, big ? -11 : -8]], 1.7,
 // Zeichnet einen ganzen Ort um (0, 0). info = Anteile aus territory.look; detail 0 weit, 1 mittel, 2 nah
 export function drawVillage(ctx, S, state, s, info, night, detail = 2) {
   const ep = state.epoch, pal = PALETTES[ep], R = SETTLEMENT_RADIUS[s.size], light = (p) => cultLight(state.cults[p.cid].color), main = info.parts[0], own = main ? light(main) : cultLight('#ffcf4a');
-  const { town, plan, houses, spots, mark, places } = settle(state, s), hidden = hiddenHouses(state, s);
+  const { town, plan, houses, mark, places } = settle(state, s), off = covered(state, s), life = lifeOf(state, s);
   // Nachts wärmt das Licht der Gläubigen den Platz, je mehr glauben, desto stärker
   const warm = main ? 0.12 + 0.24 * Math.min(1, info.sum) : 0, N = night ? (c, k = 0.68) => tone(nightTone(pal, c, k), own.paper, warm) : (c) => c, K = kit(ctx, S, ep, own, { night, lit: !!main, dim: 0.55, warm });
   const holy = s.holy != null && state.cults[s.holy] ? cultLight(state.cults[s.holy].color) : null;
   // Platz: heller Bogen mit eigener Schnittkante; geweiht = Goldkante mit feinem Lochkranz
-  const rim = sheetPath(ep, 0, 0, R + 7.6, R + 7.6, s.id + 1); piece(ctx, S, rim, N(ep === 'neu' ? '#f6f5f0' : '#fffaf0'), { lift: 2, shade: pal.shade, edge: 0.7, light: N('#ffffff', 0.5), dark: holy ? N('#8d6420', 0.4) : null, tex: K.tex(0.3, ep === 'neu' ? 'raster' : K.M.tex) });
+  const rim = sheetPath(ep, 0, 0, R + 7.6, R + 7.6, s.id + 1); piece(ctx, S, rim, N(ep === 'neu' ? '#f6f5f0' : '#fffaf0'), { lift: 2, shade: pal.shade, edge: 0.7, light: N('#ffffff', 0.5), dark: holy ? N('#8d6420', 0.4) : null });
   if (holy) { ctx.lineWidth = 1.8; ctx.strokeStyle = N('#dba63a', 0.25); ctx.stroke(sheetPath(ep, 0, 0, R + 6.8, R + 6.8, s.id + 1)); const q = new Path2D(), n = Math.round(R * 1.5); for (let k = 0; k < n; k++) hole(q, 'punkt', Math.cos((k / n) * TAU) * (R + 4), Math.sin((k / n) * TAU) * (R + 4), 0.75, 0); ctx.fillStyle = night ? holy.core : holy.deep; ctx.fill(q); }
   const floor = sheetPath(ep, 0, 0, R + 1.6, R + 1.6, s.id + 5); piece(ctx, S, floor, N(GROUND[ep]), { lift: 1, shade: pal.shade, edge: 0.6, light: N('#ffffff', 0.55), tex: K.tex(0.34, ep === 'neu' ? 'raster' : K.M.tex) });
   ctx.save(); ctx.clip(floor); if (town.terraces) terraces(K, S, town.terraces, R, s.id); ctx.restore();
@@ -262,11 +313,14 @@ export function drawVillage(ctx, S, state, s, info, night, detail = 2) {
   ctx.restore();
   // Anteil der Gläubigen = Anteil leuchtender Häuser
   const at = (h) => (info.parts.length ? sectorAt(info.parts, Math.atan2(h.y, h.x)) : null), first = new Set(info.parts.map((p) => houses.find((h) => at(h) === p))), items = [], put = (x, y, go) => items.push({ y, go() { ctx.save(); ctx.translate(x, y); go(); ctx.restore(); } });
-  for (const h of houses) { if (hidden.includes(h.k) || (h.sub && !detail)) continue; const y = h.y + h.r * 0.55; items.push({ y, go() { const p = at(h), on = p && (hash2(s.id, h.k, 12) < info.sum * 1.05 || first.has(h)); if (h.sub) { const w = h.r * 1.3; K.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w + 1.4, h.r * 0.86 + 1.4, h.k), ep === 'neu' ? '#f6f5f0' : '#fffaf0', { lift: 1.8 }); K.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w, h.r * 0.86, h.k + 3), GROUND[ep], { lift: 0, tex: K.tex(0.34) }); } HOUSE[ep](ctx, S, pal, h, on ? light(p) : null, night); } }); }
+  for (const h of houses) { if (off.houses.includes(h.k) || (h.sub && !detail)) continue; const y = h.y + h.r * 0.55; items.push({ y, go() { const p = at(h), on = p && (hash2(s.id, h.k, 12) < info.sum * 1.05 || first.has(h)); if (h.sub) { const w = h.r * 1.3; K.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w + 1.4, h.r * 0.86 + 1.4, h.k), ep === 'neu' ? '#f6f5f0' : '#fffaf0', { lift: 1.8 }); K.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w, h.r * 0.86, h.k + 3), GROUND[ep], { lift: 0, tex: K.tex(0.34) }); } HOUSE[ep](ctx, S, pal, h, on ? light(p) : null, night); } }); }
   put(town.platz.x, town.platz.y, () => CENTERS[ep].mitte(K, main ? light(main) : null));
   if (mark) put(mark.x, mark.y, () => { const k = GRAND[s.size] * (detail ? 1 : 1.3); ctx.scale(k, k); MARKS[mark.id].art(K); });
   if (detail) {
-    for (let k = 0; k < 2 + s.size; k++) { const q = spots[(k * 7 + s.id * 3 + 4) % Math.max(1, spots.length)]; if (q && Math.hypot(q.x, q.y) < R - 6) put(q.x, q.y, () => PROPS[ep][(k + s.id) % PROPS[ep].length](K)); }
+    // Felder liegen flach unter allem, Vorrat und Kleinkram stehen zwischen den Häusern; Kleinstes nur nah
+    for (const f of town.fields) if (!off.fields.includes(f.k)) { ctx.save(); ctx.translate(f.x, f.y); field(K, f.w, f.h, s.id * 7 + f.k, { grow: life.feld, rich: life.gaben, dry: life.duerr, full: life.voll }); ctx.restore(); }
+    if (town.store) put(town.store.x, town.store.y, () => { const { k } = town.store; ctx.scale(k, k); stock(K, life.vorrat, life.voll); });
+    for (const p of town.props) if (p.big || detail > 1) put(p.x, p.y, () => { if (p.out) K.pc(sheetPath(ep, 0, 0, p.w + 2, p.w * 0.5 + 1.4, 7), K.M.sheet, { lift: 1.2 }); YARD[ep][p.kind].art(K, p.v); });
     for (const t of places.tore) for (const d of [-1, 1]) put(t.x - Math.sin(t.a) * d * (LANE[ep] + 3), t.y + Math.cos(t.a) * d * (LANE[ep] + 3), () => post[ep](K, s.size));
     const { bay, stage } = town; if (bay) { const l = R - bay.c; for (const [k, t] of (s.size ? [-0.42, 0.4] : [0.12]).entries()) { const x = bay.x * bay.c + bay.v[0] * t * R, y = bay.y * bay.c + bay.v[1] * t * R, m = l * 0.7; items.push({ y: y + Math.max(0, bay.y * m) - 2, go() { jetty(K, x, y, bay.x, bay.y, m); } }); for (const e of s.size > 1 ? [-1, 1] : [k ? -1 : 1]) { const u = m * 0.7 + 1.5, z = e * 10.4; put(x + bay.x * u + bay.v[0] * z, y + bay.y * u + bay.v[1] * z, () => boat(K, 0, 0, e, k + e)); } } }
     // Landungssteg jenseits des Rings im echten Wasser

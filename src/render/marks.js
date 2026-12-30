@@ -6,7 +6,10 @@ import { TAU } from './paper.js';
 import { glow } from './light.js';
 import { gauze } from './particles.js';
 import { hole } from './patterns.js';
-import { plenty, placard, treasure, pennant, logs, blaze, GOLD } from './props.js';
+import { plenty, placard, treasure, pennant, logs, blaze, bird, GOLD } from './props.js';
+import { hash2 } from '../core/rng.js';
+import { settle } from './villages.js';
+import { land } from './scenery.js';
 import { veilOf, isFeast, isLit, isRiot, hasBounty } from './view.js';
 import { EVENTS } from '../core/config.js';
 
@@ -15,13 +18,22 @@ const LOW = (k, n) => -0.42 + (k / (n - 1)) * (Math.PI + 0.84);
 
 export function drawMarks(ctx, state, towns, look, pal, night, t, z) {
   const far = z < 0.45, q = Math.max(1, 0.55 / z), dark = night > 0.5;   // in der Fernsicht größer, aber weniger
+  if (z > 1.15 && !dark) for (const s of towns) hens(ctx, state, s, land.calm ? 0 : t);
   for (const s of towns) {
     const R = SETTLEMENT_RADIUS[s.size], veil = veilOf(state, s), top = look(s).parts[0], L = cultLight(top ? state.cults[top.cid].color : GOLD);
-    if (hasBounty(state, s)) for (let k = far ? 1 : 0; k < 5; k += far ? 2 : 1) { const a = LOW(k, 5), hop = Math.max(0, Math.sin(t * 2.2 + k * 1.6)) * 1.6; plenty(state.epoch, dark).put(ctx, s.x + Math.cos(a) * (R + 28 * q), s.y + Math.sin(a) * (R + 26 * q) - hop, 1.35 * q); }
-    if (isLit(state, s)) for (let k = 0; k < (far ? 2 : 4); k++) { const a = LOW(far ? k + 1 : k, 4); fire(ctx, s.x + Math.cos(a) * (R + 27), s.y + Math.sin(a) * (R + 27), q, t, k, night); }
+    const rim = far ? null : settle(state, s).rim;   // nah und mittel weichen Körbe und Feuer Feldern und Vorstadt aus
+    if (hasBounty(state, s)) for (let k = far ? 1 : 0; k < (rim?.length > 1 ? rim.length : 5); k += far ? 2 : 1) { const a = rim?.length > 1 ? rim[k] : LOW(k, 5), hop = Math.max(0, Math.sin(t * 2.2 + k * 1.6)) * 1.6; plenty(state.epoch, dark).put(ctx, s.x + Math.cos(a) * (R + 28 * q), s.y + Math.sin(a) * (R + 26 * q) - hop, (far ? 1.35 : 1.15) * q); }
+    if (isLit(state, s)) for (let k = 0; k < (far ? 2 : rim.length > 1 ? Math.min(4, rim.length) : 4); k++) { const a = rim?.length > 1 ? rim[k] : LOW(far ? k + 1 : k, 4); fire(ctx, s.x + Math.cos(a) * (R + 27), s.y + Math.sin(a) * (R + 27), q, t, k, night); }
     if (isFeast(state, s)) bunting(ctx, s, R + 23, L, pal, t);
     if (veil !== null && state.cults[veil]) gauze(ctx, s.x, s.y + 2, R + 17, state.cults[veil].color, pal, 1, 0.82 - night * 0.15);
     if (isRiot(state, s)) for (let k = 0; k < 5; k += far ? 2 : 1) { const a = LOW(k, 5); ctx.save(); ctx.translate(s.x + Math.cos(a) * (R + 15), s.y + Math.sin(a) * (R + 9) + 4); ctx.rotate(Math.sin(t * 5 + k * 2) * 0.13); placard(state.epoch, k).put(ctx, 0, -22 * q - Math.abs(Math.sin(t * 5 + k)) * 2, q); ctx.restore(); }
+  }
+}
+// Hühner, in der Neuzeit Tauben: trippeln alle paar Sekunden ein Stück weiter und picken. Nur in der Nahsicht, nachts schlafen sie
+function hens(ctx, state, s, t) {
+  for (const p of settle(state, s).town.props) if (p.kind === 'huehner') for (let k = 0; k < 3; k++) {
+    const seed = s.id * 31 + k, u = t * 0.32 + k * 0.37 + p.v, n = Math.floor(u), at = (i) => [p.x + (hash2(seed, i, 1) - 0.5) * p.w * 1.7, p.y + (k - 1) * 2.2 + (hash2(seed, i, 2) - 0.5) * 1.6], [x0, y0] = at(n), [x1, y1] = at(n + 1), go = Math.min(1, (u - n) / 0.22), peck = go >= 1 && Math.sin(t * 6 + seed) > 0.2 ? 1 : 0;
+    ctx.save(); ctx.translate(s.x + x0 + (x1 - x0) * go, s.y + y0 + (y1 - y0) * go - (go < 1 ? Math.abs(Math.sin(go * 9.4)) * 0.8 : 0)); if (x1 < x0) ctx.scale(-1, 1); bird(state.epoch, seed, peck, false).put(ctx, 0, 0, 0.92); ctx.restore();
   }
 }
 // Lagerfeuer: Scheite und zwei Flammenbögen, die gegeneinander wiegen

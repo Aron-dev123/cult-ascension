@@ -7,7 +7,7 @@ import { hole } from './patterns.js';
 import { glow } from './light.js';
 import { Store, nightTone, figureSprite, clearFigures, figureMemory, pace } from './figures.js';
 import { drawPeople, drawWanderer, figure } from './people.js';
-import { SETTLEMENT_RADIUS, HOUSE, settle, hiddenHouses, clearLayouts, drawVillage } from './villages.js';
+import { SETTLEMENT_RADIUS, HOUSE, settle, covered, lifeSig, clearLayouts, drawVillage } from './villages.js';
 import { leaderArt, drawLeader, drawDisciple, HALO, clearLeaders, leaderMemory } from './leaders.js';
 import { resetWorks, buildingMemory } from './structures.js';
 import { clearTags } from './labels.js';
@@ -26,7 +26,7 @@ export const resetBakes = () => { bakes = 0; resetWorks(); pace.frame(); };
 
 function townSprite(state, s, info, lod, night) {
   // plot.key steht für Lage, Grundriss, Wahrzeichen und Zahl der Häuser
-  const plot = settle(state, s), key = `${state.epoch}${s.id}:${lod}:${night ? 1 : 0}`, sig = `${info.parts.map((p) => `${p.cid},${p.share},${Math.round(p.faith / 25)}`).join('|')}|${s.holy ?? '-'}|${plot.key}|${hiddenHouses(state, s)}`;
+  const plot = settle(state, s), key = `${state.epoch}${s.id}:${lod}:${night ? 1 : 0}`, sig = `${info.parts.map((p) => `${p.cid},${p.share},${Math.round(p.faith / 25)}`).join('|')}|${s.holy ?? '-'}|${plot.key}|${Object.values(covered(state, s)).join(';')}|${lod ? lifeSig(state, s) : ''}`;
   const hit = towns.get(key);
   if (hit && hit.sig === sig) return hit;
   if (bakes >= (lod ? 1 : 2) && !pace.full) { if (hit) hit.stale = true; return hit; }

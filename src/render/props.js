@@ -1,6 +1,6 @@
 // Requisiten: einmal gebackene Papierteile für Zeichen am Ort (marks.js), Fundorte und Effekte (particles.js).
 // Alle Farben aus palette.js; night wählt die abgedunkelte Fassung. Ursprung ist der Fußpunkt, wenn nichts anderes steht.
-import { PALETTES, LIGHT, WEAR, cultLight, tone, rgba } from './palette.js';
+import { PALETTES, LIGHT, WEAR, CRAFT, FIELD, cultLight, tone, rgba } from './palette.js';
 import { TAU, bake, piece, P, poly, shadow, noShadow } from './paper.js';
 import { kit, oval, rect, sheetPath } from './works.js';
 import { Store } from './figures.js';
@@ -86,3 +86,103 @@ export const treaty = (color) => once(`pakt${color}`, () => bake(18, 22, 4, (g, 
   piece(g, S, oval(4, 11.4, 4.6), L.deep, { lift: 1, shade: L.cut, light: L.warm }); g.fillStyle = L.core; g.fill(oval(4, 11.4, 1.7));
 }));
 export const scrapColor = (k) => WEAR.scrap[Math.floor(hash2(k, 3, 1) * 4) & 3];
+
+// ---------- Ortsleben (villages.js): Zeichnungen im Bausatz K um den Fußpunkt (0, 0) ----------
+// Felder, Vorräte und Kleinkram werden in den Ortsstempel gebacken; nur Hühner und Tauben bewegen sich (marks.js)
+const lines = (K, w, col, draw) => { const p = new Path2D(); draw(p); const { g } = K; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = K.N(tone(col, K.pal.shade, 0.5)); g.lineWidth = w + 0.7; g.save(); g.translate(0.25, 0.35); g.stroke(p); g.restore(); g.strokeStyle = K.N(col); g.lineWidth = w; g.stroke(p); };
+const spots = (K, col, list, lift = 0.6) => K.pc(P((p) => { for (const [x, y, rx, ry = rx] of list) { p.moveTo(x + rx, y); p.ellipse(x, y, rx, ry, 0, 0, TAU); } }), col, { lift, edge: 0.3 });
+const seg = (p, x0, y0, x1, y1) => { p.moveTo(x0, y0); p.lineTo(x1, y1); };
+const gourd = (K, x, y, r) => { spots(K, CRAFT.gourd, [[x, y, r, r * 0.8]], 0.8); K.g.strokeStyle = K.N(tone(CRAFT.gourd, K.pal.shade, 0.36)); K.g.lineWidth = 0.5; K.g.beginPath(); K.g.ellipse(x, y, r * 0.42, r * 0.78, 0, 0, TAU); K.g.stroke(); K.g.fillStyle = K.N(K.M.leaf); K.g.fillRect(x - 0.4, y - r * 1.15, 0.9, r * 0.5); };
+const sheaf = (K, x, y, k = 1) => { lines(K, 0.9, CRAFT.straw, (p) => { for (let q = -2; q < 3; q++) { p.moveTo(x + q * 0.7 * k, y); p.lineTo(x + q * 0.35 * k, y - 3.4 * k); p.lineTo(x + q * 1.35 * k, y - 7.4 * k + Math.abs(q) * 0.5); } }); K.line([[x - 1.2 * k, y - 3.4 * k], [x + 1.2 * k, y - 3.4 * k]], 1, CRAFT.rust); };
+
+// Feld mit halber Breite w und Tiefe h. grow 0 frisch gehackt … 3 reif, 4 abgeerntet; rich 0–2 = Opfergaben des Kults;
+// dry 0 gesund, 1 welk (Dürre angekündigt), 2 braun und eingerollt; full = Wunder „Fülle"
+const FAR = { stamm: 4, mittel: 4, neu: 2 };
+export function field(K, w, h, seed, { grow, rich, dry, full }) {
+  const { g, ep, N, M } = K, C = FIELD[ep], pick = (c) => (dry ? tone(c, C.dry[2], dry > 1 ? 1 : 0.5) : c), rows = FAR[ep], y = (r) => -h + 3 + (r * (2 * h - 4.4)) / (rows - 1), r1 = (k, q) => hash2(seed, k, q);
+  K.pc(sheetPath(ep, 0, 0, w + 2.6, h + 2.4, seed), M.sheet, { lift: 1.7 });
+  // Jedes zweite Feld hat hinten einen Zaun
+  if (seed % 2) lines(K, 0.9, M.wood, (p) => { for (let k = 0; k < 7; k++) { const x = -w + 1 + (k * (2 * w - 2)) / 6; seg(p, x, -h + 0.6, x, -h - 3.6 - (k % 2) * 0.6); } seg(p, -w + 1, -h - 2, w - 1, -h - 2); });
+  if (ep === 'neu') { // Hochbeete aus Brettern, eines davon unter Folie
+    for (let r = 0; r < 2; r++) { const Y = r ? h - 1.4 : -0.6, W = w - 1.6; K.pc(rect(-W, Y - 5, W * 2, 5.8), M.roof2, { lift: 1 }); g.fillStyle = N(dry > 1 ? C.dry[0] : C.soil); g.fillRect(-W + 0.9, Y - 4.3, W * 2 - 1.8, 3.2); const n = r ? 6 : 3; crop(K, n, (k) => -W + 2.4 + k * 3.7, Y - 2, r); }
+    const X = w * 0.44, Y = -0.8; K.pc(P((p) => { p.moveTo(X - 5.4, Y); p.lineTo(X - 5.4, Y - 4); p.quadraticCurveTo(X, Y - 9.4, X + 5.4, Y - 4); p.lineTo(X + 5.4, Y); p.closePath(); }), tone(K.pal.water2, CRAFT.white, 0.74), { lift: 1 }); lines(K, 0.5, M.stone, (p) => { for (const d of [-2.7, 0, 2.7]) { p.moveTo(X + d, Y); p.lineTo(X + d, Y - 6 + Math.abs(d) * 0.4); } }); if (grow > 1 && !dry) spots(K, C.green, [[X - 2.6, Y - 1.4, 1.5], [X + 1.4, Y - 1.6, 1.7]], 0);
+  } else {
+    const soil = ep === 'stamm' ? sheetPath(ep, 0, 0, w, h, seed + 2) : P((p) => poly(p, [[-w, -h + 0.6], [w - 0.8, -h], [w, h - 0.6], [-w + 0.8, h]])); K.pc(soil, dry > 1 ? C.dry[0] : C.soil, { lift: 0, tex: K.tex(0.3) });
+    lines(K, 0.7, dry > 1 ? C.dry[1] : C.groove, (p) => { if (dry > 1) for (let k = 0; k < 6; k++) { const x = -w + 3 + r1(k, 1) * (2 * w - 6), v = -h + 3 + r1(k, 2) * (2 * h - 5); p.moveTo(x - 2.4, v - 1); p.lineTo(x, v + 0.4); p.lineTo(x + 1, v - 0.8); p.lineTo(x + 3, v + 0.6); } else for (let r = 0; r < rows; r++) { const e = ep === 'stamm' ? Math.sqrt(Math.max(0, 1 - (y(r) / h) ** 2)) : 1; seg(p, (-w + 1.4) * e, y(r) + 0.8, (w - 1.4) * e, y(r) + 0.8); } });
+    for (let r = 0; r < rows; r++) { const e = ep === 'stamm' ? Math.sqrt(Math.max(0, 1 - (y(r) / h) ** 2)) : 1, W = (w - (ep === 'stamm' ? 3 : 1.6)) * e, n = Math.max(2, Math.round((W * 2) / (ep === 'stamm' ? 5.2 : 2))); crop(K, n, (k) => -W + (k * 2 * W) / (n - 1) + (r % 2 ? 0.7 : 0), y(r), r); }
+  }
+  // Ernte: Garben, Kürbisse, Kisten am vorderen Rand; bei Fülle liegt auch der Weg davor voll
+  const load = dry ? 0 : (grow > 3 ? 1 + rich : 0) + (full ? 2 : 0); for (let k = 0; k < load; k++) { const x = ((k + 0.5) / load - 0.5) * w * 1.5, v = h - 0.4 + (k % 2); if (ep === 'mittel') sheaf(K, x, v, 0.92); else if (ep === 'stamm') { gourd(K, x - 1.6, v - 0.8, 2.2); gourd(K, x + 1.8, v - 0.2, 1.8); } else { K.box(x, v + 0.6, 5, 2.8, 2.4, { front: M.roof2, cast: false }); spots(K, C.ripe, [[x - 1, v - 2.8, 1], [x + 0.9, v - 3, 1], [x + 0.2, v - 3.6, 0.9]], 0.4); } }
+  function crop(k0, n, X, Y, r) {
+    if (!dry && grow === 0) { if (ep === 'stamm') spots(K, tone(C.soil, CRAFT.shine, 0.16), Array.from({ length: n }, (_, k) => [X(k), Y, 1.7, 1]), 0.4); else if (ep === 'neu') spots(K, CRAFT.white, [[X(0) - 0.6, Y - 1.6, 0.9, 1.2]], 0.3); return; }
+    const s = dry > 1 ? 2 : grow > 3 ? 0 : grow, tall = (dry ? 0.8 : 1) * (full ? 1.2 : 1) * (0.92 + rich * 0.06);
+    if (ep === 'mittel') {
+      if (dry > 1) { lines(K, 0.8, C.dry[2], (p) => { for (let k = 0; k < n; k += 1.6) { const x = X(k), d = r1(k * 9 | 0, r) < 0.5 ? -1 : 1; p.moveTo(x, Y + 0.8); p.quadraticCurveTo(x, Y - 4, x + d * 2.4, Y - 2.6); p.quadraticCurveTo(x + d * 3.4, Y - 1.4, x + d * 2, Y - 1); } }); return; }
+      if (grow > 3) { lines(K, 0.8, C.stub, (p) => { for (let k = 0; k < n; k++) seg(p, X(k), Y + 0.8, X(k) + 0.2, Y - 0.8); }); return; }
+      const l = [0, 2, 3.8, 5.4][s] * tall, col = pick([0, C.sprout, C.green, C.ripe][s]); lines(K, 0.9, col, (p) => { for (let k = 0; k < n; k++) seg(p, X(k), Y + 0.8, X(k) + (dry ? 1.6 : 0.5) + (r1(k, r) - 0.5) * 0.8, Y - l); });
+      if (s > 1) { g.fillStyle = N(tone(col, CRAFT.shine, s > 2 ? 0.34 : 0.12)); g.fill(P((p) => { for (let k = 0; k < n; k++) { const x = X(k) + (dry ? 1.8 : 0.6), v = Y - l - 0.8; p.moveTo(x + 0.8, v); p.ellipse(x, v, 0.8, s > 2 ? 1.7 : 1.1, 0.2, 0, TAU); } })); } return;
+    }
+    if (dry > 1) { lines(K, 0.9, C.dry[2], (p) => { for (let k = 0; k < n; k++) { const x = X(k), d = k % 2 ? 1 : -1; p.moveTo(x, Y + 0.8); p.quadraticCurveTo(x + d * 0.4, Y - 2.4, x + d * 2, Y - 2); p.arc(x + d * 1.6, Y - 1.1, 0.9, -1, d > 0 ? 2 : -4, d < 0); } }); return; }
+    if (grow > 3) { spots(K, C.stub, Array.from({ length: n }, (_, k) => [X(k), Y, 1.6, 0.8]), 0.2); return; }
+    if (ep === 'neu' && s > 1) lines(K, 0.5, M.wood, (p) => { for (let k = 0; k < n; k++) seg(p, X(k), Y + 0.8, X(k), Y - 5 * tall); });
+    const l = [0, 1.5, 2.3, 2.6][s] * tall, col = pick(s === 1 ? C.sprout : C.green); K.pc(P((p) => { for (let k = 0; k < n; k++) for (const d of [-1, 1]) { const x = X(k), v = Y - (ep === 'neu' ? s : 0); p.moveTo(x, v + 0.8); p.quadraticCurveTo(x + d * l * 0.3, v - l * 1.1, x + d * l * 1.1, v - l * (dry ? 0.1 : 0.8)); p.quadraticCurveTo(x + d * l * 0.9, v + 0.3, x, v + 0.8); } }), col, { lift: 0.5, edge: 0.25 });
+    if (s > 2) for (let k = r % 2; k < n; k += full || rich > 1 ? 1 : 2) { const x = X(k), v = Y; if (ep === 'stamm') gourd(K, x + 0.4, v + 0.2, 1.7); else spots(K, C.ripe, [[x - 0.9, v - 2.4, 0.9], [x + 0.9, v - 3.4, 0.9]], 0.2); }
+  }
+}
+
+// Vorräte: Körbe und Krüge, Säcke und Fässer, Kartons und Kanister. level 0–5 = Einkommen des Orts, full = Fülle
+const goods = {
+  stamm: [(K, x, y) => { K.cyl(x, y, 3, 3.8, K.M.roof2, { top: K.M.dark, ry: 1 }); spots(K, CRAFT.gourd, [[x - 1.1, y - 4.1, 1.2], [x + 1.1, y - 4.2, 1.2]], 0.3); spots(K, K.M.leaf2, [[x, y - 4.9, 1.1]], 0.3); }, (K, x, y) => { K.pc(P((p) => { p.moveTo(x - 1.4, y - 5.6); p.quadraticCurveTo(x - 1.2, y - 4.6, x - 2.8, y - 3.2); p.quadraticCurveTo(x - 3.2, y, x - 1.4, y + 0.6); p.lineTo(x + 1.4, y + 0.6); p.quadraticCurveTo(x + 3.2, y, x + 2.8, y - 3.2); p.quadraticCurveTo(x + 1.2, y - 4.6, x + 1.4, y - 5.6); p.closePath(); }), CRAFT.clay, { lift: 1 }); K.line([[x - 2.4, y - 2.4], [x + 2.4, y - 2.4]], 0.5, CRAFT.bone); }],
+  mittel: [(K, x, y) => { K.pc(P((p) => { p.moveTo(x - 1.4, y - 5.8); p.lineTo(x + 1.4, y - 5.8); p.lineTo(x + 0.9, y - 4.4); p.quadraticCurveTo(x + 3.8, y - 2.6, x + 3, y + 0.6); p.lineTo(x - 3, y + 0.6); p.quadraticCurveTo(x - 3.8, y - 2.6, x - 0.9, y - 4.4); p.closePath(); }), K.M.wall2, { lift: 1 }); K.line([[x - 1, y - 4.5], [x + 1, y - 4.5]], 0.7, CRAFT.rust); }, (K, x, y) => { K.cyl(x, y, 2.9, 5, tone(K.M.wood, K.M.roof2, 0.5), { top: K.M.roof2, ry: 1 }); for (const q of [1.2, 3.8]) K.line([[x - 2.8, y - q + 0.5], [x, y - q + 1.3], [x + 2.8, y - q + 0.5]], 0.5, K.M.dark); }],
+  neu: [(K, x, y) => { K.box(x - 0.5, y + 0.5, 5.4, 4.6, 2.4, { front: K.M.roof2, tex: 'wellpappe', cast: false }); K.g.fillStyle = K.N(CRAFT.bone); K.g.fillRect(x - 1, y - 4.1, 1.1, 4.6); }, (K, x, y) => { K.cyl(x, y, 2.5, 4.8, K.M.wall2, { top: K.M.sheet, ry: 0.9 }); K.line([[x - 2.4, y - 1.8], [x, y - 1], [x + 2.4, y - 1.8]], 1.2, CRAFT.clay); }],
+};
+const PILE = [[-6, 0], [0.2, 0.4], [6.4, 0], [-3, -5], [3.4, -5], [0.2, -10], [-9.4, -3.4], [9.8, -3.4]], AMOUNT = [1, 2, 3, 5, 6, 8];
+export function stock(K, level, full) {
+  const { M, ep } = K, n = full ? 8 : AMOUNT[level]; K.pc(sheetPath(ep, 0, 0.4, 12.4, 4.4, 5), M.sheet, { lift: 1.2 }); if (ep !== 'stamm') K.pc(rect(-9.6, -0.6, 19.4, 2), M.wood, { lift: 0.6 });
+  PILE.slice(0, n).map((q, k) => [...q, k]).sort((a, b) => (b[2] > 5 ? 1 : 0) - (a[2] > 5 ? 1 : 0) || b[1] - a[1] || a[0] - b[0]).forEach(([x, y, k]) => goods[ep][k % 3 === 1 ? 1 : 0](K, x, y));
+  if (!full) return; // Fülle: Der Stapel quillt über, Früchte und Münzscheiben rollen davon
+  spots(K, CRAFT.gourd, [[-2.4, -15.4, 1.8], [2.8, -15.6, 1.8], [-10.6, 2.8, 1.9], [4.4, 4, 1.7], [12.6, 2.4, 1.7]], 0.8); spots(K, CRAFT.brass, [[0.4, -17, 1.7], [-6.4, 4.2, 1.6], [9, 4.6, 1.4], [-13.4, 1, 1.3], [-0.6, 5, 1.3]], 0.8); K.leaf(0.4, -17.6, 4.6, -1, M.leaf, 0.4); K.leaf(-4, -14.6, 4.4, -2.3, M.leaf2, 0.4);
+}
+
+// Kleinkram je Epoche: { w: halbe Breite, u: Höhe, d: Tiefe davor, big: schon in der mittleren Stufe sichtbar, art(K, Zufall) }
+const wheel = (K, x, y, r) => { const { g } = K; K.pc(P((p) => { p.arc(x, y, r, 0, TAU); p.moveTo(x + r - 1, y); p.arc(x, y, r - 1, 0, TAU, true); }), K.M.wood, { lift: 0.7, edge: 0.25 }); g.strokeStyle = K.N(K.M.wood); g.lineWidth = 0.7; g.beginPath(); for (let k = 0; k < 3; k++) { const a = k * 1.047 + 0.3; g.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.stroke(); };
+const logs2 = (K, x, y, r, list) => { for (const [i, j] of list) { K.pc(oval(x + i * r * 2, y - j * r * 1.75, r), tone(K.M.wood, K.M.roof2, 0.5), { lift: 0.7, edge: 0.25 }); K.g.fillStyle = K.N(CRAFT.dough); K.g.fill(oval(x + i * r * 2, y - j * r * 1.75, r * 0.6)); } };
+const wash = (K, x0, x1, y, list) => { const { g } = K; g.strokeStyle = K.N(K.M.dark); g.lineWidth = 0.45; g.beginPath(); g.moveTo(x0, y); g.quadraticCurveTo((x0 + x1) / 2, y + 1.6, x1, y); g.stroke(); let x = x0 + 1; for (const [w, h, c] of list) { const v = y + 0.5 + 1.1 * (1 - ((2 * (x + w / 2 - x0)) / (x1 - x0) - 1) ** 2); K.pc(P((p) => { p.moveTo(x, v); p.lineTo(x + w, v); p.lineTo(x + w + 0.3, v + h); p.quadraticCurveTo(x + w / 2, v + h - 0.8, x + 0.3, v + h + 0.2); p.closePath(); }), CRAFT.cloth[c], { lift: 0.8, edge: 0.25 }); x += w + 0.7; } };
+const pole = (K, x, h, w = 1) => K.line([[x, 0.8], [x, -h]], w, K.ep === 'neu' ? K.M.stone : K.M.wood);
+const HENS = { w: 7, u: 4, d: 3, art() {} };                // zeichnet marks.js, weil sie picken
+export const YARD = {
+  stamm: {
+    brunnen: { w: 7.6, u: 6, d: 4, big: 1, art(K) { K.pc(oval(0, 0, 7.4, 3.8), K.M.wall2, { lift: 0.9 }); K.g.fillStyle = K.N(K.pal.water2); K.g.fill(oval(0, -0.2, 5, 2.3)); for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU + 0.3; K.rock(Math.cos(a) * 6.4, 1 + Math.sin(a) * 3, 3.2, 2.8, k); } K.cyl(5.6, 3.4, 1.7, 2.8, K.M.wood, { top: K.pal.water2 }); } },
+    holz: { w: 7.6, u: 9, d: 2, big: 1, art(K) { pole(K, -7.2, 8); logs2(K, -4.8, -1, 1.6, [[0, 0], [1, 0], [2, 0], [3, 0], [0.5, 1], [1.5, 1], [2.5, 1], [1, 2], [2, 2]]); pole(K, 7.4, 8); } },
+    karren: { w: 9.6, u: 7, d: 2, big: 1, art(K) { lines(K, 1.1, K.M.wood, (p) => { seg(p, -9.6, 1.4, 7, -1.6); seg(p, -8, -1.6, 8.6, -4); for (const x of [-3, 1, 5]) seg(p, x - 2, 0.2, x - 0.6, -2.8); }); goods.stamm[0](K, 0.4, -2.4); K.pc(oval(4.4, -4.2, 3, 2), K.M.roof2, { lift: 0.9 }); K.line([[4.4, -6], [4.6, -2.4]], 0.6, K.M.wood); } },
+    leine: { w: 8, u: 11, d: 1.4, art(K) { pole(K, -8, 10.4); pole(K, 8, 10.4); K.line([[-8.8, -9.8], [8.8, -9.8]], 0.9, K.M.wood); for (const [x, c, h] of [[-4.8, 2, 6], [0.2, 1, 7], [5, 2, 5.4]]) K.pc(P((p) => { p.moveTo(x - 1.8, -9.6); p.lineTo(x + 1.8, -9.6); p.lineTo(x + 2.4, -9 + h * 0.6); p.lineTo(x + 0.9, -9 + h * 0.8); p.lineTo(x, -9 + h); p.lineTo(x - 0.9, -9 + h * 0.8); p.lineTo(x - 2.4, -9 + h * 0.6); p.closePath(); }), CRAFT.cloth[c], { lift: 0.9 }); } },
+    bank: { w: 5.6, u: 3, d: 1.6, art(K) { K.pc(P((p) => p.roundRect(-5.4, -2.8, 10.8, 2.6, 1.2)), K.M.wood, { lift: 0.9 }); spots(K, CRAFT.dough, [[-4.6, -1.5, 0.9, 1.1]], 0); } },
+    zaun: { w: 8.4, u: 5, d: 1, art(K) { lines(K, 1, K.M.wood, (p) => { for (let k = 0; k < 6; k++) seg(p, -8 + k * 3.2, 0.8, -8 + k * 3.2, -4.4 - (k % 2)); }); lines(K, 0.9, K.M.roof2, (p) => { for (const y of [-1, -2.8]) { p.moveTo(-8.6, y); for (let k = 0; k < 6; k++) p.quadraticCurveTo(-8 + k * 3.2 - 1.2, y + (k % 2 ? 0.9 : -0.9), -8 + k * 3.2 + 0.6, y); } }); } },
+    gefaess: { w: 5, u: 6, d: 1.6, art(K) { goods.stamm[1](K, -2.4, 0); goods.stamm[0](K, 2.6, 1.2); } }, huehner: HENS,
+  },
+  mittel: {
+    brunnen: { w: 6.6, u: 14, d: 3, big: 1, art(K) { K.cyl(0, 1, 5.4, 4.4, K.M.stone, { top: K.M.sheet2 }); K.g.fillStyle = K.N(K.M.dark); K.g.fill(oval(0, -3.4, 4, 1.1)); for (const d of [-1, 1]) K.line([[d * 4.8, -3], [d * 4.8, -10]], 1, K.M.wood); K.line([[0, -9], [0, -5.6]], 0.5, K.M.dark); K.cyl(0, -3.8, 1.3, 2, K.M.wood, { top: null }); K.pc(P((p) => poly(p, [[-7, -9], [-4.6, -13.4], [4.6, -13.4], [7, -9]])), K.M.roof, { lift: 1.2, tex: K.tex() }); K.line([[-4.8, -13.4], [4.8, -13.4]], 0.8, K.M.gold); } },
+    holz: { w: 8, u: 10, d: 2, big: 1, art(K) { pole(K, -7.4, 8.4); pole(K, 7.4, 8.4); logs2(K, -4.8, -1, 1.6, [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1], [0.5, 2], [1.5, 2]]); K.pc(P((p) => poly(p, [[-9, -7.4], [-7.6, -10.4], [9, -10.4], [8.6, -7.4]])), K.M.roof2, { lift: 1.2, tex: K.tex() }); } },
+    karren: { w: 9.6, u: 9, d: 2.4, big: 1, art(K) { K.line([[3, -4], [10, -1]], 1, K.M.wood); K.pc(P((p) => { p.moveTo(-7.4, -5.6); p.quadraticCurveTo(-6, -10, -1.6, -9.6); p.quadraticCurveTo(3.4, -9.8, 4.4, -5.6); p.closePath(); }), CRAFT.straw, { lift: 0.8 }); lines(K, 0.5, CRAFT.dough, (p) => { for (let k = 0; k < 6; k++) seg(p, -5.6 + k * 1.6, -6.4, -4.6 + k * 1.3, -8.6); }); K.pc(P((p) => poly(p, [[-8.4, -6], [5, -6], [4, -2.4], [-7.4, -2.4]])), tone(K.M.wood, K.M.roof2, 0.4), { lift: 1 }); wheel(K, -2, -1.2, 3.3); } },
+    leine: { w: 8.6, u: 11, d: 1.4, art(K, h) { pole(K, -8.4, 10.6); pole(K, 8.4, 10.6); wash(K, -8.4, 8.4, -10, h < 0.5 ? [[4, 5.6, 0], [2.4, 3.6, 2], [2.4, 3.8, 1], [3.6, 5.2, 3]] : [[2.4, 3.8, 1], [4.4, 6, 3], [3.6, 5, 0], [2.2, 3.4, 2]]); } },
+    bank: { w: 6.4, u: 4, d: 2, art(K) { K.bench(-0.8, 0, 9); K.cyl(5.2, 1, 1.4, 2, CRAFT.clay, { top: null }); spots(K, K.M.leaf, [[5.2, -2, 1.7, 1.4]], 0.4); } },
+    zaun: { w: 8.4, u: 5, d: 1, art(K) { K.pc(P((p) => { for (let k = 0; k < 7; k++) { const x = -8.2 + k * 2.6; poly(p, [[x - 0.8, 0.8], [x - 0.8, -4], [x, -5.2], [x + 0.8, -4], [x + 0.8, 0.8]]); } p.rect(-8.8, -3.2, 17, 0.9); }), K.M.wall, { lift: 0.9, edge: 0.3 }); } },
+    gefaess: { w: 5.4, u: 6, d: 1.6, art(K) { goods.mittel[1](K, -2.4, 0); goods.mittel[0](K, 2.8, 1); } }, huehner: HENS,
+  },
+  neu: {
+    brunnen: { w: 5, u: 7, d: 3, big: 1, art(K) { K.g.fillStyle = K.N(tone(K.pal.water2, CRAFT.white, 0.3)); K.g.fill(oval(1.6, 1.6, 4.6, 1.6)); K.cyl(0, 0, 1.9, 5, CRAFT.rust, { top: null }); K.dome(0, -4.8, 2.2, 2.2, CRAFT.rust, { ribs: 2, lift: 0.7 }); K.pc(rect(-3.2, -3.8, 6.4, 1.7), tone(CRAFT.rust, CRAFT.shine, 0.3), { lift: 0.6 }); } },
+    holz: { w: 7.4, u: 8, d: 2, big: 1, art(K) { for (let q = 0; q < 4; q++) { const x = q % 2 ? 0.6 : -0.2, y = 0.8 - q * 2.1; K.pc(rect(x - 6.6, y - 0.8, 13, 0.9), K.M.roof2, { lift: 0.7, edge: 0.25 }); K.g.fillStyle = K.N(K.M.wood); for (const d of [-5.8, -0.6, 4.6]) K.g.fillRect(x + d, y - 1.9, 1.5, 1.1); } K.pc(P((p) => poly(p, [[-6, -7.4], [-3.6, -9.2], [7.6, -9.2], [6, -7.4]])), tone(K.M.roof2, CRAFT.shine, 0.3), { lift: 0.5 }); } },
+    karren: { w: 6.6, u: 9, d: 2, big: 1, art(K) { K.pc(P((p) => poly(p, [[-5.4, -7.4], [4.8, -8], [3.4, -3], [-3.8, -3]])), K.M.sheet2, { lift: 0.9 }); K.g.strokeStyle = K.N(K.M.stone); K.g.lineWidth = 0.45; K.g.beginPath(); for (let k = 0; k < 5; k++) { K.g.moveTo(-4.2 + k * 2, -7.4); K.g.lineTo(-3 + k * 1.5, -3); } K.g.moveTo(-4.8, -5.2); K.g.lineTo(4, -5.4); K.g.stroke(); spots(K, K.M.roof2, [[-1.8, -8, 1.7, 1.3], [1.4, -8.4, 1.6, 1.4]], 0.4); K.line([[4.8, -8], [6.6, -9]], 1, CRAFT.rust); K.line([[-3.4, -3], [-3, -0.6], [3.4, -0.6]], 0.7, K.M.stone); spots(K, K.M.dark, [[-2.6, 0.6, 1], [3, 0.6, 1]], 0.3); } },
+    leine: { w: 8, u: 13, d: 1.6, art(K, h) { pole(K, 0, 12, 1.1); K.g.strokeStyle = K.N(K.M.stone); K.g.lineWidth = 0.7; K.g.beginPath(); for (const d of [-1, 1]) { K.g.moveTo(0, -6.4); K.g.lineTo(d * 8, -11.4); } K.g.stroke(); wash(K, -8, 8, -11.4, h < 0.5 ? [[3.6, 5.2, 0], [2.2, 3.4, 2], [2.4, 4, 3], [3.4, 5, 1]] : [[2.4, 4, 3], [4, 5.6, 1], [2.4, 3.6, 0], [3, 4.6, 2]]); } },
+    bank: { w: 7, u: 5, d: 2, art(K) { K.bench(-1.4, 0, 9.4); K.line([[-5.8, -3.6], [3, -3.6]], 1, K.M.wood); K.cyl(5.6, 1, 1.5, 3.8, K.M.stone, { top: K.M.dark }); } },
+    zaun: { w: 8.6, u: 7, d: 1.4, art(K) { for (const x of [-7.6, 0, 7.6]) K.pc(rect(x - 1.4, 0, 2.8, 1.6), K.M.stone, { lift: 0.6 }); lines(K, 0.7, K.M.stone, (p) => { for (const x of [-7.8, -0.5, 0.5, 7.8]) seg(p, x, 0, x, -6.6); for (const y of [-6.6, -0.8]) { seg(p, -7.8, y, -0.5, y); seg(p, 0.5, y, 7.8, y); } }); K.g.strokeStyle = K.N(K.M.stone); K.g.lineWidth = 0.3; K.g.beginPath(); for (let k = 1; k < 5; k++) for (const o of [-7.8, 0.5]) { K.g.moveTo(o + k * 1.5, -6.6); K.g.lineTo(o + k * 1.5, -0.8); } K.g.stroke(); K.pc(rect(2, -5.4, 4, 2.6), CRAFT.dough, { lift: 0.5 }); } },
+    gefaess: { w: 4.6, u: 10, d: 2, art(K) { K.box(-0.6, 0.8, 6, 9.4, 3, { front: tone(CRAFT.clay, K.M.sheet, 0.3), top: K.M.sheet }); K.win(rect(-2.8, -7.4, 3, 4.4), 0.5); K.pc(rect(1, -6.8, 0.9, 1.6), K.M.dark, { lift: 0 }); K.pc(rect(-2.6, -1.6, 4, 1.1), K.M.dark, { lift: 0 }); } }, huehner: HENS,
+  },
+};
+// Huhn oder Taube, Schritt 0 steht, 1 pickt, Blick nach rechts
+export const bird = (ep, k, frame, night) => once(`vogel${ep === 'neu' ? 'n' : ''}${k}${frame}${night ? 1 : 0}`, () => bake(6, 6, 5, (g, S) => {
+  const pal = PALETTES[ep], N = (c) => (night ? tone(c, pal.night, 0.55) : c), neu = ep === 'neu', c = (neu ? CRAFT.dove : CRAFT.hen)[k % 3], hx = frame ? 3 : 1.9, hy = frame ? 1.2 : -2.6; g.fillStyle = rgba(pal.shade, 0.3); g.beginPath(); g.ellipse(0.4, 2.8, 3, 0.9, 0, 0, TAU); g.fill();
+  g.strokeStyle = N(CRAFT.dough); g.lineWidth = 0.5; g.beginPath(); g.moveTo(-0.5, 1.4); g.lineTo(-0.6, 2.8); g.moveTo(0.6, 1.4); g.lineTo(0.7, 2.8); g.stroke();
+  piece(g, S, P((p) => { p.moveTo(-3.6, neu ? 0.4 : -2); p.quadraticCurveTo(-1.4, -1.2, 0.4, -1.4); p.quadraticCurveTo(hx - 0.6, hy - 0.4, hx, hy); p.lineTo(hx + 0.5, hy + 0.9); p.quadraticCurveTo(2.8, 1.9, 0, 1.9); p.quadraticCurveTo(-2.8, 1.9, -3.6, neu ? 0.4 : -2); p.closePath(); }), N(c), { lift: 0.6, shade: pal.shade, edge: 0.3 }); piece(g, S, oval(hx, hy, 1.1), N(c), { lift: 0, shade: pal.shade, edge: 0.25 });
+  g.fillStyle = N(CRAFT.brass); g.beginPath(); g.moveTo(hx + 0.9, hy - 0.4); g.lineTo(hx + 2, hy + (frame ? 0.8 : 0.1)); g.lineTo(hx + 0.8, hy + 0.5); g.fill(); if (!neu) { g.fillStyle = N(CRAFT.tomato); g.fill(oval(hx - 0.1, hy - 1.2, 0.8, 0.6)); } g.fillStyle = N(pal.ink); g.fillRect(hx + 0.2, hy - 0.4, 0.5, 0.5);
+}));
