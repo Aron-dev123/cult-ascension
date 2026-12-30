@@ -96,10 +96,9 @@ export class Particles {
 
   update(dt) {
     for (let i = this.list.length - 1; i >= 0; i--) { const p = this.list[i]; p.age += dt; if (p.age >= p.life) { this.list.splice(i, 1); continue; } if (p.age < 0) continue; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
-    for (let i = this.acts.length - 1; i >= 0; i--) { const e = this.acts[i]; e.age += dt; if (e.then && e.age >= 0) { const f = e.then; e.then = null; f(); } if (e.age >= e.life) this.acts.splice(i, 1); }
+    for (let i = this.acts.length - 1; i >= 0; i--) { const e = this.acts[i]; e.age += dt; if (e.age >= e.life) this.acts.splice(i, 1); }
   }
   // Führt fn nach delay Sekunden aus (z. B. Brandloch genau beim Einschlag)
-  later(delay, fn) { const e = this.act('later', 0, 0, { life: 0.05, delay }); e.then = fn; }
 
   // ---------- Ebenen ----------
   run(table, ctx, view, a, b) { for (const e of this.acts) { const f = table[e.kind]; if (!f || e.age < 0) continue; const r = (e.radius || e.len || 60) * 1.3; if (view && e.kind !== 'bolt' && (e.x + r < view.x0 || e.x - r > view.x1 || e.y + r < view.y0 || e.y - r > view.y1)) continue; ctx.save(); f.call(this, ctx, e, e.age / e.life, a, b); ctx.restore(); } }
@@ -422,7 +421,7 @@ function shaftSprite(color) {
 }
 
 // ---------- Wunder in drei Takten ----------
-// (F, m) mit m = { x, y, R, cult, color, epoch, rot, rival, burn(x, y, r) }; T = Länge der Ankündigung
+// (F, m) mit m = { x, y, R, cult, color, epoch, rot, rival }; T = Länge der Ankündigung
 // W = Mindestmaß, damit auch kleine Wunder über das Ortsgebiet hinaus zu sehen sind
 const T = 0.5, GREEN = { stamm: '#8f9c62', mittel: '#6f9a66', neu: '#7fa08c' }, WATER = '#7fc4d8', wide = (m, w = 165) => Math.max(m.R, w);
 export const MIRACLES = {
@@ -442,7 +441,7 @@ export const MIRACLES = {
   },
   // Lochkeile zielen auf den Punkt. Stammeszeit: Blitz · Mittelalter: Himmelsfeuer · Neuzeit: Blackout
   zorn(F, m) {
-    const neu = m.epoch === 'neu'; F.hush(m.x, m.y, m.R * 1.5, { life: neu ? 2.6 : 1.6, dark: 0.55 }); F.closing(m.x, m.y, 150, 40, { color: neu ? '#a9c9ff' : WEAR.ember, life: T + 0.05, size: 4.4 }); F.later(T, () => m.burn(m.x, m.y, 34));
+    const neu = m.epoch === 'neu'; F.hush(m.x, m.y, m.R * 1.5, { life: neu ? 2.6 : 1.6, dark: 0.55 }); F.closing(m.x, m.y, 150, 40, { color: neu ? '#a9c9ff' : WEAR.ember, life: T + 0.05, size: 4.4 });
     if (neu) { F.blackout(m.x, m.y, 96, { delay: T }); F.burst(m.x, m.y, '#bfdcff', 26, 170, 0.8, T); F.burst(m.x, m.y, '#bfdcff', 12, 120, 0.7, T + 0.3); F.rain(m.x, m.y, 80, '#2a2436', 14, 2, 'schnipsel', T + 0.6); return; }
     if (m.epoch === 'mittel') { F.fireball(m.x, m.y, { delay: T - 0.3 }); F.burst(m.x, m.y, WEAR.ember, 34, 190, 1, T + 0.05); F.glow(m.x, m.y, LIGHT.ember, 150, 1.6, T); F.rain(m.x, m.y, 90, '#3a2a2a', 22, 2.4, 'asche', T + 0.7); return; }
     F.bolt(m.x, m.y, { delay: T }); F.tear(m.x, m.y, 0.5, 96, { delay: T + 0.05, color: WEAR.ember, width: 15, life: 1.1 }); F.burst(m.x, m.y, WEAR.ember, 30, 200, 0.9, T); F.glow(m.x, m.y, LIGHT.ember, 130, 0.9, T); F.rain(m.x, m.y, 80, '#3a2a2a', 18, 2.4, 'asche', T + 0.5);

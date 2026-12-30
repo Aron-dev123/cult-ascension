@@ -3,7 +3,7 @@
 // Bodenkacheln. Bäume und Steine sind keine Kacheln, sondern Listen: sie werden beim Malen
 // des Standbilds als fertige Bildchen gesetzt (spart die Hälfte des Speichers).
 // Wetter und Jahreszeit (setSky, gerufen von weather.js) färben Bäume um und legen Schnee oder Dürre auf den Boden.
-import { WORLD } from '../core/config.js';
+import { WORLD, TOWN_RADIUS } from '../core/config.js';
 import { elevation, moisture, WATER_LEVEL } from '../core/world.js';
 import { hash2 } from '../core/rng.js';
 import { PALETTES, tone, rgba } from './palette.js';
@@ -194,8 +194,8 @@ export class TerrainCache {
     if (list) { this.blocks.delete(key); this.blocks.set(key, list); return list; }
     const g = 25, n = BLOCK / g; list = [];
     const x0 = bi * BLOCK, y0 = bj * BLOCK, towns = this.settlements.filter((s) => s.x > x0 - 160 && s.x < x0 + BLOCK + 160 && s.y > y0 - 160 && s.y < y0 + BLOCK + 160), rs = this.roads.near(x0 - 20, y0 - 20, x0 + BLOCK + 20, y0 + BLOCK + 20);
-    const free = (x, y, road) => !(towns.some((s) => Math.hypot(s.x - x, s.y - y) < [34, 46, 62][s.size] + 24) || this.shafts.some((s) => Math.hypot(s.x - x, s.y - y) < 66) || this.marks.some((q) => Math.abs(q.x - x) < q.r + 8 && y > q.y - q.r * 0.9 && y < q.y + 36) || this.roads.dist(x, y, rs) < road);
-    const open = (x, y) => !towns.some((s) => Math.hypot(s.x - x, s.y - y) < [34, 46, 62][s.size] + 92);   // außerhalb möglicher Gebiete
+    const free = (x, y, road) => !(towns.some((s) => Math.hypot(s.x - x, s.y - y) < TOWN_RADIUS[s.size] + 24) || this.shafts.some((s) => Math.hypot(s.x - x, s.y - y) < 66) || this.marks.some((q) => Math.abs(q.x - x) < q.r + 8 && y > q.y - q.r * 0.9 && y < q.y + 36) || this.roads.dist(x, y, rs) < road);
+    const open = (x, y) => !towns.some((s) => Math.hypot(s.x - x, s.y - y) < TOWN_RADIUS[s.size] + 92);   // außerhalb möglicher Gebiete
     for (let j = bj * n; j < (bj + 1) * n; j++) for (let i = bi * n; i < (bi + 1) * n; i++) {
       const r1 = hash2(this.seed + 11, i, j), r2 = hash2(this.seed + 12, i, j), r3 = hash2(this.seed + 13, i, j);
       const clump = hash2(this.seed + 14, Math.floor(i / 4), Math.floor(j / 4));

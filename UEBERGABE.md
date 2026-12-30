@@ -36,12 +36,9 @@ Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen*
 
 ## 1. Wo wir stehen
 - **30.12.2026 · Branch `grosser-umbau` · Phase 4 von 6**, dazu vorgezogene Teile aus Phase 5 (Schritte 22 bis 28).
-- **PAUSE seit 30.12.2026, 13:16 Uhr** (Wunsch des Nutzers, Limit fast voll). Weiter geht es, sobald er „mach weiter" sagt. Es läuft kein Subagent mehr.
-- **So steigst du ein, in dieser Reihenfolge:**
-  1. **30a** übernehmen: `git apply --3way docs/wip/30a.patch`, durchsehen, `npm test`, Szenarien der Oberfläche. Danach den Patch löschen.
-  2. **21a**: `git apply docs/wip/21a.patch`, im Bild ansehen (`TEIL=juenger node tools/shots.mjs gallery mobil`), Patch löschen, Rest der Liste.
-  3. Gleichzeitig verteilen, je ein Subagent mit eigener Arbeitskopie: **21a**, **21b**, **21c**, **39a**, danach **39b**.
-  4. Alles grün (`npm test`, `KERNE=4 node tools/all.mjs`), dann 30b bis 34 (FPS nur messen, wenn sonst nichts läuft), 38, zweite Runde (40), live stellen (42b bis 47).
+- **Es läuft weiter seit 30.12.2026, 15 Uhr**, mit 5 bis 6 Subagents gleichzeitig. Regeln für sie: [docs/SUBAGENTS.md](docs/SUBAGENTS.md).
+- **So steigst du ein:** Abschnitt L der Schrittliste. Jedes Paket hat eine Zeile. Bei 🔨 zuerst nachsehen, ob es committet ist (`git log --grep "48A1"`) oder ein Zwischenstand
+  in `docs/wip/<Paket>.patch` liegt (`git apply --3way`, ansehen, prüfen). Sonst neu vergeben, Funde und Dateien stehen dort.
 - **Der Branch ist in Ordnung:** Auf `grosser-umbau` liegt nur Geprüftes. Letzter Gesamtlauf nach Schritt 18: 174 Tests grün, 88 von 89 Läufen grün, der rote Test ist seitdem berichtigt.
   Seitdem einzeln geprüft, aber **ohne neuen Gesamtlauf**: Schritt 19 und die Behebungen in [docs/FUNDE.md](docs/FUNDE.md).
   Einzige Ausnahme: Regen und Schnee (`weather.js`) sind berichtigt, aber noch nicht im Bild angesehen (`TEIL=wetter`, Szenario `landschaft`).
@@ -89,11 +86,11 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - ✅ **20b2** Orte und Bauten (villages, landmarks, props, works, structures).
 - ✅ **20b3** Anführer, Landschaft, Tiere, Wetter, Teilchen (leaders, gait, birds, wildlife, scenery, weather, particles, marvels). `people.js` und `figures.js` folgen in 31.
 - ⬜ **21** Funde dort einzeln beheben und abhaken, geteilt in 21a und 21b. Danach alles grün.
-- 🔨 **21a** Landschaft, Tiere, Wetter, Anführer, Teilchen: `docs/funde/20b3.md`, dazu die Stilfunde zu Jüngern, Thron und Wasser aus `35.md`.
+- 🔨 **21a** (jetzt 48C, 48D) Landschaft, Tiere, Wetter, Anführer, Teilchen: `docs/funde/20b3.md`, dazu die Stilfunde zu Jüngern, Thron und Wasser aus `35.md`.
   Drin und in allen drei Epochen im Bild gesehen: Winkelmaß statt Zollstock (dessen Form ähnelte einer verbotenen Rune), Spiegel, Feder. Alles Weitere offen.
-- ⬜ **21b** Orte, Bauten, Grundlagen: `docs/funde/20b1.md`, `20b2.md`, dazu die Stilfunde zu Orten, Nacht und Schildern aus `35.md`.
+- 🔨 **21b** (jetzt 48A, 48B) Orte, Bauten, Grundlagen: `docs/funde/20b1.md`, `20b2.md`, dazu die Stilfunde zu Orten, Nacht und Schildern aus `35.md`.
   Noch nichts geändert. Zuerst die offenen wichtigen Funde: `territory.js:247` (Gebiete werden zwölffach neu gemalt), `terrain.js:244` (Wälder werden schwarz), dann `paint` in `renderer.js` mit `try/finally` absichern.
-- ⬜ **21c** Menschen (`people.js`, `figures.js`): Papierkante statt Comic-Umriss, niemand auf Dächern oder auf dem Zählring (`35.md`).
+- 🔨 **21c** (jetzt 48E) Menschen (`people.js`, `figures.js`): Papierkante statt Comic-Umriss, niemand auf Dächern oder auf dem Zählring (`35.md`).
   Noch nichts geändert.
 
 **G · Übrige Details.** Vieles ist schon gebaut und nur zu prüfen; Fehlendes nachbauen.
@@ -104,13 +101,13 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - ✅ **26** Grafikschwächen: Geschenk und Bekehrung blass auf Gold; Zorn und Wegbruch je Epoche fast gleich; Finsternisscheibe wuchtig; Wagen fahren über den Kraftort.
 - ✅ **27** Dürre und Regen als Zustand: `state.drought` in `src/core/events.js` (jetzt nach Neuladen weg), Regen für den Klang (`rain: 0` in `src/game/fx.js`). Mit Test und altem Spielstand.
 - ✅ **28** Landschaft in `gallery.html` aufnehmen, Szenario `gallery` grün.
-- ⬜ **29** Zählen: mindestens 60 Details abgehakt (jetzt 20), mindestens die Hälfte mit „Z". Alle Epochen und Zoomstufen bei 375 px auf Lesbarkeit ansehen.
+- ⬜ **29** Gezählt: in DETAILS.md sind 95 Details abgehakt, mehr als die Hälfte mit „Z". Offen: alle Epochen und Zoomstufen bei 375 px auf Lesbarkeit ansehen.
 
 **H · Abschluss Phase 5**
 - 🔨 **30a** Aufräumen wie im Skill `simplify` über `src/core`, `src/game`, `src/ui`, `src/main.js`, danach alles grün.
   Fast fertig: `docs/wip/30a.patch` (35 Dateien, Stand 9234cd2). Laut Subagent ist das Verhalten gleich geblieben (Fingerabdrücke). Es fehlen: Durchsicht, `npm test`, Szenarien der Oberfläche.
   Der Patch fing gerade an, den Zettel zu berichtigen, der nicht von selbst verschwindet (`hud.js`), das bitte nachprüfen.
-- ⬜ **30b** Dasselbe über `src/render` nach den Listen „Vereinfachen" aus 20b1 bis 20b3, zusammen mit Schritt 21.
+- 🔨 **30b** (in 48A bis 48E, nach den Fehlern) Dasselbe über `src/render` nach den Listen „Vereinfachen" aus 20b1 bis 20b3, zusammen mit Schritt 21.
 - ⬜ **31** Skill `code-review` (high), Funde in `docs/FUNDE.md`.
 - ⬜ **32** Funde beheben. Danach alles grün.
 - ⬜ **33** FPS messen, wenn sonst nichts läuft: `EPOCH=stamm|mittel|neu node tools/shots.mjs fps mobil`. Werte in Abschnitt 5 eintragen.
@@ -125,9 +122,9 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - ✅ **37** Verständlichkeit für neue Spieler und Balancing, alle drei Epochen.
 - ⬜ **38** Skill `code-review` (high).
 - ⬜ **39** Alle Funde beheben, geteilt in 39a und 39b. Danach alles grün.
-- ⬜ **39a** Texte und Anleitung nach `docs/funde/37.md`.
+- ⬜ **39a** (jetzt 48G) Texte und Anleitung nach `docs/funde/37.md`.
   Noch nichts geändert. Erst 30a übernehmen, weil beide dieselben Dateien ändern.
-- ⬜ **39b** Duellbühne, Kulissen, Rahmen aus `docs/funde/35.md` und alles aus `36a` bis `36c`, erst nach 30a.
+- ⬜ **39b** (jetzt 48H) Duellbühne, Kulissen, Rahmen aus `docs/funde/35.md` und alles aus `36a` bis `36c`, erst nach 30a.
 
 **J · Phase 6, Runde 2**
 - ⬜ **40** Prüfungen aus 35 bis 38 (36a bis 36c) mit neuen Subagents wiederholen.
@@ -141,6 +138,45 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - ⬜ **45** `grosser-umbau` in `main` übernehmen und pushen. **Nur wenn Tests und alle Szenarien fehlerfrei sind.** Verfehlt nur ein Messwert sein Ziel, trotzdem live stellen und es sagen.
 - ⬜ **46** Live-Seite prüfen (Adresse in README.md), Handy und Desktop, alle drei Epochen.
 - ⬜ **47** Abschlussbericht an den Nutzer (AUFTRAG.md, „ABSCHLUSS").
+
+**L · Restarbeit in Wellen** (Aufteilung des Nutzers vom 30.12., ersetzt die Reihenfolge von 21, 30b, 39). Jede Datei gehört nur einem Bereich.
+Wer eine fremde oder gemeinsame Datei braucht (`config.js`, `palette.js`, `paper.js`, `gallery.html`), meldet es dem Hauptchat.
+Funde stehen mit Dateiname und Zeile in `docs/funde/`, unten nur Stichworte.
+
+*Welle 1* (Dateien in `src/render`, wenn nichts anderes dasteht)
+- ✅ **48-0** Gemeinsames vorab: Ortsradius `TOWN_RADIUS` in `config.js`, tote Ersatzspuren (`addLocal`) entfernt, `aideSpot` in `leaders.js` für Jünger und ihr Zeichen.
+- **48A Grundlagen:** renderer, terrain, territory, roads, scars, rise, view, patterns, decor, light, effects
+  - 🔨 **48A1** `territory.js:247` Gebiete zwölffach neu · `terrain.js:244` schwarze Wälder samt Vereinfachen 241–246 · `paint` mit `try/finally` · Kacheln verschieden scharf (35)
+  - ⬜ **48A2** Übergänge: `renderer.js:241` (Streifen, Rechteck), `:167` (Größenänderung), `:222` (Lichtkegel 255) · `territory.js:243` (Lichthof) · `patterns.js:16` (Muster nach Laden)
+  - ⬜ **48A3** `roads.js:175` · „Weniger Bewegung" in renderer, rise · `renderer.js:284`, `:370` · `rise.js:59`, `:86`
+  - ⬜ **48A4** Stil (35): Gebiet über Wasser, graue Vielecke, Sicheln, Enthüllung, Schilder über Effekten, Frühling/Sommer · Vereinfachen aus 20b1
+- **48B Orte und Bauten:** villages, landmarks, props, structures, works, sprites, marks
+  - 🔨 **48B1** Stil (35): Ort nachts Braunoliv, Ort überladen (höchstens zwei Schmuckarten, Zählring frei), Wimpelkette, Tafeln und Flammen beim Aufstand
+  - ⬜ **48B2** `villages.js:259`, `:354` · `sprites.js:29` (zweimal) · `structures.js:86`, `:143` samt `marks.js` („Weniger Bewegung")
+  - ⬜ **48B3** `villages.js:212` · `structures.js:153`, `:179` · Seuchenlöcher (35) · Vereinfachen aus 20b2
+- **48C Landschaft:** scenery, wildlife, birds, weather, marvels, particles
+  - 🔨 **48C1** Obergrenzen gleichmäßig verteilen (`scenery.js:304`, `:285`, `wildlife.js:151`, `birds.js:46`) · Regen und Schnee im Bild prüfen · `birds.js:64` · `scenery.js:189`, `:192`
+  - ⬜ **48C2** `marvels.js:120` · `particles.js:54` · „Weniger Bewegung" in scenery, marvels · Frühling mit Blütenteppich (35) · Hunde `wildlife.js:147`
+  - ⬜ **48C3** Vereinfachen aus 20b3 (scenery, wildlife, birds, particles)
+- **48D Anführer und Jünger:** leaders, gait
+  - 🔨 **48D1** `gait.js:50`, `:49`, `:69` · `leaders.js:137`, `:118` · am Thron stehen drei Anführer übereinander (35)
+  - ⬜ **48D2** „Weniger Bewegung" (`leaders.js:141`, `gait.js:74`) · Jünger je Epoche unterscheidbar (35) · `leaders.js:150` · Vereinfachen
+- **48E Menschen:** people, figures
+  - 🔨 **48E1** Stil (35): Papierkante statt Comic-Umriss, niemand auf Dächern, Zählring frei
+  - ⬜ **48E2** Code-Prüfung von `people.js` und `figures.js` (fehlte in 20b3), Funde beheben, Backen beim Umschlag auf Nacht (20b3, Vereinfachen)
+- 🔨 **36b** Rest der Prüfung Mittelalter (Prüfer, ändert nichts): „Nicht geprüft" in `docs/funde/36b.md`
+- **48G Texte und Anleitung** (39a, `docs/funde/37.md`), erst nach 30a: `src/core`, in `src/ui` town, hud, tutorial, meta, me, cults, founding, build, risebar, duelui
+  - ⬜ **48G1** Falsche Texte (die ersten zehn Funde)
+  - ⬜ **48G2** „So geht's" im Titel und in der Pause, wie man verliert, Seelenfunken, Epochenregel, Niederlage mit Grund
+  - ⬜ **48G3** Warnungen: Glaube unter 25, Spaltung, verlorene Weihe, Ablauf des Pakts
+  - ⬜ **48G4** Wörter ohne Erklärung, Führung in den ersten Minuten
+- **48H Bühne, Rahmen, Bedienung** (39b, aus 35 und 36a bis 36c), erst nach 30a: in `src/ui` stage, skin, papertown, title, figure, bubbles, coach, divine, dazu `style.css`, `src/main.js`, `src/render/labels.js`
+  - ⬜ **48H1** Titel verzerrt nach Drehen, göttliche Flamme, Kulissenhäuser der Neuzeit, „Du" in der Fernsicht
+  - ⬜ **48H2** Hinweiszettel über Kartenköpfen (Kerbe, quer), Tipp auf Rivalenschild, Sprechblasen, Kopfzeile bei 667×375
+  - ⬜ **48H3** Knöpfe aus Goldpapier, eine Kantenart, Feld „Tag", Kerbe, Duellhimmel je Epoche, Ortszeichen, Lichterkette
+
+*Welle 2:* alles grün, Schritt 29, dann die Code-Prüfung (31, 38) nach denselben Bereichen, danach Funde beheben (32).
+*Welle 3:* Schritt 40 mit frischen Prüfern gleichzeitig für Stil, jede Epoche, Verständlichkeit und Code, dann 41 und live stellen.
 
 ## 3. Fertig und geprüft
 - **Logik `src/core`** mit 170 Tests: Lehren, Gebote, Weihe und Pilgernetz, Jünger, Erhebung als Finale (auch für Rivalen), Epochenregeln,

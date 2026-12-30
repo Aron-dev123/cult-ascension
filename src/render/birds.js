@@ -3,11 +3,11 @@
 // Über einem Fest kreist ein heller Schwarm, über einer Seuche kreisen Krähen. Weit oben ziehen Keile vorbei,
 // in der Neuzeit auch ein Papierflieger. Alle Flügel eines Bildes liegen in vier gemeinsamen Pfaden.
 import { hash2 } from '../core/rng.js';
-import { WORLD } from '../core/config.js';
+import { WORLD, TOWN_RADIUS } from '../core/config.js';
 import { rgba, tone } from './palette.js';
 import { P, poly } from './paper.js';
 import { oval } from './works.js';
-import { land, stamp, inBox, alarmNear, TOWN } from './scenery.js';
+import { land, stamp, inBox, alarmNear } from './scenery.js';
 import { isFeast } from './view.js';
 
 const TAU = Math.PI * 2, mod = (a, m) => ((a % m) + m) % m, MAX = 46;
@@ -28,7 +28,7 @@ export class Birds {
     this.T = T; this.flocks = []; const S = T.seed + 7001, g = 300, kind = KIND[T.epoch];
     for (let j = 0; j < 10; j++) for (let i = 0; i < 10; i++) { if (hash2(S, i, j) > 0.55) continue; for (let q = 0; q < 5; q++) { const x = (i + hash2(S + 1, i, j * 7 + q)) * g, y = (j + hash2(S + 2, i, j * 7 + q)) * g; if (!this.ok(x, y)) continue; const id = i * 10 + j; this.flocks.push({ id, x, y, x1: x, y1: y, t0: -99, hop: 0, n: kind.n - (id % 3) }); break; } }
   }
-  ok(x, y) { const T = this.T, k = T.sheetAt(x, y); return x > 60 && y > 60 && x < WORLD.size - 60 && y < WORLD.size - 60 && k >= 3 && k !== 9 && k < 12 && !T.settlements.some((s) => Math.hypot(s.x - x, s.y - y) < TOWN[s.size] + 32) && !T.avoid.some((a) => Math.hypot(a.x - x, a.y - y) < a.r + 8) && !T.marks.some((m) => Math.hypot(m.x - x, m.y - y) < m.r + 4); }
+  ok(x, y) { const T = this.T, k = T.sheetAt(x, y); return x > 60 && y > 60 && x < WORLD.size - 60 && y < WORLD.size - 60 && k >= 3 && k !== 9 && k < 12 && !T.settlements.some((s) => Math.hypot(s.x - x, s.y - y) < TOWN_RADIUS[s.size] + 32) && !T.avoid.some((a) => Math.hypot(a.x - x, a.y - y) < a.r + 8) && !T.marks.some((m) => Math.hypot(m.x - x, m.y - y) < m.r + 4); }
   startle(f) {
     const { state } = this, near = (o, r) => Math.abs(o.x - f.x) < r && Math.abs(o.y - f.y) < r && Math.hypot(o.x - f.x, o.y - f.y) < r;
     if (alarmNear(f.x, f.y, 0.8)) return true; for (const c of state.cults) { if (!c.alive) continue; if (c.leader.dead <= 0 && near(c.leader, 64)) return true; if (c.disciples) for (const d of c.disciples) if (d.moving && near(d, 44)) return true; } for (const w of state.wanderers) if (near(w, 38)) return true; return false;
@@ -57,7 +57,7 @@ export class Birds {
     // Kreise über Orten: Fest hell und lebhaft, Seuche dunkel und träge
     for (const s of state.settlements) {
       const feast = isFeast(state, s), sick = s.plague > 0; if (!(feast || sick) || !inBox(v, s.x, s.y, 70)) continue; const P0 = feast ? bright : crow, m = feast ? 13 : 7; P0.any = true;
-      for (let i = 0; i < m && left > 0; i++) { left--; const dir = feast ? 1 : -1, w = feast ? 0.75 : 0.34, a = t * w * dir + i * (feast ? 0.3 : 1.05), r = TOWN[s.size] + (feast ? 62 + Math.sin(t * 0.6 + i * 1.7) * 15 : 34 + (i % 3) * 17), x = s.x + Math.cos(a) * r, y = s.y + 22 + Math.sin(a) * r * 0.86; this.wing(x, y, 24 + (i % 3) * 6, a + (Math.PI / 2) * dir, Math.sin(t * (feast ? 13 : 5) + i * 2) * 0.75 + 0.12, feast ? 9.4 : 10.4, P0); }
+      for (let i = 0; i < m && left > 0; i++) { left--; const dir = feast ? 1 : -1, w = feast ? 0.75 : 0.34, a = t * w * dir + i * (feast ? 0.3 : 1.05), r = TOWN_RADIUS[s.size] + (feast ? 62 + Math.sin(t * 0.6 + i * 1.7) * 15 : 34 + (i % 3) * 17), x = s.x + Math.cos(a) * r, y = s.y + 22 + Math.sin(a) * r * 0.86; this.wing(x, y, 24 + (i % 3) * 6, a + (Math.PI / 2) * dir, Math.sin(t * (feast ? 13 : 5) + i * 2) * 0.75 + 0.12, feast ? 9.4 : 10.4, P0); }
     }
     // Zugvögel im Keil; die Bahn ist an die Welt gebunden
     if (!n && land.rain < 0.3 && land.snow < 0.3) for (let q = 0; q < 2; q++) {

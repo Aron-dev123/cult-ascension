@@ -25,8 +25,9 @@ import { FX } from './effects.js';
 import { drawMarks, drawSpot } from './marks.js';
 import { outskirts, lifeSig } from './villages.js';
 import { Labels } from './labels.js';
-import { LEADER, POWERS } from '../core/config.js';
-import { drawSettlement, drawPeople, drawKraftort, shineKraftort, drawLeader, drawDisciple, drawWanderer, clearLayoutCache, resetBakes, SETTLEMENT_RADIUS } from './sprites.js';
+import { LEADER, POWERS, TOWN_RADIUS } from '../core/config.js';
+import { aideSpot } from './leaders.js';
+import { drawSettlement, drawPeople, drawKraftort, shineKraftort, drawLeader, drawDisciple, drawWanderer, clearLayoutCache, resetBakes } from './sprites.js';
 import { drawPilgrims } from './people.js';
 import { drawBuildingBody, drawBuildingLive, drawBuildingGlow, drawBeam, buildingSig, clearBuildingCache, FOOTPRINT } from './structures.js';
 import { glow } from './light.js';
@@ -193,7 +194,7 @@ export class Renderer {
     for (const r of this.terrain?.roads.list ?? []) { const d = Math.hypot(r.cutAt.x - at.x, r.cutAt.y - at.y); if (d < rd) { rd = d; road = r; } }
     let foe = null, most = 0; if (town) for (const k in town.f) if (+k !== cult.id && town.f[k] > most && state.cults[k]) { most = town.f[k]; foe = state.cults[k]; }
     const R = e.radius || POWERS[e.id]?.radius || 160, rot = e.id === 'wegbruch' && road ? road.cutAt.rot : 0.5;
-    run(this.particles, { x: at.x, y: at.y, R, cult, color: cult.color, epoch: state.epoch, rot, rival: foe ? foe.color : '#c9bba6', burn: (x, y) => { this.scars.addLocal(state, 'zorn', x, y); } });
+    run(this.particles, { x: at.x, y: at.y, R, cult, color: cult.color, epoch: state.epoch, rot, rival: foe ? foe.color : '#c9bba6' });
   }
 
   // ---------- Ruhendes ----------
@@ -275,7 +276,7 @@ export class Renderer {
     for (const m of [cuts, this.lastCut]) for (const [id] of m) if (cuts.get(id) !== this.lastCut.get(id)) { const b = this.terrain.roads.box(id, zoom); if (b) this.changed.push(b); }
     this.lastCut = cuts;
     const worn = this.scars.watch(state); this.changed.push(...worn, ...this.rise.watch(state));
-    if (moved || worn.length || grown) this.terrain.avoid = [...outskirts(state), ...state.buildings.map((b) => ({ x: b.x, y: b.y, r: (FOOTPRINT[b.type] ?? 30) + 13 })), ...this.scars.all(state).map((o) => ({ x: o.x, y: o.y, r: this.scars.room(o) }))];
+    if (moved || worn.length || grown) this.terrain.avoid = [...outskirts(state), ...state.buildings.map((b) => ({ x: b.x, y: b.y, r: (FOOTPRINT[b.type] ?? 30) + 13 })), ...state.scars.map((o) => ({ x: o.x, y: o.y, r: this.scars.room(o) }))];
     for (const list of [this.terrain.dirty, this.territory.dirty, this.changed]) for (const r of list.splice(0)) mark(r);
   }
 
@@ -316,7 +317,7 @@ export class Renderer {
 
     ctx.setTransform(k, 0, 0, k, -px, -py);
     const P = this.particles, info = this.info;
-    if (P.busy) P.avoid = [...seen.towns.map((s) => ({ x: s.x, y: s.y, r: SETTLEMENT_RADIUS[s.size] + 6 })), ...seen.buildings.map((b) => ({ x: b.x, y: b.y, r: (FOOTPRINT[b.type] ?? 30) * 0.9 }))];
+    if (P.busy) P.avoid = [...seen.towns.map((s) => ({ x: s.x, y: s.y, r: TOWN_RADIUS[s.size] + 6 })), ...seen.buildings.map((b) => ({ x: b.x, y: b.y, r: (FOOTPRINT[b.type] ?? 30) * 0.9 }))];
     P.drawGround(ctx, pal, v, night);
     this.terrain.roads.drawNets(ctx, state, v, z, t, night);
     this.scars.drawLive(ctx, state, v, t);
@@ -326,7 +327,7 @@ export class Renderer {
     this.rise.drawPaths(ctx, state, v, z, t, night);
     drawSpot(ctx, state, v, pal, night, t, z);
     const sel = state.settlements[ui.selected];
-    if (sel) this.dots(ctx, sel.x, sel.y, SETTLEMENT_RADIUS[sel.size] + 25, z, '#ffffff', t * 0.15, 2.4);
+    if (sel) this.dots(ctx, sel.x, sel.y, TOWN_RADIUS[sel.size] + 25, z, '#ffffff', t * 0.15, 2.4);
     const selB = state.buildings.find((b) => b.id === ui.selBuilding);
     if (selB) this.drawRadius(ctx, state, selB, z, t, true);
     for (const b of seen.buildings) drawBuildingLive(ctx, state, b, t, night);
@@ -355,16 +356,12 @@ export class Renderer {
     this.labels.draw(ctx, state, seen.towns, state.cults.filter((c) => c.alive && c.leader.dead <= 0 && inView(c.leader)), (s) => this.territory.look(state, s, t), z, t, dt, night);
   }
 
-  // Jünger: Begleiter fächern sich hinter dem Anführer auf, Entsandte stehen versetzt am Ort. Ob jemand geht, zeigt sein Weg.
+  // Jünger: Ob jemand geht, zeigt sein Weg.
   drawDisciples(ctx, state, inView, t, z, night) {
     for (const c of state.cults) if (c.alive) c.disciples?.forEach((d, i) => {
       if (!inView(d)) return;
       const was = this.walk.get(d.id) ?? { x: d.x, y: d.y, at: -9 }; if (Math.hypot(d.x - was.x, d.y - was.y) > 0.05) was.at = t; was.x = d.x; was.y = d.y; this.walk.set(d.id, was);
-      // Begleiter halten einen Bogen links hinter dem Anführer, Entsandte stehen je Kult versetzt
-      const home = d.sid === null && d.bid === null, L = c.leader; let { x, y } = d;
-      if (home) { const a = Math.PI * (0.78 + i * 0.2), r = 50 * Math.max(1, 0.6 / z), near = Math.max(0, 1 - Math.hypot(d.x - L.x, d.y - L.y) / 90); x += (L.x + Math.cos(a) * r - x) * near; y += (L.y + Math.sin(a) * r * 0.62 - y) * near; }
-      else { x += Math.cos(c.id * 1.7 + i) * 13; y += Math.sin(c.id * 1.7 + i) * 9; }
-      drawDisciple(ctx, state, c, { id: d.id, trait: d.trait, x, y, moving: t - was.at < 0.2 }, t, z, night);
+      drawDisciple(ctx, state, c, { id: d.id, trait: d.trait, ...aideSpot(c, d, i, z), moving: t - was.at < 0.2 }, t, z, night);
     });
   }
 

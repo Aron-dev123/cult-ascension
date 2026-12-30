@@ -21,12 +21,12 @@ export const FX = {
   // Papierschirm der Warte: der Einschlag zersplittert daran
   guard(F, e, at, cult) { F.closing(at.x, at.y - 30, 110, 46, { color: WEAR.ember, life: 0.4, size: 3.6 }); F.guard(at.x, at.y + 6, col(cult)); F.burst(at.x, at.y - 54, WEAR.ember, 22, 150, 1, 0.3); F.glow(at.x, at.y - 44, LIGHT.ember, 88, 0.7, 0.28); },
   event(F, e, at) { if (e.kind === 'plague') { F.closing(at.x, at.y, 60, 108, { color: '#7f8f4a', life: 1.3, hole: 'punkt', size: 4 }); F.rain(at.x, at.y, 84, '#6f8a4a', 26, 1.8, 'schnipsel'); } else if (e.kind === 'aufstand') { F.seam(at.x, at.y, 0.3, 190, { life: 1, amp: 10 }); F.burst(at.x, at.y, WEAR.ember, 20, 120, 1); } else { F.rise(at.x, at.y, '#ff8a3d', 18); F.glow(at.x, at.y, LIGHT.flame, 84, 1.2); } },
-  death(F, e, at, cult, state) { F.bolt(at.x, at.y); F.tear(at.x, at.y, 0.4, 120, { color: col(cult), life: 1.6, width: 16 }); F.burst(at.x, at.y, col(cult), 44, 180, 1.5); F.glow(at.x, at.y, LIGHT.flame, 170, 1); F.rain(at.x, at.y, 90, PAPER, 16, 2.4, 'zettel', 0.4); this.scars.addLocal(state, 'duel', at.x, at.y, 60, e.cid); },
+  death(F, e, at, cult, state) { F.bolt(at.x, at.y); F.tear(at.x, at.y, 0.4, 120, { color: col(cult), life: 1.6, width: 16 }); F.burst(at.x, at.y, col(cult), 44, 180, 1.5); F.glow(at.x, at.y, LIGHT.flame, 170, 1); F.rain(at.x, at.y, 90, PAPER, 16, 2.4, 'zettel', 0.4); },
   respawn(F, e, at, cult) { if (cult) F.wave(at.x, at.y, cult, 120, 1.2, false); F.fold(at.x, at.y, 44, { color: col(cult), cult, n: 8 }); F.glow(at.x, at.y, col(cult), 110, 1.2); F.rise(at.x, at.y, col(cult), 18); },
   schism(F, e, at, cult) { F.tear(at.x, at.y, 0.9, 150, { color: col(cult) }); F.burst(at.x, at.y, col(cult), 26, 130, 1.4); if (cult) F.wave(at.x, at.y, cult, 140, 1.2, false, 0.3); },
   // Verrat: der Vertrag reißt
   betray(F, e, at, cult) { F.rip(at.x, at.y, [col(cult)]); F.burst(at.x, at.y - 30, LIGHTPAPER, 14, 90, 1.2, 0.1); F.glow(at.x, at.y - 30, LIGHT.ember, 70, 0.8); },
-  destroy(F, e, at, cult, state) { this.scars.addLocal(state, 'ruin', at.x, at.y, 60, e.cid); F.burst(at.x, at.y, WEAR.ember, 26, 140); F.rain(at.x, at.y, 60, '#3a2a2a', 14, 2.4, 'asche', 0.3); F.glow(at.x, at.y, LIGHT.ember, 110, 1); },
+  destroy(F, e, at, cult, state) { F.burst(at.x, at.y, WEAR.ember, 26, 140); F.rain(at.x, at.y, 60, '#3a2a2a', 14, 2.4, 'asche', 0.3); F.glow(at.x, at.y, LIGHT.ember, 110, 1); },
   ruin(F, e, at, cult, state) { FX.destroy.call(this, F, e, at, cult, state); },
   // Weihe: Loch um Loch schließt sich der Kranz
   holy(F, e, at, cult) { if (!cult) return; F.punch(at.x, at.y, 122, cult.color); F.fold(at.x, at.y, 88, { color: cult.color, cult, n: 14, life: 1.5 }); F.wave(at.x, at.y, cult, 180, 1.6, false, 0.5); F.glow(at.x, at.y, cult.color, 120, 1.4); },
@@ -39,7 +39,7 @@ export const FX = {
   gift(F, e, at, cult) { F.closing(at.x, at.y, 128, 78, { color: GOLD, life: 1.1, hole: 'blatt', size: 3.6 }); F.rain(at.x, at.y, 74, CORN, 26, 1.8, 'blatt'); F.rain(at.x, at.y, 60, col(cult), 10, 1.8, 'schnipsel', 0.1); F.glow(at.x, at.y, GOLD, 90, 1.2); },
   charter(F, e, at, cult) { F.fold(at.x, at.y, 88, { color: col(cult), cult, n: 12, life: 1.8 }); F.rain(at.x, at.y, 70, LIGHTPAPER, 18, 1.8, 'zettel'); F.closing(at.x, at.y, 130, 104, { color: GOLD, life: 1.4, hole: 'punkt', size: 3.4 }); },
   broadcast(F, e, at, cult) { F.drums(at.x, at.y, 190, { color: col(cult), beats: 3, life: 1.8 }); if (cult) F.wave(at.x, at.y, cult, 150, 1.4, false); },
-  scandal(F, e, at, cult, state) { F.tear(at.x, at.y, -0.4, 150, { color: col(cult), life: 1.8 }); F.rain(at.x, at.y, 120, LIGHTPAPER, 46, 2.6, 'zettel'); F.seam(at.x, at.y, 0.7, 210, { life: 1.4, amp: 9 }); this.scars.addLocal(state, 'enthuellung', at.x, at.y, 70, e.cid); },
+  scandal(F, e, at, cult, state) { F.tear(at.x, at.y, -0.4, 150, { color: col(cult), life: 1.8 }); F.rain(at.x, at.y, 120, LIGHTPAPER, 46, 2.6, 'zettel'); F.seam(at.x, at.y, 0.7, 210, { life: 1.4, amp: 9 }); },
   feast(F, e, at, cult) { F.drums(at.x, at.y, 150, { color: col(cult), beats: 4, life: 2.4 }); [col(cult), LIGHTPAPER, '#e9a7a0', CORN].forEach((c, k) => F.rain(at.x, at.y, 100, c, 12, 2, k === 3 ? 'blatt' : 'schnipsel', k * 0.1)); },
   fire(F, e, at) { F.rise(at.x, at.y, WEAR.ember, 24); F.closing(at.x, at.y, 60, 96, { color: WEAR.ember, life: 1, size: 3.6 }); F.glow(at.x, at.y, LIGHT.ember, 110, 1.4); },
   spot(F, e, at) { F.closing(at.x, at.y + 8, 130, 44, { color: GOLD, life: 0.8, size: 4.4 }); F.fold(at.x, at.y + 6, 42, { color: GOLD, n: 9, life: 1.3, delay: 0.3 }); F.shafts(at.x, at.y, GOLD, 110, 12, 1.8, 0.4); F.glow(at.x, at.y, GOLD, 90, 1.4, 0.4); },

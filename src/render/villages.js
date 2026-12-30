@@ -1,6 +1,7 @@
 // Orte: Papierplatz mit eigener Schnittkante, Wege, Häuser, Wahrzeichen (landmarks.js), Mitte, Vorstadt,
 // Felder, Vorräte und Kleinkram (Zeichnungen in props.js).
 // Den Anteilsring legt territory.js darum. Erweiterbar: PLANS (Grundrisse), HOUSES, CENTERS (Mitte), YARD (Kleinkram, props.js).
+import { TOWN_RADIUS } from '../core/config.js';
 import { hash2 } from '../core/rng.js';
 import { elevation, roadPoint, terrainAt, T, WATER_LEVEL } from '../core/world.js';
 import { placeIncome } from '../core/economy.js';
@@ -16,7 +17,6 @@ import { MARKS, markBox } from './landmarks.js';
 import { fixedRoads, hasBounty, heartCults, isFeast, isRiot } from './view.js';
 import { YARD, field, stock, drape, rags, pot, shutters, table, confetti, barricade, wreck, torch, mast, hatch, poster, tally, manor, wreathLamp } from './props.js';
 
-export const SETTLEMENT_RADIUS = [34, 46, 62];
 const GROUND = { stamm: '#efe4d1', mittel: '#f3ecdc', neu: '#dedfde' };
 const many = (d) => P(d);
 
@@ -71,7 +71,7 @@ const compass = (n, f) => Array.from({ length: n }, (_, k) => f(Math.cos((k / n)
 const gapOf = (a, b) => Math.abs(((a - b + Math.PI * 3) % TAU) - Math.PI);
 export function siteOf(state, s) {
   const key = `${state.epoch}|${state.seed}|${s.x}|${s.y}|${s.size}|${s.plan ?? ''}|${s.landmark ?? ''}`, old = sites.get(s.id); if (old?.key === key) return old;
-  const R = SETTLEMENT_RADIUS[s.size], high = (x, y) => elevation(state.seed, s.x + x, s.y + y), ways = [];
+  const R = TOWN_RADIUS[s.size], high = (x, y) => elevation(state.seed, s.x + x, s.y + y), ways = [];
   // Wege: Punkte vom Ortsplatz nach draußen, in Ortskoordinaten
   for (const r of fixedRoads(state) ?? []) {
     if (r.a !== s.id && r.b !== s.id) continue; const n = Math.max(4, Math.ceil(r.len / 4)), pts = [];
@@ -87,12 +87,12 @@ export function siteOf(state, s) {
   const open = ways.length > 1 ? Math.min(...ways.map((w, i) => gapOf(w.a, ways[(i + 1) % ways.length].a))) : 0;
   let pair = null, best = 2.2; ways.forEach((a, i) => ways.forEach((b, j) => { const g = gapOf(a.a, b.a); if (j > i && g > best) { best = g; pair = [a, b]; } }));
   const plan = PLANS[s.plan] ? s.plan : wet?.port ? 'hafen' : ways.length > 3 || (ways.length === 3 && s.size && open > 0.9) ? 'kreuzung' : rise > 0.082 || (mid > 0.62 && rise > 0.05) ? 'hang' : pair ? 'strasse' : 'ring';
-  const far = [...state.kraftorte.map((k) => [k.x - s.x, k.y - s.y, 62]), ...state.settlements.filter((o) => o !== s && Math.hypot(o.x - s.x, o.y - s.y) < 300).map((o) => [o.x - s.x, o.y - s.y, SETTLEMENT_RADIUS[o.size] + 34])];
+  const far = [...state.kraftorte.map((k) => [k.x - s.x, k.y - s.y, 62]), ...state.settlements.filter((o) => o !== s && Math.hypot(o.x - s.x, o.y - s.y) < 300).map((o) => [o.x - s.x, o.y - s.y, TOWN_RADIUS[o.size] + 34])];
   const site = { key, id: s.id, x: s.x, y: s.y, R, size: s.size, ways, wet, pair, plan, up: { x: ux / rise * 2, y: uy / rise * 2 }, mark: s.landmark ?? landmarkOf(state, s.id).id, dry: (x, y) => high(x, y) > WATER_LEVEL + 0.012 && far.every((f) => Math.hypot(f[0] - x, f[1] - y) > f[2]), soil: (x, y) => ({ [T.FOREST]: 16, [T.HILL]: 9, [T.SAND]: 7 })[terrainAt(state.seed, s.x + x, s.y + y)] ?? 0 };
   sites.set(s.id, site); return site;
 }
 // Ohne Karte (Musterbogen, erster Aufruf vor dem Zeichnen): Ring ohne Wege
-const bare = (s) => ({ key: '-', id: s.id, R: SETTLEMENT_RADIUS[s.size], size: s.size, ways: [], wet: null, pair: null, plan: PLANS[s.plan] ? s.plan : 'ring', up: { x: 0, y: -1 }, mark: s.landmark ?? null, dry: () => true, soil: () => 0 });
+const bare = (s) => ({ key: '-', id: s.id, R: TOWN_RADIUS[s.size], size: s.size, ways: [], wet: null, pair: null, plan: PLANS[s.plan] ? s.plan : 'ring', up: { x: 0, y: -1 }, mark: s.landmark ?? null, dry: () => true, soil: () => 0 });
 
 // ---------- Grundrisse ----------
 // (Lage) -> { platz, marks: [mögliche Stellen des Wahrzeichens], houses: [Bauplätze, wichtigste zuerst], streets: [Linien], paved: [x, y, rx, ry], … }
@@ -329,7 +329,7 @@ const post = { stamm: (K, big) => { K.line([[0, 1.6], [0, big ? -11 : -8]], 1.7,
 
 // Zeichnet einen ganzen Ort um (0, 0). info = Anteile aus territory.look; detail 0 weit, 1 mittel, 2 nah
 export function drawVillage(ctx, S, state, s, info, night, detail = 2) {
-  const ep = state.epoch, pal = PALETTES[ep], R = SETTLEMENT_RADIUS[s.size], light = (p) => cultLight(state.cults[p.cid].color), main = info.parts[0], own = main ? light(main) : cultLight('#ffcf4a');
+  const ep = state.epoch, pal = PALETTES[ep], R = TOWN_RADIUS[s.size], light = (p) => cultLight(state.cults[p.cid].color), main = info.parts[0], own = main ? light(main) : cultLight('#ffcf4a');
   const { town, plan, houses, mark, places, riot, masts, chalk, seat } = settle(state, s), off = covered(state, s), life = lifeOf(state, s);
   // Nachts wärmt das Licht der Gläubigen den Platz, je mehr glauben, desto stärker
   const warm = main ? 0.12 + 0.24 * Math.min(1, info.sum) : 0, N = night ? (c, k = 0.68) => tone(nightTone(pal, c, k), own.paper, warm) : (c) => c, K = kit(ctx, S, ep, own, { night, lit: !!main, dim: 0.55, warm });

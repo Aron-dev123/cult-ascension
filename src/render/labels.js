@@ -1,11 +1,11 @@
 // Schilder auf der Karte: Papierstreifen mit Kultlasche und Anteilsband für Orte, Namensstreifen für Anführer.
 // Sie weichen einander aus: Das Ortsschild rückt nach oben, wenn darunter ein Anführer steht, Namensstreifen
 // wechseln die Seite. Wechsel haben Trägheit (Vorrang für die bisherige Lage) und gleiten, damit nichts flackert.
+import { TOWN_RADIUS } from '../core/config.js';
 import { hash2 } from '../core/rng.js';
 import { PALETTES, cultLight, tone } from './palette.js';
 import { TAU, bake, makeCanvas, piece, P, poly, shadow, noShadow } from './paper.js';
 import { emblem } from './props.js';
-import { SETTLEMENT_RADIUS } from './villages.js';
 import { HALO } from './leaders.js';
 import { lantern } from './roads.js';
 import { glow } from './light.js';
@@ -74,7 +74,7 @@ export class Labels {
     const ease = (u, to, v) => (dt > 0 ? u + (to - u) * Math.min(1, dt * v) : to), k = figureScale(z) * z, seenT = new Set(), seenL = new Set();
     const people = cults.map((c) => { const x = c.leader.x * z, y = c.leader.y * z, r = Math.max(17, (HALO[c.tier] ?? 0) * 0.8) * k; return { c, x, y, box: [x - r, y - Math.max(30 * k, r), x + r, y + 15 * k] }; }), signs = [];
     for (const s of towns) {
-      const e = townTag(state, s, look(s), z), w = e.hw - PAD, h = e.hh - PAD, x = s.x * z, y = (s.y - SETTLEMENT_RADIUS[s.size] - 19) * z - (z > 0.5 ? 13 : 10);
+      const e = townTag(state, s, look(s), z), w = e.hw - PAD, h = e.hh - PAD, x = s.x * z, y = (s.y - TOWN_RADIUS[s.size] - 19) * z - (z > 0.5 ? 13 : 10);
       let m = this.town.get(s.id); const fresh = !m; if (fresh) this.town.set(s.id, (m = { up: 0 })); seenT.add(s.id);
       // Wie weit muss das Schild hoch, damit jede Figur darunter frei bleibt? Wer schon ausweicht, bleibt etwas länger oben.
       let want = 0; const far = 34 + 48 * k, slack = m.up > 1 ? 9 : 1;

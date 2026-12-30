@@ -10,7 +10,7 @@
 //   placeMarks(T)     Landmarken einer Karte, ruft terrain.js auf, damit dort keine Bäume stehen
 import { PALETTES, LIGHT, cultLight, tone, rgba } from './palette.js';
 import { hash2 } from '../core/rng.js';
-import { WORLD } from '../core/config.js';
+import { WORLD, TOWN_RADIUS } from '../core/config.js';
 import { TAU, makeCanvas, P, poly, piece, shadow, noShadow, texture } from './paper.js';
 import { kit, WORK, oval, rect, arch } from './works.js';
 import { Store, figureSprite, folkFrame } from './figures.js';
@@ -24,7 +24,6 @@ export const GOLD = '#ffcf4a';
 export const land = { wind: 0.25, dir: 1, rain: 0, snow: 0, heat: 0, storm: 0, calm: false, alarms: [], now: 0, phase: 0, swell: 0, surf: 0 };
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const mod = (a, m) => ((a % m) + m) % m;
-export const TOWN = [34, 46, 62];
 
 const store = new Store(3.6e6);
 export const landMemory = () => store.px * 4;   // Bytes aller Bilder der Landschaft
@@ -164,7 +163,7 @@ export function placeMarks(T) {
     for (let i = 0; i < 90; i++) {
       const x = WORLD.size * (0.5 + (hash2(S, n, i * 2) - 0.5) * near), y = WORLD.size * (0.5 + (hash2(S, n, i * 2 + 1) - 0.5) * near), k = T.sheetAt(x, y), [lo, hi] = need.on ?? [3, 10]; if (k < lo || k > hi) continue;
       if ([[-r, 0], [r, 0], [0, -r * 0.6], [0, 9]].some(([u, v]) => { const j = T.sheetAt(x + u, y + v); return j < 3 || Math.abs(j - k) > 2; })) continue;
-      let town = 1e9, R = 0; for (const s of T.settlements) { const d = Math.hypot(s.x - x, s.y - y) - TOWN[s.size] + 34; if (d < town) { town = d; R = TOWN[s.size]; } } if (town < need.town[0] || town > need.town[1]) continue;
+      let town = 1e9, R = 0; for (const s of T.settlements) { const d = Math.hypot(s.x - x, s.y - y) - TOWN_RADIUS[s.size] + 34; if (d < town) { town = d; R = TOWN_RADIUS[s.size]; } } if (town < need.town[0] || town > need.town[1]) continue;
       const d = T.roadDist(x, y); if (d < need.road + (kind === 'plakat' ? 0 : r * 0.4) || (need.far && d > need.far)) continue;
       if (T.shafts.some((s) => Math.hypot(s.x - x, s.y - y) < 116) || out.some((m) => Math.hypot(m.x - x, m.y - y) < (m.kind === kind ? 520 : 250))) continue;
       out.push({ kind, x: Math.round(x), y: Math.round(y), r, n, sway: 0 }); break;
@@ -211,7 +210,7 @@ const post = (ep, night, color) => stamp(`pfosten${color ? 1 : 0}`, ep, night, e
 // Schmuck einer Brücke im Standbild: Seile zwischen den Pfosten, in der Neuzeit Schrägseile an zwei Pylonen
 // Köpfe stehen vor dem Ortsplatz, nie darauf
 function dress(c, r, [i, j], ep, pal, night, w, color, towns) {
-  const inTown = (k) => towns.some((s) => Math.hypot(s.x - r.pts[k][0], s.y - r.pts[k][1]) < TOWN[s.size] + 44); while (i < j - 3 && inTown(i)) i++; while (j > i + 3 && inTown(j)) j--;
+  const inTown = (k) => towns.some((s) => Math.hypot(s.x - r.pts[k][0], s.y - r.pts[k][1]) < TOWN_RADIUS[s.size] + 44); while (i < j - 3 && inTown(i)) i++; while (j > i + 3 && inTown(j)) j--;
   const pts = r.pts, n = j - i, side = (k, d) => { const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, q = pts[Math.min(pts.length - 1, Math.max(0, k))]; return [q[0] - ((b[1] - a[1]) / l) * d, q[1] + ((b[0] - a[0]) / l) * d]; };
   const ink = night ? tone('#d9cdb6', pal.night, 0.4) : tone(ep === 'neu' ? '#eceef2' : '#c9b48f', pal.shade, 0.1), posts = [];
   c.lineCap = 'round';
@@ -272,7 +271,7 @@ class Water {
   }
   // Wasserstellen rund um einen Ort, in denen sich sein Licht spiegelt
   mirror(s) {
-    let list = this.shine.get(s.id); if (list) return list; list = []; const T = this.T, R = TOWN[s.size];
+    let list = this.shine.get(s.id); if (list) return list; list = []; const T = this.T, R = TOWN_RADIUS[s.size];
     for (let r = R + 26; r < R + 214; r += 13) for (let k = 0, n = Math.round(r / 7); k < n; k++) { const a = ((k + hash2(s.id, r, 5) * 0.8) / n) * TAU, x = s.x + Math.cos(a) * r, y = s.y + Math.sin(a) * r; if (T.sheetAt(x, y) <= 1 && T.sheetAt(x - 12, y) <= 1 && T.sheetAt(x + 12, y) <= 1 && T.roadDist(x, y) > 12 && hash2(s.id, r, k) < 0.55) list.push({ x, y, a, r, ph: hash2(s.id, k, r) * TAU }); }
     this.shine.set(s.id, list); return list;
   }
@@ -306,7 +305,7 @@ function fireflies(c, state, info, T) {
     const h = hash2(T.seed + 301, i, j); if (h > 0.5) continue; const x = (i + 0.2 + hash2(T.seed + 302, i, j) * 0.6) * g, y = (j + 0.2 + hash2(T.seed + 303, i, j) * 0.6) * g, k = T.sheetAt(x, y); if (k !== 8 && k !== 9 && !(k === 3 && h < 0.1)) continue;
     left--; const a = h * 40, b = Math.sin(t * (0.9 + h) + a); if (b < -0.2) continue; glow(c, x + Math.sin(t * 0.5 + a) * 13 + Math.sin(t * 1.3 + a * 2) * 4, y + Math.cos(t * 0.43 + a) * 9, 5.6, '#ffe88a', (b + 0.2) * 0.8 * info.night);
   }
-  for (const s of state.settlements) if (left > 0 && isFeast(state, s) && inBox(v, s.x, s.y, 100)) for (let k = 0; k < 14; k++) { left--; const a = t * 0.2 * (k % 2 ? 1 : -1) + k * 1.9, r = TOWN[s.size] + 34 + (k % 4) * 8; glow(c, s.x + Math.cos(a) * r, s.y + Math.sin(a) * r * 0.9 - 6, 6.5, '#ffe88a', (0.5 + 0.5 * Math.sin(t * 2 + k * 2)) * info.night); }
+  for (const s of state.settlements) if (left > 0 && isFeast(state, s) && inBox(v, s.x, s.y, 100)) for (let k = 0; k < 14; k++) { left--; const a = t * 0.2 * (k % 2 ? 1 : -1) + k * 1.9, r = TOWN_RADIUS[s.size] + 34 + (k % 4) * 8; glow(c, s.x + Math.cos(a) * r, s.y + Math.sin(a) * r * 0.9 - 6, 6.5, '#ffe88a', (0.5 + 0.5 * Math.sin(t * 2 + k * 2)) * info.night); }
   c.globalCompositeOperation = 'source-over';
 }
 
@@ -337,7 +336,7 @@ function hem(c, state, info, r, T) {
   if (!info.lod) return; const n = info.night > 0.5;
   for (const s of state.settlements) {
     if (!inBox(info.view, s.x, s.y, 230)) continue; const b = bloomOf(r, state, s); if (!b || !(b.rich || b.poor)) continue; const list = []; const m = b.rich * 3 + b.poor * 6;
-    for (let k = 0; k < m; k++) { const a = k * 2.39996 + s.id, d = b.r + 9 + hash2(s.id, k, 61) ** 1.6 * 26, x = s.x + Math.cos(a) * d, y = s.y + Math.sin(a) * d; if (T.sheetAt(x, y) < 3 || T.roadDist(x, y) < 13 || T.avoid.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + 6) || T.marks.some((o) => Math.hypot(o.x - x, o.y - y) < o.r) || state.settlements.some((o) => o !== s && Math.hypot(o.x - x, o.y - y) < TOWN[o.size] + 62)) continue; list.push([x, y, k % 4]); }
+    for (let k = 0; k < m; k++) { const a = k * 2.39996 + s.id, d = b.r + 9 + hash2(s.id, k, 61) ** 1.6 * 26, x = s.x + Math.cos(a) * d, y = s.y + Math.sin(a) * d; if (T.sheetAt(x, y) < 3 || T.roadDist(x, y) < 13 || T.avoid.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + 6) || T.marks.some((o) => Math.hypot(o.x - x, o.y - y) < o.r) || state.settlements.some((o) => o !== s && Math.hypot(o.x - x, o.y - y) < TOWN_RADIUS[o.size] + 62)) continue; list.push([x, y, k % 4]); }
     for (const [x, y, v] of list.sort((p, q) => p[1] - q[1])) if (inBox(info.view, x, y, 14)) bloomArt(info.epoch, n, v, !b.rich).put(c, x, y, 0.95);
   }
 }

@@ -25,6 +25,8 @@ export const ROADS = {
   bridgeRange: 70,      // so nah an einer Brücke bremst Wasser nicht
 };
 
+export const TOWN_RADIUS = [34, 46, 62];   // Radius eines Orts je Größe
+
 export const SIM = {
   dt: 1 / 30,          // Logik-Schritt in Sekunden
   econInterval: 0.5,   // Wirtschaft/Glaube alle 0,5 s

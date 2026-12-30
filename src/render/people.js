@@ -15,7 +15,7 @@ import * as villages from './villages.js';
 import { land, listen } from './scenery.js';
 import { FOOTPRINT } from './structures.js';
 import { preachPlan } from '../core/actions.js';
-import { LEADER } from '../core/config.js';
+import { LEADER, TOWN_RADIUS } from '../core/config.js';
 import { isLit } from '../core/epochrules.js';
 import { glow } from './light.js';
 import { LIGHT, cultLight, rgba } from './palette.js';
@@ -26,7 +26,7 @@ export const figure = (epoch, color, night) => figureSprite(epoch, 0, 'raise', 0
 const MOST = 90;                                          // Menschen je Bild
 const PACE = { walk: 12, carry: 10, haul: 10.5, push: 9, roll: 11, run: 27, flee: 30, bundle: 12, cart: 9, lamp: 13 };   // Einheiten je Sekunde
 const STRIDE = { walk: 1.85, carry: 1.7, haul: 1.8, push: 1.8, roll: 1.85, run: 2.7, flee: 3, bundle: 1.85, cart: 1.8, lamp: 1.9 };   // Weg je Einzelbild: Füße rutschen nicht
-const { SETTLEMENT_RADIUS } = villages, planOf = (state, s) => (villages.settle ? villages.settle(state, s) : villages.layoutOf(s));   // settle liest zuvor die Lage am Weg und am Wasser
+const planOf = (state, s) => (villages.settle ? villages.settle(state, s) : villages.layoutOf(s));   // settle liest zuvor die Lage am Weg und am Wasser
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // ---------- Alltag ----------
@@ -286,7 +286,7 @@ const CELL = 7, WALL = 9;                                // Kosten je Feld: 1 fr
 const G = new Float32Array(3600), FROM = new Int16Array(3600), DONE = new Uint8Array(3600);
 class Ground {
   constructor(state, s, lay, T) {
-    const R = this.R = SETTLEMENT_RADIUS[s.size], pl = lay.places ?? {}, far = [...(pl.felder ?? []), ...(pl.tore ?? []), pl.wasser].filter(Boolean);
+    const R = this.R = TOWN_RADIUS[s.size], pl = lay.places ?? {}, far = [...(pl.felder ?? []), ...(pl.tore ?? []), pl.wasser].filter(Boolean);
     const H = this.H = Math.min(200, Math.max(R + 58, ...far.map((q) => Math.max(Math.abs(q.x), Math.abs(q.y)) + 26))), n = this.n = Math.ceil((2 * H) / CELL), cost = this.cost = new Uint8Array(n * n);
     this.T = T; this.s = s; this.lay = lay; this.town = pl.platz ?? { x: 0, y: 0 };
     const w = pl.wasser, l = w ? Math.hypot(w.x, w.y) : 0; this.bay = l && l < R + 10 ? { x: w.x / l, y: w.y / l, c: l + 3 } : null;   // Hafen: hinter der Uferstelle ist Wasser, auch auf dem Ortsbogen
@@ -561,7 +561,7 @@ function wayTo(T, state, net, pick) {
     const { r, flip, to } = step.get(at), n = r.pts.length, ends = [state.settlements[r.a], state.settlements[r.b]];
     for (let k = 0; k < n; k++) {
       const i = flip ? n - 1 - k : k, p = r.pts[i], q = r.pts[clampTo(i + (flip ? -1 : 1), n)], w = r.pts[clampTo(i + (flip ? 1 : -1), n)], dx = q[0] - w[0], dy = q[1] - w[1], l = Math.hypot(dx, dy) || 1, off = r.spans.some(([u, v]) => i >= u && i <= v) ? 3 : T.roads.w + 3.4;
-      const rim = Math.min(...ends.map((o) => Math.hypot(o.x - p[0], o.y - p[1]) - villages.SETTLEMENT_RADIUS[o.size] - 5)); pts.push({ x: p[0] - (dy / l) * off, y: p[1] + (dx / l) * off, a: clamp01(rim / 12) });
+      const rim = Math.min(...ends.map((o) => Math.hypot(o.x - p[0], o.y - p[1]) - TOWN_RADIUS[o.size] - 5)); pts.push({ x: p[0] - (dy / l) * off, y: p[1] + (dx / l) * off, a: clamp01(rim / 12) });
     }
     at = to;
   }
@@ -592,7 +592,7 @@ const shine = (ctx, x, y, left, size, color, a) => { ctx.globalCompositeOperatio
 const gait = new WeakMap();
 function afloat(w, state, info) {
   const { renderer } = info, T = renderer.terrain; if (T.sheetAt(w.x, w.y + 3) >= 2 || T.roadDist(w.x, w.y) < 8) return false;
-  for (const s of state.settlements) { const d = dist(s, w); if (d > 210) continue; const L = renderer.territory.look(state, s, info.t); if (d < villages.SETTLEMENT_RADIUS[s.size] + 8 || (L.parts.length && d < L.r * 0.96)) return false; } return true;
+  for (const s of state.settlements) { const d = dist(s, w); if (d > 210) continue; const L = renderer.territory.look(state, s, info.t); if (d < TOWN_RADIUS[s.size] + 8 || (L.parts.length && d < L.r * 0.96)) return false; } return true;
 }
 const LOAD = { wanderer: (w, ep) => (ep === 'neu' && w.id % 2 ? 'roll' : 'bundle'), pilger: () => 'lamp', fluechtling: (w) => ['cart', 'bundle', 'carry'][w.id % 3], begleiter: () => 'walk' };
 export function drawWanderer(ctx, w, state, pal, t, night, info) {

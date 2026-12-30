@@ -1,6 +1,5 @@
 // Dauerhafte Zeichen auf der Karte: was an einem Ort gerade gilt (Nachtfeuer, Fest, volle Speicher, Schleier,
 // Aufstand) und der Fundort. Je Bild gezeichnet, aber nur fertige Bildchen und wenige Pfade.
-import { SETTLEMENT_RADIUS } from './sprites.js';
 import { LIGHT, PLIGHT, cultLight, rgba } from './palette.js';
 import { TAU } from './paper.js';
 import { glow } from './light.js';
@@ -11,7 +10,7 @@ import { hash2 } from '../core/rng.js';
 import { settle } from './villages.js';
 import { land } from './scenery.js';
 import { veilOf, isFeast, isLit, isRiot, hasBounty } from './view.js';
-import { EVENTS } from '../core/config.js';
+import { EVENTS, TOWN_RADIUS } from '../core/config.js';
 
 // Winkel von k aus n Zeichen: rechts unten herum nach links, oben bleibt Platz fürs Ortsschild
 const LOW = (k, n) => -0.42 + (k / (n - 1)) * (Math.PI + 0.84);
@@ -20,7 +19,7 @@ export function drawMarks(ctx, state, towns, look, pal, night, t, z) {
   const far = z < 0.45, q = Math.max(1, 0.55 / z), dark = night > 0.5;   // in der Fernsicht größer, aber weniger
   if (z > 1.15 && !dark) for (const s of towns) hens(ctx, state, s, land.calm ? 0 : t);
   for (const s of towns) {
-    const R = SETTLEMENT_RADIUS[s.size], veil = veilOf(state, s), top = look(s).parts[0], L = cultLight(top ? state.cults[top.cid].color : GOLD);
+    const R = TOWN_RADIUS[s.size], veil = veilOf(state, s), top = look(s).parts[0], L = cultLight(top ? state.cults[top.cid].color : GOLD);
     const lay = far ? null : settle(state, s), rim = lay?.rim, at = land.calm ? 0 : t;   // nah und mittel weichen Körbe und Feuer Feldern und Vorstadt aus
     if (hasBounty(state, s)) for (let k = far ? 1 : 0; k < (rim?.length > 1 ? rim.length : 5); k += far ? 2 : 1) { const a = rim?.length > 1 ? rim[k] : LOW(k, 5), hop = Math.max(0, Math.sin(t * 2.2 + k * 1.6)) * 1.6; plenty(state.epoch, dark).put(ctx, s.x + Math.cos(a) * (R + 28 * q), s.y + Math.sin(a) * (R + 26 * q) - hop, (far ? 1.35 : 1.15) * q); }
     if (isLit(state, s)) for (let k = 0; k < (far ? 2 : rim.length > 1 ? Math.min(4, rim.length) : 4); k++) { const a = rim?.length > 1 ? rim[k] : LOW(far ? k + 1 : k, 4); fire(ctx, s.x + Math.cos(a) * (R + 27), s.y + Math.sin(a) * (R + 27), q, t, k, night); }

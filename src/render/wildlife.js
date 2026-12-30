@@ -8,14 +8,14 @@
 //             Reparatur weiter; auf Straßen des Pilgernetzes mit Wimpel, nachts in der Neuzeit mit Licht
 // Bewegt wird nur, was im Bild ist. Obergrenzen: 24 Tiere, 14 Fahrzeuge, 6 Boote.
 import { hash2 } from '../core/rng.js';
-import { WORLD } from '../core/config.js';
+import { WORLD, TOWN_RADIUS } from '../core/config.js';
 import { isLit } from '../core/epochrules.js';
 import { cultLight, tone, rgba, LIGHT } from './palette.js';
 import { TAU, P, poly, shadow, noShadow } from './paper.js';
 import { oval, rect } from './works.js';
 import { figureSprite, folkFrame } from './figures.js';
 import { glow } from './light.js';
-import { land, stamp, pane, mayBake, inBox, alarmNear, topPart, TOWN } from './scenery.js';
+import { land, stamp, pane, mayBake, inBox, alarmNear, topPart } from './scenery.js';
 import { netRoads, roadCut, hasBounty } from './view.js';
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), mod = (a, m) => ((a % m) + m) % m;
@@ -104,7 +104,7 @@ export class Fauna {
   constructor(T) {
     this.T = T; this.herds = []; ready.clear(); const S = T.seed, g = 300, n = WORLD.size / g;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (let q = 0; q < 6; q++) {
-      const x = (i + 0.1 + hash2(S + 401, i * 9 + q, j) * 0.8) * g, y = (j + 0.1 + hash2(S + 402, i * 9 + q, j) * 0.8) * g, k = T.sheetAt(x, y), h = hash2(S + 403, i, j + q * 50), town = Math.min(...T.settlements.map((s) => Math.hypot(s.x - x, s.y - y) - TOWN[s.size]));
+      const x = (i + 0.1 + hash2(S + 401, i * 9 + q, j) * 0.8) * g, y = (j + 0.1 + hash2(S + 402, i * 9 + q, j) * 0.8) * g, k = T.sheetAt(x, y), h = hash2(S + 403, i, j + q * 50), town = Math.min(...T.settlements.map((s) => Math.hypot(s.x - x, s.y - y) - TOWN_RADIUS[s.size]));
       const kind = k <= 1 ? (h < 0.4 ? 'ente' : null) : k >= 3 && k < 13 && hash2(S + 404, i, j) < 0.55 ? RANGE[T.epoch](k, h, town) : null; if (!kind || town < 84) continue;
       const sp = SPECIES[kind]; if (!this.ok(x, y, sp) || (sp.water && !this.ok(x + 40, y, sp)) || T.marks.some((m) => Math.hypot(m.x - x, m.y - y) < m.r + 26)) continue;
       const num = sp.n[0] + Math.floor(hash2(S + 405, i, j) * (sp.n[1] - sp.n[0] + 1)), id = this.herds.length;
@@ -115,7 +115,7 @@ export class Fauna {
     }
     this.wolves = [];
   }
-  ok(x, y, sp) { const T = this.T, k = T.sheetAt(x, y); if (x < 50 || y < 50 || x > WORLD.size - 50 || y > WORLD.size - 50) return false; if (sp.water) return k <= 1; return k >= 3 && !T.settlements.some((s) => Math.hypot(s.x - x, s.y - y) < TOWN[s.size] + 34) && !T.avoid.some((a) => Math.hypot(a.x - x, a.y - y) < a.r + 6) && T.roadDist(x, y) > 13; }
+  ok(x, y, sp) { const T = this.T, k = T.sheetAt(x, y); if (x < 50 || y < 50 || x > WORLD.size - 50 || y > WORLD.size - 50) return false; if (sp.water) return k <= 1; return k >= 3 && !T.settlements.some((s) => Math.hypot(s.x - x, s.y - y) < TOWN_RADIUS[s.size] + 34) && !T.avoid.some((a) => Math.hypot(a.x - x, a.y - y) < a.r + 6) && T.roadDist(x, y) > 13; }
   // Fünfmal je Sekunde: Wer kommt, was ist passiert, wohin geht es?
   think(H, state, night, sp) {
     const now = land.now; let foe = null, d0 = 1e9; for (const c of state.cults) { if (!c.alive || c.leader.dead > 0) continue; const d = Math.hypot(c.leader.x - H.x, c.leader.y - H.y); if (d < d0) { d0 = d; foe = c; } }
@@ -125,7 +125,7 @@ export class Fauna {
     if (foe && d0 < sp.shy + (sp.slot ?? 8) && (H.mood !== 'flucht' || Math.hypot(H.tx - foe.leader.x, H.ty - foe.leader.y) < sp.shy)) { if (flee(foe.leader.x, foe.leader.y, 125)) return; }
     if (H.mood === 'flucht' && (now < H.calm || Math.hypot(H.tx - H.x, H.ty - H.y) > 6)) return;
     // Herdensegen: Tiere kommen zum gesegneten Ort und bleiben am Rand
-    if (!sp.water) for (const s of state.settlements) if (hasBounty(state, s) && Math.hypot(s.x - H.x, s.y - H.y) < 430) { const a = Math.atan2(H.y - s.y, H.x - s.x); for (const q of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6]) { const X = s.x + Math.cos(a + q) * (TOWN[s.size] + 72), Y = s.y + Math.sin(a + q) * (TOWN[s.size] + 64); if (this.ok(X, Y, sp)) { H.tx = X; H.ty = Y; H.mood = 'fest'; H.rest = now + 6; return; } } }
+    if (!sp.water) for (const s of state.settlements) if (hasBounty(state, s) && Math.hypot(s.x - H.x, s.y - H.y) < 430) { const a = Math.atan2(H.y - s.y, H.x - s.x); for (const q of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6]) { const X = s.x + Math.cos(a + q) * (TOWN_RADIUS[s.size] + 72), Y = s.y + Math.sin(a + q) * (TOWN_RADIUS[s.size] + 64); if (this.ok(X, Y, sp)) { H.tx = X; H.ty = Y; H.mood = 'fest'; H.rest = now + 6; return; } } }
     if (night > 0.6 && !sp.owl) { H.mood = 'schlaf'; if (Math.hypot(H.tx - H.x, H.ty - H.y) < 4) return; }
     else if (sp.owl && night < 0.3 && !sp.row) { H.mood = 'schlaf'; return; }
     else H.mood = 'weide';
@@ -157,7 +157,7 @@ export class Fauna {
     if (!(state.winter > state.time) || info.night < 0.45) return; let k = 0;
     for (const s of state.settlements) {
       if (k >= 9 || !inBox(info.view, s.x, s.y, 60) || state.cults.some((c) => c.alive && isLit(state, s, c.id))) continue;
-      const rim = Math.max(TOWN[s.size] + 58, info.renderer.territory.look(state, s, info.renderer.t).r + 17);
+      const rim = Math.max(TOWN_RADIUS[s.size] + 58, info.renderer.territory.look(state, s, info.renderer.t).r + 17);
       for (let i = 0; i < 3; i++) { const w = (this.wolves[k] ??= { kind: 'wolf', small: 0, up: 0, go: 0 }); k++; const dir = s.id & 1 ? 1 : -1, a = s.id * 2 + land.now * 0.075 * dir + i * 0.3, R = rim + (i % 2) * 11 + Math.sin(land.now * 0.4 + i + s.id) * 6, x = s.x + Math.cos(a) * R, y = s.y + Math.sin(a) * R * 0.94 + 6; if (this.T.sheetAt(x, y) < 3) continue; w.x = x; w.y = y; w.flip = -Math.sin(a) * dir < 0; w.pose = 1 + (Math.floor(land.now * 3 + i) & 1); w.tint = i & 1; list.push(w); }
     }
   }
@@ -187,7 +187,7 @@ const SPEED = { stamm: 12, mittel: 14, neu: 36 }, GAP = { stamm: 17, mittel: 40,
 export class Traffic {
   constructor(T) {
     this.T = T; this.roads = T.roads.list.map((r) => { const cum = [0]; for (let k = 1; k < r.pts.length; k++) cum.push(cum[k - 1] + Math.hypot(r.pts[k][0] - r.pts[k - 1][0], r.pts[k][1] - r.pts[k - 1][1]));
-      const len = cum.at(-1), a = TOWN[T.settlements[r.a]?.size ?? 1] + 14, b = len - TOWN[T.settlements[r.b]?.size ?? 1] - 14, mid = r.pts.reduce((m, q, k) => (Math.hypot(q[0] - r.cutAt.x, q[1] - r.cutAt.y) < m[0] ? [Math.hypot(q[0] - r.cutAt.x, q[1] - r.cutAt.y), cum[k]] : m), [1e9, len / 2])[1];
+      const len = cum.at(-1), a = TOWN_RADIUS[T.settlements[r.a]?.size ?? 1] + 14, b = len - TOWN_RADIUS[T.settlements[r.b]?.size ?? 1] - 14, mid = r.pts.reduce((m, q, k) => (Math.hypot(q[0] - r.cutAt.x, q[1] - r.cutAt.y) < m[0] ? [Math.hypot(q[0] - r.cutAt.x, q[1] - r.cutAt.y), cum[k]] : m), [1e9, len / 2])[1];
       const n = b - a < 60 ? 0 : Math.min(T.epoch === 'mittel' ? 4 : 6, 2 + Math.floor((b - a) / (T.epoch === 'mittel' ? 140 : 90))), all = Array.from({ length: n }, (_, k) => ({ s: a + ((k + 0.3 + hash2(T.seed + 501, r.id, k) * 0.5) / n) * (b - a), dir: k % 2 ? 1 : -1, k, v: hash2(T.seed + 502, r.id, k), wait: 0, go: 0, a: 1 }));
       return { r, cum, len, a, b, mid, all }; });
     this.net = new Map(); this.look = -9; this.at = { x: 0, y: 0, dx: 1, dy: 0 };

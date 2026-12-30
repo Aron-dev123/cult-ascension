@@ -55,6 +55,7 @@
 // Am Ende steht body[data-ready]. Jede Leinwand trägt data-gemalt = Anteil der Bildpunkte, die das Gezeigte vom leeren Grund
 // unterscheidet (0..1); das Szenario tools/scenarios/gallery.mjs prüft damit, dass kein Feld leer bleibt.
 import { newGame, CULT_COLORS } from './src/core/state.js';
+import { TOWN_RADIUS } from './src/core/config.js';
 import { EPOCHS, EPOCH_IDS } from './src/core/data/epochs.js';
 import { PERSONALITIES } from './src/core/data/personalities.js';
 import { DOCTRINES } from './src/core/data/doctrines.js';
@@ -212,7 +213,7 @@ const EFFEKTE = [
   ['Zorn abgefangen', 'guard', 0.5], ['Ruine', 'ruin', 0.5], ['Tod im Duell', 'death', 0.3], ['Rückkehr', 'respawn', 0.5], ['Ketzerei', 'schism', 0.7], ['Verrat', 'betray', 0.5], ['Seuche bricht aus', 'event', 0.6, { kind: 'plague' }], ['Fundort erscheint', 'spot', 0.6], ['Fundort geholt', 'spotTaken', 0.35, { kind: 'gaben', n: 60 }],
   ['Erhebung beginnt', 'rise', 1.3], ['Neuer Akt', 'riseAct', 0.9, { act: 1 }], ['Schlag gegen den Thron', 'riseHit', 0.35, { loss: 12 }], ['Erhebung gelingt', 'riseEnd', 1.3, { won: true }], ['Erhebung scheitert', 'riseEnd', 0.8, { won: false }],
 ];
-const frei = (st, x, y, r) => !st.settlements.some((s) => Math.hypot(s.x - x, s.y - y) < r + [34, 46, 62][s.size] + 18) && !st.buildings.some((b) => Math.hypot(b.x - x, b.y - y) < 76);
+const frei = (st, x, y, r) => !st.settlements.some((s) => Math.hypot(s.x - x, s.y - y) < r + TOWN_RADIUS[s.size] + 18) && !st.buildings.some((b) => Math.hypot(b.x - x, b.y - y) < 76);
 function bauPlatz({ st }, s) { ['altar', 'tempel', 'statue', 'schule'].forEach((type, i) => { for (let k = 0; k < 40; k++) { const a = i * 1.7 + k * 0.9, r = 112 + k * 3, x = s.x + Math.cos(a) * r, y = s.y + Math.sin(a) * r; if (frei(st, x, y, 20)) { st.buildings.push({ id: 900 + i, cid: 0, type, x, y, level: i % 3, kraft: false, born: 0, done: 0 }); return; } } }); }
 function thron(e, p, act) { const { st, me, home, D } = e, k = [...st.kraftorte].sort((a, b) => D(a, home) - D(b, home))[0]; st.buildings.push({ id: 950, cid: 0, type: 'thron', x: k.x, y: k.y, level: 0, born: 0, done: 0, kraft: true }); me.rise = { bid: 950, p, act, held: 'leader', disturb: 0, since: 0 }; me.leader.x = k.x + 70; me.leader.y = k.y + 44; return k; }
 function wunder(w, id, alter, takt) {

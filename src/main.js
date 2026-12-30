@@ -1,5 +1,5 @@
 // Einstieg: verbindet Logik, Darstellung und Oberfläche und treibt die Schleife.
-import { SIM } from './core/config.js';
+import { SIM, TOWN_RADIUS } from './core/config.js';
 import { EPOCH_IDS } from './core/data/epochs.js';
 import { newGame, PLAYER } from './core/state.js';
 import { step } from './core/sim.js';
@@ -36,7 +36,6 @@ import { COMMANDS, clearSelection, preachAt, onKey, onInput } from './game/comma
 import { handleFx, feedSound } from './game/fx.js';
 
 const SAVE_EVERY = 15;                    // Sekunden Echtzeit zwischen automatischen Speicherungen
-const RADIUS = [34, 46, 62];              // Tippfläche der Orte je Größe
 const query = new URLSearchParams(location.search);
 
 const g = {
@@ -120,7 +119,7 @@ function onTap(sx, sy) {
   // herausgezoomt ein Heiligtum den Tipp auf den Ort daneben. Bei Gleichstand geht das Kleinere vor
   const away = (o, r, slack = 0) => Math.max(0, Math.hypot(o.x - x, o.y - y) - r - slack), slack = Math.min(18 / cam.zoom, 26);
   const best = (list, off) => list.filter((o) => off(o) <= 18 / cam.zoom).sort((p, q) => off(p) - off(q) || Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y))[0];
-  const offS = (o) => away(o, RADIUS[o.size]), offB = (o) => away(o, o.type === 'tempel' || o.type === 'thron' ? 38 : 20, slack), offL = (o) => away(o, 14, slack);
+  const offS = (o) => away(o, TOWN_RADIUS[o.size]), offB = (o) => away(o, o.type === 'tempel' || o.type === 'thron' ? 38 : 20, slack), offL = (o) => away(o, 14, slack);
   const s = best(state.settlements, offS), house = best(state.buildings, offB), b = house && (!s || offB(house) <= offS(s)) ? house : undefined;
   if (ui.send !== null) {
     const to = b?.type === 'thron' && b.cid === PLAYER ? b.id : s?.id;

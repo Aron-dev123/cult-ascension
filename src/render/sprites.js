@@ -1,5 +1,6 @@
 // Orte, Menschen und Kraftorte auf der Karte. Häuser und Plätze zeichnet villages.js, Menschen people.js und figures.js,
 // Anführer leaders.js, Schilder labels.js, Zeichen am Ort marks.js; hier liegen Vorrat, Tag- und Nachtfassung und Verteilung.
+import { TOWN_RADIUS } from '../core/config.js';
 import { hash2 } from '../core/rng.js';
 import { LIGHT, tone } from './palette.js';
 import { TAU, bake, P, poly, shadow, noShadow } from './paper.js';
@@ -7,13 +8,13 @@ import { hole } from './patterns.js';
 import { glow } from './light.js';
 import { Store, nightTone, figureSprite, clearFigures, figureMemory, pace } from './figures.js';
 import { drawPeople, drawWanderer, figure } from './people.js';
-import { SETTLEMENT_RADIUS, HOUSE, settle, covered, lifeSig, clearLayouts, drawVillage } from './villages.js';
+import { HOUSE, settle, covered, lifeSig, clearLayouts, drawVillage } from './villages.js';
 import { leaderArt, drawLeader, drawDisciple, HALO, clearLeaders, leaderMemory } from './leaders.js';
 import { resetWorks, buildingMemory } from './structures.js';
 import { clearTags } from './labels.js';
 import { clearProps } from './props.js';
 
-export { nightTone, SETTLEMENT_RADIUS, HOUSE, leaderArt, drawLeader, drawDisciple, HALO, figureSprite, drawPeople, drawWanderer, figure };
+export { nightTone, HOUSE, leaderArt, drawLeader, drawDisciple, HALO, figureSprite, drawPeople, drawWanderer, figure };
 const SCALE = [1, 2, 3.4];
 
 // ---------- Orte ----------

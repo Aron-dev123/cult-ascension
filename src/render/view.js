@@ -94,7 +94,6 @@ export function risesOf(state) {
   }
   return out;
 }
-export const scarsOf = (state) => (Array.isArray(state.scars) ? state.scars : null);
 
 // Ort eines Effekts; die Logik darf x/y weglassen und nur Ort, Bauwerk, Straße oder Kult nennen
 export function placeOf(state, e) {

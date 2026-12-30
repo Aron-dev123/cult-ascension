@@ -1,6 +1,7 @@
 // Straßen: Geometrie, Brücken, Schnitte und das leuchtende Pilgernetz.
 // Der Weg selbst liegt in den Geländekacheln (paint), Risse und Flicken im Standbild (drawStill),
 // die wandernden Lichtpunkte des Netzes kommen je Bild als ein einziger gestrichelter Zug (drawNets).
+import { TOWN_RADIUS } from '../core/config.js';
 import { hash2 } from '../core/rng.js';
 import { WATER_LEVEL } from '../core/world.js';
 import { cultLight, rgba, tone, LIGHT, WEAR } from './palette.js';
@@ -9,7 +10,6 @@ import { glow } from './light.js';
 import { netRoads, roadCut, roadHealed, roadsOf } from './view.js';
 
 const WIDTH = { stamm: 4.6, mittel: 5, neu: 6.5 }, ROUGH = { stamm: 2.6, mittel: 0.8, neu: 0 };
-const TOWN = [34, 46, 62];
 const at = (r, t) => { const u = 1 - t; return [u * u * r.ax + 2 * u * t * r.cx + t * t * r.bx, u * u * r.ay + 2 * u * t * r.cy + t * t * r.by]; };
 
 // Ersatz, solange die Logik keine Straßen liefert: jeder Ort mit seinen zwei nächsten Nachbarn
@@ -56,7 +56,7 @@ export class Roads {
       if (!wet && from >= 0) { if (k - from > 1) r.spans.push([Math.max(0, from - 2), Math.min(n, k + 1)]); from = -1; }
     }
     // Netzlinie: der Weg ohne die beiden Ortsplätze, je Richtung ein Pfad
-    const ta = Math.min(0.42, ((TOWN[this.settlements[q.a]?.size] ?? 46) + 22) / len), tb = 1 - Math.min(0.42, ((TOWN[this.settlements[q.b]?.size] ?? 46) + 22) / len);
+    const ta = Math.min(0.42, ((TOWN_RADIUS[this.settlements[q.a]?.size] ?? 46) + 22) / len), tb = 1 - Math.min(0.42, ((TOWN_RADIUS[this.settlements[q.b]?.size] ?? 46) + 22) / len);
     const [px, py] = at(r, ta), [qx, qy] = at(r, tb), m = [(1 - ta) * ((1 - tb) * r.ax + tb * r.cx) + ta * ((1 - tb) * r.cx + tb * r.bx), (1 - ta) * ((1 - tb) * r.ay + tb * r.cy) + ta * ((1 - tb) * r.cy + tb * r.by)];
     r.go = [[px, py, m[0], m[1], qx, qy], [qx, qy, m[0], m[1], px, py]];
     // Schnittstelle: Mitte der Strecke, auf Brücken deren Mitte

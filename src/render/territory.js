@@ -5,6 +5,7 @@
 //   open   die offenen Löcher als Pfade (nachts hell nachgezogen)
 // Es wird nur neu gebaut, wenn sich Anteile, Glaube, Weihe oder Bauwerke merklich ändern:
 // höchstens eines zugleich, in Scheiben. Tag und Nacht teilen sich dasselbe Bild.
+import { TOWN_RADIUS } from '../core/config.js';
 import { hash2 } from '../core/rng.js';
 import { cultLight, rgba, tone, WEAR } from './palette.js';
 import { TAU, makeCanvas, shadow, noShadow, castShadow, P, poly, texture } from './paper.js';
@@ -12,7 +13,6 @@ import { eachHole, hole, holeNoise } from './patterns.js';
 import { lodFor } from './terrain.js';
 import { holyOf, heartCults, shareSlots, veilOf } from './view.js';
 
-export const TOWN_R = [34, 46, 62];
 const RING = 21;                          // Platz für den Anteilsring um den Ortsplatz
 const PATCH_SCALE = [0.75, 1.7, 2.6], LIGHT_SCALE = 0.35, COVER = 0.76;
 const MAX_PIXELS = 4.5e6;                 // alle Gebietsbilder zusammen (18 MB)
@@ -41,7 +41,7 @@ export function survey(state, s) {
     p.dir = Math.atan2(vy, vx);
     p.w = p.share / sum;
     // Reichweite wächst mit Anteil und Glaube
-    p.r = TOWN_R[s.size] + RING + 14 + 80 * Math.sqrt(Math.min(1, p.share)) * (0.3 + 0.7 * p.faith / 100);
+    p.r = TOWN_RADIUS[s.size] + RING + 14 + 80 * Math.sqrt(Math.min(1, p.share)) * (0.3 + 0.7 * p.faith / 100);
   }
   if (parts.length) {
     const first = parts[0]; first.r = Math.max(...parts.map((p) => p.r));
@@ -116,7 +116,7 @@ export class Territory {
   work(steps) { while (this.job && steps-- > 0) if (this.job.next().done) this.job = null; }
 
   *build(state, s, lod, info, now, quiet = false) {
-    const T = this.T, ep = T.epoch, pal = T.pal, S = PATCH_SCALE[lod], seed = s.id * 1.7 + 0.3, far = lod === 0, town = TOWN_R[s.size] + RING;
+    const T = this.T, ep = T.epoch, pal = T.pal, S = PATCH_SCALE[lod], seed = s.id * 1.7 + 0.3, far = lod === 0, town = TOWN_RADIUS[s.size] + RING;
     const { parts, lobes } = info, multi = parts.length > 1, cut = seam(ep, seed);
     const wall = (a) => { let d = 1e9; for (const w of info.walls) { const c = Math.cos(a - w.a); if (c > 0.05) d = Math.min(d, w.d / c); } return d; };
     const rims = new Map(parts.map((p) => { const f = rim(ep, p.r, seed + p.cid); return [p, (a) => Math.max(town - 6, Math.min(f(a), wall(a)))]; }));
@@ -275,7 +275,7 @@ export class Territory {
   ringSig(state, s) { return shareSlots(s, 36).join('|') + '~' + heartCults(state, s.id).map((c) => c.id).join() + '~' + (veilOf(state, s) ?? ''); }
   ring(ctx, state, s, lod, night) {
     const n = lod ? 36 : 24, slots = shareSlots(s, n); if (!slots.length) return;
-    const pal = this.T.pal, ep = this.T.epoch, r0 = TOWN_R[s.size] + (ep === 'neu' ? 9.5 : 8.5), wide = lod ? 8.6 : 12.5, r1 = r0 + wide, gap = lod ? 0.9 : 1.1;
+    const pal = this.T.pal, ep = this.T.epoch, r0 = TOWN_RADIUS[s.size] + (ep === 'neu' ? 9.5 : 8.5), wide = lod ? 8.6 : 12.5, r1 = r0 + wide, gap = lod ? 0.9 : 1.1;
     const hearts = heartCults(state, s.id);
     ctx.save(); ctx.translate(s.x, s.y);
     const band = (a, b) => P((p) => { p.arc(0, 0, b, 0, TAU); p.moveTo(a, 0); p.arc(0, 0, a, 0, TAU, true); });

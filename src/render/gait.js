@@ -12,7 +12,7 @@ import { bake, piece, P, poly } from './paper.js';
 import { hole, patternOf, HOLE_KIND } from './patterns.js';
 import { Store } from './figures.js';
 import { glow } from './light.js';
-import { mood, leaderArt } from './leaders.js';
+import { mood, leaderArt, aideSpot } from './leaders.js';
 import { FX } from './effects.js';
 
 const store = new Store(1.2e6), once = (key, make) => store.get(key) ?? store.set(key, make());
@@ -76,9 +76,9 @@ export function installGait(renderer) {
       const name = !cult.isPlayer && INTENT[cult.ai?.intent?.kind]; if (name && seesIntent(state, 0, cult.id)) { const R = [30, 32, 40, 52][Math.min(3, cult.tier || 0)] * k, s = Math.max(1, 0.62 / z); sign(name, cult.color, n).put(c, F.x, F.y - R - 12 * s + Math.sin(t * 2.2 + cult.id) * 1.6, s); }
     }
     // Jünger bei der Arbeit: Alle paar Sekunden steigt das Zeichen ihrer Begabung auf
-    if (info.level !== 'weit' && !info.lowFx) for (const cult of state.cults) for (const d of cult.disciples || []) {
+    if (info.level !== 'weit' && !info.lowFx) for (const cult of state.cults) for (const [i, d] of (cult.disciples || []).entries()) {
       if (d.moving || (d.sid === null && d.bid === null) || d.x == null || !see(v, d.x, d.y, 30)) continue; const u = ((t + hash2(d.id ?? 0, 3, 3) * 5) % 5) / 1.7; if (u >= 1) continue;
-      c.globalAlpha = Math.min(1, u * 5, (1 - u) * 3); sign(d.trait, cult.color, n).put(c, d.x, d.y - 30 - u * 14, 0.8 * Math.max(1, 0.6 / z)); c.globalAlpha = 1;
+      c.globalAlpha = Math.min(1, u * 5, (1 - u) * 3); const p = aideSpot(cult, d, i, z); sign(d.trait, cult.color, n).put(c, p.x, p.y - 30 - u * 14, 0.8 * Math.max(1, 0.6 / z)); c.globalAlpha = 1;
     }
   });
   // Fall merken: Ort und Zeit für Faltung und Laterne

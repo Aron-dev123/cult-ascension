@@ -1,12 +1,10 @@
 // Spuren auf der Karte: Brandlöcher, Flicken, Schnipselfelder, Sprünge, Enthüllungsblätter.
-// Quelle ist state.scars (PLAN.md Abschnitt 4). Kennt die Logik keine Spuren, merkt sich die
-// Grafik ihre eigenen (addLocal). Sie liegen im Standbild und altern in wenigen Stufen;
-// nur frische Glut wird je Bild gezeichnet.
+// Quelle ist state.scars (PLAN.md Abschnitt 4). Sie liegen im Standbild und altern in wenigen
+// Stufen; nur frische Glut wird je Bild gezeichnet.
 import { hash2 } from '../core/rng.js';
 import { PALETTES, cultLight, rgba, tone, WEAR } from './palette.js';
 import { TAU, P, poly, texture } from './paper.js';
 import { glow } from './light.js';
-import { scarsOf } from './view.js';
 import { drawRuin, FOOTPRINT, HEIGHT } from './structures.js';
 
 const REACH = { ruin: 52, zorn: 62, duel: 74, beben: 104, enthuellung: 84 };
@@ -15,10 +13,8 @@ const reachOf = (s) => (s.kind === 'ruin' && s.type ? Math.max((FOOTPRINT[s.type
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 export class Scars {
-  constructor() { this.local = []; this.seen = new Map(); }
-  clear() { this.local.length = 0; this.seen.clear(); }
-  addLocal(state, kind, x, y, life = 45, cid) { if (scarsOf(state)) return; this.local.push({ kind, x, y, cid, t: state.time, until: state.time + life }); if (this.local.length > 8) this.local.shift(); }
-  all(state) { const s = scarsOf(state); if (s) return s; if (this.local.length) this.local = this.local.filter((o) => o.until > state.time && o.t <= state.time + 1); return this.local; }
+  constructor() { this.seen = new Map(); }
+  clear() { this.seen.clear(); }
 
   // So weit rücken Bäume und Steine ab, damit nichts im Loch schwebt
   room(s) { return { zorn: 40, duel: 46, beben: 34, enthuellung: 62 }[s.kind] ?? reachOf(s) * 0.62; }
@@ -31,7 +27,7 @@ export class Scars {
   // Rechtecke, die sich seit dem letzten Bild geändert haben
   watch(state) {
     const now = new Map(), out = [], box = (s) => { const r = reachOf(s); return { x: s.x - r, y: s.y - r, w: r * 2, h: r * 2 }; };
-    for (const s of this.all(state)) { const q = this.stage(state, s); now.set(`${s.kind}|${Math.round(s.x)}|${Math.round(s.y)}|${s.t}`, { v: `${q.tape}|${q.a}`, b: box(s) }); }
+    for (const s of state.scars) { const q = this.stage(state, s); now.set(`${s.kind}|${Math.round(s.x)}|${Math.round(s.y)}|${s.t}`, { v: `${q.tape}|${q.a}`, b: box(s) }); }
     for (const [k, e] of now) if (this.seen.get(k)?.v !== e.v) out.push(e.b);
     for (const [k, e] of this.seen) if (!now.has(k)) out.push(e.b);
     this.seen = now; return out;
@@ -39,7 +35,7 @@ export class Scars {
 
   drawStill(c, state, v, night, lod = 1) {
     const pal = PALETTES[state.epoch];
-    for (const s of this.all(state)) {
+    for (const s of state.scars) {
       const R = reachOf(s); if (s.x + R < v.x0 || s.x - R > v.x1 || s.y + R < v.y0 || s.y - R > v.y1) continue;
       const q = this.stage(state, s); if (q.a <= 0) continue;
       const o = { c, pal, ep: state.epoch, seed: (Math.round(s.x * 3) + Math.round(s.y * 7)) & 4095, tape: q.tape, dim: (h) => (night ? tone(h, pal.night, 0.55) : h), L: s.cid !== undefined && s.cid !== null && state.cults[s.cid] ? cultLight(state.cults[s.cid].color) : null, night };
@@ -49,7 +45,7 @@ export class Scars {
   }
   // Glut in den ersten Sekunden
   drawLive(c, state, v, t) {
-    for (const s of this.all(state)) {
+    for (const s of state.scars) {
       const age = state.time - s.t; if (age < 0 || age > 9 || (s.kind !== 'zorn' && s.kind !== 'ruin') || s.x < v.x0 || s.x > v.x1 || s.y < v.y0 || s.y > v.y1) continue;
       const h = 1 - age / 9; c.globalCompositeOperation = 'lighter'; glow(c, s.x, s.y, 46 + Math.sin(t * 9) * 3, WEAR.ember, 0.5 * h); c.globalCompositeOperation = 'source-over';
       c.lineWidth = 2.2; c.strokeStyle = `rgba(255,${120 + 80 * h | 0},50,${h})`; c.stroke(ringAt(s));

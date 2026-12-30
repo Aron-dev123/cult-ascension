@@ -186,6 +186,14 @@ export function discipleArt(epoch, trait, color, pose = 'stand', f = 0, night = 
     return cutout(15, t === 'verfuehrer' ? 21 : 17, scale, (g, S) => person(g, S, { ep: epoch, pal, night, form: o.form, robe: o.robe, hat: o.hat ?? 'keiner', hatCol: o.hatCol, cloth: o.cloth, skin: SKIN[(i * 2 + 1) % 5], hair: HAIR[(i + 2) % 5], q, sash: L, back: pack, hold: token(t, L) }), [[L.cut, 0.85], [CREAM, 0.55]], (c, S) => { const e = (r) => P((p) => p.ellipse(0, 6.8, r, r * 0.46, 0, 0, TAU)); piece(c, S, e(9), L.deep, { lift: 1.3, shade: pal.shade }); piece(c, S, e(7.9), nightTone(pal, CREAM, night ? 0.25 : 0), { lift: 0, shade: pal.shade, edge: 0.3 }); });
   });
 }
+// Wo der i-te Jünger d eines Kults zu sehen ist: Begleiter halten einen Bogen links hinter dem Anführer,
+// Entsandte stehen je Kult versetzt am Ort. Alles, was an ihm hängt, richtet sich danach.
+export function aideSpot(cult, d, i, zoom) {
+  const L = cult.leader;
+  if (d.sid !== null || d.bid !== null) return { x: d.x + Math.cos(cult.id * 1.7 + i) * 13, y: d.y + Math.sin(cult.id * 1.7 + i) * 9 };
+  const a = Math.PI * (0.78 + i * 0.2), r = 50 * Math.max(1, 0.6 / zoom), near = Math.max(0, 1 - Math.hypot(d.x - L.x, d.y - L.y) / 90);
+  return { x: d.x + (L.x + Math.cos(a) * r - d.x) * near, y: d.y + (L.y + Math.sin(a) * r * 0.62 - d.y) * near };
+}
 // Jünger auf der Karte: 1,4-fache Größe, Standbogen, Gangart beim Reisen
 export function drawDisciple(ctx, state, cult, d, t, zoom, night = 0) {
   if (zoom < 0.4 || d.x == null) return;
