@@ -90,8 +90,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - ✅ **20b3** Anführer, Landschaft, Tiere, Wetter, Teilchen (leaders, gait, birds, wildlife, scenery, weather, particles, marvels). `people.js` und `figures.js` folgen in 31.
 - ⬜ **21** Funde dort einzeln beheben und abhaken, geteilt in 21a und 21b. Danach alles grün.
 - 🔨 **21a** Landschaft, Tiere, Wetter, Anführer, Teilchen: `docs/funde/20b3.md`, dazu die Stilfunde zu Jüngern, Thron und Wasser aus `35.md`.
-  Angefangen: `docs/wip/21a.patch` ersetzt den heiklen Zollstock durch ein Winkelmaß und berichtigt Spiegel und Feder. Ungeprüft, noch nicht im Bild angesehen. Alles Weitere offen.
-  **Das Winkelmaß muss vor dem Live-Gang drin sein** (der Zollstock hat die Form einer verbotenen Rune).
+  Drin und in allen drei Epochen im Bild gesehen: Winkelmaß statt Zollstock (dessen Form ähnelte einer verbotenen Rune), Spiegel, Feder. Alles Weitere offen.
 - ⬜ **21b** Orte, Bauten, Grundlagen: `docs/funde/20b1.md`, `20b2.md`, dazu die Stilfunde zu Orten, Nacht und Schildern aus `35.md`.
   Noch nichts geändert. Zuerst die offenen wichtigen Funde: `territory.js:247` (Gebiete werden zwölffach neu gemalt), `terrain.js:244` (Wälder werden schwarz), dann `paint` in `renderer.js` mit `try/finally` absichern.
 - ⬜ **21c** Menschen (`people.js`, `figures.js`): Papierkante statt Comic-Umriss, niemand auf Dächern oder auf dem Zählring (`35.md`).
