@@ -68,6 +68,8 @@ import { pace, figureSprite, folkFrame, POSES, VARIANTS } from './src/render/fig
 import { drawBuildingBody, drawBuildingLive, drawRuin, FOOTPRINT } from './src/render/structures.js';
 import { assignPatterns, eachHole, hole, disc, PATTERN_NAMES } from './src/render/patterns.js';
 import { makeCanvas, texture } from './src/render/paper.js';
+import { stamp, MARK_ART, kindsOf } from './src/render/scenery.js';
+import { sheet as fauna } from './src/render/wildlife.js';
 
 const q = new URLSearchParams(location.search), TAU = Math.PI * 2, DPR = 2, T0 = 3.2, NOON = 0.25, MIDNIGHT = 0.75, NIX = { selected: null, selBuilding: null, build: null, target: null };
 const wahl = { epoche: [...EPOCH_IDS, 'alle'].includes(q.get('epoche')) ? q.get('epoche') : 'stamm', nacht: q.get('nacht') === '1', teil: q.get('teil')?.split(',') ?? null };
@@ -78,6 +80,9 @@ const HALTUNG = { stand: 'steht', walk: 'geht', raise: 'preist', bow: 'verneigt 
 const MUSTER = { strahlen: 'Strahlen', spirale: 'Punktspirale', wellen: 'Wellen', augen: 'Augen', dreiecke: 'Dreiecke', schuppen: 'Schuppen', doppelpunkte: 'Doppelpunkte', blattpaare: 'Blattpaare' };
 const FARBEN = ['Gold', 'Rot', 'Türkis', 'Violett', 'Grün', 'Orange', 'Rosa'];
 const SELTEN = { schildkroete: 'Schildkröte mit Hain', papierwal: 'Papierwal', brief: 'Verlorener Brief', singstein: 'Singender Stein', doppelgaenger: 'Doppelgänger', scherenkind: 'Scherenkind', tuer: 'Tür ins Irgendwo', vogelscheuche: 'Vogelscheuche', wolke: 'Zahme Wolke', huhn: 'Weises Huhn' };
+const MARKEN = { riesenbaum: 'Riesenbaum', rippen: 'Riesenrippen', balance: 'Wippstein', geysir: 'Geysir', blitzbaum: 'Blitzbaum', muschel: 'Muschel', muehle: 'Mühle', steinring: 'Steinring', klangmast: 'Klangmast', plakat: 'Plakatwand', windkraft: 'Windrad', kuppel: 'Kuppel', sockel: 'Leerer Sockel', brocken: 'Brocken', segel: 'Mühlenflügel', rotor: 'Rotor' };
+// Bild so groß wie möglich in die Mitte eines Felds legen
+const mitte = (g, e, w, h) => { const s = Math.min((w * 0.86) / e.w, (h * 0.86) / e.h, 1.5); e.put(g, w / 2 - (e.x0 + e.w / 2) * s, h / 2 - (e.y0 + e.h / 2) * s, s); };
 pace.full = true;
 
 // ---------- Einzelteile ----------
@@ -176,6 +181,12 @@ const ABSCHNITTE = {
       f('Enthüllung', 'verstreute Druckbögen', (e, o) => narbe(e, o, 'enthuellung', 0.2)), f('Abkürzung', 'vom Scherenkind geschnitten', (e, o, s) => { const x = s.x - 330, y = s.y + 150; e.st.roads.push({ id: 9999, a: s.id, b: s.id, ax: s.x, ay: s.y, bx: x, by: y, cx: (s.x + x) / 2 - 30, cy: (s.y + y) / 2 + 40, len: Math.hypot(s.x - x, s.y - y), cut: 0, cutout: true, until: 2000 }); return { x: (s.x * 0.6 + x * 1.4) / 2, y: (s.y * 0.6 + y * 1.4) / 2 }; }),
       f('Fundort', 'Opfergaben, 60 s lang', (e, o) => { e.st.spot = { ...o, kind: 'gaben', until: 1050 }; }), f('Fundort', 'Einfluss, 60 s lang', (e, o) => { e.st.spot = { ...o, kind: 'einfluss', until: 1050 }; }), f('Kraftort', 'Schacht bis zur Lampe', (e) => { const k = e.st.kraftorte[0]; return { x: k.x, y: k.y }; }), f('Wanderer', 'ungebunden, dein, fremd', (e, o) => { e.st.wanderers = [null, 0, 1, null].map((cid, i) => ({ id: i + 1, x: o.x - 60 + i * 38, y: o.y + (i % 2) * 14, cid, kind: i === 3 ? 'fluechtling' : 'pilger', face: 1 })); })];
   }],
+  landschaft: ['Landschaft', 'Landmarken, dann alles, was sich bewegt: Tiere, Boote und Verkehr.', (ep) => [
+    ...kindsOf(ep).filter((id) => MARK_ART[id]).map((id) => ({ ...ANF, h: 116, zoom: 1, t: MARKEN[id] ?? id, maler: (g, t, w, h) => mitte(g, stamp(id, ep, !!N(), MARK_ART[id].box, MARK_ART[id].draw), w, h) })),
+    { t: 'Tiere, Boote, Verkehr', u: 'jede Haltung einmal', c: 'b', w: 356, h: 380, zoom: 1, maler: (g, t, w, h) => { let x = 6, y = 6, row = 0; for (const e of fauna(ep, !!N())) { const s = 1.1, W = e.w * s, H = e.h * s; if (x + W > w - 4) { x = 6; y += row + 3; row = 0; } if (y + H > h) break; e.put(g, x - e.x0 * s, y - e.y0 * s, s); x += W + 3; row = Math.max(row, H); } } }] ],
+  wetter: ['Wetter und Jahreszeiten', 'Das Wetter folgt dem Spiel: Regenwunder, Dürre und in der Stammeszeit der Wolfswinter.', (ep) => [
+    ['Regen', 'nach einem Regenwunder', (st) => { st.wet = st.time + 14; }], ['Dürre', 'gelbes Land, Staubteufel', (st) => { st.drought = { from: st.time - 60, until: st.time + 90 }; }], ...(ep === 'stamm' ? [['Wolfswinter', 'Kultgebiete bleiben frei', (st) => { st.winter = st.time + 120; }]] : []),
+    ['Frühling', '', (st) => { st.time = 60; }], ['Sommer', '', (st) => { st.time = 520; }], ['Herbst', '', (st) => { st.time = 1000; }], ['Spätherbst', '', (st) => { st.time = 1400; }]].map(([t, u, tun]) => ({ t, u, c: 'b', w: 356, h: 220, zoom: 0.62, szene: (w) => { const e = w.neu(); tun(e.st); return { st: e.st, x: e.home.x + 120, y: e.home.y - 60 }; } }))],
   himmel: ['Himmel', 'Finsternis und lange Nacht zeigen eine helle Scheibenkante oben im Bild.', (ep) => [['Dämmerung', 'Abend', (st) => { st.phase = 0.49; }], ['Nacht', 'Mitternacht', (st) => { st.phase = MIDNIGHT; }], ['Finsternis', '45 s Nacht am Tag', (st) => { st.phase = NOON; st.eclipseFrom = 960; st.eclipse = 1040; }], ['Lange Nacht', 'dritter Akt der Erhebung', (st, e) => { st.phase = NOON; st.dark = 1; thron(e, 85, 2); }]].map(([t, u, tun]) => ({ t, u, c: 'b', w: 356, h: 260, zoom: 0.62, szene: (w) => { const e = w.neu(); tun(e.st, e); return { st: e.st, x: e.home.x, y: e.home.y }; } }))],
   selten: ['Seltene Überraschungen', 'Höchstens eine zugleich, immer mit goldenem Lochkranz.', (ep) => WONDER_KINDS.map((kind) => ({ t: SELTEN[kind], c: 'h', w: 240, h: 200, zoom: 1, szene: (w) => {
     const e = w.neu(), st = e.st; let o = null; st.wonder = null; for (let i = 0; i < 60 && !o; i++) o = startWonder(st, kind); if (!o) o = st.wonder = { kind, x: e.home.x + 130, y: e.home.y + 40, vx: 10, vy: 0, sid: e.home.id, sid2: e.net[1], held: 0, wet: [] };

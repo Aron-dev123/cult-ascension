@@ -1,5 +1,5 @@
 // Galerie: lädt alle drei Epochen, prüft auf leere Felder und macht je Abschnitt ein Bild.
-// EPOCH=stamm|mittel|neu, TEIL=karte,bauten,thron,anfuehrer,juenger,menschen,orte,wunder,spuren,himmel,selten,effekte,muster, NACHT=1
+// EPOCH=stamm|mittel|neu, TEIL=karte,bauten,thron,anfuehrer,juenger,menschen,orte,wunder,spuren,landschaft,wetter,himmel,selten,effekte,muster, NACHT=1
 const E = process.env, eras = E.EPOCH ? [E.EPOCH] : ['stamm', 'mittel', 'neu'];
 const url = (ep) => `gallery.html?${new URLSearchParams({ epoche: ep, ...(E.NACHT && { nacht: 1 }), ...(E.TEIL && { teil: E.TEIL }) })}`;
 export const query = url(eras[0]);
