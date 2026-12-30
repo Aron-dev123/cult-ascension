@@ -81,7 +81,7 @@ Zoom: w = weit, m = mittel, n = nah.
 - [ ] A7 B Z m: Erschöpft nach Duell: geknickter Umhang, langsames Atmen.
 - [ ] A8 B Z m: Tod und Wiederkehr: Figur faltet sich zusammen, Laterne bleibt; entfaltet sich am Herzort.
 - [ ] A9 B Z m: Jünger mit Gegenstand der Begabung und eigener Tätigkeit am Ort.
-- [ ] A10 C Z n: Sprüche in kleinen Papierblasen, passend zu Persönlichkeit und Lage.
+- [x] A10 C Z n: Sprüche in kleinen Papierblasen, passend zu Persönlichkeit und Lage.
 
 ## Wunder und Duelle (`src/render/miracles.js` neu anlegen, `src/ui/duelui.js`)
 - [ ] W1 A Z m: Alle 8 Wunder mit Ankündigung, Höhepunkt, Nachwirkung.
@@ -107,12 +107,12 @@ Zoom: w = weit, m = mittel, n = nah.
 - [ ] K10 B Z: Titelbild zeigt den zuletzt gespielten Gott und die Tageszeit.
 
 ## Geschichten (`src/core/data/stories.js`, `src/core/rumors.js`)
-- [ ] S1 B Z: Jeder Ort hat eine zweizeilige Geschichte aus Bausteinen, passend zu Lage und Wahrzeichen.
-- [ ] S2 A Z: Gerüchte über dich und Rivalen, die sich auf echte Taten beziehen (Zorn, Verrat, Fest, Sieg).
-- [ ] S3 B Z: Meldungen in mehreren Fassungen, damit sich nichts sofort wiederholt.
-- [ ] S4 B Z: Rivalen kommentieren deine Taten in ihrer Art.
-- [ ] S5 B Z: Seltene Überraschungen: wandernde Riesenschildkröte, Papierwal, verlorener Brief, singender Stein, Doppelgänger, Kind mit Schere. Mindestens 6, jede mit kleiner Wirkung.
-- [ ] S6 C Z: Am Ende einer Runde eine kurze Legende deines Kults aus den echten Ereignissen.
-- [ ] S7 C Z: Beinamen für Anführer nach Taten („der Dreimalgefallene", „die mit den vollen Scheunen").
+- [x] S1 B Z: Jeder Ort hat eine zweizeilige Geschichte aus Bausteinen, passend zu Lage und Wahrzeichen.
+- [x] S2 A Z: Gerüchte über dich und Rivalen, die sich auf echte Taten beziehen (Zorn, Verrat, Fest, Sieg).
+- [x] S3 B Z: Meldungen in mehreren Fassungen, damit sich nichts sofort wiederholt.
+- [x] S4 B Z: Rivalen kommentieren deine Taten in ihrer Art.
+- [x] S5 B Z: Seltene Überraschungen: wandernde Riesenschildkröte, Papierwal, verlorener Brief, singender Stein, Doppelgänger, Kind mit Schere. Mindestens 6, jede mit kleiner Wirkung.
+- [x] S6 C Z: Am Ende einer Runde eine kurze Legende deines Kults aus den echten Ereignissen.
+- [x] S7 C Z: Beinamen für Anführer nach Taten („der Dreimalgefallene", „die mit den vollen Scheunen").
 
 Summe: 91 Details, davon 71 mit Bezug zum Spielzustand.

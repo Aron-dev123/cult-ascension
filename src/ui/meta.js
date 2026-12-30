@@ -99,8 +99,8 @@ export function endScreen(state, meta, run, before, { won, reason, by = null }) 
     : foe ? 'Die Geschichte wird ohne dich erzählt. Du kommst darin vor, aber nur in einer Fußnote.' : reason === 'duel' ? 'Du bist ohne Seelenfunken gefallen. Deine Leute gehen nach Hause und reden nicht darüber.' : 'Deine letzten Anhänger haben sich abgewandt. Einer hat noch gewunken.';
   return `<div class="end ${won ? 'won' : 'lost'}" data-screen="ende"><div class="stage ${stageClass(state.epoch, won ? 'sieg' : 'niederlage', star)}">
       <div class="fighter solo"><i class="fig ${figClass({ epoch: state.epoch, cult: star, tier: won || foe ? 3 : 0, pose: won || foe ? 'goettlich' : 'faellt' })}"></i></div><h1>${title}</h1></div>
-    <div class="sheet card"><p>${text}</p>${tale(legendLines(state))}${relicRows(state, run, before)}${nextGoal(meta)}
-      <div class="row">${won ? btn('win-continue', 'Weiterspielen') : btn('title', 'Zum Titel')}${btn('menu-new', 'Neue Runde', { cls: 'primary' })}</div></div></div>`;
+    <div class="sheet card"><p>${text}</p>${relicRows(state, run, before)}${nextGoal(meta)}
+      <div class="row">${won ? btn('win-continue', 'Weiterspielen') : btn('title', 'Zum Titel')}${btn('menu-new', 'Neue Runde', { cls: 'primary' })}</div>${tale(legendLines(state))}</div></div>`;
 }
 
 export function legacyScreen(n) {

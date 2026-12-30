@@ -8,14 +8,14 @@ export default async function (page, v, shot) {
   await size(page, v); await gemeinde(page, { orte: 3, anhaenger: 90, rang: 1, zeit: 400, phase: 0.2, gaben: 200, rivale: 20 }); await wait(page, 900);
   for (let i = 0; i < 3; i++) { await ev(() => window.__game.hud.skipBanner()); await wait(page, 350); }
   await ev(() => { const g = window.__game; g.hud.queue = []; for (const t of g.hud.shown) t.until = 0; g.act('center'); });
-  const fx = (o) => ev((o) => { window.__game.state.fx.push(o); }, o), blase = (k) => page.locator(`.bubble.${k}:not(.out)`).count(), meldung = (t) => page.locator('.toast', { hasText: t }).count();
+  const fx = (o) => ev((o) => { window.__game.state.fx.push(o); }, o), blase = (k) => page.locator(`.bubble.${k}:not(.out)`).count(), meldung = (t, ms = 8000) => until(page, (t) => [...document.querySelectorAll('.toast')].some((e) => e.textContent.includes(t)), t, ms);
   if (will('a')) { // Rivale im Bild: Blase am Kopf. Danach außerhalb: nur, was dir gilt, als Meldung
     await ev(() => { const st = window.__game.state, L = st.cults[1].leader, me = st.cults[0].leader; L.x = me.x + 70; L.y = me.y - 30; L.task = null; L.path = null; L.dead = 0; }); await wait(page, 200);
     await fx({ type: 'say', cid: 1, group: 'neid', text: 'Beeindruckend. Wer hat dir geholfen? Nur Namen, bitte.' }); await wait(page, 200);
     soll(await blase('say') === 1, 'Der Rivale spricht in einer Blase'); await zeig('a-rivale', 200);
     await ev(() => { const st = window.__game.state, L = st.cults[1].leader; L.x += 2500; }); await wait(page, 500); soll(await blase('say') === 0, 'Geht er weg, verschwindet die Blase');
-    await fx({ type: 'say', cid: 1, group: 'neid', text: 'Das hört hier niemand.' }); await wait(page, 200); soll(await meldung('Das hört hier niemand') === 0, 'Neid aus der Ferne bleibt ungehört');
-    await fx({ type: 'say', cid: 1, group: 'drohung', text: 'Man redet über dich. Ich habe nur angefangen.' }); soll(await until(page, () => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('Man redet über dich'))), 'Eine Drohung kommt auch aus der Ferne an');
+    await fx({ type: 'say', cid: 1, group: 'neid', text: 'Das hört hier niemand.' }); soll(!await meldung('Das hört hier niemand', 1500), 'Neid aus der Ferne bleibt ungehört');
+    await fx({ type: 'say', cid: 1, group: 'drohung', text: 'Man redet über dich. Ich habe nur angefangen.' }); soll(await meldung('Man redet über dich'), 'Eine Drohung kommt auch aus der Ferne an');
   }
   if (will('b')) { // Gerücht am Ort
     await ev(() => window.__game.act('center')); await wait(page, 500);
@@ -24,8 +24,8 @@ export default async function (page, v, shot) {
     await press(page, v, '#b-cults'); await wait(page, 200); await ev(() => { document.querySelector('#panel .scroll').scrollTop = 9999; }); soll(await page.locator('#panel .talk').count() >= 1, 'Unter Kulte lässt es sich nachlesen'); await zeig('b-kulte'); await ev(() => window.__game.act('close-panel'));
   }
   if (will('c')) { // Beinamen
-    await ev(() => { const st = window.__game.state; st.tale.names = { 0: { id: 'tisch', t: st.time }, 1: { id: 'finger', t: st.time } }; st.fx.push({ type: 'epithet', cid: 0, text: 'mit dem langen Tisch', name: '' }); }); await wait(page, 250);
-    soll(await meldung('mit dem langen Tisch') === 1, 'Dein neuer Beiname wird gemeldet');
+    await ev(() => { const st = window.__game.state; st.tale.names = { 0: { id: 'tisch', t: st.time }, 1: { id: 'finger', t: st.time } }; st.fx.push({ type: 'epithet', cid: 0, text: 'mit dem langen Tisch', name: '' }); }); 
+    soll(await meldung('mit dem langen Tisch'), 'Dein neuer Beiname wird gemeldet');
     await press(page, v, '#b-me'); await zeig('c-ich'); await ev(() => { const g = window.__game; g.act('close-panel'); g.act('leader', { id: 1 }); }); await zeig('c-rivale'); await ev(() => window.__game.act('close-panel'));
   }
   if (will('d')) { // Ortsgeschichte

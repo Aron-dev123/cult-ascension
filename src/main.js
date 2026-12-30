@@ -188,6 +188,7 @@ function init() {
     }
     if (old === null) g.showTitle(); else hud.overlay(legacyScreen(old), { cls: 'night' });
   }
+  document.addEventListener('toggle', (e) => { if (e.target.open) e.target.scrollIntoView({ block: 'start' }); }, true);   // Aufgeklapptes ganz zeigen
   document.addEventListener('visibilitychange', () => { if (document.hidden) g.persist(); });
   window.addEventListener('pagehide', g.persist);
   loop(updateKeys);
