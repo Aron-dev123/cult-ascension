@@ -1,0 +1,745 @@
+diff --git a/src/core/actions.js b/src/core/actions.js
+index 715a192..81a7612 100644
+--- a/src/core/actions.js
++++ b/src/core/actions.js
+@@ -3,6 +3,7 @@ import { PREACH, LEADER, EPOCH_RULES, META, WORLD, DOCTRINE } from './config.js'
+ import { rand } from './rng.js';
+ import { addFollowers, addFaith, unaffiliated, nearest, dist, addWanderer, tierOf, dominantCult } from './state.js';
+ import { isNight } from './clock.js';
++import { EPOCHS } from './data/epochs.js';
+ import { hasPact } from './diplomacy.js';
+ import { mult, stealFactor } from './doctrine.js';
+ import { hasBlessing } from './meta.js';
+@@ -32,7 +33,7 @@ export function canPreach(state, cid, sid) {
+   if (!s) return { ok: false, reason: 'Diesen Ort gibt es nicht' };
+   const top = dominantCult(s);
+   if (top !== null && top !== cid && hasPact(state, cid, top)) return { ok: false, reason: `Hier hat dein Paktpartner ${state.cults[top].leaderName} die Mehrheit` };
+-  if (s.veil && s.veil.until > state.time && s.veil.cid !== cid) return { ok: false, reason: 'Ein Schleier liegt über dem Ort, niemand hört dich' };
++  if (s.veil && s.veil.until > state.time && s.veil.cid !== cid) return { ok: false, reason: `${EPOCHS[state.epoch].powers.schleier.name} über dem Ort: Niemand hört dich` };
+   if (charterBlocks(state, s, cid)) return { ok: false, reason: `${state.cults[s.lord.charter].leaderName} besitzt hier den Freibrief von ${s.lord.name}` };
+   return { ok: true };
+ }
+diff --git a/src/core/buildings.js b/src/core/buildings.js
+index 1ccd7a4..e6c42e7 100644
+--- a/src/core/buildings.js
++++ b/src/core/buildings.js
+@@ -181,7 +181,7 @@ export function intercept(state, victims, x, y) {
+   if (!w) return null;
+   w.guard = state.time + BUILD.warte.cooldown / buildingStats(w, state).mult;
+   state.fx.push({ type: 'guard', x: w.x, y: w.y, cid: w.cid });
+-  if (w.cid === 0) logMsg(state, `${buildingName(state, 'warte')} hat einen Angriff abgefangen!`, 'good');
++  if (w.cid === 0) logMsg(state, `Dein ${buildingName(state, 'warte')} hat einen Angriff abgefangen!`, 'good');
+   return w;
+ }
+ 
+diff --git a/src/core/data/doctrines.js b/src/core/data/doctrines.js
+index 984fb92..c2ad4ab 100644
+--- a/src/core/data/doctrines.js
++++ b/src/core/data/doctrines.js
+@@ -1,4 +1,8 @@
+ // Lehren und Gebote: Namen und Texte. Die Zahlen dazu stehen in config.js.
++// Platzhalter wie {zorn} füllt named() aus epochs.js mit dem Namen der Epoche.
++import { DOCTRINE, DOCTRINE_MODS, COMMANDMENT, COMMANDMENT_MODS } from '../config.js';
++
++const less = (factor) => `${Math.round((1 - factor) * 100)} %`;   // 0.7 → „30 %"
+ 
+ export const DOCTRINES = {
+   wurzel: {
+@@ -9,14 +13,14 @@ export const DOCTRINES = {
+   },
+   glut: {
+     name: 'Lehre der Glut', motto: 'Wer nicht brennt, wärmt niemanden.',
+-    rule: 'Deine Predigten wirken 10 % stärker, werben Rivalen doppelt so viele Anhänger ab und nehmen ihnen am Ort 8 Glauben. Zorn kostet 30 % weniger.',
++    rule: `Deine Predigten wirken ${Math.round((DOCTRINE_MODS.glut.preach - 1) * 100)} % stärker, werben Rivalen doppelt so viele Anhänger ab und nehmen ihnen am Ort ${DOCTRINE.doubt} Glauben. {zorn} kostet ${less(DOCTRINE_MODS.glut.zornCost)} weniger.`,
+     drawback: 'Dein Glaube sinkt 15 % schneller.',
+     move: { id: 'flamme', name: 'Flamme', desc: 'Ein Schlag mit doppeltem Schaden. Ein Schild hält ihn trotzdem auf.' },
+   },
+   weg: {
+     name: 'Lehre des Weges', motto: 'Ankommen ist was für Leute ohne Ziel.',
+     rule: 'Dein Anführer geht 20 % schneller, jeder zweite bekehrte Wanderer bringt einen Begleiter mit, und dein Pilgernetz reicht über einen ungeweihten Ort hinweg.',
+-    drawback: 'Tempel bekehren 60 % langsamer.',
++    drawback: `{tempel.plural} bekehren ${less(DOCTRINE_MODS.weg.templeConvert)} langsamer.`,
+     move: { id: 'ausweichen', name: 'Ausweichen', desc: 'Diese Runde trifft nichts, und du siehst den nächsten Zug voraus.' },
+   },
+   fest: {
+@@ -33,7 +37,7 @@ export const DOCTRINES = {
+   },
+   waage: {
+     name: 'Lehre der Waage', motto: 'Jeder hat recht. Manche nur weniger.',
+-    rule: 'Pakte kosten die Hälfte, gelten doppelt so lange, bringen beiden Seiten 0,5 Opfergaben/s und halten auch, wenn du dich erhebst. Bei Entscheidungen siehst du einen dritten Weg.',
++    rule: `Pakte kosten die Hälfte, gelten doppelt so lange, bringen beiden Seiten ${DOCTRINE.pactOfferings * 60} Opfergaben je Minute und halten auch, wenn du dich erhebst. Bei Entscheidungen siehst du einen dritten Weg.`,
+     drawback: 'Deine Predigten werben Rivalen nur halb so viele ab.',
+     move: { id: 'ausgleich', name: 'Ausgleich', desc: 'Eure Lebenspunkte werden gemittelt.' },
+   },
+@@ -44,11 +48,11 @@ export const FREE_DOCTRINES = ['wurzel', 'glut', 'weg'];
+ 
+ export const COMMANDMENTS = {
+   teilen: { name: 'Du sollst teilen', desc: 'Mundpropaganda ×1,6, aber Opfergaben −10 %.' },
+-  wachen: { name: 'Du sollst wachen', desc: 'Deine Gebäude an Orten mit Glaube ab 60 überstehen je den ersten Zorn.' },
++  wachen: { name: 'Du sollst wachen', desc: `Deine Gebäude an Orten mit Glaube ab ${COMMANDMENT.guardFaith} überstehen je einmal {zorn.akk}.` },
+   wandern: { name: 'Du sollst wandern', desc: 'Alle 40 s bricht aus deinem Herzort ein bekehrter Pilger in den nächsten fremden Ort auf.' },
+   schweigen: { name: 'Du sollst schweigen', desc: 'Rivalen werben dir nur halb so viele ab. Deine eigenen Predigten wirken 18 % schwächer.' },
+   bauen: { name: 'Du sollst bauen', desc: 'Ausbau kostet 35 % weniger, Bauzeit halbiert.' },
+-  fuerchten: { name: 'Du sollst fürchten', desc: 'Zorn, Zwietracht und Wegbruch kosten 35 % weniger. Jeder Einsatz kostet dich überall 4 Glaube.' },
++  fuerchten: { name: 'Du sollst fürchten', desc: `{zorn}, {zwietracht} und {wegbruch} kosten ${less(COMMANDMENT_MODS.fuerchten.dreadCost)} weniger. Jeder Einsatz kostet dich überall ${COMMANDMENT.dreadFaith} Glaube.` },
+   erinnern: { name: 'Du sollst erinnern', desc: 'Stirbst du, verlierst du nur halb so viele Anhänger. Ruinen wirken wie ein halbes Gebäude weiter.' },
+   zweifeln: { name: 'Du sollst zweifeln', desc: 'Abtrünnige aus deinen Reihen beginnen mit einem Pakt mit dir. Ketzerei braucht doppelt so lange.' },
+   zaehlen: { name: 'Du sollst zählen', desc: 'Die Erhebung braucht 12 % weniger Anhänger.' },
+diff --git a/src/core/data/epochs.js b/src/core/data/epochs.js
+index f04e983..077f748 100644
+--- a/src/core/data/epochs.js
++++ b/src/core/data/epochs.js
+@@ -13,12 +13,12 @@ export const EPOCHS = {
+     },
+     buildings: {
+       altar: { name: 'Feuerstelle', desc: 'Hält den Glauben warm und die Nacht fern.' },
+-      tempel: { name: 'Steinkreis', desc: 'Zieht Ungebundene an, bringt Opfergaben.' },
+-      statue: { name: 'Klangmast', desc: 'Summt im Wind, bringt Einfluss und hält Rivalen fern.' },
++      tempel: { name: 'Steinkreis', plural: 'Steinkreise', desc: 'Zieht Freie an, bringt Opfergaben.' },
++      statue: { name: 'Klangmast', plural: 'Klangmasten', desc: 'Summt im Wind, bringt Einfluss und hält Rivalen fern.' },
+       herberge: { name: 'Langhaus', desc: 'Wo es nach Suppe riecht, bleiben Wanderer sitzen und hören zu.' },
+       heilhaus: { name: 'Kräuterzelt', desc: 'Hält Seuchen fern. Der Geruch hält auch alles andere fern.' },
+       warte: { name: 'Ausguck', desc: 'Sieht, was Rivalen vorhaben, und fängt Blitze ab.' },
+-      speicher: { name: 'Vorratsgrube', desc: 'Sammelt Gaben aus dem ganzen Pilgernetz und trotzt der Dürre.' },
++      speicher: { name: 'Vorratsgrube', desc: 'Sammelt Opfergaben aus dem ganzen Pilgernetz und trotzt der Dürre.' },
+       schule: { name: 'Geschichtenkreis', desc: 'Wer hier zuhört, will bald selbst erzählen: Platz für einen Jünger mehr.' },
+       thron: { name: 'Himmelsstein', desc: 'Hier beginnt deine Erhebung. Bitte nicht wackeln.' },
+     },
+@@ -28,7 +28,7 @@ export const EPOCHS = {
+       fuelle: { name: 'Herdensegen', desc: 'Jede Ziege wirft Zwillinge. Man dankt es dir.' },
+       schleier: { name: 'Rauchwand', desc: 'Dichter Rauch: Fremde Prediger finden den Ort nicht.' },
+       zeichen: { name: 'Wolkenruf', desc: 'Regen fällt, wo du es befiehlst. Heilt Seuchen.' },
+-      zorn: { name: 'Blitz der Ahnen', desc: 'Zerschmettert ein fremdes Heiligtum.' },
++      zorn: { name: 'Blitz der Ahnen', akk: 'den Blitz der Ahnen', desc: 'Zerschmettert ein fremdes Heiligtum.' },
+       ruf: { name: 'Großes Trommeln', desc: 'Wer es hört, packt sein Bündel und kommt.' },
+       zwietracht: { name: 'Flüstergeister', desc: 'Nachts flüstert es: „Und wenn das alles gar nicht stimmt?"' },
+       wegbruch: { name: 'Erdriss', desc: 'Der Boden tut sich auf. Ein Weg weniger.' },
+@@ -59,12 +59,12 @@ export const EPOCHS = {
+     },
+     buildings: {
+       altar: { name: 'Schrein', desc: 'Hält den Glauben wach.' },
+-      tempel: { name: 'Tempel', desc: 'Zieht Ungebundene an, bringt Opfergaben.' },
+-      statue: { name: 'Standbild', desc: 'Bringt Einfluss und hält Rivalen fern.' },
++      tempel: { name: 'Tempel', plural: 'Tempel', desc: 'Zieht Freie an, bringt Opfergaben.' },
++      statue: { name: 'Standbild', plural: 'Standbilder', desc: 'Bringt Einfluss und hält Rivalen fern.' },
+       herberge: { name: 'Pilgerherberge', desc: 'Strohsack, Eintopf, Erbauung. Zieht Wanderer an und bekehrt sie.' },
+       heilhaus: { name: 'Spital', desc: 'Hält Seuchen fern. Meistens hilft schon das Händewaschen.' },
+       warte: { name: 'Glockenturm', desc: 'Sieht, was Rivalen vorhaben, und läutet Himmelsfeuer davon.' },
+-      speicher: { name: 'Zehntscheune', desc: 'Sammelt Gaben aus dem ganzen Pilgernetz und trotzt der Missernte.' },
++      speicher: { name: 'Zehntscheune', desc: 'Sammelt Opfergaben aus dem ganzen Pilgernetz und trotzt der Missernte.' },
+       schule: { name: 'Skriptorium', desc: 'Lesen, Schreiben, Jünger werden: Platz für einen mehr.' },
+       thron: { name: 'Hoher Stuhl', desc: 'Hier beginnt deine Erhebung. Schwindelfreiheit ist von Vorteil.' },
+     },
+@@ -74,7 +74,7 @@ export const EPOCHS = {
+       fuelle: { name: 'Volle Scheunen', desc: 'Das Korn steht mannshoch. Zufall? Du schweigst vielsagend.' },
+       schleier: { name: 'Nebelschleier', desc: 'Nebel, so dick, dass fremde Prediger im Moor landen.' },
+       zeichen: { name: 'Heilquelle', desc: 'Wasser, das Kranke heilt.' },
+-      zorn: { name: 'Himmelsfeuer', desc: 'Feuer fällt auf ein fremdes Heiligtum.' },
++      zorn: { name: 'Himmelsfeuer', akk: 'das Himmelsfeuer', desc: 'Feuer fällt auf ein fremdes Heiligtum.' },
+       ruf: { name: 'Glockenruf', desc: 'Alle Glocken zugleich. Wer da nicht kommt, ist taub.' },
+       zwietracht: { name: 'Zerrspiegel', desc: 'Sie sehen ihren Propheten, wie er wirklich aussieht.' },
+       wegbruch: { name: 'Brückensturz', desc: 'Leider, leider war die Brücke morsch.' },
+@@ -103,12 +103,12 @@ export const EPOCHS = {
+     },
+     buildings: {
+       altar: { name: 'Kiosk', desc: 'Flyer, Kaffee, offene Ohren.' },
+-      tempel: { name: 'Versammlungshalle', desc: 'Zieht Ungebundene an, bringt Spenden.' },
+-      statue: { name: 'Leuchtsäule', desc: 'Bringt Einfluss, übertönt Rivalen und ist dein Sendegebiet.' },
++      tempel: { name: 'Versammlungshalle', plural: 'Versammlungshallen', desc: 'Zieht Freie an, bringt Opfergaben.' },
++      statue: { name: 'Leuchtsäule', plural: 'Leuchtsäulen', desc: 'Bringt Einfluss, übertönt Rivalen und ist dein Sendegebiet.' },
+       herberge: { name: 'Gästehaus', desc: 'WLAN, Yoga, Erleuchtung. Zieht Wanderer an und bekehrt sie.' },
+       heilhaus: { name: 'Klinik', desc: 'Hält Seuchen fern. Kassenpatienten willkommen.' },
+       warte: { name: 'Sendemast', desc: 'Hört Rivalen ab, fängt Blackouts ab und erweitert dein Sendegebiet.' },
+-      speicher: { name: 'Stiftung', desc: 'Sammelt Spenden aus dem ganzen Netz, steuerfrei und krisenfest.' },
++      speicher: { name: 'Stiftung', desc: 'Sammelt Opfergaben aus dem ganzen Netz, steuerfrei und krisenfest.' },
+       schule: { name: 'Akademie', desc: 'Zertifikat in drei Wochenenden: Platz für einen Jünger mehr.' },
+       thron: { name: 'Weltbühne', desc: 'Hier beginnt deine Erhebung. Ton läuft, Kamera läuft.' },
+     },
+@@ -118,7 +118,7 @@ export const EPOCHS = {
+       fuelle: { name: 'Gratisproben', desc: 'Nichts öffnet Herzen so sehr wie „kostenlos".' },
+       schleier: { name: 'Funkstille', desc: 'Kein Empfang. Nur deiner.' },
+       zeichen: { name: 'Heilungsshow', desc: 'Live vor Publikum. Heilt Seuchen.' },
+-      zorn: { name: 'Blackout', desc: 'Legt ein fremdes Heiligtum lahm.' },
++      zorn: { name: 'Blackout', akk: 'den Blackout', desc: 'Legt ein fremdes Heiligtum lahm.' },
+       ruf: { name: 'Eilmeldung', desc: 'Auf allen Kanälen: Es passiert hier, und zwar jetzt.' },
+       zwietracht: { name: 'Gerüchtewelle', desc: 'Ein Bekannter von einem Bekannten hat gehört …' },
+       wegbruch: { name: 'Straßensperre', desc: 'Baustelle bis auf Weiteres. Niemand arbeitet.' },
+@@ -139,6 +139,13 @@ export const EPOCHS = {
+ 
+ export const EPOCH_IDS = ['stamm', 'mittel', 'neu'];
+ 
++// Gebäude und Wunder heißen je Epoche anders, Regeltexte nennen sie deshalb als Platzhalter:
++// {zorn} → „Himmelsfeuer", {zorn.akk} → „das Himmelsfeuer", {statue.plural} → „Standbilder".
++// Artikel davor nur, wo das Geschlecht in allen Epochen gleich ist (warte: der, speicher: die).
++export const named = (text, epoch) => text.replace(/\{(\w+)(?:\.(\w+))?\}/g, (all, id, form = 'name') => (EPOCHS[epoch].buildings[id] ?? EPOCHS[epoch].powers[id])?.[form] ?? all);
++// Solange die Epoche offen ist: „Steinkreis, Tempel oder Versammlungshalle"
++export const anyName = (id) => { const n = EPOCH_IDS.map((e) => named(`{${id}}`, e)); return `${n.slice(0, -1).join(', ')} oder ${n.at(-1)}`; };
++
+ // Spielerkult-Vorlage je Epoche
+ export const PLAYER_CULT = {
+   stamm: { leader: 'Du', god: 'der Namenlose Funke', godGen: 'des Namenlosen Funkens' },
+diff --git a/src/core/data/events.js b/src/core/data/events.js
+index b976673..0b4bd45 100644
+--- a/src/core/data/events.js
++++ b/src/core/data/events.js
+@@ -28,7 +28,7 @@ export const EVENT_TEXT = {
+     fest: (s) => `Stadtfest in ${s}. Alle sind draußen.`,
+     pilger: 'Ein Bus voller Sinnsucher ist angekommen.',
+     komet: 'Ein Komet in allen Nachrichten! Die Leute suchen Antworten.',
+-    duerre: 'Wirtschaftskrise! Die Spenden brechen ein.',
++    duerre: 'Wirtschaftskrise! Die Opfergaben brechen ein.',
+     finsternis: 'Sonnenfinsternis, live auf allen Kanälen! Solange kosten Wunder die Hälfte.',
+     fund: 'Ein herrenloser Geldkoffer geht viral. Wer zuerst da ist, dem gehört er.',
+     aufstand: (s) => `Protest in ${s}! Man fordert ein Gespräch mit der Leitung.`,
+diff --git a/src/core/data/personalities.js b/src/core/data/personalities.js
+index 2d3d7a7..10b39db 100644
+--- a/src/core/data/personalities.js
++++ b/src/core/data/personalities.js
+@@ -43,7 +43,7 @@ export const PERSONALITIES = {
+     traits: ['baumeister', 'waechter', 'heiler', 'haendler'],
+     sayings: {
+       start: 'Erst das Fundament. Dann die Ewigkeit.',
+-      drohung: 'Schöner Schrein. Statisch ein Albtraum.',
++      drohung: 'Schönes Heiligtum. Statisch ein Albtraum.',
+       duell: 'Eine Mauer schlägt man nicht. Man bereut sie.',
+       pakt: 'Gute Zäune, gute Nachbarn.',
+       erhebung: 'Der Bau ist fertig. Fehlt nur noch der Gott oben drauf.',
+@@ -52,7 +52,7 @@ export const PERSONALITIES = {
+   },
+   wanderer: {
+     name: 'Wanderprediger',
+-    desc: 'Sucht Ungebundene und Wanderer, meidet Streit.',
++    desc: 'Sucht Freie und Wanderer, meidet Streit.',
+     free: 1.7, steal: 0.3, build: 0.8, power: 1.0, duel: 0.2, peace: 0.9, treachery: 0,
+     duelStyle: [0.3, 0.3, 0.4],
+     spread: 1.0, care: 0.8, rise: 0.95, disrupt: 0.6, generous: 0.8, mood: 'mild',
+diff --git a/src/core/data/rumors.js b/src/core/data/rumors.js
+index d5066f8..3ec3138 100644
+--- a/src/core/data/rumors.js
++++ b/src/core/data/rumors.js
+@@ -144,7 +144,7 @@ export const RUMORS = {
+   huhn: { alle: { du: ['Du hast ein Huhn um Rat gefragt. Das Huhn hat jetzt Sprechstunden.'], er: [] } },
+   // ---------- Lage: gilt nur, solange es stimmt ----------
+   reich: {
+-    alle: { du: ['Deine Vorräte sind so voll, dass die Mäuse Eintritt verlangen.'], er: ['{wer} hat so viele Gaben, dass man sie nach Farben sortiert.'] },
++    alle: { du: ['Deine Vorräte sind so voll, dass die Mäuse Eintritt verlangen.'], er: ['{wer} hat so viele Opfergaben, dass man sie nach Farben sortiert.'] },
+     neu: { du: ['Dein Spendenkonto hat jetzt einen eigenen Parkplatz.'], er: [] },
+   },
+   arm: {
+@@ -163,7 +163,7 @@ export const RUMORS = {
+     alle: { du: ['Du baust so viel, dass sich die Landkarte beschwert.'], er: ['{wer} baut schon wieder. Die Schubkarre hat um Gnade gebeten.'] },
+   },
+   tod: {
+-    alle: { du: ['Du bist gerade tot. Das soll aber vorübergehen.'], er: ['{wer} ist gerade tot und nimmt trotzdem noch Spenden an.'] },
++    alle: { du: ['Du bist gerade tot. Das soll aber vorübergehen.'], er: ['{wer} ist gerade tot und nimmt trotzdem noch Opfergaben an.'] },
+   },
+   seuche: {
+     alle: { du: ['In {ort} hustet man und fragt, ob du zufällig in der Nähe bist.'], er: [] },
+diff --git a/src/core/data/stories.js b/src/core/data/stories.js
+index 89844a6..fd35e1b 100644
+--- a/src/core/data/stories.js
++++ b/src/core/data/stories.js
+@@ -311,7 +311,7 @@ export const VARIANTS = {
+     fest: ['{s} hat eine Straße gesperrt, diesmal zum Tanzen. Alle sind gut gelaunt.', 'Foodtrucks in {s}! Wer satt ist, hört zu.'],
+     pilger: ['Eine Reisegruppe „Sinn und Seele" ist gelandet. Halbpension.', 'Dreißig Leute mit Yogamatten suchen einen Ort, der etwas mit ihnen macht.'],
+     komet: ['Ein Komet! Die App zeigt „selten", die Leute zeigen nach oben.', 'Alle filmen den Kometen. Danach fragen sie, was er bedeutet.'],
+-    duerre: ['Die Kurse fallen, die Mundwinkel auch. Wirtschaftskrise! Die Spenden brechen ein.', 'Krise! Selbst das Kleingeld ist vorsichtig geworden. Die Spenden brechen ein.'],
++    duerre: ['Die Kurse fallen, die Mundwinkel auch. Wirtschaftskrise! Die Opfergaben brechen ein.', 'Krise! Selbst das Kleingeld ist vorsichtig geworden. Die Opfergaben brechen ein.'],
+     finsternis: ['Sonnenfinsternis! Die Schutzbrillen sind ausverkauft, und Wunder kosten die Hälfte.', 'Mittags gehen die Straßenlaternen an. Finsternis! Solange kosten Wunder die Hälfte.'],
+     fund: ['Jemand hat einen Koffer verloren und will es nicht gewesen sein. Wer zuerst kommt, hat ihn.', 'Ein Paket ohne Absender steht im Grünen. Der Lieferstatus: „Hol es dir."'],
+     aufstand: ['In {s} hängen Transparente. Die Rechtschreibung ist gut, die Stimmung nicht.', '{s} streikt gegen den Glauben, bis jemand persönlich vorbeikommt.'],
+@@ -326,7 +326,7 @@ export const VARIANTS = {
+     geweiht: ['{s} ist dir geweiht.', '{s} gehört jetzt zu dir, mit allen Hühnern.', 'In {s} hängt dein Zeichen über jeder Tür. {s} ist dir geweiht.', '{s} hat sich entschieden: für dich.'],
+     entweiht: ['{s} ist nicht länger geweiht.', '{s} nimmt dein Zeichen von der Tür. Der Ort ist nicht länger geweiht.', 'In {s} schaut man an dir vorbei. Die Weihe ist dahin.'],
+     rueckkehr: ['Du kehrst in {s} zurück!', 'In {s} klopft es von innen. Du bist wieder da!', '{s} staunt: Du bist zurück und möchtest frühstücken.'],
+-    zwietracht: ['Jemand sät Zwietracht in {s}! Glaube −{n}.', 'In {s} flüstert es hinter jeder Hand. Glaube −{n}.', '{s} glaubt plötzlich an das Gegenteil. Glaube −{n}.'],
++    zwietracht: ['Jemand sät Zweifel in {s}! Glaube −{n}.', 'In {s} flüstert es hinter jeder Hand. Glaube −{n}.', '{s} glaubt plötzlich an das Gegenteil. Glaube −{n}.'],
+   },
+ };
+ export const VARIANT_KINDS = [...new Set(Object.values(VARIANTS).flatMap((v) => Object.keys(v)))];
+diff --git a/src/core/data/traits.js b/src/core/data/traits.js
+index 1416f73..50cb3e3 100644
+--- a/src/core/data/traits.js
++++ b/src/core/data/traits.js
+@@ -1,4 +1,5 @@
+ // Begabungen der Jünger. Die Zahlen stehen in config.js (DISCIPLE).
++import { DISCIPLE } from '../config.js';
+ 
+ export const TRAITS = {
+   redner: { name: 'Redner', desc: 'Predigt alle 12 s mit halber Kraft.', quip: 'Redet gern. Hört nie auf. Perfekt.' },
+@@ -6,8 +7,8 @@ export const TRAITS = {
+   waechter: { name: 'Wächter', desc: 'Abwerbung dort −60 %. Hält den Thron mit 80 % Tempo, andere Jünger nur mit 50 %.', quip: 'Steht. Schaut. Mehr braucht es oft nicht.' },
+   baumeister: { name: 'Baumeister', desc: 'Gebäude im Umkreis 300: Bau und Ausbau −30 %, Wirkung +25 %.', quip: 'Kann eine Wand ansehen, bis sie gerade steht.' },
+   spaeher: { name: 'Späher', desc: 'Zeigt Absichten der Rivalen im Umkreis 700. Hinweise im Duell stimmen öfter.', quip: 'War schon da, bevor du gerufen hast.' },
+-  haendler: { name: 'Händler', desc: '+0,5 Opfergaben/s. Fundorte werden 20 s früher gemeldet.', quip: 'Verkauft dir deine eigene Sandale. Mit Gewinn.' },
+-  verfuehrer: { name: 'Verführer', desc: 'Zieht je Sekunde 0,25 % der fremden Anhänger am Ort herüber.', quip: 'Lächelt. Und schon trägt jemand deine Farbe.' },
++  haendler: { name: 'Händler', desc: `+${DISCIPLE.haendler.offerings * 60} Opfergaben je Minute. Fundorte werden ${DISCIPLE.haendler.early} s früher gemeldet.`, quip: 'Verkauft dir deine eigene Sandale. Mit Gewinn.' },
++  verfuehrer: { name: 'Verführer', desc: `Zieht je Minute etwa ${Math.round((1 - (1 - DISCIPLE.verfuehrer.rate) ** 60) * 100)} % der fremden Anhänger am Ort herüber.`, quip: 'Lächelt. Und schon trägt jemand deine Farbe.' },
+ };
+ 
+ export const TRAIT_IDS = Object.keys(TRAITS);
+diff --git a/src/core/data/trials.js b/src/core/data/trials.js
+index 8b0b1c9..b17644f 100644
+--- a/src/core/data/trials.js
++++ b/src/core/data/trials.js
+@@ -1,5 +1,6 @@
+ // Rahmen über die Runde hinaus: Segen, Omen und Prüfungen.
+ // check(cult, state) prüft den Spielerkult; stats siehe makeCult in state.js.
++import { anyName } from './epochs.js';
+ 
+ export const BLESSINGS = {
+   funke: { name: 'Zweiter Atem', desc: '+1 Seelenfunke', cost: 60 },
+@@ -9,11 +10,11 @@ export const BLESSINGS = {
+   gefaehrte: { name: 'Treuer Gefährte', desc: 'Ein Jünger von Anfang an, zusätzlich zu den Plätzen', cost: 90 },
+   zunge: { name: 'Silberzunge', desc: 'Pakte: +20 Punkte Annahme, doppelte Dauer', cost: 50 },
+   unscheinbar: { name: 'Unscheinbar', desc: 'Rivalen greifen dich 6 Minuten lang nicht an', cost: 60 },
+-  grundstein: { name: 'Grundstein', desc: 'Dein erster Tempel kostet nichts', cost: 70 },
++  grundstein: { name: 'Grundstein', desc: `Einmal gratis bauen: ${anyName('tempel')}`, cost: 70 },
+   narben: { name: 'Heilende Narben', desc: 'Auf eigenen Ruinen kostet der gleiche Bau die Hälfte', cost: 40 },
+   viertes: { name: 'Viertes Gebot', desc: 'Vier statt drei Gebote zur Wahl', cost: 70 },
+   nachtauge: { name: 'Nachtauge', desc: 'Bei Nacht und Finsternis wirken Predigten ×1,3', cost: 60 },
+-  wiederkehr: { name: 'Sanfte Wiederkehr', desc: 'Beim Tod sinkt deine Stufe nicht', cost: 80 },
++  wiederkehr: { name: 'Sanfte Wiederkehr', desc: 'Beim Tod sinkt dein Rang nicht', cost: 80 },
+   deuter: { name: 'Zeichendeuter', desc: 'Ereignisse sind 15 s vorher sichtbar', cost: 40 },
+   wahl: { name: 'Gute Ankunft', desc: 'Wähle deinen Startort aus drei Orten', cost: 50 },
+ };
+@@ -31,7 +32,7 @@ const won = (test) => (c, st) => st.won && test(c, st);
+ export const TRIALS = {
+   erste: { name: 'Aller Anfang ist göttlich', desc: 'Vollende deine erste Erhebung.', relics: 40, check: (c, st) => st.won },
+   pfade: { name: 'Drei Zeitalter', desc: 'Siege in jeder Epoche.', relics: 100, check: (c, st, meta) => ['stamm', 'mittel', 'neu'].every((e) => meta.wins[e] > 0) },
+-  sanft: { name: 'Sanftes Joch', desc: 'Siege, ohne Zorn zu wirken.', relics: 60, check: won((c) => !c.stats.powers.zorn) },
++  sanft: { name: 'Sanftes Joch', desc: `Siege, ohne ${anyName('zorn')} zu wirken.`, relics: 60, check: won((c) => !c.stats.powers.zorn) },
+   wehr: { name: 'Nicht mit mir', desc: 'Wehre die Erhebung eines Rivalen ab, die schon über 66 stand.', relics: 50, unlocks: 'schleier', check: (c) => c.stats.stopped >= 1 },
+   karg: { name: 'Kleines Besteck', desc: 'Siege mit höchstens 5 Bauten (der Thron zählt nicht).', relics: 70, check: won((c) => c.stats.built <= 5) },
+   handschlag: { name: 'Handschlagqualität', desc: 'Schließe 3 Pakte in einer Runde, ohne einen zu brechen.', relics: 30, unlocks: 'waage', check: (c) => c.stats.pacts >= 3 && c.stats.broken === 0 },
+diff --git a/src/core/disciples.js b/src/core/disciples.js
+index a6a76f7..b6b09c6 100644
+--- a/src/core/disciples.js
++++ b/src/core/disciples.js
+@@ -61,7 +61,7 @@ OUTCOMES.juenger = (state, cid, d, trait) => {
+   const cult = state.cults[cid];
+   if (cult.disciples.length >= DISCIPLE.max) return;
+   addDisciple(state, cult, trait, d.data.names[trait]);
+-  logMsg(state, `${d.data.names[trait]} folgt dir. ${TRAITS[trait].quip} Entsende ${TRAITS[trait].name} an einen Ort.`, 'good');
++  logMsg(state, `${d.data.names[trait]} folgt dir. ${TRAITS[trait].quip} Entsende den ${TRAITS[trait].name} an einen Ort.`, 'good');
+ };
+ 
+ // ---------- Entsendung ----------
+diff --git a/src/core/events.js b/src/core/events.js
+index 2eabe9e..4135e7a 100644
+--- a/src/core/events.js
++++ b/src/core/events.js
+@@ -10,7 +10,7 @@ import { rand, range, pick } from './rng.js';
+ import { logMsg, addFollowers, addFaith, addFaithEverywhere, unaffiliated, dominantCult, addWanderer, dist, shrink } from './state.js';
+ import { ask, canPay, OUTCOMES } from './decisions.js';
+ import { hasBlessing } from './meta.js';
+-import { hasCommandment, stealFactor } from './doctrine.js';
++import { hasCommandment, stealFactor, buildingName } from './doctrine.js';
+ import { hasAide, aidePower } from './disciples.js';
+ import { hasDone, coverage } from './buildings.js';
+ import { inPreachRange } from './actions.js';
+@@ -135,7 +135,7 @@ const WORLD_EVENT = {
+     for (const c of state.cults) if (!hasDone(state, c.id, 'speicher')) c.offerings *= 1 - EVENTS.drought;
+     state.drought = { from: state.time, until: state.time + EVENTS.droughtTime };
+     const safe = hasDone(state, 0, 'speicher');
+-    happen(state, 'duerre', tx.duerre + (safe ? ' Deine Speicher sind voll.' : ''), safe ? 'info' : 'warn');
++    happen(state, 'duerre', tx.duerre + (safe ? ` Dich schützt deine ${buildingName(state, 'speicher')}.` : ''), safe ? 'info' : 'warn');
+   },
+   finsternis(state, tx) {
+     state.eclipseFrom = state.time;
+@@ -250,11 +250,11 @@ const SCENES = {
+   ] },
+   streit: { title: 'Streit', options: (state, c, s, q = SCENE.streit) => [
+     { id: 'schlichten', label: 'Schlichten', hint: `Glaube in ${s.name} +${q.faith}`, cost: { influence: q.influence }, mood: 'mild', run: () => addFaith(s, c.id, q.faith) },
+-    { id: 'urteilen', label: 'Einer Seite recht geben', hint: `Bekehrt ${pc(q.win)} der Ungebundenen, Glaube −${q.lose}`, mood: 'hart', run: () => { win(state, c, s, q.win); addFaith(s, c.id, -q.lose); } },
++    { id: 'urteilen', label: 'Einer Seite recht geben', hint: `Bekehrt ${pc(q.win)} der Freien, Glaube −${q.lose}`, mood: 'hart', run: () => { win(state, c, s, q.win); addFaith(s, c.id, -q.lose); } },
+     { id: 'vergleich', label: 'Ein Vergleich', hint: `Bekehrt ${pc(q.waage.win)}, Glaube +${q.waage.faith}`, waage: true, mood: 'schlau', run: () => { win(state, c, s, q.waage.win); addFaith(s, c.id, q.waage.faith); } },
+   ] },
+   falscher: { title: 'Falscher Prophet', options: (state, c, s, q = SCENE.falscher) => [
+-    { id: 'entlarven', label: 'Öffentlich entlarven', hint: `Bekehrt ${pc(q.win)} der Ungebundenen, Glaube +${q.faith}`, cost: { influence: q.influence }, mood: 'hart', run: () => { win(state, c, s, q.win); addFaith(s, c.id, q.faith); } },
++    { id: 'entlarven', label: 'Öffentlich entlarven', hint: `Bekehrt ${pc(q.win)} der Freien, Glaube +${q.faith}`, cost: { influence: q.influence }, mood: 'hart', run: () => { win(state, c, s, q.win); addFaith(s, c.id, q.faith); } },
+     { id: 'dulden', label: 'Reden lassen', hint: `Er wirbt ${pc(q.dulden)} für dich, aber Glaube −${q.lose}`, mood: 'mild', run: () => { win(state, c, s, q.dulden); addFaith(s, c.id, -q.lose); } },
+     { id: 'anstellen', label: 'Anstellen', hint: `Er wirbt ${pc(q.waage.win)} für dich, ohne Ärger`, cost: { offerings: q.waage.offerings }, waage: true, mood: 'schlau', run: () => win(state, c, s, q.waage.win) },
+   ] },
+@@ -280,7 +280,7 @@ const SCENES = {
+     { id: 'beides', label: '„Von beidem. Träume sind so."', hint: `Einfluss +${q.waage.influence}, Glaube überall +${q.waage.faith}`, waage: true, mood: 'schlau', run: () => { c.influence += q.waage.influence; addFaithEverywhere(state, c.id, q.waage.faith); } },
+   ] },
+   stammesrat: { title: 'Der Stammesrat', options: (state, c, s, q = SCENE.rat) => [
+-    { id: 'teilen', label: 'Vorräte teilen', hint: `Bekehrt ${pc(q.win)} der Ungebundenen in deinen ${q.places} größten Orten`, cost: { offerings: q.offerings }, mood: 'mild', run: () => winBig(state, c, q.places, q.win) },
++    { id: 'teilen', label: 'Vorräte teilen', hint: `Bekehrt ${pc(q.win)} der Freien in deinen ${q.places} größten Orten`, cost: { offerings: q.offerings }, mood: 'mild', run: () => winBig(state, c, q.places, q.win) },
+     { id: 'schweigen', label: 'Drei Tage zurückschweigen', hint: `Glaube in ${s.name} −${q.refuse}`, mood: 'hart', run: () => addFaith(s, c.id, -q.refuse) },
+     { id: 'tauschen', label: 'Geschichten gegen Korn', hint: `Bekehrt ${pc(q.waage.win)} in deinen ${q.places} größten Orten`, cost: { offerings: q.waage.offerings }, waage: true, mood: 'schlau', run: () => winBig(state, c, q.places, q.waage.win) },
+   ] },
+@@ -293,7 +293,7 @@ const SCENES = {
+     ];
+   } },
+   talkshow: { title: 'Die Talkshow', options: (state, c, s, q = SCENE.talkshow) => [
+-    { id: 'auftreten', label: 'Aufs Sofa setzen', hint: `Bekehrt ${pc(q.win)} der Ungebundenen in deinen ${q.places} größten Orten, Skandal +${q.scandal}`, mood: 'hart', run: () => { winBig(state, c, q.places, q.win); addScandal(state, c.id, q.scandal); } },
++    { id: 'auftreten', label: 'Aufs Sofa setzen', hint: `Bekehrt ${pc(q.win)} der Freien in deinen ${q.places} größten Orten, Skandal +${q.scandal}`, mood: 'hart', run: () => { winBig(state, c, q.places, q.win); addScandal(state, c.id, q.scandal); } },
+     { id: 'absagen', label: 'Absagen (Migräne)', hint: `Skandal −${q.calm}`, mood: 'mild', run: () => { c.scandal = Math.max(0, c.scandal - q.calm); } },
+     { id: 'schriftlich', label: 'Schriftlich antworten', hint: `Bekehrt ${pc(q.waage.win)}, Skandal +${q.waage.scandal}`, waage: true, mood: 'schlau', run: () => { winBig(state, c, q.places, q.waage.win); addScandal(state, c.id, q.waage.scandal); } },
+   ] },
+diff --git a/src/core/powers.js b/src/core/powers.js
+index 83fcf4b..0b2fd4e 100644
+--- a/src/core/powers.js
++++ b/src/core/powers.js
+@@ -78,7 +78,7 @@ export function aim(state, cid, id, x, y) {
+   }
+   if (id === 'zorn') {
+     const b = nearestIn(state.buildings.filter((o) => foe(state, cid, o.cid)), at, p.radius);
+-    if (b && throneShaken(state, b)) return { ok: false, reason: 'Der Thron bebt noch vom letzten Treffer, Zorn prallt ab' };
++    if (b && throneShaken(state, b)) return { ok: false, reason: 'Der Thron bebt noch vom letzten Treffer, ein neuer prallt ab' };
+     if (b) return { ok: true, b };
+   }
+   if (id === 'zorn' || id === 'zwietracht') {
+diff --git a/src/core/rise.js b/src/core/rise.js
+index 9806ce7..6c55947 100644
+--- a/src/core/rise.js
++++ b/src/core/rise.js
+@@ -30,7 +30,7 @@ export const throneOf = (state, cid) => state.buildings.find((b) => b.type === '
+ export function riseClaim(state, cid) {
+   const c = state.cults[cid], need = claimNeed(c, state);
+   const items = [
+-    { id: 'tier', label: `Stufe ${TIERS[2].name}`, have: c.tier, need: 2, ok: c.tier >= 2 },
++    { id: 'tier', label: `Rang ${TIERS[2].name}`, have: c.tier, need: 2, ok: c.tier >= 2 },
+     { id: 'followers', label: 'Anhänger', have: Math.floor(c.followers), need, ok: c.followers >= need },
+     { id: 'net', label: 'Orte im Pilgernetz', have: c.net.length, need: RISE.places, ok: c.net.length >= RISE.places },
+   ];
+diff --git a/src/game/commands.js b/src/game/commands.js
+index 6451c16..0494bd2 100644
+--- a/src/game/commands.js
++++ b/src/game/commands.js
+@@ -117,7 +117,7 @@ export const COMMANDS = {
+   send: (g, d) => {
+     const dis = g.state.cults[PLAYER].disciples.find((o) => o.id === +d.did), to = num(d.sid);
+     if (!dis || fail(g, sendDisciple(g.state, PLAYER, dis.id, to))) return;
+-    g.say(`${dis.name} bricht auf nach ${g.state.settlements[to]?.name ?? 'deinem Thron'}.`, 'good', dis.trait); g.ui.pickFor = null; g.ui.send = null;
++    g.say(`${dis.name} bricht auf ${g.state.settlements[to] ? `nach ${g.state.settlements[to].name}` : 'zu deinem Thron'}.`, 'good', dis.trait); g.ui.pickFor = null; g.ui.send = null;
+   },
+   'throne-guard': (g, d) => { const me = g.state.cults[PLAYER], best = me.disciples.find((o) => o.trait === 'waechter') || me.disciples.find((o) => o.sid === null) || me.disciples[0]; if (best) COMMANDS.send(g, { did: best.id, sid: d.id }); },
+ 
+diff --git a/src/ui/build.js b/src/ui/build.js
+index 48b60ea..c14210c 100644
+--- a/src/ui/build.js
++++ b/src/ui/build.js
+@@ -17,12 +17,12 @@ export function effect(state, type, m = 1) {
+   const c = BUILD[type];
+   switch (type) {
+     case 'altar': return `Glaube +${Math.round(c.faith * m)} in der Nähe, ${state.epoch === 'stamm' ? 'hält Orte nachts hell' : `Mundpropaganda ×${dec(1 + (c.wordOfMouth - 1) * m)}`}.`;
+-    case 'tempel': return `Bekehrt nach und nach Freie, Glaube +${Math.round(c.faith * m)}, ${perMin(c.offerings * m)} Gaben je Minute.`;
++    case 'tempel': return `Bekehrt nach und nach Freie (folgen noch niemandem), Glaube +${Math.round(c.faith * m)}, ${perMin(c.offerings * m)} Opfergaben je Minute.`;
+     case 'statue': return `Ab ${perMin(c.influence * m)} Einfluss je Minute${state.epoch === 'neu' ? ', öffnet dein Sendegebiet' : ', halbiert den Druck der Rivalen'}.`;
+     case 'herberge': return `Lockt Wanderer an und bekehrt sie. Orte dürfen ${pct(c.capBonus)} größer werden.`;
+     case 'heilhaus': return 'Keine Seuchen. Die Leute werden deiner Predigten nur halb so lange müde.';
+     case 'warte': return `Zeigt, was Rivalen vorhaben. Fängt alle ${Math.round(c.cooldown / m)} s einen Angriff ab.`;
+-    case 'speicher': return `${perMin(c.perPlace * m)} Gaben je Minute für jeden Ort im Pilgernetz. Schützt vor Dürre.`;
++    case 'speicher': return `${perMin(c.perPlace * m)} Opfergaben je Minute für jeden Ort im Pilgernetz. Schützt vor Dürre.`;
+     case 'schule': return `Ein Jünger mehr. Jünger in der Nähe wirken ×${dec(c.aide)}.`;
+     default: return 'Hier beginnt deine Erhebung zum Gott.';
+   }
+diff --git a/src/ui/cards.js b/src/ui/cards.js
+index 954d6ab..dc6e796 100644
+--- a/src/ui/cards.js
++++ b/src/ui/cards.js
+@@ -1,6 +1,7 @@
+ // Entscheidungen als aufklappende Papierkarten. Gebot und Jünger halten das Spiel an,
+ // alles andere läuft weiter: Die Lochreihe am Rand zeigt, wie viel Zeit bleibt.
+ import { TRAITS } from '../core/data/traits.js';
++import { named } from '../core/data/epochs.js';
+ import { $, esc, morph } from './dom.js';
+ import { icon, win } from './icons.js';
+ import { figClass } from './figure.js';
+@@ -15,7 +16,7 @@ function options(state, d) {
+   return d.options.map((o, k) => {
+     const art = d.kind === 'gebot' ? win(`g_${o.id}`) : d.kind === 'juenger' ? `<span class="folk ${figClass({ epoch: state.epoch, cult: state.cults[0], trait: o.id, skin: k + d.id }, 1.5)}"></span>` : win(OPTION_ICON[o.id] || 'weiter');
+     const [name, job] = d.kind === 'juenger' ? o.label.split(', ') : [o.label, ''];
+-    return `<button class="opt${o.ok ? '' : ' off'}" style="--k:${k}" data-act="choose" data-id="${o.id}"${o.ok ? '' : ' data-why="Dafür fehlen dir die Mittel" aria-disabled="true"'}>${art}<span><b>${esc(name)}</b>${job ? `<em>${job}</em>` : ''}<small>${esc(o.hint)}${d.kind === 'juenger' ? `<i>${TRAITS[o.id].quip}</i>` : ''}</small></span><kbd>${k + 1}</kbd></button>`;
++    return `<button class="opt${o.ok ? '' : ' off'}" style="--k:${k}" data-act="choose" data-id="${o.id}"${o.ok ? '' : ' data-why="Dafür fehlen dir die Mittel" aria-disabled="true"'}>${art}<span><b>${esc(name)}</b>${job ? `<em>${job}</em>` : ''}<small>${esc(named(o.hint, state.epoch))}${d.kind === 'juenger' ? `<i>${TRAITS[o.id].quip}</i>` : ''}</small></span><kbd>${k + 1}</kbd></button>`;
+   }).join('');
+ }
+ 
+diff --git a/src/ui/cults.js b/src/ui/cults.js
+index 9327d50..e976a8a 100644
+--- a/src/ui/cults.js
++++ b/src/ui/cults.js
+@@ -3,6 +3,7 @@ import { TIERS } from '../core/config.js';
+ import { PERSONALITIES } from '../core/data/personalities.js';
+ import { DOCTRINES, COMMANDMENTS } from '../core/data/doctrines.js';
+ import { TRAITS } from '../core/data/traits.js';
++import { named } from '../core/data/epochs.js';
+ import { seesIntent, intentText, knowsNumbers, riseStatus } from '../core/info.js';
+ import { hasPact, canPropose, acceptChance, pactTime } from '../core/diplomacy.js';
+ import { canChallenge, power, winChance } from '../core/duel.js';
+@@ -43,8 +44,8 @@ export function leaderCard(state, c, ui) {
+   return `${head(esc(c.leaderName), `${TIERS[c.tier].name}, ${number(state, c)} Anhänger`, `<span class="mini">${cultSigil(c, c.tier)}</span>`)}<div class="scroll">
+     ${nick(state, c)}<p class="say">„${esc(say)}“</p>
+     <p><b>${P.name}.</b> ${P.desc}</p>
+-    <div class="line">${icon('absicht', 'ink')}<span>${sees ? `${intentText(state, c)}.` : `Was ${esc(c.leaderName)} vorhat, verrät dir eine Warte oder ein Späher.`}</span></div>
+-    <button class="line tap" data-act="toggle" data-id="lehre" aria-expanded="${open}">${icon(`l_${c.doctrine}`, 'ink')}<span><b>${D.name}</b>${open ? `<br>${D.rule} ${D.drawback}` : ''}</span>${icon('auf', `ink chev${open ? ' up' : ''}`)}</button>
++    <div class="line">${icon('absicht', 'ink')}<span>${sees ? `${intentText(state, c)}.` : named(`Was ${esc(c.leaderName)} vorhat, verrät dir ein {warte} in der Nähe oder ein Späher unter deinen Jüngern.`, state.epoch)}</span></div>
++    <button class="line tap" data-act="toggle" data-id="lehre" aria-expanded="${open}">${icon(`l_${c.doctrine}`, 'ink')}<span><b>${D.name}</b>${open ? `<br>${named(`${D.rule} ${D.drawback}`, state.epoch)}` : ''}</span>${icon('auf', `ink chev${open ? ' up' : ''}`)}</button>
+     ${c.commandments.length || c.disciples.length ? `<div class="tags">${c.commandments.map((g) => tag(`g_${g}`, COMMANDMENTS[g].name)).join('')}${c.disciples.map((d) => tag(d.trait, TRAITS[d.trait].name)).join('')}</div>` : ''}
+     ${pact ? `<div class="line good">${icon('pakt', 'ink')}<span>Pakt, noch ${mmss(state.cults[0].pacts[c.id] - state.time)}. Ihr werbt euch niemanden ab.</span></div>` : ''}
+     <div class="row">${pact ? btn('break-pact', 'Pakt brechen', { id: c.id, ic: 'pakt' })
+diff --git a/src/ui/duelui.js b/src/ui/duelui.js
+index 2ea5c71..9175ecf 100644
+--- a/src/ui/duelui.js
++++ b/src/ui/duelui.js
+@@ -4,6 +4,7 @@ import { DUEL, TIERS, RISE } from '../core/config.js';
+ import { DOCTRINES } from '../core/data/doctrines.js';
+ import { canDivine } from '../core/duel.js';
+ import { mult } from '../core/doctrine.js';
++import { hasBlessing } from '../core/meta.js';
+ import { esc, btn, pct } from './dom.js';
+ import { icon } from './icons.js';
+ import { figClass } from './figure.js';
+@@ -31,17 +32,23 @@ function fighter(state, c, side, pose, hp, { hurt = 0, cls = '' } = {}) {
+ }
+ const plate = (c, hp) => `<div class="plate"><span class="mini">${cultSigil(c, 0)}</span><span><b>${c.isPlayer ? 'Du' : esc(c.leaderName)}</b><small>${TIERS[c.tier].name}</small></span>${hp === null ? '' : `<strong>${Math.ceil(hp)}</strong>`}</div>`;
+ 
++// Was dich eine Niederlage kostet, wie fall() in duel.js es rechnet
++function stakes(me) {
++  if (me.lives <= 0) return '<b class="bad">Verlierst du, ist das dein Ende: Du hast keinen Seelenfunken mehr.</b>';
++  const loss = Math.round((DUEL.deathTaken + DUEL.deathLost) * mult(me, 'deathLoss') * 100);
++  return `Verlierst du, stirbst du: ${loss} % deiner Anhänger gehen, ${me.rise ? `deine Erhebung fällt um ${RISE.duel} zurück, ` : ''}${me.tier > 0 && !hasBlessing(me, 'wiederkehr') ? 'dein Rang sinkt, ' : ''}und du kehrst erst nach ${DUEL.respawn} s zurück. Du hast noch ${me.lives === 1 ? 'einen' : me.lives} Seelenfunken.`;
++}
++
+ export function duelPreview(state, rid, incoming) {
+   const me = state.cults[0], r = state.cults[rid], p = chanceOf(state, 0, rid), stand = state.challenge?.stand, D = DOCTRINES[me.doctrine].move;
+-  const lose = Math.round(DUEL.deathTaken * 100 * mult(me, 'deathLoss'));
+   const title = stand ? 'Letztes Aufbegehren' : incoming ? 'Herausforderung' : 'Duell';
+   return `<div class="duel preview" data-screen="duelstart"><h2>${title}</h2>
+     <div class="stage ${stageClass(state.epoch, 'duell', me)}">${fighter(state, me, 'a', 'ruhe', DUEL.hp)}${fighter(state, r, 'b', incoming ? 'schlag' : 'ruhe', DUEL.hp)}</div>
+     <div class="plates">${plate(me, null)}${plate(r, null)}</div>
+     <div class="sheet card">
+       <div class="chance"><span>Siegchance</span><b class="${p >= 0.5 ? 'good' : 'bad'}">${pct(p)}</b><span class="perf" style="--p:${p.toFixed(2)}"></span></div>
+-      <ul class="stakes"><li>${icon('haken', 'ink')}<span>${stand && me.rise ? 'Siegst du, geht deine Erhebung weiter.' : r.rise ? `Siegst du, fällt die Erhebung um ${RISE.duel} zurück.` : r.lives > 0 ? `Siegst du, bekommst du ${pct(DUEL.deathTaken)} der Anhänger. ${esc(r.leaderName)} kehrt noch ${r.lives}-mal zurück.` : `Siegst du, ist ${esc(r.leaderName)} Geschichte. ${pct(DUEL.takeover)} der Anhänger und alle Bauten gehören dir.`}</span></li>
+-      <li>${icon('seele', 'ink')}<span>Verlierst du, gehen ${lose} % deiner Anhänger. ${me.lives > 0 ? `Du hast noch ${me.lives} Seelenfunken.` : '<b class="bad">Ohne Seelenfunken wäre das dein Ende.</b>'}</span></li>
++      <ul class="stakes"><li>${icon('haken', 'ink')}<span>${stand && me.rise ? 'Siegst du, geht deine Erhebung weiter.' : r.rise ? `Siegst du, fällt die Erhebung um ${RISE.duel} zurück.` : r.lives > 0 ? `Siegst du, bekommst du ${pct(DUEL.deathTaken * mult(r, 'deathLoss'))} der Anhänger. ${esc(r.leaderName)} kehrt noch ${r.lives}-mal zurück.` : `Siegst du, ist ${esc(r.leaderName)} Geschichte. ${pct(DUEL.takeover)} der Anhänger und alle Bauten gehören dir.`}</span></li>
++      <li>${icon('seele', 'ink')}<span>${stakes(me)}</span></li>
+       <li>${icon(`d_${D.id}`, 'ink')}<span><b>${D.name}</b>, dein göttlicher Zug: ${D.desc}</span></li></ul>
+       <div class="row">${incoming ? btn('duel-decline', 'Ausweichen', { sub: `Glaube −${DUEL.declineFaith}${stand ? `, Erhebung −${RISE.standDecline}` : ''}`, key: 'Esc' }) : btn('duel-cancel', 'Zurück', { key: 'Esc' })}${btn('duel-start', 'Kämpfen', { cls: 'primary', ic: 'duell', id: rid, key: '↵' })}</div>
+     </div></div>`;
+diff --git a/src/ui/founding.js b/src/ui/founding.js
+index e2c4c0f..b27f6f6 100644
+--- a/src/ui/founding.js
++++ b/src/ui/founding.js
+@@ -1,6 +1,6 @@
+ // Kultgründung in drei Schritten: Zeit, Kult, Lehre. Alles ist vorbelegt, „Los geht's" geht immer.
+ import { META, WORLD } from '../core/config.js';
+-import { EPOCHS, EPOCH_IDS, PLAYER_CULT } from '../core/data/epochs.js';
++import { EPOCHS, EPOCH_IDS, PLAYER_CULT, named } from '../core/data/epochs.js';
+ import { DIFFICULTY } from '../core/data/personalities.js';
+ import { DOCTRINES, DOCTRINE_IDS } from '../core/data/doctrines.js';
+ import { CULT_COLORS, startChoices } from '../core/state.js';
+@@ -94,10 +94,10 @@ export function foundStep2(d) {
+ }
+ 
+ export function foundStep3(d, meta) {
+-  const free = unlockedDoctrines(meta), day = d.daily ? dailyProphecy() : null, omens = day ? day.omens : d.omens;
++  const free = unlockedDoctrines(meta), day = d.daily ? dailyProphecy() : null, omens = day ? day.omens : d.omens, epoch = day ? day.epoch : d.epoch;
+   const cards = DOCTRINE_IDS.map((id) => {
+     const D = DOCTRINES[id], t = doctrineTrial(id), ok = free.includes(id), sel = ok && d.doctrine === id;
+-    return `<button class="sheet doc ${sel ? 'sel' : ''}${ok ? '' : ' locked'}" data-act="pick-doc" data-doc="${id}"${ok ? '' : ` data-why="Prüfung „${esc(TRIALS[t].name)}“: ${esc(TRIALS[t].desc)}"`}>${win(ok ? `l_${id}` : 'schloss', ok ? '' : 'dim')}<span><b>${D.name}</b><small>${ok ? D.rule : `Prüfung „${TRIALS[t].name}“: ${TRIALS[t].desc}`}</small>${sel ? `<small class="bad">${D.drawback}</small><small>${icon(`d_${D.move.id}`, 'ink')}<b>${D.move.name}</b> im Duell: ${D.move.desc}</small>` : ''}</span></button>`;
++    return `<button class="sheet doc ${sel ? 'sel' : ''}${ok ? '' : ' locked'}" data-act="pick-doc" data-doc="${id}"${ok ? '' : ` data-why="Prüfung „${esc(TRIALS[t].name)}“: ${esc(TRIALS[t].desc)}"`}>${win(ok ? `l_${id}` : 'schloss', ok ? '' : 'dim')}<span><b>${D.name}</b><small>${ok ? named(D.rule, epoch) : `Prüfung „${TRIALS[t].name}“: ${TRIALS[t].desc}`}</small>${sel ? `<small class="bad">${named(D.drawback, epoch)}</small><small>${icon(`d_${D.move.id}`, 'ink')}<b>${D.move.name}</b> im Duell: ${D.move.desc}</small>` : ''}</span></button>`;
+   }).join('');
+   const eq = meta.equipped, slots = Array.from({ length: META.equipMax }, (_, k) => (eq[k] ? win(`b_${eq[k]}`, 'gold') : '<span class="win empty"></span>')).join('');
+   const bless = meta.owned.length ? `<div class="chips">${meta.owned.map((id) => `<button class="chipb ${eq.includes(id) ? 'sel' : ''}" data-act="equip" data-id="${id}">${icon(`b_${id}`, 'ink')}<span><b>${BLESSINGS[id].name}</b><small>${BLESSINGS[id].desc}</small></span></button>`).join('')}</div>` : '<p class="fine">Noch hast du keinen Segen. Für Reliquien nach jeder Runde bekommst du welche.</p>';
+diff --git a/src/ui/hud.js b/src/ui/hud.js
+index f32c418..ca89e56 100644
+--- a/src/ui/hud.js
++++ b/src/ui/hud.js
+@@ -1,6 +1,7 @@
+ // Fester Teil der Oberfläche: Kopfzeile, Meldungen, Ansagen, Infofeld, Vollbild-Ebene.
+ import { TIERS, CLOCK } from '../core/config.js';
+ import { riseClaim, riseStatus, incomeOf } from '../core/info.js';
++import { named } from '../core/data/epochs.js';
+ import { dayPhase, isNight, nightness, untilMorning, isEclipse, longNight } from '../core/clock.js';
+ import { $, esc, fmt, morph, mmss, sign, btn } from './dom.js';
+ import { icon } from './icons.js';
+@@ -9,9 +10,9 @@ import { applySkin, isWide } from './skin.js';
+ import { mountTitle, unmountTitle } from './title.js';
+ 
+ const RES = {
+-  followers: ['anhaenger', 'Anhänger', 'Menschen, die an dich glauben. Sie bringen Gaben, Einfluss und den Aufstieg.'],
++  followers: ['anhaenger', 'Anhänger', 'Menschen, die an dich glauben. Sie bringen Opfergaben, Einfluss und den Aufstieg.'],
+   offerings: ['opfer', 'Opfergaben', 'Damit baust und schenkst du. Sie wachsen mit Anhängern und ihrem Glauben.'],
+-  influence: ['einfluss', 'Einfluss', 'Bezahlt Wunder, Pakte und den Thron. Standbilder bringen am meisten.'],
++  influence: ['einfluss', 'Einfluss', 'Bezahlt Wunder, Pakte und den Thron. {statue.plural} bringen am meisten.'],
+ };
+ export const dots = (n, on, cls = '') => `<span class="pips ${cls}">${Array.from({ length: n }, (_, k) => `<i class="${k < on ? 'on' : ''}"></i>`).join('')}</span>`;
+ 
+@@ -65,7 +66,7 @@ export class Hud {
+     applySkin(state.epoch);
+     for (const k in RES) this.setChip(k, me[k]);
+     const tier = TIERS[me.tier], next = TIERS[me.tier + 1], goal = next && Number.isFinite(next.at) ? next.at : null;
+-    let k = 1, line = 'Höchste Stufe';
++    let k = 1, line = 'Höchster Rang';
+     if (me.leader.dead > 0) { line = `Wiederkehr in ${Math.ceil(me.leader.dead)} s`; k = 0; }
+     else if (goal) { const left = Math.ceil(goal - me.followers); k = (me.followers - tier.at) / (goal - tier.at); line = left > 0 ? `noch ${left} bis ${next.name}` : `gleich ${next.name}`; }
+     else if (me.rise) { const s = riseStatus(state, 0); k = s.p / 100; line = `Erhebung ${Math.floor(s.p)} %`; }
+@@ -101,7 +102,7 @@ export class Hud {
+       morph(el, `<b>${dark ? 'Dunkelheit' : night ? 'Nacht' : 'Tag'}</b><span class="num">${longNight(state) ? '' : `noch ${mmss(dark && isEclipse(state) ? state.eclipse - state.time : left)}`}</span><p>${dark ? 'Solange es dunkel ist, kosten Wunder die Hälfte.' : rule}</p>`);
+     } else {
+       const [ic, name, text] = RES[what], r = incomeOf(state, 0)[what] * 60;
+-      morph(el, `${icon(ic, 'ink')}<b>${name}</b><span class="num ${r < -0.05 ? 'bad' : r > 0.05 ? 'good' : ''}">${Math.abs(r) <= 0.05 ? 'bleibt gleich' : `${sign(Math.abs(r) < 10 ? r : Math.round(r))} je Minute`}</span><p>${text}</p>`);
++      morph(el, `${icon(ic, 'ink')}<b>${name}</b><span class="num ${r < -0.05 ? 'bad' : r > 0.05 ? 'good' : ''}">${Math.abs(r) <= 0.05 ? 'bleibt gleich' : `${sign(Math.abs(r) < 10 ? r : Math.round(r))} je Minute`}</span><p>${named(text, state.epoch)}</p>`);
+     }
+     el.classList.remove('hidden');
+   }
+diff --git a/src/ui/me.js b/src/ui/me.js
+index 1693925..b9198d2 100644
+--- a/src/ui/me.js
++++ b/src/ui/me.js
+@@ -2,7 +2,7 @@
+ import { TIERS, DISCIPLE } from '../core/config.js';
+ import { DOCTRINES, COMMANDMENTS } from '../core/data/doctrines.js';
+ import { TRAITS } from '../core/data/traits.js';
+-import { EPOCHS } from '../core/data/epochs.js';
++import { EPOCHS, named } from '../core/data/epochs.js';
+ import { riseClaim, riseStatus } from '../core/info.js';
+ import { epithet } from '../core/legend.js';
+ import { discipleSlots } from '../core/disciples.js';
+@@ -11,14 +11,12 @@ import { icon, win } from './icons.js';
+ import { cultSigil } from './sigil.js';
+ import { claimList } from './build.js';
+ 
+-const placeOf = (state, d) => (d.sid !== null ? state.settlements[d.sid].name : d.bid !== null ? 'am Thron' : 'bei dir');
+-
+ export function disciplesHtml(state) {
+   const me = state.cults[0], slots = discipleSlots(state, me);
+   const rows = me.disciples.map((d) => {
+     const T = TRAITS[d.trait], s = d.sid !== null ? state.settlements[d.sid] : null, idle = d.sid === null && d.bid === null;
+     const doubt = d.doubt > 0 ? `<span class="bad"> Zweifelt, noch ${Math.ceil(DISCIPLE.doubtTime - d.doubt)} s.</span>` : '';
+-    return `<article class="item" data-k="j${d.id}">${win(d.trait, idle ? 'gold' : '')}<div class="body"><b>${esc(d.name)}, ${T.name}</b><span>${idle ? 'Begleitet dich und wartet auf einen Auftrag.' : `${d.moving ? 'Unterwegs nach' : s ? 'Dient in' : 'Wacht'} ${esc(placeOf(state, d))}. ${T.desc}`}${doubt}</span></div>${btn('send-start', idle ? 'Entsenden' : 'Versetzen', { cls: `price${idle ? ' primary' : ''}`, did: d.id })}</article>`;
++    return `<article class="item" data-k="j${d.id}">${win(d.trait, idle ? 'gold' : '')}<div class="body"><b>${esc(d.name)}, ${T.name}</b><span>${idle ? 'Begleitet dich und wartet auf einen Auftrag.' : `${s ? `${d.moving ? 'Unterwegs nach' : 'Dient in'} ${esc(s.name)}` : d.moving ? 'Unterwegs zum Thron' : 'Wacht am Thron'}. ${T.desc}`}${doubt}</span></div>${btn('send-start', idle ? 'Entsenden' : 'Versetzen', { cls: `price${idle ? ' primary' : ''}`, did: d.id })}</article>`;
+   });
+   const free = slots - me.disciples.length;
+   if (!rows.length && !slots) return `<p class="fine">Ab dem Rang ${TIERS[1].name} folgt dir der erste Jünger.</p>`;
+@@ -29,8 +27,8 @@ export function meSheet(state, ui) {
+   const me = state.cults[0], D = DOCTRINES[me.doctrine], open = ui.open.has('lehre'), claim = riseClaim(state, 0), r = riseStatus(state, 0), holy = state.settlements.filter((s) => s.holy === 0);
+   const heart = state.settlements[me.heart];
+   return `${head(esc(me.name), `Anführer ${me.leaderName === 'Du' ? 'bist du' : esc(me.leaderName)}, ${TIERS[me.tier].name}`, `<span class="mini">${cultSigil(me, me.tier)}</span>`)}<div class="scroll">${epithet(state, 0) ? `<p class="nick">Der Kult ${epithet(state, 0)}</p>` : ''}
+-    <button class="line tap" data-act="toggle" data-id="lehre" aria-expanded="${open}">${icon(`l_${me.doctrine}`, 'ink')}<span><b>${D.name}</b>${open ? `<br>${D.rule} <span class="bad">${D.drawback}</span>` : ''}</span>${icon('auf', `ink chev${open ? ' up' : ''}`)}</button>
+-    ${me.commandments.map((g) => `<div class="line" data-k="g${g}">${icon(`g_${g}`, 'ink')}<span><b>${COMMANDMENTS[g].name}.</b> ${COMMANDMENTS[g].desc}</span></div>`).join('')}
++    <button class="line tap" data-act="toggle" data-id="lehre" aria-expanded="${open}">${icon(`l_${me.doctrine}`, 'ink')}<span><b>${D.name}</b>${open ? `<br>${named(`${D.rule} <span class="bad">${D.drawback}</span>`, state.epoch)}` : ''}</span>${icon('auf', `ink chev${open ? ' up' : ''}`)}</button>
++    ${me.commandments.map((g) => `<div class="line" data-k="g${g}">${icon(`g_${g}`, 'ink')}<span><b>${COMMANDMENTS[g].name}.</b> ${named(COMMANDMENTS[g].desc, state.epoch)}</span></div>`).join('')}
+     ${state.epoch === 'neu' ? `<div class="line">${icon('skandal', 'ink')}<span>Skandal <b>${Math.floor(me.scandal)}</b> von 100${me.scandal > 70 ? ', gleich kommt alles heraus' : ''}</span><span class="perf hot" style="--p:${(me.scandal / 100).toFixed(2)}"></span></div>` : ''}
+     <h4>${icon('juenger', 'ink')}Jünger</h4>${disciplesHtml(state)}
+     <h4>${icon('netz', 'ink')}Pilgernetz</h4>
+diff --git a/src/ui/town.js b/src/ui/town.js
+index 48d2106..040e278 100644
+--- a/src/ui/town.js
++++ b/src/ui/town.js
+@@ -10,7 +10,7 @@ import { canFeast } from '../core/doctrine.js';
+ import { canSetHeart, inNet } from '../core/network.js';
+ import { dayPhase, isNight } from '../core/clock.js';
+ import { landmarkOf, townStory } from '../core/data/stories.js';
+-import { esc, tile, tag, head, pct, sign, dec } from './dom.js';
++import { esc, tile, tag, head, pct, sign, dec, cost } from './dom.js';
+ import { icon } from './icons.js';
+ import { cultSigil } from './sigil.js';
+ 
+@@ -23,19 +23,19 @@ export function sharesHtml(state, s) {
+   const pop = Math.max(1, s.pop), list = Object.keys(s.f).filter((k) => s.f[k] >= 0.5).map((k) => ({ c: state.cults[k], n: s.f[k] })).sort((a, b) => (b.c.isPlayer - a.c.isPlayer) || b.n - a.n);
+   const free = unaffiliated(s);
+   return `<div class="shares" role="img" aria-label="Anteile">${list.map(({ c, n }) => `<i style="width:${((n / pop) * 100).toFixed(1)}%;--c:${c.color}"></i>`).join('')}<i class="free" style="width:${((free / pop) * 100).toFixed(1)}%"></i></div>
+-    <div class="legend">${list.slice(0, 4).map(({ c, n }) => `<span>${cultSigil(c, 0)}${who(c)} <b>${knowsNumbers(state, 0, c.id) ? Math.floor(n) : 'verborgen'}</b></span>`).join('')}<span>${icon('anhaenger', 'ink')}frei <b>${Math.floor(free)}</b></span></div>`;
++    <div class="legend">${list.slice(0, 4).map(({ c, n }) => `<span>${cultSigil(c, 0)}${who(c)} <b>${knowsNumbers(state, 0, c.id) ? Math.floor(n) : 'verborgen'}</b></span>`).join('')}<span>${icon('anhaenger', 'ink')}Freie <b>${Math.floor(free)}</b></span></div>`;
+ }
+ 
+ function chips(state, s) {
+-  const me = state.cults[0], t = state.time, out = [];
++  const me = state.cults[0], t = state.time, P = EPOCHS[state.epoch].powers, out = [];
+   if (me.heart === s.id) out.push(tag('herz', 'Herzort', 'gold'));
+   if (s.holy === 0) out.push(inNet(me, s.id) ? tag('netz', 'im Pilgernetz', 'gold') : tag('weihe', 'geweiht, ohne Anschluss', 'warn'));
+   else if (s.holy !== null) out.push(tag('weihe', `geweiht von ${esc(state.cults[s.holy].leaderName)}`));
+   if (s.riot > t) out.push(tag('aufstand', `Aufstand, noch ${Math.ceil(s.riot - t)} s`, 'bad'));
+   if (s.plague > 0) out.push(tag('plague', `Seuche, noch ${Math.ceil(s.plague)} s`, 'bad'));
+-  if (s.veil?.until > t) out.push(tag('schleier', `Schleier ${Math.ceil(s.veil.until - t)} s`, s.veil.cid === 0 ? 'good' : 'bad'));
+-  if (s.bounty > t) out.push(tag('fuelle', `Fülle ${Math.ceil(s.bounty - t)} s`, 'good'));
+-  if (s.feast > t) out.push(tag('fest', `Fest ${Math.ceil(s.feast - t)} s`, 'good'));
++  if (s.veil?.until > t) out.push(tag('schleier', `${P.schleier.name}, noch ${Math.ceil(s.veil.until - t)} s`, s.veil.cid === 0 ? 'good' : 'bad'));
++  if (s.bounty > t) out.push(tag('fuelle', `${P.fuelle.name}, noch ${Math.ceil(s.bounty - t)} s`, 'good'));
++  if (s.feast > t) out.push(tag('fest', `Fest, noch ${Math.ceil(s.feast - t)} s`, 'good'));
+   if (state.epoch === 'stamm' && (s.f[0] || 0) >= 1 && isNight(state)) out.push(isLit(state, s, 0) ? tag('nachtfeuer', 'hell, Predigt stärker', 'gold') : tag('o_naechte', 'dunkel, Glaube sinkt', 'warn'));
+   for (const d of me.disciples) if (d.sid === s.id) out.push(tag(d.trait, `${esc(d.name)}${d.moving ? ' ist unterwegs' : ''}`));
+   return out.length ? `<div class="tags">${out.join('')}</div>` : '';
+@@ -46,9 +46,9 @@ function faithHtml(state, s, open) {
+   if (!((s.f[0] || 0) >= 0.5)) return '';
+   const f = s.faith[0], { value, parts } = faithTarget(state, s, 0), dir = Math.abs(value - f) < 1 ? 'bleibt' : value > f ? `steigt auf ${Math.round(value)}` : `sinkt auf ${Math.round(value)}`;
+   const h = holyStatus(state, s, 0), need = [];
+-  if (h.share < HOLY.share) need.push(`${pct(HOLY.share)} der Bewohner (jetzt ${pct(h.share)})`);
+-  if (h.faith < HOLY.faith) need.push(`Glaube ${HOLY.faith}`);
+-  const holy = h.holy ? '' : `<div class="line">${icon('weihe', 'ink')}<span>${h.ok ? `Weihe in ${Math.ceil((1 - h.progress) * HOLY.time)} s` : `Zur Weihe fehlen ${need.join(' und ')}`}</span>${h.progress > 0 ? `<span class="perf" style="--p:${h.progress.toFixed(2)}"></span>` : ''}</div>`;
++  if (h.share < HOLY.share) need.push(`${pct(HOLY.share)} der Bewohner (jetzt ${Math.floor(h.share * 100)} %)`);
++  if (h.faith < HOLY.faith) need.push(`Glaube ${HOLY.faith} (jetzt ${Math.floor(h.faith)})`);
++  const holy = h.holy ? '' : `<div class="line">${icon('weihe', 'ink')}<span>${h.ok ? `Weihe in ${Math.ceil((1 - h.progress) * HOLY.time)} s` : `Zur Weihe braucht es ${need.join(' und ')}`}</span>${h.progress > 0 ? `<span class="perf" style="--p:${h.progress.toFixed(2)}"></span>` : ''}</div>`;
+   return `<button class="faith" data-act="toggle" data-id="faith" aria-expanded="${open}"><span>${icon('glaube', 'ink')}Glaube <b>${Math.round(f)}</b> ${dir}</span>${icon('auf', `ink chev${open ? ' up' : ''}`)}
+       <span class="meter"><i style="width:${f.toFixed(0)}%"></i><u style="left:${value.toFixed(0)}%"></u><s style="left:${HOLY.faith}%"></s></span></button>
+     ${open ? `<ul class="parts">${parts.map((p) => `<li><span>${p.label}</span><b class="${p.value < 0 ? 'bad' : ''}">${sign(p.value)}</b></li>`).join('')}<li class="sum"><span>Ziel</span><b>${dec(value, 0)}</b></li></ul>` : ''}${holy}`;
+@@ -68,11 +68,11 @@ export function townActions(state, s) {
+   const gain = `bekehrt etwa ${dec(plan.total, plan.total < 3 ? 1 : 0)}${tired >= 1 ? ', die Leute sind müde' : ''}`;
+   out.push(tile('preach-here', 'predigen', busy ? (me.leader.channel > 0 ? 'Predigt läuft' : 'Unterwegs') : 'Predigen', gain, { sid: s.id, why: dead || (may.ok ? null : may.reason), cls: busy ? 'wide busy' : 'wide primary', key: 'P' }));
+   if (state.epoch === 'stamm' && mine && !(s.lit > state.time) && (isNight(state) || dayPhase(state) > CLOCK.nightFrom * 0.7) && !isLit(state, s, 0)) {
+-    const c = canLightFire(state, 0, s.id); out.push(tile('fire', 'nachtfeuer', E.rule.action.name, `${EPOCH_RULES.fireCost} Gaben, hell bis morgens`, { sid: s.id, why: c.ok ? null : c.reason, key: 'N' }));
++    const c = canLightFire(state, 0, s.id); out.push(tile('fire', 'nachtfeuer', E.rule.action.name, `${cost(EPOCH_RULES.fireCost)} hell bis morgens`, { sid: s.id, why: c.ok ? null : c.reason, key: 'N' }));
+   }
+-  if (s.lord) { const c = canGiveGift(state, 0, s.id); out.push(tile('gift', 'geschenk', E.rule.action.name, `${EPOCH_RULES.giftCost} Gaben, Gunst +${EPOCH_RULES.giftFavour}`, { sid: s.id, why: c.ok ? null : c.reason, key: 'N' })); }
++  if (s.lord) { const c = canGiveGift(state, 0, s.id); out.push(tile('gift', 'geschenk', E.rule.action.name, `${cost(EPOCH_RULES.giftCost)} Gunst +${EPOCH_RULES.giftFavour}`, { sid: s.id, why: c.ok ? null : c.reason, key: 'N' })); }
+   if (state.epoch === 'neu' && inBroadcastArea(state, 0, s)) { const c = canBroadcast(state, 0, s.id); out.push(tile('broadcast', 'senden', E.rule.action.name, `wirkt zu ${pct(EPOCH_RULES.broadcastPower)}, Skandal +${EPOCH_RULES.scandalBroadcast}`, { sid: s.id, why: c.ok ? null : c.reason, key: 'N' })); }
+-  if (me.doctrine === 'fest' && mine) { const c = canFeast(state, 0, s.id); out.push(tile('feast', 'fest', 'Fest feiern', `${DOCTRINE.feast.cost} Gaben, Glaube +${DOCTRINE.feast.faith}`, { sid: s.id, why: c.ok ? null : c.reason, key: 'F' })); }
++  if (me.doctrine === 'fest' && mine) { const c = canFeast(state, 0, s.id); out.push(tile('feast', 'fest', 'Fest feiern', `${cost(DOCTRINE.feast.cost)} Glaube +${DOCTRINE.feast.faith}`, { sid: s.id, why: c.ok ? null : c.reason, key: 'F' })); }
+   const free = me.disciples.filter((d) => d.sid !== s.id);
+   if (free.length && (mine || dominantCult(s) !== null)) rare.push(tile('send-pick', 'juenger', 'Jünger entsenden', free.length === 1 ? `${esc(free[0].name)}, ${TRAITS[free[0].trait].name}` : `${free.length} stehen bereit`, { sid: s.id, key: 'J' }));
+   if (s.holy === 0 && me.heart !== s.id) { const c = canSetHeart(state, 0, s.id); rare.push(tile('heart', 'herz', 'Zum Herzort machen', 'Mitte deines Pilgernetzes', { sid: s.id, why: c.ok ? null : c.reason, key: 'H' })); }
+diff --git a/src/ui/tutorial.js b/src/ui/tutorial.js
+index e257353..07fe6de 100644
+--- a/src/ui/tutorial.js
++++ b/src/ui/tutorial.js
+@@ -58,9 +58,9 @@ const STEPS = [
+   { id: 'wunder', when: (st) => st.cults[0].unlocked.powers.length > 0, done: (st) => Object.keys(st.cults[0].stats.powers).length > 0, time: 60,
+     text: (E) => `<b>${E.powers.vision.name}</b> ist bereit. Vor eigenem Publikum wirken Wunder stärker.`, sel: ['[data-act="power"]', '#b-powers'] },
+   { id: 'juenger', when: (st) => st.cults[0].disciples.length > 0, done: (st) => st.cults[0].disciples.some((d) => d.sid !== null || d.bid !== null), time: 60,
+-    text: (E, st) => `<b>${esc(st.cults[0].disciples[0].name)}</b> folgt dir. Entsende ${TRAITS[st.cults[0].disciples[0].trait].name} an einen Ort.`, sel: ['[data-act="send-start"]', '[data-act="send-pick"]', '#b-me'] },
++    text: (E, st) => `<b>${esc(st.cults[0].disciples[0].name)}</b> folgt dir. Entsende den ${TRAITS[st.cults[0].disciples[0].trait].name} an einen Ort.`, sel: ['[data-act="send-start"]', '[data-act="send-pick"]', '#b-me'] },
+   { id: 'netz', when: (st) => st.settlements.filter((s) => s.holy === 0).length >= 2, done: (st) => st.cults[0].net.length >= 4, time: 14,
+-    text: () => 'Geweihte Orte an Straßen zum <b>Herzort</b> bilden dein Pilgernetz. Es bringt mehr Gaben.', sel: [], at: (st) => st.settlements[st.cults[0].heart] },
++    text: () => 'Geweihte Orte an Straßen zum <b>Herzort</b> bilden dein Pilgernetz. Es bringt mehr Opfergaben.', sel: [], at: (st) => st.settlements[st.cults[0].heart] },
+   { id: 'epoche' },
+   { id: 'rivalen', when: (st) => st.time > 200 || st.settlements.some((s) => (s.f[0] || 0) >= 1 && Object.keys(s.f).some((k) => +k && s.f[k] >= 3)), done: (st, ui) => ui.sheet === 'cults' || ui.selLeader !== null, time: 40,
+     text: () => 'Andere werben um dieselben Leute. Unter <b>Kulte</b> siehst du sie und schließt Pakte.', sel: ['#b-cults'] },
+diff --git a/src/ui/wonders.js b/src/ui/wonders.js
+index b1a787c..58e8325 100644
+--- a/src/ui/wonders.js
++++ b/src/ui/wonders.js
+@@ -40,7 +40,7 @@ export function targetStrip(state, tg) {
+   const lay = (cid) => esc(state.cults[cid].leaderName);
+   let line = '';
+   if (hit.ok) {
+-    if (hit.b) line = `Trifft ${EPOCHS[state.epoch].buildings[hit.b.type].name} von ${lay(hit.b.cid)}.`;
++    if (hit.b) line = `Ziel: ${EPOCHS[state.epoch].buildings[hit.b.type].name} von ${lay(hit.b.cid)}.`;
+     else if (hit.r) line = `Sperrt den Weg zwischen ${esc(state.settlements[hit.r.a].name)} und ${esc(state.settlements[hit.r.b].name)}.`;
+     else if (hit.s) line = `Wirkt in ${esc(hit.s.name)}${hit.victim != null ? ` gegen ${lay(hit.victim)}` : ''}.`;
+     else { const n = state.settlements.filter((s) => Math.hypot(s.x - tg.x, s.y - tg.y) <= POWERS[tg.id].radius); line = n.length ? `Erreicht ${n.slice(0, 3).map((s) => esc(s.name)).join(', ')}.` : 'Hier wohnt niemand.'; }
+diff --git a/tests/doctrine.test.mjs b/tests/doctrine.test.mjs
+index 8ef3dbe..57ac0c0 100644
+--- a/tests/doctrine.test.mjs
++++ b/tests/doctrine.test.mjs
+@@ -11,6 +11,7 @@ import { split } from '../src/core/faith.js';
+ import { claimNeed } from '../src/core/rise.js';
+ import { leaderSpeed } from '../src/core/sim.js';
+ import { COMMANDMENT_IDS } from '../src/core/data/doctrines.js';
++import { EPOCHS } from '../src/core/data/epochs.js';
+ import { calm, econ, own, near } from './helfer/spiel.mjs';
+ 
+ const mixed = (opts, mine = 40, theirs = 60) => {
+@@ -171,7 +172,7 @@ test('Pakt und Schleier über dem Ort verbieten fremde Predigt, mit Begründung'
+   const { st, s } = mixed({ doctrine: 'glut' });
+   assert.ok(canPreach(st, 0, s.id).ok);
+   s.veil = { cid: 1, until: st.time + 10 };
+-  assert.match(canPreach(st, 0, s.id).reason, /Schleier/);
++  assert.match(canPreach(st, 0, s.id).reason, new RegExp(EPOCHS[st.epoch].powers.schleier.name));
+   s.veil = null;
+   makePact(st, 0, 1);
+   assert.match(canPreach(st, 0, s.id).reason, /Paktpartner/);
