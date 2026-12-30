@@ -4,6 +4,7 @@ import { EPOCHS } from '../core/data/epochs.js';
 import { ACTS } from '../ui/build.js';
 import { cultSigil } from '../ui/sigil.js';
 import { land } from '../render/scenery.js';
+import { leaderSpot } from '../render/leaders.js';
 import { buzz } from '../ui/prefs.js';
 
 const OWN = new Set(['preach', 'convert', 'build', 'holy', 'unholy', 'netlink', 'fire', 'gift', 'feast', 'broadcast', 'scandal', 'commandment', 'charter', 'disciple', 'guard', 'defect']);
@@ -36,7 +37,7 @@ export function handleFx(g) {
       case 'spot': sound.play('spot'); break;
       // Rivalen reden auf der Karte. Was dir gilt, hörst du auch, wenn sie gerade nicht im Bild sind.
       case 'say': { const c = state.cults[e.cid], L = c.leader;
-        if (!g.bubbles.show('say', { name: c.leaderName, text: e.text, color: c.color }, () => (c.alive && L.dead <= 0 ? { x: L.x, y: L.y, up: 58 } : null), g.view()) && FORYOU.has(e.group)) hud.toast(`${c.leaderName}: „${e.text}“`, 'info', 'absicht');
+        if (!g.bubbles.show('say', { name: c.leaderName, text: e.text, color: c.color }, () => (c.alive && L.dead <= 0 ? { ...leaderSpot(c), up: 58 } : null), g.view()) && FORYOU.has(e.group)) hud.toast(`${c.leaderName}: „${e.text}“`, 'info', 'absicht');
         break; }
       // Beinamen: der eigene als Meldung, die der Rivalen stehen auf ihrer Karte
       case 'epithet': if (own) { hud.toast(`Man kennt dich jetzt als den Kult ${e.text}.`, 'good', 'kulte'); sound.play('spot'); } break;

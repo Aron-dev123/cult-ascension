@@ -56,6 +56,8 @@ Verlauf: 23.12. abends auf Wunsch des Nutzers pausiert, 26.12. weiter mit fester
 | Umbau 6 | Schritt 37: Verständlichkeit für neue Spieler (fertig: 30 Funde) | Sonnet |
 | Umbau 6 | Schritte 21a, 21b, 21c: Funde beheben (kurz nach dem Start angehalten) | 3 × Opus |
 | Umbau 6 | Schritt 42a: Dokumente an den Code angleichen (fertig, geprüft) | Sonnet |
+| Umbau 6 | Schritt 36b, Rest: Mittelalter, Neuladen, Freibrief, Doppeltipp (fertig: 9 Funde, 5 wichtig) | Sonnet |
+| Umbau 6 | Schritte 48A bis 48E, 48G, 48H: Funde beheben, je Bereich einer mit mehreren Paketen (läuft, siehe UEBERGABE.md Abschnitt L) | 7 × Opus |
 
 ## Vorgeschichte: Stand vor dem Umbau (20.12.2026)
 - Repo, PLAN.md, DECISIONS.md

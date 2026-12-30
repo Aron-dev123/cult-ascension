@@ -6,7 +6,7 @@ import { hash2 } from '../core/rng.js';
 import { PALETTES, cultLight, tone } from './palette.js';
 import { TAU, bake, makeCanvas, piece, P, poly, shadow, noShadow } from './paper.js';
 import { emblem } from './props.js';
-import { HALO } from './leaders.js';
+import { HALO, leaderSpot } from './leaders.js';
 import { lantern } from './roads.js';
 import { glow } from './light.js';
 import { heartCults } from './view.js';
@@ -72,7 +72,7 @@ export class Labels {
 
   draw(ctx, state, towns, cults, look, z, t, dt, night = 0) {
     const ease = (u, to, v) => (dt > 0 ? u + (to - u) * Math.min(1, dt * v) : to), k = figureScale(z) * z, seenT = new Set(), seenL = new Set();
-    const people = cults.map((c) => { const x = c.leader.x * z, y = c.leader.y * z, r = Math.max(17, (HALO[c.tier] ?? 0) * 0.8) * k; return { c, x, y, box: [x - r, y - Math.max(30 * k, r), x + r, y + 15 * k] }; }), signs = [];
+    const people = cults.map((c) => { const at = leaderSpot(c), x = at.x * z, y = at.y * z, r = Math.max(17, (HALO[c.tier] ?? 0) * 0.8) * k; return { c, x, y, box: [x - r, y - Math.max(30 * k, r), x + r, y + 15 * k] }; }), signs = [];
     for (const s of towns) {
       const e = townTag(state, s, look(s), z), w = e.hw - PAD, h = e.hh - PAD, x = s.x * z, y = (s.y - TOWN_RADIUS[s.size] - 19) * z - (z > 0.5 ? 13 : 10);
       let m = this.town.get(s.id); const fresh = !m; if (fresh) this.town.set(s.id, (m = { up: 0 })); seenT.add(s.id);
@@ -92,7 +92,7 @@ export class Labels {
       let m = this.lead.get(p.c.id); const fresh = !m; if (fresh) this.lead.set(p.c.id, (m = { at: best, since: t, dx: spots[best][0], dy: spots[best][1] })); seenL.add(p.c.id);
       if (best !== m.at && all[m.at] - all[best] > 0.12 && (t - m.since > 0.6 || t < m.since)) { m.at = best; m.since = t; }
       m.dx = ease(m.dx, spots[m.at][0], 11); m.dy = ease(m.dy, spots[m.at][1], 11);
-      signs.push(box([m.dx, m.dy])); e.put(ctx, p.c.leader.x + m.dx / z, p.c.leader.y + m.dy / z, 1 / z);
+      signs.push(box([m.dx, m.dy])); e.put(ctx, (p.x + m.dx) / z, (p.y + m.dy) / z, 1 / z);
     }
     for (const id of this.town.keys()) if (!seenT.has(id)) this.town.delete(id);
     for (const id of this.lead.keys()) if (!seenL.has(id)) this.lead.delete(id);

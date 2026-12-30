@@ -1,12 +1,14 @@
 // Anführer und Jünger: Papierfiguren mit Kopfputz statt Maske. Rang = Scheiben hinter der Figur,
 // Lehre = Umhang und Beigabe, Persönlichkeit = Haltung, Gesicht und Gefolge.
 import { hash2 } from '../core/rng.js';
+import { RISE, TOWN_RADIUS } from '../core/config.js';
+import { isWater } from '../core/world.js';
 import { PALETTES, cultLight, tone, rgba } from './palette.js';
 import { TAU, bake, piece, P, poly, shadow, noShadow } from './paper.js';
 import { hole, eachHole, patternOf } from './patterns.js';
 import { bloom } from './light.js';
 import { Store, snip, cutout, groundShadow, person, figureSprite, folkFrame, SKIN, HAIR, nightTone, pace } from './figures.js';
-import { drawFlame, sheetArt } from './structures.js';
+import { drawFlame, sheetArt, FOOTPRINT } from './structures.js';
 
 export const HALO = [0, 22, 30, 36];  // Halbmesser der Scheiben; der Gott reicht mit seinen Bögen bis 41
 const GOLD = '#e9b445', CREAM = '#fffaf0';
@@ -105,17 +107,18 @@ function gear(g, S, ep, cult) {
 
 // ---------- Bildervorrat ----------
 const arts = new Store(3e6), NONE = { put() {} };
-// Fehlt ein Teil und ist das Backbudget des Bildes verbraucht, kommt es ein paar Bilder später
-const once = (key, make) => arts.get(key) ?? (pace.take() ? arts.set(key, make()) : NONE);
+// Fehlt ein Teil und ist das Backbudget des Bildes verbraucht, kommt es ein paar Bilder später.
+// now = sofort, für Teile, die in ein größeres Bild eingehen: Dort bliebe die Lücke sonst für immer
+const once = (key, make, now = false) => arts.get(key) ?? (now || pace.take() ? arts.set(key, make()) : NONE);
 export const clearLeaders = () => arts.clear();
 export const leaderMemory = () => arts.px * 4;
 const who = (epoch, c) => `${epoch}${c.color}${c.id}${doctrineOf(c)}${c.isPlayer ? 'du' : c.personality}`;
 const rims = (c) => { const L = cultLight(c.color); return c.isPlayer ? [['#7a5312', 1.75], [GOLD, 1.4], [CREAM, 0.55]] : [[L.cut, 1.3], [CREAM, 0.9]]; };
-const bodyArt = (epoch, c, pose, scale) => once(`k${who(epoch, c)}${pose}${scale}`, () => cutout(26, 34, scale, (g, S) => chief(g, S, epoch, c, pose === 'geh1' ? 1 : pose === 'geh2' ? 2 : 0, pose === 'predigt'), rims(c)));
-const gearArt = (epoch, c, scale) => once(`s${who(epoch, c)}${scale}`, () => cutout(28, 34, scale, (g, S) => gear(g, S, epoch, c), rims(c).slice(-2)));
+const bodyArt = (epoch, c, pose, scale, now) => once(`k${who(epoch, c)}${pose}${scale}`, () => cutout(26, 34, scale, (g, S) => chief(g, S, epoch, c, pose === 'geh1' ? 1 : pose === 'geh2' ? 2 : 0, pose === 'predigt'), rims(c)), now);
+const gearArt = (epoch, c, scale, now) => once(`s${who(epoch, c)}${scale}`, () => cutout(28, 34, scale, (g, S) => gear(g, S, epoch, c), rims(c).slice(-2)), now);
 // Ganze Figur als ein Bild (Titelbild, Tafeln)
 export function leaderArt(epoch, cult, scale = 5) {
-  return once(`g${who(epoch, cult)}${scale}`, () => bake(28, 34, scale, (g, S) => { groundShadow(g, S, PALETTES[epoch], 2.4, 12.8, 13, 4.4, 0.5); if (doctrineOf(cult) === 'glut') drawFlame(g, cult.color, FIRE[0] + 0.3, FIRE[1] + 1, 0.95, 1.3); gearArt(epoch, cult, scale).put(g, 0, 0); bodyArt(epoch, cult, 'steh', scale).put(g, 0, 0); }));
+  return once(`g${who(epoch, cult)}${scale}`, () => bake(28, 34, scale, (g, S) => { groundShadow(g, S, PALETTES[epoch], 2.4, 12.8, 13, 4.4, 0.5); if (doctrineOf(cult) === 'glut') drawFlame(g, cult.color, FIRE[0] + 0.3, FIRE[1] + 1, 0.95, 1.3); gearArt(epoch, cult, scale, true).put(g, 0, 0); bodyArt(epoch, cult, 'steh', scale, true).put(g, 0, 0); }));
 }
 // Heller Standbogen: Du mit doppelter Goldkante, Rivalen mit Kante in Kultfarbe
 const standArt = (epoch, c) => once(`b${epoch}${c.color}${c.isPlayer}`, () => bake(24, 14, 4, (g, S) => { const pal = PALETTES[epoch], L = cultLight(c.color), e = (r, y = 0) => P((p) => p.ellipse(0, y, r, r * 0.46, 0, 0, TAU)); piece(g, S, e(c.isPlayer ? 19.4 : 18.4), c.isPlayer ? GOLD : L.deep, { lift: 2.2, shade: pal.shade, a: 0.6 }); piece(g, S, e(17), CREAM, { lift: 0.6, shade: pal.shade, dark: c.isPlayer ? '#8a5f17' : L.cut }); if (c.isPlayer) { g.strokeStyle = GOLD; g.lineWidth = 0.9; g.stroke(e(14.6)); } const q = new Path2D(), n = 26; for (let k = 0; k < n; k++) { const a = (k / n) * TAU; hole(q, 'punkt', Math.cos(a) * 15.8, Math.sin(a) * 15.8 * 0.46, 0.55, 0); } g.fillStyle = L.deep; g.fill(q); }));
@@ -130,12 +133,70 @@ const ringArt = (c, R, teeth, depth, inner, col, k) => once(`r${c.color}${patter
 const backArt = (c, R, rays) => once(`h${c.color}${c.isPlayer}${R}${rays}`, () => bake(R * 1.3 + 4, R * 1.3 + 4, 3, (g, S) => { const L = cultLight(c.color), m = rays ? rays * 4 : 96, f = (e) => P((p) => { for (let i = 0; i <= m; i++) { const a = (i / m) * TAU, z = i % 4, d = rays ? (z === 0 ? R : z === 2 ? R * 0.93 : R * 0.84) : R; p.lineTo(Math.cos(a) * (d + e), Math.sin(a) * (d + e)); } p.closePath(); }); shadow(g, S, 3, 5, 7, '#2a2342', 0.55); g.fillStyle = CREAM; g.fill(f(0)); noShadow(g); piece(g, S, f(0), CREAM, { lift: 0, edge: 0.6, dark: L.cut }); g.strokeStyle = c.isPlayer ? GOLD : L.deep; g.lineWidth = c.isPlayer ? 1.5 : 0.9; g.stroke(f(-0.9)); const q = g.createRadialGradient(0, 0, 0, 0, 0, R); q.addColorStop(0, '#ffffff'); q.addColorStop(0.62, L.core); q.addColorStop(1, rgba(L.warm, 0.5)); g.fillStyle = q; g.beginPath(); g.arc(0, 0, R * (rays ? 0.8 : 0.88), 0, TAU); g.fill(); }));
 const spin = (ctx, e, x, y, a, k) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); e.put(ctx, 0, 0, k); ctx.restore(); };
 
+// ---------- Aufstellung ----------
+// Wo eine Figur zu sehen ist. Stehen Anführer dicht beieinander, rücken sie auseinander: am Thron und am Ort im Bogen um ihn herum,
+// sonst zur nächsten freien Stelle. Du bleibst stehen, danach gilt: Wer zuerst da war, bleibt. Wer geht, ist an seinem wahren Ort.
+// Alles, was an der Figur hängt, richtet sich nach leaderSpot. at = Ort aus einer Meldung statt des heutigen
+const places = new WeakMap(), scene = { state: null, time: 0, size: 0, at: 0, nr: 0 }, STEP = 1 / 30;
+export const leaderSpot = (cult, at = cult.leader) => { const p = places.get(cult.leader); return { x: at.x + (p?.dx ?? 0), y: at.y + (p?.dy ?? 0) }; };
+export const figureScale = (zoom) => Math.max(1.12, 0.54 / zoom);
+const walks = (F) => !!F.task && (F.task.kind === 'move' || F.channel === 0), gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+// Einmal je Bild, ehe etwas gezeichnet wird (gait.js). size = wie viel Platz eine Figur bekommt: Weit herausgezoomt sind sie
+// größer gezeichnet und dürfen sich überlappen, sonst stünden sie zu weit von ihrem wahren Ort
+export function placeLeaders(state, t, zoom) {
+  const size = zoom > 0.48 ? 1.12 : 1.4, gone = scene.state === state ? state.time - scene.time : 0; let anew = scene.state !== state || size !== scene.size;
+  if (gone > 0) scene.at = t; const rest = t - scene.at > 0.2;   // Pause: Dann rückt auch niemand
+  for (const c of state.cults) {
+    const F = c.leader; let p = places.get(F); if (!c.alive || F.dead > 0) { if (p) { places.delete(F); anew = true; } continue; }
+    if (!p) { places.set(F, (p = { x: F.x, y: F.y, dx: 0, dy: 0, tx: 0, ty: 0, vx: 0, vy: 0, sx: F.x, sy: F.y, seen: -9, since: walks(F) ? state.time : -9, stands: false, fresh: true, nr: 0, look: 0 })); anew = true; }
+    const d = gap(F, p); if (d > 0.01) { p.x = F.x; p.y = F.y; p.since = d > 120 ? -9 : state.time; if (d > 120) { p.stands = false; p.fresh = true; } }
+    const stands = state.time - p.since > 0.25 || state.time < p.since; if (stands !== p.stands) { p.stands = stands; p.nr = ++scene.nr; p.tx = p.ty = p.look = 0; anew = true; }
+  }
+  if (anew) settle(state, size, size !== scene.size); scene.state = state; scene.time = state.time;
+  for (const c of state.cults) {
+    const F = c.leader, p = places.get(F); if (!p) continue;
+    if (p.fresh || (rest && size !== scene.size)) { p.dx = p.tx; p.dy = p.ty; p.vx = p.vy = 0; if (p.fresh) { p.sx = F.x + p.dx; p.sy = F.y + p.dy; } p.fresh = false; }
+    else for (let left = Math.min(gone, 0.2), w = p.stands ? 7 : 4; left > 0.001; left -= STEP) { // gedämpfte Feder, höchstens so schnell, wie einer eilt
+      const h = Math.min(left, STEP); p.vx += ((p.tx - p.dx) * w - p.vx * 2) * w * h; p.vy += ((p.ty - p.dy) * w - p.vy * 2) * w * h; const f = Math.min(1, 200 / (Math.hypot(p.vx, p.vy) || 1)); p.vx *= f; p.vy *= f; p.dx += p.vx * h; p.dy += p.vy * h;
+    }
+    if (Math.abs(p.tx - p.dx) + Math.abs(p.ty - p.dy) < 0.05) { p.dx = p.tx; p.dy = p.ty; p.vx = p.vy = 0; }
+    const x = F.x + p.dx, y = F.y + p.dy; if (Math.hypot(x - p.sx, y - p.sy) > 0.6) { p.sx = x; p.sy = y; p.seen = t; }
+  }
+  scene.size = size;
+}
+// Plätze verteilen: der Reihe nach, jeder an seinem Ort oder auf der nächsten freien Stelle
+function settle(state, size, anew) {
+  const set = [], at = (c) => places.get(c.leader), list = state.cults.filter((c) => at(c)?.stands).sort((a, b) => (b.isPlayer ? 1 : 0) - (a.isPlayer ? 1 : 0) || at(a).nr - at(b).nr);
+  for (const c of list) {
+    const F = c.leader, p = at(c), r = (Math.max(24, HALO[Math.min(3, c.tier || 0)]) + 4) * size, free = (x, y, k) => set.every((o) => Math.hypot(o.x - x, o.y - y) >= (o.r + r) * k), moved = p.tx || p.ty;
+    if (c.isPlayer) p.tx = p.ty = 0;
+    else if (anew || !moved || !free(F.x + p.tx, F.y + p.ty, 0.8)) { p.tx = p.ty = p.look = 0; if (!free(F.x, F.y, 0.8)) findSpot(state, F, p, r, size, free); }
+    set.push({ x: F.x + p.tx, y: F.y + p.ty, r });
+  }
+}
+function findSpot(state, F, p, r, size, free) {
+  const thron = state.buildings.find((b) => b.type === 'thron' && gap(b, F) <= RISE.range), s = thron ? null : state.settlements.find((o) => gap(o, F) <= TOWN_RADIUS[o.size] + 70), mid = thron ?? s, wet = isWater(state.seed, F.x, F.y); let best = 1e9;
+  const look = (x, y, more) => {
+    let v = Math.hypot(x - F.x, y - F.y) + more; if (v >= best || !free(x, y, 1)) return;
+    if (!wet && isWater(state.seed, x, y)) v += 400;
+    if (thron && y < thron.y && Math.abs(x - thron.x) < 42 + 14 * size) v += 200;   // nicht hinter den Thron
+    for (const b of state.buildings) if (gap(b, { x, y }) < (FOOTPRINT[b.type] ?? 30) + 16 * size) v += 300;
+    for (const o of state.settlements) if (gap(o, { x, y }) < TOWN_RADIUS[o.size]) v += 150;
+    if (v < best) { best = v; p.tx = x - F.x; p.ty = y - F.y; p.look = mid ? Math.sign(mid.x - x) : 0; }
+  };
+  if (mid) { const a = Math.atan2(F.y - mid.y, F.x - mid.x), R = Math.max(gap(F, mid), (thron ? FOOTPRINT.thron : TOWN_RADIUS[s.size]) + 14 * size); for (const q of [R, R + r * 2]) for (let k = 1; k <= 36; k++) { const w = a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (TAU / 36); look(mid.x + Math.cos(w) * q, mid.y + Math.sin(w) * q, q - R); } }
+  else for (const q of [1, 1.5, 2, 2.6, 3.4]) for (let k = 0; k < 16; k++) { const w = (k / 16) * TAU; look(F.x + Math.cos(w) * r * q, F.y + Math.sin(w) * r * q, 0); }
+}
+
 // Zustände, die gait.js je Bild aus dem Spielstand liest: erschöpft nach einem Duell, auf dem Wasser (Kult-Nummern)
 export const mood = { weary: new Set(), afloat: new Set() };
 export function drawLeader(ctx, cult, pal, t, zoom, epoch, night = 0) {
   const F = cult.leader; if (F.dead > 0) return;
-  const k = Math.max(1.12, 0.54 / zoom), moving = !!F.task && (F.task.kind === 'move' || F.channel === 0), preach = !!F.task && F.task.kind === 'preach' && F.channel > 0, L = cultLight(cult.color), tier = Math.min(3, cult.tier || 0), dir = F.face < 0 ? -1 : 1, seed = cult.id * 1.7;
-  const bob = moving ? Math.abs(Math.sin(t * 8 + seed)) * 1.9 : Math.sin(t * 1.6 + seed) * 0.35, x = F.x, y = F.y, hy = y - 6 * k, w = preach ? 0.8 : 0.2, dark = tone(L.deep, L.dark, 0.34), pale = tone(L.paper, L.core, 0.42), R = HALO[tier] || (zoom < 0.45 ? 17 : 0);
+  // Gehen zeigt der Weg der Figur: In der Pause steht sie. Ohne Aufstellung (Musterbogen, Doppelgänger) gilt der Auftrag
+  const p = places.get(F), slide = p?.stands ? p.tx - p.dx : 0, face = Math.abs(slide) > 3 ? slide : p?.look || F.face, { x, y } = leaderSpot(cult);
+  const k = figureScale(zoom), moving = p ? t - p.seen < 0.2 : walks(F), preach = !!F.task && F.task.kind === 'preach' && F.channel > 0, L = cultLight(cult.color), tier = Math.min(3, cult.tier || 0), dir = face < 0 ? -1 : 1, seed = cult.id * 1.7;
+  const bob = moving ? Math.abs(Math.sin(t * 8 + seed)) * 1.9 : Math.sin(t * 1.6 + seed) * 0.35, hy = y - 6 * k, w = preach ? 0.8 : 0.2, dark = tone(L.deep, L.dark, 0.34), pale = tone(L.paper, L.core, 0.42), R = HALO[tier] || (zoom < 0.45 ? 17 : 0);
   if (night > 0) bloom(ctx, x, hy, (R + 26) * k, L, night * 0.6);
   if (R) {
     if (tier === 3) { backArt(cult, 41, 14).put(ctx, x, hy, k); spin(ctx, ringArt(cult, 32, 30, 0.13, 0.56, dark, 0.62), x, hy, t * w, k); spin(ctx, ringArt(cult, 20, 17, 0.14, 0.42, pale, 0.46), x, hy, -t * w * 1.5, k); }
@@ -191,8 +252,8 @@ export function discipleArt(epoch, trait, color, pose = 'stand', f = 0, night = 
 export function aideSpot(cult, d, i, zoom) {
   const L = cult.leader;
   if (d.sid !== null || d.bid !== null) return { x: d.x + Math.cos(cult.id * 1.7 + i) * 13, y: d.y + Math.sin(cult.id * 1.7 + i) * 9 };
-  const a = Math.PI * (0.78 + i * 0.2), r = 50 * Math.max(1, 0.6 / zoom), near = Math.max(0, 1 - Math.hypot(d.x - L.x, d.y - L.y) / 90);
-  return { x: d.x + (L.x + Math.cos(a) * r - d.x) * near, y: d.y + (L.y + Math.sin(a) * r * 0.62 - d.y) * near };
+  const a = Math.PI * (0.78 + i * 0.2), r = 50 * Math.max(1, 0.6 / zoom), near = Math.max(0, 1 - Math.hypot(d.x - L.x, d.y - L.y) / 90), S = leaderSpot(cult);
+  return { x: d.x + (S.x + Math.cos(a) * r - d.x) * near, y: d.y + (S.y + Math.sin(a) * r * 0.62 - d.y) * near };
 }
 // Jünger auf der Karte: 1,4-fache Größe, Standbogen, Gangart beim Reisen
 export function drawDisciple(ctx, state, cult, d, t, zoom, night = 0) {

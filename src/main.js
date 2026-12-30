@@ -10,6 +10,7 @@ import { saveGame, loadGame, clearSave, claimLegacy } from './core/save.js';
 import { loadMeta, saveMeta, finishRun, checkTrials } from './core/meta.js';
 import { makeCamera, toWorld, clampCamera } from './render/camera.js';
 import { Renderer } from './render/renderer.js';
+import { leaderSpot } from './render/leaders.js';
 import { Sound, motifFromSigil } from './ui/audio.js';
 import { attachInput } from './ui/input.js';
 import { $ } from './ui/dom.js';
@@ -126,8 +127,8 @@ function onTap(sx, sy, at) {
     if (to === undefined) g.say('Tippe auf einen Ort oder deinen Thron.', 'warn'); else g.act('send', { did: ui.send, sid: to });
     return;
   }
-  const foe = best(state.cults.filter((c) => !c.isPlayer && c.alive && c.leader.dead <= 0).map((c) => c.leader), offL);
-  const rival = foe && offL(foe) <= Math.min(b ? offB(b) : Infinity, s ? offS(s) : Infinity) ? state.cults.find((c) => c.leader === foe) : undefined;
+  const foe = best(state.cults.filter((c) => !c.isPlayer && c.alive && c.leader.dead <= 0).map((c) => ({ ...leaderSpot(c), c })), offL);
+  const rival = foe && offL(foe) <= Math.min(b ? offB(b) : Infinity, s ? offS(s) : Infinity) ? foe.c : undefined;
   const again = s && ui.selected === s.id;
   clearSelection(ui);
   if (rival) ui.selLeader = rival.id;
@@ -136,7 +137,7 @@ function onTap(sx, sy, at) {
   else { commandMove(state, PLAYER, x, y); g.renderer.marker = { x, y, t: performance.now() / 1000 }; }
   refresh();
   // Verdeckt die Karte das Angetippte, rückt es ins freie Feld
-  const o = rival?.leader || b || s;
+  const o = (rival && foe) || b || s;
   if (o) { const a = g.hud.freeArea(), px = (o.x - cam.x) * cam.zoom + cam.w / 2, py = (o.y - cam.y) * cam.zoom + cam.h / 2; if (py > a.y1 - 50 || py < a.y0 + 50 || px > a.x1 - 30 || px < a.x0 + 20) g.focus(o.x, o.y); }
 }
 

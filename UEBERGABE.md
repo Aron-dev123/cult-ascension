@@ -114,8 +114,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 **I · Phase 6, Runde 1.** Frische Subagents, die den Chat nicht kennen; Funde in `docs/FUNDE.md`.
 - ✅ **35** Stil: Ein Subagent sieht nur Bilder und beschreibt ihn. Klingt es beliebig oder uneinheitlich, überarbeiten.
 - ✅ **36a** Fehler, Handybedienung und Lesbarkeit (auch für 29): Stammeszeit.
-- 🔨 **36b** Dasselbe: Mittelalter.
-  Fast fertig, Rest steht in `docs/funde/36b.md` unter „Nicht geprüft“.
+- ✅ **36b** Dasselbe: Mittelalter.
 - ✅ **36c** Dasselbe: Neuzeit.
 - ✅ **37** Verständlichkeit für neue Spieler und Balancing, alle drei Epochen.
 - ⬜ **38** Skill `code-review` (high).
@@ -157,19 +156,19 @@ Funde stehen mit Dateiname und Zeile in `docs/funde/`, unten nur Stichworte.
   - ⬜ **48C2** `marvels.js:120` · `particles.js:54` · „Weniger Bewegung" in scenery, marvels · Frühling mit Blütenteppich (35) · Hunde `wildlife.js:147`
   - ⬜ **48C3** Vereinfachen aus 20b3 (scenery, wildlife, birds, particles)
 - **48D Anführer und Jünger:** leaders, gait
-  - 🔨 **48D1** `gait.js:50`, `:49`, `:69` · `leaders.js:137`, `:118` · am Thron stehen drei Anführer übereinander (35)
-  - ⬜ **48D2** „Weniger Bewegung" (`leaders.js:141`, `gait.js:74`) · Jünger je Epoche unterscheidbar (35) · `leaders.js:150` · Vereinfachen
+  - ✅ **48D1** `gait.js:50`, `:49`, `:69` · `leaders.js:137`, `:118` · am Thron stehen drei Anführer übereinander (35)
+  - 🔨 **48D2** „Weniger Bewegung" (`leaders.js:141`, `gait.js:74`) · Jünger je Epoche unterscheidbar (35) · `leaders.js:150` · Vereinfachen
 - **48E Menschen:** people, figures
   - 🔨 **48E1** Stil (35): Papierkante statt Comic-Umriss, niemand auf Dächern, Zählring frei
   - ⬜ **48E2** Code-Prüfung von `people.js` und `figures.js` (fehlte in 20b3), Funde beheben, Backen beim Umschlag auf Nacht (20b3, Vereinfachen)
-- 🔨 **36b** Rest der Prüfung Mittelalter (Prüfer, ändert nichts): „Nicht geprüft" in `docs/funde/36b.md`
-- **48G Texte und Anleitung** (39a, `docs/funde/37.md`), erst nach 30a: `src/core`, in `src/ui` town, hud, tutorial, meta, me, cults, founding, build, risebar, duelui
-  - ⬜ **48G1** Falsche Texte (die ersten zehn Funde)
+- ✅ **36b** Rest der Prüfung Mittelalter. Doppeltipp gilt jetzt einmal (`echo` in `hud.js`, Szenario `doppeltipp`), übrig zwei kleine Funde zum Freibrief, gehören zu 48G3
+- **48G Texte und Anleitung** (39a, `docs/funde/37.md`), `src/core`, `src/game`, in `src/ui` town, hud, tutorial, meta, me, cults, founding, build, risebar, duelui
+  - 🔨 **48G1** Falsche Texte (die ersten zehn Funde)
   - ⬜ **48G2** „So geht's" im Titel und in der Pause, wie man verliert, Seelenfunken, Epochenregel, Niederlage mit Grund
   - ⬜ **48G3** Warnungen: Glaube unter 25, Spaltung, verlorene Weihe, Ablauf des Pakts
   - ⬜ **48G4** Wörter ohne Erklärung, Führung in den ersten Minuten
 - **48H Bühne, Rahmen, Bedienung** (39b, aus 35 und 36a bis 36c), erst nach 30a: in `src/ui` stage, skin, papertown, title, figure, bubbles, coach, divine, dazu `style.css`, `src/main.js`, `src/render/labels.js`
-  - ⬜ **48H1** Titel verzerrt nach Drehen, göttliche Flamme, Kulissenhäuser der Neuzeit, „Du" in der Fernsicht
+  - 🔨 **48H1** Titel verzerrt nach Drehen, göttliche Flamme, Kulissenhäuser der Neuzeit, „Du" in der Fernsicht
   - ⬜ **48H2** Hinweiszettel über Kartenköpfen (Kerbe, quer), Tipp auf Rivalenschild, Sprechblasen, Kopfzeile bei 667×375
   - ⬜ **48H3** Knöpfe aus Goldpapier, eine Kantenart, Feld „Tag", Kerbe, Duellhimmel je Epoche, Ortszeichen, Lichterkette
 

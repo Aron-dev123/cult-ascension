@@ -26,7 +26,7 @@ import { drawMarks, drawSpot } from './marks.js';
 import { outskirts, lifeSig } from './villages.js';
 import { Labels } from './labels.js';
 import { LEADER, POWERS, TOWN_RADIUS } from '../core/config.js';
-import { aideSpot } from './leaders.js';
+import { aideSpot, leaderSpot } from './leaders.js';
 import { drawSettlement, drawPeople, drawKraftort, shineKraftort, drawLeader, drawDisciple, drawWanderer, clearLayoutCache, resetBakes } from './sprites.js';
 import { drawPilgrims } from './people.js';
 import { drawBuildingBody, drawBuildingLive, drawBuildingGlow, drawBeam, buildingSig, clearBuildingCache, FOOTPRINT } from './structures.js';
@@ -337,7 +337,7 @@ export class Renderer {
     drawMarks(ctx, state, seen.towns, (s) => this.territory.look(state, s, t), pal, night, t, z);
     if (level !== 'weit') this.drawDisciples(ctx, state, inView, t, z, night);
     for (const c of state.cults) {
-      if (!c.alive || !inView(c.leader)) continue;
+      if (!c.alive || !inView(leaderSpot(c))) continue;
       this.drawPreachProgress(ctx, c, z);
       drawLeader(ctx, c, pal, t, z, state.epoch, night);
     }
@@ -353,7 +353,7 @@ export class Renderer {
     if (ui.build) this.drawBuildPreview(ctx, state, ui.build, z, t);
     if (ui.target) this.drawTargeting(ctx, state, ui.target, z, t);
     this.drawMarker(ctx, t, z);
-    this.labels.draw(ctx, state, seen.towns, state.cults.filter((c) => c.alive && c.leader.dead <= 0 && inView(c.leader)), (s) => this.territory.look(state, s, t), z, t, dt, night);
+    this.labels.draw(ctx, state, seen.towns, state.cults.filter((c) => c.alive && c.leader.dead <= 0 && inView(leaderSpot(c))), (s) => this.territory.look(state, s, t), z, t, dt, night);
   }
 
   // Jünger: Ob jemand geht, zeigt sein Weg.
@@ -426,8 +426,8 @@ export class Renderer {
     const L = cult.leader;
     if (!L.task || L.task.kind !== 'preach' || L.channel <= 0) return;
     // Predigt: die Lochreihen des Kults öffnen sich rundum
-    const k = L.channel / LEADER.preachTime, C = cultLight(cult.color), p = new Path2D();
-    eachHole(cult, 40, 76, (f, r, a, s, o) => { const u = ((a + Math.PI / 2) % TAU + TAU) % TAU; if (u < k * TAU) hole(p, f, L.x + Math.cos(a) * r, L.y + Math.sin(a) * r, s, a + o); }, 0.9);
+    const k = L.channel / LEADER.preachTime, C = cultLight(cult.color), p = new Path2D(), { x, y } = leaderSpot(cult);
+    eachHole(cult, 40, 76, (f, r, a, s, o) => { const u = ((a + Math.PI / 2) % TAU + TAU) % TAU; if (u < k * TAU) hole(p, f, x + Math.cos(a) * r, y + Math.sin(a) * r, s, a + o); }, 0.9);
     ctx.lineWidth = 1.6; ctx.strokeStyle = C.cut; ctx.stroke(p); ctx.fillStyle = C.core; ctx.fill(p);
   }
 
