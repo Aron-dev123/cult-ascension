@@ -30,6 +30,14 @@ function word(p, text, cx, y, h, gap = 0.11) { let x = cx - (wordWidth(text, gap
 
 const CULT = { id: 0, color: '#ffcf4a', sigil: { rays: 5, shape: 0, rot: 0.2, ring: true } };
 let raf = 0;
+// Der Himmel im Titelbild folgt der Uhr des Geräts (?stunde=22 zum Ausprobieren): [Farben von der Lampe nach außen], Schleier über den Lagen
+const HIMMEL = {
+  morgen: { stops: ['#fffdf2', '#ffe9cf', '#ffc7a6', '#d98d9d', '#6d5a8c'], reach: 1.9, veil: ['#8a6a9a', 0.16] },
+  tag: { stops: ['#ffffff', '#fff4cc', '#ffdc96', '#f2b172', '#b9696c'], reach: 9, veil: null },
+  abend: { stops: ['#fffdf2', '#ffe9ab', '#ffbf62', '#e8785a', '#8a3b62'], reach: 2.3, veil: null },
+  nacht: { stops: ['#fffdf2', '#ffdf9a', '#a35a7c', '#3c2458', '#170f30'], reach: 1.18, veil: ['#1b1238', 0.55], stars: true },
+};
+export function tageszeit(hour = +(new URLSearchParams(location.search).get('stunde') ?? new Date().getHours())) { return hour < 5 || hour >= 21 ? 'nacht' : hour < 9 ? 'morgen' : hour < 17 ? 'tag' : 'abend'; }
 export function unmountTitle() { cancelAnimationFrame(raf); raf = 0; }
 
 // cult: der zuletzt gespielte Kult steht auf dem Hügel (Farbe, Lehre, Rang)
@@ -40,7 +48,8 @@ export function mountTitle(cv, epoch, cult = null) {
   const ctx = cv.getContext('2d'), menuH = cv.parentElement.querySelector('.tmenu')?.offsetHeight ?? 190, tex = M.tex;
   // Hochformat und Schreibtisch: Schrift oben, Bühne in der Mitte. Handy quer: Bühne links, Schrift über dem Menü rechts.
   const flat = isFlat(), half = flat ? W * 0.3 : W / 2, cx = flat ? W * 0.315 : W / 2, tx = flat ? W - 164 : cx, top = flat ? 44 : H * 0.285, bot = flat ? H - 24 : Math.max(top + 200, H - menuH - 34), u = Math.min(half / 187.5, (bot - top) / 366, 1.7), sun = top + 150 * u;
-  const layer = (draw) => { const c = makeCanvas((W + 40) * D, H * D), g = c.getContext('2d'); g.scale(D, D); g.translate(20, 0); draw(g); return c; };
+  const sky = HIMMEL[tageszeit()];
+  const layer = (draw, veiled = false) => { const c = makeCanvas((W + 40) * D, H * D), g = c.getContext('2d'); g.scale(D, D); g.translate(20, 0); draw(g); if (veiled && sky.veil) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = rgba(...sky.veil); g.fillRect(-20, 0, W + 40, H); } return c; };
   // Bogen mit heller Schnittkante und Schatten auf die Lage dahinter
   const sheet = (g, path, col, rim, blur = 14, a = 0.6, grain = 0.7) => {
     shadow(g, D, 0, -blur * 0.18, blur, '#2a0f24', a); g.fillStyle = col; g.fill(path); noShadow(g); g.fillStyle = rim; g.fill(path);
@@ -52,25 +61,26 @@ export function mountTitle(cv, epoch, cult = null) {
   const punchAll = (g, p, soft = 6) => { g.save(); g.translate(-1, -1.4); g.fillStyle = rgba('#1a0b1e', 0.75); g.fill(p); g.restore(); shadow(g, D, 0, 0, soft, L.paper, 1); g.fillStyle = L.core; g.fill(p); noShadow(g); };
 
   const back = layer((g) => {
-    const q = g.createRadialGradient(cx, sun, 10, cx, sun, H * 0.62); q.addColorStop(0, '#fffdf2'); q.addColorStop(0.2, '#ffe9ab'); q.addColorStop(0.42, '#ffbf62'); q.addColorStop(0.68, '#e8785a'); q.addColorStop(1, '#8a3b62');
+    const q = g.createRadialGradient(cx, sun, 10, cx, sun, Math.min(H * 0.62, half * sky.reach)); [0, 0.2, 0.42, 0.68, 1].forEach((at, k) => q.addColorStop(at, sky.stops[k]));
     g.fillStyle = q; g.fillRect(-20, 0, W + 40, H); g.globalAlpha = 0.6; g.fillStyle = texture(g, tex, 0.6); g.fillRect(-20, 0, W + 40, H);
+    if (sky.stars) { const p = new Path2D(); for (let k = 0; k < 90; k++) { const a = hash2(31, k, 1) * TAU, r = (136 + hash2(31, k, 2) ** 1.6 * 230) * u; hole(p, k % 9 ? 'punkt' : 'linse', cx + Math.cos(a) * r, sun + Math.sin(a) * r, k % 9 ? 0.8 + hash2(31, k, 3) * 1.1 : 2.6, a); } g.globalAlpha = 1; punchAll(g, p, 4); }
   });
   const far = layer((g) => {
     sheet(g, hills(sun + 78 * u, 15, 0.017, 0.4, 1), '#f3a561', '#ffe2b0', 12, 0.35);
     for (let k = 0; k < 9; k++) treeSprites(epoch)[(k * 5) % 12].put(g, cx - half + (k / 4) * half + (hash2(4, k, 1) - 0.5) * 20, sun + (84 + hash2(4, k, 2) * 12) * u, 0.7 * u);
     g.globalCompositeOperation = 'source-atop'; g.fillStyle = rgba('#f0a064', 0.45); g.fillRect(-20, 0, W + 40, H); g.globalCompositeOperation = 'source-over';
-  });
+  }, true);
   const houses = (g, list, k, tint) => { for (const [x, y, lit, i] of list) { g.save(); g.translate(x, y); g.scale(k, k); HOUSE[epoch](g, D * k, pal, { x: 0, y: 0, r: 12, rot: 1, v: (i * 0.29) % 0.9, k: i }, lit ? L : null, !!tint); g.restore(); } };
   const mid = layer((g) => {
     sheet(g, hills(sun + 112 * u, 13, 0.021, 2.2, 2), '#d9764f', '#ffc98a', 14, 0.5);
     houses(g, [[cx - 118 * u, sun + 112 * u, 1, 0], [cx - 82 * u, sun + 122 * u, 1, 4], [cx + 88 * u, sun + 120 * u, 1, 1], [cx + 124 * u, sun + 108 * u, 1, 3]], 1.25 * u);
-  });
+  }, true);
   const crowd = layer((g) => {
     sheet(g, hills(sun + 150 * u, 9, 0.026, 4.6, 3), '#a3464f', '#ff9f7a', 16, 0.55);
     const pts = []; for (let k = 0; k < 34; k++) pts.push([cx + (hash2(9, k, 1) - 0.5) * half * 1.84, sun + (158 + hash2(9, k, 2) * 46) * u]);
     pts.sort((a, b) => a[1] - b[1]); pts.forEach(([x, y], k) => { if (Math.abs(x - cx) > 36 * u || y > sun + 186 * u) folk(epoch, CULT.color, k).put(g, x, y, (1.25 + (y - sun - 150 * u) / (70 * u)) * u); });
-  });
-  const knoll = layer((g) => { sheet(g, P((p) => { p.moveTo(cx - 78 * u, sun + 175 * u); p.quadraticCurveTo(cx - 44 * u, sun + 92 * u, cx, sun + 90 * u); p.quadraticCurveTo(cx + 44 * u, sun + 92 * u, cx + 78 * u, sun + 175 * u); p.closePath(); }), '#b9574f', '#ffbd85', 12, 0.55); });
+  }, true);
+  const knoll = layer((g) => { sheet(g, P((p) => { p.moveTo(cx - 78 * u, sun + 175 * u); p.quadraticCurveTo(cx - 44 * u, sun + 92 * u, cx, sun + 90 * u); p.quadraticCurveTo(cx + 44 * u, sun + 92 * u, cx + 78 * u, sun + 175 * u); p.closePath(); }), '#b9574f', '#ffbd85', 12, 0.55); }, true);
   const wing = layer((g) => {
     // seitliche Kulissen: große Papierblätter
     for (const d of [-1, 1]) for (let k = 0; k < 6; k++) {
@@ -79,7 +89,7 @@ export function mountTitle(cv, epoch, cult = null) {
       sheet(g, leaf, col, '#e0787a', 10, 0.55); const cut = new Path2D(); for (let q = 0; q < 5; q++) for (const w of [-1, 1]) hole(cut, 'schlitz', ...at(l * (0.2 + q * 0.13), w * 5 * u * (1 - q * 0.12)), 1.7 * u, Math.atan2(at(1, 0)[1] - at(0, 0)[1], at(1, 0)[0] - at(0, 0)[0]) + w * 0.5); punchAll(g, cut, 4);
     }
     sheet(g, hills(sun + 214 * u, 8, 0.023, 1.1, 5), '#5c2549', '#d56a76', 16, 0.6);
-  });
+  }, true);
   const mats = layer((g) => {
     sheet(g, frame(half * 0.95, top, bot, 5, 0.022), M.back, tone(M.back, L.core, 0.75), 18, 0.7);
     sheet(g, frame(half, top - 12, bot + 8, 9, 0.022), M.mid, tone(M.mid, '#ffb08a', 0.55), 18, 0.75, 0.22);

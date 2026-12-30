@@ -74,6 +74,7 @@ kbd { display: none; font: 700 12px/1 var(--font); padding: 3px 5px; border-radi
 #res { left: 0; right: 0; top: calc(var(--st) + 57px); display: flex; justify-content: center; gap: 5px; pointer-events: none; }
 .chip { width: 94px; height: 44px; padding: 0 9px 9px 7px; display: flex; align-items: center; gap: 4px; background: var(--tag) center top / 100% 40px no-repeat; transform-origin: 50% 0; }
 .chip .ic { width: 23px; height: 23px; } .chip b { flex: 1; text-align: center; font-size: 17px; font-weight: 700; color: #fff6e2; font-variant-numeric: tabular-nums; }
+.chip b.falt { animation: falt 0.34s ease-out; } @keyframes falt { 0% { transform: perspective(160px) rotateX(88deg); } 60% { transform: perspective(160px) rotateX(-18deg); } }
 .chip.pulse { animation: swing 0.45s ease-out; } @keyframes swing { 25% { transform: rotate(4deg) scale(1.06); } 60% { transform: rotate(-3deg); } }
 
 /* ---------- Oben: Zettel, Erhebung, Angebot, Hinweis, Meldungen ---------- */
@@ -100,6 +101,9 @@ kbd { display: none; font: 700 12px/1 var(--font); padding: 3px 5px; border-radi
 .rise .btn { flex: none; min-width: 76px; padding: 4px 9px; font-size: 14px; }
 
 /* Fahnen am Rand und Lochring um das Ziel eines Hinweises */
+/* Lochwelle am Finger */
+.welle { position: fixed; z-index: 60; width: 72px; height: 72px; margin: -36px 0 0 -36px; pointer-events: none; animation: welle 0.42s ease-out forwards; } .welle svg { width: 100%; height: 100%; fill: #fffdf0; filter: drop-shadow(0 0 3px var(--lit)) drop-shadow(0.6px 0.9px 0 rgba(60, 25, 40, 0.75)); } .welle.knopf { width: 54px; height: 54px; margin: -27px 0 0 -27px; }
+@keyframes welle { from { transform: scale(0.25); opacity: 1; } 70% { opacity: 0.85; } to { transform: scale(1.1) rotate(16deg); opacity: 0; } }
 /* Papierblasen auf der Karte: --x = Stelle der Spitze, --t = Farbe des Sprechers */
 #bubbles { position: fixed; inset: 0; z-index: 2; pointer-events: none; } .over #bubbles, .choosing #bubbles { display: none; }
 .bubble { position: absolute; left: 0; top: 0; width: max-content; max-width: 224px; padding: 7px 12px 8px 14px; font-size: 14.2px; font-weight: 600; line-height: 1.26; --t: var(--mid); animation: blase 0.2s ease-out; transform-origin: var(--x) 100%; filter: drop-shadow(0 3px 5px rgba(24, 12, 34, 0.45)); }

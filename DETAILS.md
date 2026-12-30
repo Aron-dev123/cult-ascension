@@ -95,16 +95,16 @@ Zoom: w = weit, m = mittel, n = nah.
 - [ ] W9 B Z: Zuschauer-Bonus: Lichter der Zuschauer steigen auf.
 
 ## Oberfläche und Klang (`src/ui/**`)
-- [ ] K1 A: Eigener Satz gestanzter Symbole für alle Gebäude, Wunder, Jünger, Gebote, Ereignisse.
-- [ ] K2 A: Karten klappen auf, Knöpfe drücken ein, Zahlen falten um.
-- [ ] K3 A Z: Jede Berührung antwortet: Lochwelle am Finger, passender Klang, Vibration (abschaltbar).
-- [ ] K4 A Z: Musik wächst mit Rang, Epoche, Nacht und Erhebung.
-- [ ] K5 A Z: Umgebungsklang je Landschaft, Epoche und Tageszeit.
-- [ ] K6 B Z: Kopfzeile zeigt Tageszeit als wandernde Lochscheibe.
-- [ ] K7 B Z: Rang-Emblem oben links ist dein eigenes Kultzeichen und bekommt je Rang eine Lage dazu.
-- [ ] K8 B Z: Wichtige Ereignisse außerhalb des Bildes zeigen eine Papierfahne am Rand mit Richtung.
-- [ ] K9 B Z: Sieg und Niederlage als eigene Leuchtkasten-Szenen mit deinem Gott.
-- [ ] K10 B Z: Titelbild zeigt den zuletzt gespielten Gott und die Tageszeit.
+- [x] K1 A: Eigener Satz gestanzter Symbole für alle Gebäude, Wunder, Jünger, Gebote, Ereignisse.
+- [x] K2 A: Karten klappen auf, Knöpfe drücken ein, Zahlen falten um.
+- [x] K3 A Z: Jede Berührung antwortet: Lochwelle am Finger, passender Klang, Vibration (abschaltbar).
+- [x] K4 A Z: Musik wächst mit Rang, Epoche, Nacht und Erhebung.
+- [x] K5 A Z: Umgebungsklang je Landschaft, Epoche und Tageszeit.
+- [x] K6 B Z: Kopfzeile zeigt Tageszeit als wandernde Lochscheibe.
+- [x] K7 B Z: Rang-Emblem oben links ist dein eigenes Kultzeichen und bekommt je Rang eine Lage dazu.
+- [x] K8 B Z: Wichtige Ereignisse außerhalb des Bildes zeigen eine Papierfahne am Rand mit Richtung.
+- [x] K9 B Z: Sieg und Niederlage als eigene Leuchtkasten-Szenen mit deinem Gott.
+- [x] K10 B Z: Titelbild zeigt den zuletzt gespielten Gott und die Tageszeit.
 
 ## Geschichten (`src/core/data/stories.js`, `src/core/rumors.js`)
 - [x] S1 B Z: Jeder Ort hat eine zweizeilige Geschichte aus Bausteinen, passend zu Lage und Wahrzeichen.

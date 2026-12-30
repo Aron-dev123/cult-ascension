@@ -40,6 +40,8 @@ export class Hud {
     this.set(k, fmt(value), (v) => {
       const el = $(`r-${k}`), old = this.last[k + 'n'];
       el.querySelector('b').textContent = v;
+      // Größere Sprünge falten die Zahl um, kleine Schritte bleiben ruhig
+      if (old !== undefined && Math.abs(value - old) >= Math.max(3, old * 0.04)) { const b = el.querySelector('b'); b.classList.remove('falt'); void b.offsetWidth; b.classList.add('falt'); }
       if (old !== undefined && value > old + 0.5) { el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); }
     });
     this.last[k + 'n'] = value;

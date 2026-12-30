@@ -17,6 +17,7 @@ import { mountIcons } from './ui/icons.js';
 import { Hud } from './ui/hud.js';
 import { Flags } from './ui/flags.js';
 import { Bubbles } from './ui/bubbles.js';
+import { mountTouch } from './ui/touch.js';
 import { Coach } from './ui/coach.js';
 import { riseBar } from './ui/risebar.js';
 import { showDecision, pausesGame } from './ui/cards.js';
@@ -166,7 +167,7 @@ function moveCamera(dt) {
 }
 
 function init() {
-  mountIcons(); applyPrefs(g.prefs);
+  mountIcons(); applyPrefs(g.prefs); mountTouch(g.prefs);
   const { cam, renderer, sound, ui } = g;
   const hud = (g.hud = new Hud((act, data, el) => (act === 'input' ? onInput(g, data) : g.act(act, data, el))));
   for (const id of ['panel', 'decision']) $(id).addEventListener('pointerdown', () => { held = true; });
