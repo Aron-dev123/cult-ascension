@@ -104,13 +104,15 @@ export class Hud {
     while (this.queue.length > 4) { const i = this.queue.findIndex((t) => t.kind === 'info'); this.queue.splice(i < 0 ? 1 : i, 1); }
     this.tickToasts();
   }
-  get room() { return document.querySelector('#coach:not(.hidden), #offer:not(.hidden)') && !isWide() ? 1 : 2; }
+  // Eine Meldung statt zwei, wenn oben schon viel steht: Hinweis, Angebot oder zwei Erhebungen über einer offenen Karte
+  get room() { return document.querySelector('#coach:not(.hidden), #offer:not(.hidden), :is(.paneled, .deciding) #risebar .rise + .rise') && !isWide() ? 1 : 2; }
   tickToasts() {
     const now = performance.now(), room = this.room;
     for (const t of this.shown) if (now > t.until && !t.out) { t.out = true; t.el.classList.add('out'); setTimeout(() => { t.el.remove(); this.shown = this.shown.filter((o) => o !== t); }, 260); }
     // Über einem Vollbild erscheint nur, was dort ausgelöst wurde. Der Rest wartet, bis die Karte wieder zu sehen ist.
     const over = this.overlayOpen;
     for (const t of this.shown) if (t.over !== over && !t.out) { t.el.remove(); this.shown = this.shown.filter((o) => o !== t); if (!t.over) this.queue.unshift(t); }
+    while (this.shown.length > room) { const t = this.shown.pop(); t.el.remove(); if (!t.out) this.queue.unshift(t); }   // eben ist es enger geworden
     while (this.shown.length < room) {
       const i = this.queue.findIndex((t) => t.over === over); if (i < 0) break;
       const [t] = this.queue.splice(i, 1);

@@ -42,7 +42,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 
 **A · Oberfläche fertig ansehen** (`src/ui/`, `src/game/`, `style.css`). Fertig, wenn alles gesehen und Gefundenes behoben ist.
 - ✅ **1** Bühne Neuzeit quer: `W=844 H=390 EPOCH=neu node tools/shots.mjs buehne mobil`. Dabei prüfen: Fahnen liegen nicht mehr unter Karten.
-- 🔨 **2** Bühne, übrige Größen: Mittelalter 390×844 und 844×390 · Stamm 390×844 (Name im Duell nicht abgeschnitten) und 844×390 · Neuzeit 375×667 und `desktop`.
+- ✅ **2** Bühne, übrige Größen: Mittelalter 390×844 und 844×390 · Stamm 390×844 (Name im Duell nicht abgeschnitten) und 844×390 · Neuzeit 375×667 und `desktop`.
 - ⬜ **3** Szenario `schirme`: Neuzeit 375×667, 390×844, 844×390 · Stamm 390×844 · Mittelalter 375×667.
 - ⬜ **4** Szenario `rahmen`: 390×844, dazu 375×667 mit `EPOCH=mittel` und `EPOCH=neu` · `altstand` (Hinweis zum alten Spielstand).
 - ⬜ **5** Neue Regeltexte (Lehren Glut, Waage, Schleier, Weg; zwei Gebote) bei 375 px auf Umbruch prüfen.

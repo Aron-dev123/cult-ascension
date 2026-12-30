@@ -88,9 +88,10 @@ export async function gutachten(page) {
         const x = Math.max(0, Math.floor(r.left)), y = Math.max(0, Math.floor(r.top)), w = Math.min(W - x, Math.ceil(r.width)), h = Math.min(H - y, Math.ceil(r.height)); if (w < 4 || h < 6 || r.bottom > c.y1 || r.top < c.y0) continue;
         const d = g.getImageData(x, y, w, h).data, bins = new Map(), edge = Math.max(2, Math.round(h * 0.14)) * w * 4;
         for (let i = 0; i < d.length; i += 4) { if (i > edge && i < d.length - edge) continue; const k = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | d[i + 2] >> 4, o = bins.get(k) || [0, 0, 0, 0]; o[0]++; o[1] += d[i]; o[2] += d[i + 1]; o[3] += d[i + 2]; bins.set(k, o); }
-        const m = [...bins.values()].sort((a, b) => b[0] - a[0])[0], [cr, cg, cb] = cs.color.match(/[\d.]+/g).map(Number), a = lum(cr, cg, cb), b = lum(m[1] / m[0], m[2] / m[0], m[3] / m[0]);
+        const top2 = [...bins.values()].sort((a, b) => b[0] - a[0]), [cr, cg, cb] = cs.color.match(/[\d.]+/g).map(Number), a = lum(cr, cg, cb), of = (m) => lum(m[1] / m[0], m[2] / m[0], m[3] / m[0]);
+        let b = of(top2[0]); if (Math.abs(a - b) < 0.02 && top2[1]?.[0] > top2[0][0] * 0.25) b = of(top2[1]);   // fette Schrift: die häufigste Farbe ist sie selbst
         const k = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), big = px >= 24 || (px >= 18.6 && +cs.fontWeight >= 700) || cs.fontFamily.startsWith('Stanze');
-        if (k < (big ? 3 : 4.5) && !p.closest('.ouch')) out.add(`Kontrast ${k.toFixed(1)}: ${label}`);
+        if (k < (big ? 3 : 4.5) && !p.closest('.ouch,:disabled')) out.add(`Kontrast ${k.toFixed(1)}: ${label}`);
       }
       if (p.scrollWidth > p.clientWidth + 2 && /hidden/.test(cs.overflowX) && p.clientWidth) out.add(`abgeschnitten: ${label}`);
     }
