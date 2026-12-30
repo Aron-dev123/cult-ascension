@@ -47,8 +47,14 @@ Verlauf: 23.12. abends auf Wunsch des Nutzers pausiert, 26.12. weiter mit fester
 | Umbau 3 | 5B Balancing (angehalten: Normal gemessen und im Ziel, andere Schwierigkeiten und Profile offen) | Opus |
 | Umbau 4 | 5D Galerie neu, Grafikprüfung (fertig: 540 Felder grün, Schilder, Fundort, Wunder und Effekte überarbeitet) | Opus |
 | Umbau 5 | 5E Landschaft (fertig: L1 bis L20, Tiere, Boote, Brücken, Ruinen, Wetter, Wasser) | Opus |
-| Umbau 5 | Schritte 12 bis 15: Orte (läuft) | Opus |
+| Umbau 5 | Schritte 12 bis 15: Orte (fertig: O1 bis O15) | Opus |
 | Umbau 5 | Schritte 16 bis 19: Menschen (läuft) | Opus |
+| Umbau 5 | Schritte 20b1, 20b2, 20b3: Code-Prüfung der Grafik (läuft) | 3 × Opus |
+| Umbau 5 | Schritt 30a: Aufräumen von Logik und Oberfläche (läuft) | Opus |
+| Umbau 6 | Schritt 35: Stil nur anhand von Bildern (läuft) | Opus |
+| Umbau 6 | Schritte 36a, 36b, 36c: Fehler, Handybedienung, Lesbarkeit je Epoche (läuft) | 3 × Sonnet |
+| Umbau 6 | Schritt 37: Verständlichkeit für neue Spieler (läuft) | Sonnet |
+| Umbau 6 | Schritt 42a: Dokumente an den Code angleichen (läuft) | Sonnet |
 
 ## Vorgeschichte: Stand vor dem Umbau (20.12.2026)
 - Repo, PLAN.md, DECISIONS.md

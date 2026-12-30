@@ -19,7 +19,8 @@ Bei Widersprüchen gilt die jüngere Anweisung.
 5. **Keine Pause aktiv.** Die Pausen vom 23.12. und 26.12. sind aufgehoben (zuletzt „Mach weiter", 30.12.).
 6. Aus den älteren Aufträgen (Abschnitt 5) gelten weiter: alles frei erfunden, keine realen Religionen; ehrlich berichten, nichts als fertig
    melden, was nicht getestet ist; nichts erfinden; keine noch größeren Modelle als Opus; keine verschachtelten Subagents; je Einsatz eine Zeile in STATUS.md.
-   Überholt sind dort die alten Modellnamen, die Grenze von zwei Subagents, die Meilensteine M1 bis M7 und der Holzschnitt-Stil.
+   Seit 30.12. so viele Subagents gleichzeitig, wie Dateien und Limit hergeben (Abschnitt 4).
+   Überholt sind dort die alten Modellnamen, die Grenze von zwei und von vier Subagents, die Meilensteine M1 bis M7 und der Holzschnitt-Stil.
 7. **Ton nie abspielen** (kein Play in einem Browser mit Lautsprecher). Klang nur rechnerisch prüfen und das im Bericht sagen.
 8. Mit dem Nutzer Deutsch, per Du und in einfacher Sprache reden.
 
@@ -353,6 +354,13 @@ sozusagen. Verstehst du, was ich meine?
 Umgesetzt als Abschnitt „So arbeiten wir" und Schrittliste in UEBERGABE.md. Weil der Schritt in Arbeit beim Abbruch gar nicht, halb oder ganz
 gemacht sein kann, trägt er 🔨 und wird vom nächsten Chat zuerst geprüft. Die Grenze von zwei Seiten gilt seitdem nur noch für den Rest der Datei,
 nicht für Vorgehen und Schrittliste.
+- 30.12.2026, **gilt ab sofort**, hebt die Grenze von vier Subagents auf:
+
+~~~~text
+teile mal die Arbeit auf, dass es schneller geht. Spawne ruhig mehr Subagenten, bis das
+Limit voll ist. Einfach, dass die Arbeit schneller geht.
+~~~~
+
 
 ## 5. Ältere Aufträge (Vorgeschichte, soweit nicht überholt)
 

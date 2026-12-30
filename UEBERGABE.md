@@ -22,9 +22,10 @@ Ein Limit kommt ohne Warnung. Deshalb ist die ganze Restarbeit unten in kleine, 
    Funde, Messwerte und Gründe sofort in die passende Datei schreiben, Wichtiges für den Nachfolger kurz hinter den Schritt.
 3. **Nachher** prüfen, ✅ setzen, committen („Schritt 12: fertig, …") und pushen. Erst dann den nächsten beginnen.
 4. Ist ein Schritt zu groß, vorher in 12a, 12b … teilen. Neue Arbeit bekommt eine eigene Zeile. Nummern nie neu vergeben.
-5. Subagents (höchstens vier, nie zwei an derselben Datei) bekommen immer nur **einen** Schritt auf einmal, dann stehen mehrere auf 🔨.
+5. Subagents: so viele gleichzeitig, wie es sinnvoll geht (Wunsch des Nutzers vom 30.12.), nie zwei an derselben Datei. Jeder bekommt
+   immer nur **einen** Schritt auf einmal, dann stehen mehrere auf 🔨. Prüfer ändern nichts und schreiben Funde laufend nach `docs/funde/<Schritt>.md`.
    Es committet nur der Hauptchat. Je Einsatz eine Zeile in STATUS.md.
-6. Ab etwa 80 % des Limits nichts Großes und keine Subagents mehr beginnen.
+6. Der Nutzer will das Limit ausgeschöpft haben. Deshalb oft committen; ab etwa 90 % keine Subagents mehr beginnen, die Dateien ändern.
 7. Am Ende jedes Blocks schreibt ein Sonnet-Subagent den Rest dieser Datei neu (Stand, Messwerte, Fehler), der Hauptchat prüft ihn.
    Dieser Abschnitt und die Schrittliste bleiben dabei erhalten.
 8. Mehrere Größen oder Epochen gleichzeitig aufnehmen: `ORDNER=name` legt die Bilder nach `shots/name`.
@@ -34,8 +35,9 @@ Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen*
 ## 1. Wo wir stehen
 - **30.12.2026 · Branch `grosser-umbau` · Phase 4 von 6**, dazu vorgezogene Teile aus Phase 5 (Schritte 22 bis 28).
 - **Keine Pause:** Der Nutzer hat am 30.12. „Mach weiter" gesagt. Die Schritte der Reihe nach abarbeiten, ohne Rückfragen.
-- **Nächster Schritt:** der mit 🔨, sonst der erste ⬜ in der Liste unten. D und E liefen gleichzeitig, deshalb können zwei Schritte auf 🔨 stehen:
-  Dann liegt in `villages.js`, `landmarks.js`, `labels.js` (Orte) oder `people.js`, `figures.js` (Menschen) vielleicht Halbfertiges.
+- **Nächster Schritt:** die mit 🔨, sonst der erste ⬜ in der Liste unten. Seit 30.12. laufen viele Schritte gleichzeitig. Nach einem Abbruch:
+  Schritt 19 kann halb fertig in `people.js` und `figures.js` liegen. Prüfschritte (20b, 35 bis 37) haben ihre Funde bis dahin in `docs/funde/`;
+  fehlt dort am Ende die Zeile „Fertig", den Rest neu prüfen lassen. Schritt 30a lief in einer eigenen Arbeitskopie: Ist er nicht committet, neu beginnen.
 
 ## 2. Schrittliste
 Befehle in Bash; in PowerShell `$env:EPOCH='neu'; node …`. Bilder landen in `shots/` und werden immer selbst angesehen.
@@ -74,7 +76,9 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 
 **F · Abnahme Phase 4**
 - ✅ **20a** Skill `code-review` (high) über `src/core`, `src/game`, `src/ui`, `src/main.js`. Bestätigte Funde sofort als Liste in `docs/FUNDE.md` schreiben.
-- ⬜ **20b** Dasselbe über `src/render`, erst wenn D und E fertig sind.
+- 🔨 **20b1** Dasselbe über `src/render`, Grundlagen und Boden (renderer, sprites, view, paper, patterns, terrain, territory, roads, scars, decor, rise, effects, marks, labels).
+- 🔨 **20b2** Orte und Bauten (villages, landmarks, props, works, structures).
+- 🔨 **20b3** Anführer, Landschaft, Tiere, Wetter, Teilchen (leaders, gait, birds, wildlife, scenery, weather, particles, marvels). `people.js` und `figures.js` folgen in 31.
 - ⬜ **21** Funde dort einzeln beheben und abhaken. Danach alles grün.
 
 **G · Übrige Details.** Vieles ist schon gebaut und nur zu prüfen; Fehlendes nachbauen.
@@ -88,25 +92,29 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - ⬜ **29** Zählen: mindestens 60 Details abgehakt (jetzt 20), mindestens die Hälfte mit „Z". Alle Epochen und Zoomstufen bei 375 px auf Lesbarkeit ansehen.
 
 **H · Abschluss Phase 5**
-- ⬜ **30** Skill `simplify` einmal, danach alles grün.
+- 🔨 **30a** Aufräumen wie im Skill `simplify` über `src/core`, `src/game`, `src/ui`, `src/main.js`, danach alles grün.
+- ⬜ **30b** Dasselbe über `src/render` nach den Listen „Vereinfachen" aus 20b1 bis 20b3, zusammen mit Schritt 21.
 - ⬜ **31** Skill `code-review` (high), Funde in `docs/FUNDE.md`.
 - ⬜ **32** Funde beheben. Danach alles grün.
 - ⬜ **33** FPS messen, wenn sonst nichts läuft: `EPOCH=stamm|mittel|neu node tools/shots.mjs fps mobil`. Werte in Abschnitt 5 eintragen.
 - ⬜ **34** Leistung verbessern, bis auch nachts mindestens 45 erreicht sind, oder ehrlich Grund und Messwert notieren.
 
 **I · Phase 6, Runde 1.** Frische Subagents, die den Chat nicht kennen; Funde in `docs/FUNDE.md`.
-- ⬜ **35** Stil: Ein Subagent sieht nur Bilder und beschreibt ihn. Klingt es beliebig oder uneinheitlich, überarbeiten.
-- ⬜ **36** Fehler und Handybedienung, alle drei Epochen gleich gründlich.
-- ⬜ **37** Verständlichkeit für neue Spieler und Balancing, alle drei Epochen.
+- 🔨 **35** Stil: Ein Subagent sieht nur Bilder und beschreibt ihn. Klingt es beliebig oder uneinheitlich, überarbeiten.
+- 🔨 **36a** Fehler, Handybedienung und Lesbarkeit (auch für 29): Stammeszeit.
+- 🔨 **36b** Dasselbe: Mittelalter.
+- 🔨 **36c** Dasselbe: Neuzeit.
+- 🔨 **37** Verständlichkeit für neue Spieler und Balancing, alle drei Epochen.
 - ⬜ **38** Skill `code-review` (high).
 - ⬜ **39** Alle Funde beheben. Danach alles grün.
 
 **J · Phase 6, Runde 2**
-- ⬜ **40** Prüfungen aus 35 bis 38 mit neuen Subagents wiederholen.
+- ⬜ **40** Prüfungen aus 35 bis 38 (36a bis 36c) mit neuen Subagents wiederholen.
 - ⬜ **41** Funde beheben. Danach alles grün. Bleibt Ernstes offen, eine dritte Runde anhängen.
 
 **K · Live stellen**
-- ⬜ **42** Dokumente und `gallery.html` aktuell; „FERTIG, WENN" aus AUFTRAG.md Punkt für Punkt prüfen (Mindestmengen, nichts vom alten Stil übrig).
+- 🔨 **42a** README, PLAN, STYLE und DECISIONS an den Code angleichen.
+- ⬜ **42b** Dokumente und `gallery.html` ein letztes Mal; „FERTIG, WENN" aus AUFTRAG.md Punkt für Punkt prüfen (Mindestmengen, nichts vom alten Stil übrig).
 - ⬜ **43** Nachher-Bilder: `EPOCH=… node tools/shots.mjs compare`, verkleinert neben die Vorher-Bilder in `docs/vergleich/`.
 - ⬜ **44** Schlussmessung nach der letzten Änderung: alles grün, FPS, Balancing (neu, falls seit Schritt 8 Regeln geändert wurden).
 - ⬜ **45** `grosser-umbau` in `main` übernehmen und pushen. **Nur wenn Tests und alle Szenarien fehlerfrei sind.** Verfehlt nur ein Messwert sein Ziel, trotzdem live stellen und es sagen.
