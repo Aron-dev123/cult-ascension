@@ -27,13 +27,15 @@ Ein Limit kommt ohne Warnung. Deshalb ist die ganze Restarbeit unten in kleine, 
 6. Ab etwa 80 % des Limits nichts Großes und keine Subagents mehr beginnen.
 7. Am Ende jedes Blocks schreibt ein Sonnet-Subagent den Rest dieser Datei neu (Stand, Messwerte, Fehler), der Hauptchat prüft ihn.
    Dieser Abschnitt und die Schrittliste bleiben dabei erhalten.
+8. Mehrere Größen oder Epochen gleichzeitig aufnehmen: `ORDNER=name` legt die Bilder nach `shots/name`.
 
 Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen** (Live-Seite), außer in Schritt 45.
 
 ## 1. Wo wir stehen
-- **30.12.2026 · Branch `grosser-umbau` · Phase 4 von 6**, fast fertig. Aus Phase 5 ist die Landschaft schon fertig.
+- **30.12.2026 · Branch `grosser-umbau` · Phase 4 von 6**, dazu vorgezogene Teile aus Phase 5 (Schritte 22 bis 28).
 - **Keine Pause:** Der Nutzer hat am 30.12. „Mach weiter" gesagt. Die Schritte der Reihe nach abarbeiten, ohne Rückfragen.
-- **Nächster Schritt:** der mit 🔨, sonst der erste ⬜ in der Liste unten. Letzter inhaltlicher Commit: `3a8a9fa` (Balancing); davor `c0de241` (Landschaft), `de84726` (Oberfläche).
+- **Nächster Schritt:** der mit 🔨, sonst der erste ⬜ in der Liste unten. D und E liefen gleichzeitig, deshalb können zwei Schritte auf 🔨 stehen:
+  Dann liegt in `villages.js`, `landmarks.js`, `labels.js` (Orte) oder `people.js`, `figures.js` (Menschen) vielleicht Halbfertiges.
 
 ## 2. Schrittliste
 Befehle in Bash; in PowerShell `$env:EPOCH='neu'; node …`. Bilder landen in `shots/` und werden immer selbst angesehen.
@@ -116,7 +118,10 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - **Grafik `src/render`:** Karte, Gebiete, Bauten mit Bauphase und Ruine, Figuren, Jünger, warme Nacht, Schilder, Fundort, Wunder und Effekte.
 - **Galerie** (`gallery.html`): 540 Felder in drei Epochen. **Landschaft** (`scenery.js`, `wildlife.js`, `weather.js`): L1 bis L20.
 - **Seltene Überraschungen** (`marvels.js`): alle zehn, Szenario `wunderlinge`.
-- **Oberfläche:** Tutorial (einzeln, abschaltbar, übersteht Neuladen), Klangschalter, Übergänge, Szenarien für alle Systeme.
+- **Oberfläche:** Tutorial (einzeln, abschaltbar, übersteht Neuladen), Klangschalter, Übergänge, Lochwelle am Finger (`touch.js`), Titelbild nach Tageszeit
+  (`?stunde=22`), Szenen der göttlichen Züge (`divine.js`), Szenarien für alle Systeme. Alles in fünf Handygrößen und am Desktop angesehen.
+- **Geschichten:** Sprechblasen und Gerüchte (`bubbles.js`), Beinamen, Ortsgeschichten, Legende am Ende und im Buch der Götter.
+- **Anführer** (`gait.js`): Lochtritte, Papierboot, Absichtszeichen, Erschöpfung, Tod mit Laterne. **Gebäude:** Besucher, Füllstand, Schulplätze, Suchlicht.
 - **Klang** (`src/ui/{audio,music,ambience}.js`): nur rechnerisch geprüft, nie gehört. Das gehört in den Abschlussbericht.
 
 ## 4. Stil und Entscheidungen
@@ -135,7 +140,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - **Balancing** Normal, aktiver Bot, 864 Runden, Stamm / Mittel / Neu: Bot siegt in 79 / 70 / 74 %, Median 28,7 / 29,1 / 29,6 min; Rivalen siegen in 20 / 27 / 26 %;
   Lehren höchstens Faktor 1,08 auseinander. Durchschnittlicher Spieler 50 %, passiv 0 %; Leicht aktiv 97 %, Schwer aktiv 36 %. Erfolglose Versuche: docs/BALANCING.md.
 - **Verworfen:** Stile Ton, Gewebe, Kultur (zu langsam oder Besitz schlecht lesbar). Szenarien laufen lassen, während andere `src/render` umbauen
-  (Importfehler): lieber in einer sauberen Kopie testen.
+  (Importfehler): lieber in einer sauberen Kopie testen (`git worktree add`, `node_modules` verknüpfen).
 
 ## 6. Einrichtung auf einem neuen Account
 1. Klonen, **`git switch grosser-umbau`**, `npm install`, `npx playwright install chromium`. Bisher Node 26 und Python 3 (`npm run serve`).
