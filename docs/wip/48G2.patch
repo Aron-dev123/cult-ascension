@@ -1,0 +1,341 @@
+diff --git a/src/core/data/epochs.js b/src/core/data/epochs.js
+index 077f748..89ec0b0 100644
+--- a/src/core/data/epochs.js
++++ b/src/core/data/epochs.js
+@@ -1,4 +1,8 @@
+ // Epochen: Namen, Gebäude, Wunder, Eigenregel und Namensbausteine. Alles frei erfunden.
++// rule: desc = die ganze Regel, short = in einem Satz, risk = was dabei schiefgehen kann
++import { EPOCH_RULES as R } from '../config.js';
++
++const share = (v) => `${Math.round(v * 100)} %`;
+ 
+ export const EPOCHS = {
+   stamm: {
+@@ -7,7 +11,8 @@ export const EPOCHS = {
+     desc: 'Feuer, Trommeln und Ahnengeister. Sippen in Hütten am Fluss.',
+     rule: {
+       name: 'Feuer und Nacht',
+-      desc: 'Nachts sinkt der Glaube in dunklen Orten. Deine Feuerstellen machen Orte in ihrem Umkreis hell; dort wirken Predigten nachts ×1,6.',
++      short: 'Nachts sinkt der Glaube in dunklen Orten, Feuerstellen halten sie hell.',
++      desc: `Nachts sinkt der Glaube in dunklen Orten. Deine Feuerstellen machen Orte in ihrem Umkreis hell; dort wirken Predigten nachts ×${String(R.litPreach).replace('.', ',')}.`,
+       action: { name: 'Nachtfeuer', desc: 'Macht einen Ort bis zum Morgen hell.' },
+       risk: 'Im Wolfswinter dauern die Nächte länger, und dunkle Orte verlieren Bewohner.',
+     },
+@@ -53,7 +58,8 @@ export const EPOCHS = {
+     desc: 'Dörfer, Burgen, Pilgerwege. Gerüchte reisen mit den Händlern.',
+     rule: {
+       name: 'Gunst der Herren',
+-      desc: 'Die vier größten Orte haben eine Herrin oder einen Herrn. Wer dort mindestens 60 Gunst und am meisten von allen hat, besitzt den Freibrief: Rivalen dürfen dort nicht predigen, und die Opfergaben steigen um 30 %.',
++      short: 'In den größten Orten herrschen Adlige: Wer ihre Gunst gewinnt, darf dort als Einziger predigen.',
++      desc: `Die ${R.lords} größten Orte haben eine Herrin oder einen Herrn. Wer dort mindestens ${R.charterAt} Gunst und am meisten von allen hat, besitzt den Freibrief: Rivalen dürfen dort nicht predigen, und die Opfergaben steigen um ${share(R.charterOfferings - 1)}.`,
+       action: { name: 'Geschenk', desc: 'Hebt deine Gunst vor Ort um 25 und senkt die der anderen um 5.' },
+       risk: 'Gunst schwindet langsam, andere können dich überbieten, und ein Turnier mischt alles neu.',
+     },
+@@ -97,9 +103,10 @@ export const EPOCHS = {
+     desc: 'Leuchtreklamen, Sender, Großstadtnächte. Wer sendet, wird gehört.',
+     rule: {
+       name: 'Sendung und Skandal',
++      short: 'Rund um Leuchtsäulen und Sendemasten predigst du aus der Ferne, das nährt aber den Skandal.',
+       desc: 'Orte im Umkreis deiner Leuchtsäulen und Sendemasten bespielst du aus der Ferne. Jede Sendung, jedes Abwerben und jeder Angriff nährt aber den Skandal.',
+       action: { name: 'Senden', desc: 'Predigt ohne Anreise mit 60 % Wirkung.' },
+-      risk: 'Bei 100 Skandal kommt die Enthüllung: überall Glaube −15, und 6 % deiner Anhänger gehen.',
++      risk: `Bei 100 Skandal kommt die Enthüllung: überall Glaube −${R.exposeFaith}, und ${share(R.exposeLoss)} deiner Anhänger gehen.`,
+     },
+     buildings: {
+       altar: { name: 'Kiosk', desc: 'Flyer, Kaffee, offene Ohren.' },
+@@ -142,9 +149,10 @@ export const EPOCH_IDS = ['stamm', 'mittel', 'neu'];
+ // Gebäude und Wunder heißen je Epoche anders, Regeltexte nennen sie deshalb als Platzhalter:
+ // {zorn} → „Himmelsfeuer", {zorn.akk} → „das Himmelsfeuer", {statue.plural} → „Standbilder".
+ // Artikel davor nur, wo das Geschlecht in allen Epochen gleich ist (warte: der, speicher: die).
+-export const named = (text, epoch) => text.replace(/\{(\w+)(?:\.(\w+))?\}/g, (all, id, form = 'name') => (EPOCHS[epoch].buildings[id] ?? EPOCHS[epoch].powers[id])?.[form] ?? all);
++// Ohne Epoche stehen alle drei Namen da.
++export const named = (text, epoch) => text.replace(/\{(\w+)(?:\.(\w+))?\}/g, (all, id, form = 'name') => (epoch ? (EPOCHS[epoch].buildings[id] ?? EPOCHS[epoch].powers[id])?.[form] : anyName(id, form)) ?? all);
+ // Solange die Epoche offen ist: „Steinkreis, Tempel oder Versammlungshalle"
+-export const anyName = (id) => { const n = EPOCH_IDS.map((e) => named(`{${id}}`, e)); return `${n.slice(0, -1).join(', ')} oder ${n.at(-1)}`; };
++export const anyName = (id, form = 'name') => { const n = EPOCH_IDS.map((e) => named(`{${id}.${form}}`, e)); return `${n.slice(0, -1).join(', ')} oder ${n.at(-1)}`; };
+ 
+ // Spielerkult-Vorlage je Epoche
+ export const PLAYER_CULT = {
+diff --git a/src/main.js b/src/main.js
+index 65ad075..2a2ae50 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -29,7 +29,7 @@ import { cultsSheet, leaderCard } from './ui/cults.js';
+ import { meSheet, sendStrip } from './ui/me.js';
+ import { duelPreview, duelScreen } from './ui/duelui.js';
+ import { loadDraft, foundStep1, foundStep2, foundStep3, toOptions } from './ui/founding.js';
+-import { titleScreen, blessingsPage, trialsPage, hallPage, settingsPage, pauseScreen, endScreen, legacyScreen } from './ui/meta.js';
++import { titleScreen, blessingsPage, trialsPage, hallPage, guidePage, settingsPage, pauseScreen, endScreen, legacyScreen } from './ui/meta.js';
+ import { tutorialTick } from './ui/tutorial.js';
+ import { loadPrefs, applyPrefs, savePrefs } from './ui/prefs.js';
+ import { cultSigil } from './ui/sigil.js';
+@@ -93,8 +93,8 @@ const g = {
+   showFounding() { g.page = null; document.body.dataset.epoch = g.draft.epoch; g.hud.overlay([foundStep1, foundStep2, foundStep3][g.step - 1](g.draft, g.meta), { cls: 'night' }); },
+   showPage(id) {
+     g.page = id;
+-    const inGame = g.started && !g.state.outcome && id === 'einstellungen';
+-    g.hud.overlay(id === 'segen' ? blessingsPage(g.meta) : id === 'pruefungen' ? trialsPage(g.meta) : id === 'buch' ? hallPage(g.meta) : settingsPage(g.sound, g.prefs, g.meta, inGame), { cls: 'night' });
++    const inGame = g.started && !g.state.outcome && (id === 'einstellungen' || id === 'anleitung');
++    g.hud.overlay(id === 'segen' ? blessingsPage(g.meta) : id === 'pruefungen' ? trialsPage(g.meta) : id === 'buch' ? hallPage(g.meta) : id === 'anleitung' ? guidePage(inGame ? g.state.epoch : null) : settingsPage(g.sound, g.prefs, g.meta, inGame), { cls: 'night' });
+   },
+   showDuel(clash) { g.hud.overlay(duelScreen(g.state, clash), { cls: 'fight' }); },
+   pause() { if (!g.hud.overlayOpen) g.wasPaused = g.ui.paused; g.page = null; g.hud.overlay(pauseScreen(g.state), { cls: 'dim' }); g.persist(); },
+diff --git a/src/ui/founding.js b/src/ui/founding.js
+index b27f6f6..1acef07 100644
+--- a/src/ui/founding.js
++++ b/src/ui/founding.js
+@@ -70,10 +70,12 @@ const page = (d, step, body) => `<div class="book found s${step}" data-screen="f
+     <div class="bbody">${body}</div>
+     <footer class="bfoot">${step < 3 ? btn('found-step', step === 1 ? 'Kult gestalten' : 'Lehre wählen', { step: step + 1 }) : btn('found-step', 'Zurück', { step: 2 })}${btn('found-go', 'Los geht\'s', { cls: 'primary', key: '↵' })}</footer></div>`;
+ 
++// Die gewählte Zeit verrät ihre Regel samt Haken, die anderen beiden werben mit ihrer Stimmung
++const ruleText = (r) => `<small><strong>${r.name}:</strong> ${r.short}</small><small class="bad">${r.risk}</small>`;
+ export function foundStep1(d, meta) {
+   const day = dailyProphecy(), done = meta.daily === dayKey(), epoch = d.daily ? day.epoch : d.epoch;
+   return page(d, 1, `<button class="sheet who" data-act="found-step" data-step="2"><span class="mini">${sigilSvg(d.cult.sigil, d.cult.color, 0)}</span><span><b>${esc(cultName(d))}</b><small>${DOCTRINES[d.doctrine].name}</small></span>${icon('weiter', 'ink')}</button>
+-    <div class="epochs">${EPOCH_IDS.map((id) => `<button class="epoch ${epoch === id ? 'sel' : ''}" data-act="pick-epoch" data-epoch="${id}"><i class="strip ${epochClass(id)}"></i><span><b>${EPOCHS[id].name}</b><small>${EPOCHS[id].desc}</small></span></button>`).join('')}</div>
++    <div class="epochs">${EPOCH_IDS.map((id) => `<button class="epoch ${epoch === id ? 'sel' : ''}" data-act="pick-epoch" data-epoch="${id}"><i class="strip ${epochClass(id)}"></i><span><b>${EPOCHS[id].name}</b>${epoch === id ? ruleText(EPOCHS[id].rule) : `<small>${EPOCHS[id].desc}</small>`}</span></button>`).join('')}</div>
+     <div class="segs">${Object.entries(DIFFICULTY).map(([id, o]) => `<button class="seg ${d.difficulty === id ? 'sel' : ''}" data-act="pick-diff" data-diff="${id}"><b>${o.name}</b><small>${o.rivals} Rivalen</small></button>`).join('')}</div>
+     <button class="sheet daily ${d.daily ? 'sel' : ''}" data-act="pick-daily">${win('komet')}<span><b>Tagesweissagung</b><small>${EPOCHS[day.epoch].name}, ${day.omens.map((o) => OMENS[o].name).join(' und ')}${done ? '. Heute schon erfüllt.' : `. ${pct(META.omenRelics * day.omens.length)} mehr Reliquien.`}</small></span><i class="box">${d.daily ? icon('haken') : ''}</i></button>
+     ${d.daily ? '' : `<label class="field map"><span>Karte</span><input id="seed" data-in="seed" maxlength="20" autocomplete="off" placeholder="zufällig, oder ein Wort" value="${esc(d.seed)}"></label>`}`);
+@@ -97,7 +99,7 @@ export function foundStep3(d, meta) {
+   const free = unlockedDoctrines(meta), day = d.daily ? dailyProphecy() : null, omens = day ? day.omens : d.omens, epoch = day ? day.epoch : d.epoch;
+   const cards = DOCTRINE_IDS.map((id) => {
+     const D = DOCTRINES[id], t = doctrineTrial(id), ok = free.includes(id), sel = ok && d.doctrine === id;
+-    return `<button class="sheet doc ${sel ? 'sel' : ''}${ok ? '' : ' locked'}" data-act="pick-doc" data-doc="${id}"${ok ? '' : ` data-why="Prüfung „${esc(TRIALS[t].name)}“: ${esc(TRIALS[t].desc)}"`}>${win(ok ? `l_${id}` : 'schloss', ok ? '' : 'dim')}<span><b>${D.name}</b><small>${ok ? named(D.rule, epoch) : `Prüfung „${TRIALS[t].name}“: ${TRIALS[t].desc}`}</small>${sel ? `<small class="bad">${named(D.drawback, epoch)}</small><small>${icon(`d_${D.move.id}`, 'ink')}<b>${D.move.name}</b> im Duell: ${D.move.desc}</small>` : ''}</span></button>`;
++    return `<button class="sheet doc ${sel ? 'sel' : ''}${ok ? '' : ' locked'}" data-act="pick-doc" data-doc="${id}"${ok ? '' : ` data-why="Prüfung „${esc(TRIALS[t].name)}“: ${esc(TRIALS[t].desc)}"`}>${win(ok ? `l_${id}` : 'schloss', ok ? '' : 'dim')}<span><b>${D.name}</b><small>${ok ? named(D.rule, epoch) : `Prüfung „${TRIALS[t].name}“: ${TRIALS[t].desc}`}</small>${ok ? `<small class="bad">${named(D.drawback, epoch)}</small>` : ''}${sel ? `<small>${icon(`d_${D.move.id}`, 'ink')}<b>${D.move.name}</b> im Duell: ${D.move.desc}</small>` : ''}</span></button>`;
+   }).join('');
+   const eq = meta.equipped, slots = Array.from({ length: META.equipMax }, (_, k) => (eq[k] ? win(`b_${eq[k]}`, 'gold') : '<span class="win empty"></span>')).join('');
+   const bless = meta.owned.length ? `<div class="chips">${meta.owned.map((id) => `<button class="chipb ${eq.includes(id) ? 'sel' : ''}" data-act="equip" data-id="${id}">${icon(`b_${id}`, 'ink')}<span><b>${BLESSINGS[id].name}</b><small>${BLESSINGS[id].desc}</small></span></button>`).join('')}</div>` : '<p class="fine">Noch hast du keinen Segen. Für Reliquien nach jeder Runde bekommst du welche.</p>';
+diff --git a/src/ui/hud.js b/src/ui/hud.js
+index ca89e56..c41dfe7 100644
+--- a/src/ui/hud.js
++++ b/src/ui/hud.js
+@@ -9,13 +9,20 @@ import { cultSigil } from './sigil.js';
+ import { applySkin, isWide } from './skin.js';
+ import { mountTitle, unmountTitle } from './title.js';
+ 
+-const RES = {
++export const RES = {
+   followers: ['anhaenger', 'Anhänger', 'Menschen, die an dich glauben. Sie bringen Opfergaben, Einfluss und den Aufstieg.'],
+   offerings: ['opfer', 'Opfergaben', 'Damit baust und schenkst du. Sie wachsen mit Anhängern und ihrem Glauben.'],
+   influence: ['einfluss', 'Einfluss', 'Bezahlt Wunder, Pakte und den Thron. {statue.plural} bringen am meisten.'],
+ };
+ export const dots = (n, on, cls = '') => `<span class="pips ${cls}">${Array.from({ length: n }, (_, k) => `<i class="${k < on ? 'on' : ''}"></i>`).join('')}</span>`;
+ 
++// Was bis zum nächsten Rang fehlt. Neben Uhr und Werten ist wenig Platz: Erst fällt das „noch" weg, dann wird aus dem Wort das Symbol.
++function gapLine(n, to) {
++  const W = window.innerWidth, tall = window.innerHeight > W;
++  if (W >= (tall ? 400 : 740)) return `noch ${n} Anhänger ${to}`;
++  return tall && W >= 375 ? `${n} Anhänger ${to}` : `noch ${n} <span class="souls">${icon('anhaenger')}</span> ${to}`;
++}
++
+ // Ein Doppeltipp gilt einmal: Der zweite Tipp träfe sonst ungelesen, was eben erst unter dem Finger erschienen ist.
+ // Wer denselben Knopf schnell hintereinander drückt (Würfel, Tempo), meint es so, außer bei diesen, die etwas kosten.
+ const TWICE = { ms: 350, px: 40 }, COSTLY = new Set(['duel-move', 'upgrade', 'gift', 'feast', 'choose', 'offer-pact']);
+@@ -68,11 +75,11 @@ export class Hud {
+     const tier = TIERS[me.tier], next = TIERS[me.tier + 1], goal = next && Number.isFinite(next.at) ? next.at : null;
+     let k = 1, line = 'Höchster Rang';
+     if (me.leader.dead > 0) { line = `Wiederkehr in ${Math.ceil(me.leader.dead)} s`; k = 0; }
+-    else if (goal) { const left = Math.ceil(goal - me.followers); k = (me.followers - tier.at) / (goal - tier.at); line = left > 0 ? `noch ${left} bis ${next.name}` : `gleich ${next.name}`; }
++    else if (goal) { const left = Math.ceil(goal - me.followers); k = (me.followers - tier.at) / (goal - tier.at); line = left > 0 ? gapLine(left, `bis ${next.name}`) : `gleich ${next.name}`; }
+     else if (me.rise) { const s = riseStatus(state, 0); k = s.p / 100; line = `Erhebung ${Math.floor(s.p)} %`; }
+-    else if (me.tier < TIERS.length - 1) { const c = riseClaim(state, 0), f = c.items.find((i) => i.id === 'followers'); k = Math.min(1, f.have / f.need); line = c.ok ? 'Bereit für den Thron' : f.ok ? `Netz: ${c.items.find((i) => i.id === 'net').have} von ${c.items.find((i) => i.id === 'net').need} Orten` : `noch ${f.need - f.have} bis zum Anspruch`; }
++    else if (me.tier < TIERS.length - 1) { const c = riseClaim(state, 0), f = c.items.find((i) => i.id === 'followers'); k = Math.min(1, f.have / f.need); line = c.ok ? 'Bereit für den Thron' : f.ok ? `Netz: ${c.items.find((i) => i.id === 'net').have} von ${c.items.find((i) => i.id === 'net').need} Orten` : gapLine(f.need - f.have, 'zum Thron'); }
+     this.set('tier', `${tier.name}|${me.lives}`, () => { $('tier-label').innerHTML = `${tier.name}<span class="souls" title="Seelenfunken">${icon('seele').repeat(Math.max(0, me.lives))}</span>`; });
+-    this.set('line', line, (v) => { $('tier-next').textContent = v; });
++    this.set('line', line, (v) => { $('tier-next').innerHTML = v; });
+     const on = Math.round(Math.max(0, Math.min(1, k)) * 26);
+     this.set('emblem', `${on}|${me.tier}|${me.color}`, () => { $('emblem').innerHTML = `${cultSigil(me, me.tier)}<svg class="prog" viewBox="-50 -50 100 100">${Array.from({ length: 26 }, (_, q) => { const a = (q / 26) * Math.PI * 2 - Math.PI / 2; return `<circle cx="${(Math.cos(a) * 45.5).toFixed(1)}" cy="${(Math.sin(a) * 45.5).toFixed(1)}" r="3" class="${q < on ? 'on' : ''}"/>`; }).join('')}</svg>`; });
+     // Tagesscheibe: oben im Fenster steht, was gerade am Himmel ist
+diff --git a/src/ui/me.js b/src/ui/me.js
+index b9198d2..986aecd 100644
+--- a/src/ui/me.js
++++ b/src/ui/me.js
+@@ -1,5 +1,5 @@
+ // „Ich": der eigene Kult mit Lehre, Geboten, Jüngern, Pilgernetz und dem Weg zur Erhebung.
+-import { TIERS, DISCIPLE } from '../core/config.js';
++import { TIERS, DISCIPLE, DUEL } from '../core/config.js';
+ import { DOCTRINES, COMMANDMENTS } from '../core/data/doctrines.js';
+ import { TRAITS } from '../core/data/traits.js';
+ import { EPOCHS, named } from '../core/data/epochs.js';
+@@ -23,11 +23,24 @@ export function disciplesHtml(state) {
+   return `${rows.join('')}${free > 0 ? `<p class="fine">${free === 1 ? 'Ein Platz ist' : `${free} Plätze sind`} frei. Bald stellt sich jemand vor.</p>` : ''}`;
+ }
+ 
++// Was bringt der nächste Rang? Nach einem Tod gibt es ein schon gewähltes Gebot nicht noch einmal.
++function nextRank(state) {
++  const me = state.cults[0], t = me.tier + 1, T = TIERS[t];
++  if (!T || !Number.isFinite(T.at)) return '';
++  const left = Math.ceil(T.at - me.followers), more = discipleSlots(state, { ...me, tier: t }) > discipleSlots(state, me);
++  const gain = [me.commandmentsOffered < t && 'ein Gebot', more && (me.disciples.length ? 'einen Jünger mehr' : 'einen Jünger'), 'stärkere Predigten und Wunder'].filter(Boolean).join(', ');
++  return `<div class="line">${icon('ich', 'ink')}<span><b>${left > 0 ? `Noch ${left} Anhänger bis ${T.name}.` : `Gleich bist du ${T.name}.`}</b> Das bringt ${gain}${t >= DUEL.minTier ? ', dazu Duelle und den Weg zum Thron' : ''}.</span></div>`;
++}
++const souls = (n) => `<div class="line">${icon('seele', 'ink')}<span>${n > 0 ? `<b>Seelenfunken: ${n}.</b> So oft darfst du sterben und kehrst zurück.` : '<b>Kein Seelenfunke mehr.</b> Stirbst du noch einmal, ist die Runde vorbei.'}</span></div>`;
++export const RULE_ICON = { stamm: 'nachtfeuer', mittel: 'gunst', neu: 'senden' };
++
+ export function meSheet(state, ui) {
+-  const me = state.cults[0], D = DOCTRINES[me.doctrine], open = ui.open.has('lehre'), claim = riseClaim(state, 0), r = riseStatus(state, 0), holy = state.settlements.filter((s) => s.holy === 0);
++  const me = state.cults[0], D = DOCTRINES[me.doctrine], open = ui.open.has('lehre'), E = EPOCHS[state.epoch], ruleOpen = ui.open.has('regel'), claim = riseClaim(state, 0), r = riseStatus(state, 0), holy = state.settlements.filter((s) => s.holy === 0);
+   const heart = state.settlements[me.heart];
+   return `${head(esc(me.name), `Anführer ${me.leaderName === 'Du' ? 'bist du' : esc(me.leaderName)}, ${TIERS[me.tier].name}`, `<span class="mini">${cultSigil(me, me.tier)}</span>`)}<div class="scroll">${epithet(state, 0) ? `<p class="nick">Der Kult ${epithet(state, 0)}</p>` : ''}
++    ${nextRank(state)}${souls(me.lives)}
+     <button class="line tap" data-act="toggle" data-id="lehre" aria-expanded="${open}">${icon(`l_${me.doctrine}`, 'ink')}<span><b>${D.name}</b>${open ? `<br>${named(`${D.rule} <span class="bad">${D.drawback}</span>`, state.epoch)}` : ''}</span>${icon('auf', `ink chev${open ? ' up' : ''}`)}</button>
++    <button class="line tap" data-act="toggle" data-id="regel" aria-expanded="${ruleOpen}">${icon(RULE_ICON[state.epoch], 'ink')}<span><b>${E.name}: ${E.rule.name}</b>${ruleOpen ? `<br>${E.rule.desc} <span class="bad">${E.rule.risk}</span>` : ''}</span>${icon('auf', `ink chev${ruleOpen ? ' up' : ''}`)}</button>
+     ${me.commandments.map((g) => `<div class="line" data-k="g${g}">${icon(`g_${g}`, 'ink')}<span><b>${COMMANDMENTS[g].name}.</b> ${named(COMMANDMENTS[g].desc, state.epoch)}</span></div>`).join('')}
+     ${state.epoch === 'neu' ? `<div class="line">${icon('skandal', 'ink')}<span>Skandal <b>${Math.floor(me.scandal)}</b> von 100${me.scandal > 70 ? ', gleich kommt alles heraus' : ''}</span><span class="perf hot" style="--p:${(me.scandal / 100).toFixed(2)}"></span></div>` : ''}
+     <h4>${icon('juenger', 'ink')}Jünger</h4>${disciplesHtml(state)}
+@@ -35,7 +48,7 @@ export function meSheet(state, ui) {
+     <p>${me.net.length ? `<b>${me.net.length}</b> ${me.net.length === 1 ? 'Ort hängt' : 'Orte hängen'} am Herzort ${esc(heart?.name ?? '')}.` : heart ? `Der Herzort ${esc(heart.name)} ist noch nicht geweiht. Solange ruht dein Netz.` : 'Du hast noch keinen Herzort.'}${holy.length > me.net.length ? ` ${holy.length - me.net.length} geweihte ohne Anschluss.` : ''}</p>
+     <h4>${icon('thron', 'ink')}Weg zum Gott</h4>
+     ${state.won ? '<p>Du hast es geschafft. Der Himmel ist jetzt dein Büro.</p>' : r ? `<p>Die Erhebung steht bei <b>${Math.floor(r.p)} %</b>${r.eta ? `, beim jetzigen Tempo noch ${mmss(r.eta)}` : ''}. Hingabe im Netz: Tempo ${pct(r.devotion)}.</p>`
+-      : `${claimList(claim)}<p class="fine">${claim.ok ? (claim.throne === null ? `Baue jetzt den Thron (${EPOCHS[state.epoch].buildings.thron.name}) auf einem Kraftort.` : 'Geh zu deinem Thron und beginne die Erhebung.') : 'Dann darfst du auf einem Kraftort den Thron bauen und dich erheben.'}</p>`}
++      : `${claimList(claim)}<p class="fine">${claim.ok ? (claim.throne === null ? `Baue jetzt den Thron (${E.buildings.thron.name}) auf einem Kraftort.` : 'Geh zu deinem Thron und beginne die Erhebung.') : 'Dann darfst du auf einem Kraftort den Thron bauen und dich erheben.'}</p>`}
+     ${claim.ok && !r && !state.won && claim.throne === null ? `<div class="row">${btn('build-pick', 'Thron bauen', { ic: 'thron', cls: 'primary', type: 'thron' })}</div>` : ''}</div>`;
+ }
+ 
+diff --git a/src/ui/meta.js b/src/ui/meta.js
+index 45f77b9..aae70be 100644
+--- a/src/ui/meta.js
++++ b/src/ui/meta.js
+@@ -1,17 +1,19 @@
+ // Rahmen um die Runden: Titelmenü, Segen, Prüfungen, Buch der Götter, Einstellungen,
+ // Pause, Sieg und Niederlage, Hinweis auf einen alten Spielstand.
+-import { TIERS, META } from '../core/config.js';
+-import { EPOCHS } from '../core/data/epochs.js';
++import { TIERS, META, HOLY, RISE, DUEL, FAITH } from '../core/config.js';
++import { EPOCHS, EPOCH_IDS, named } from '../core/data/epochs.js';
+ import { DOCTRINES } from '../core/data/doctrines.js';
+ import { DIFFICULTY } from '../core/data/personalities.js';
+ import { BLESSINGS, OMENS, TRIALS, relicsFor, omenFactor } from '../core/meta.js';
+ import { legendLines } from '../core/legend.js';
+-import { esc, btn, mmss } from './dom.js';
++import { esc, btn, mmss, pct } from './dom.js';
+ import { icon, win } from './icons.js';
+ import { sigilSvg, cultSigil } from './sigil.js';
+ import { figClass } from './figure.js';
+ import { stageClass, glowClass } from './stage.js';
+ import { cultName } from './founding.js';
++import { RES } from './hud.js';
++import { RULE_ICON } from './me.js';
+ 
+ const relics = (n) => `<span class="relics">${icon('reliquie', 'ink')}${n}</span>`;
+ 
+@@ -19,14 +21,36 @@ export function titleScreen(save, meta, draft) {
+   const c = save?.cults[0];
+   return `<div class="titlebox" data-screen="titel"><canvas id="title-scene" data-keep role="img" aria-label="Cult Ascension"></canvas>
+     <div class="tmenu">${c ? `<button class="btn primary cont" data-act="continue"><span class="mini">${cultSigil(c, 0)}</span><span>Weiterspielen<small>${esc(c.name)}, ${TIERS[c.tier].name}, ${Math.floor(save.time / 60)} Min.</small></span><kbd>↵</kbd></button>` : ''}
+-      <button class="btn ${c ? '' : 'primary'}" data-act="menu-new"><span>Neues Spiel${c ? '' : `<small>${esc(cultName(draft))}</small>`}</span></button>
++      <div class="segs"><button class="btn ${c ? '' : 'primary'}" style="flex:1.7" data-act="menu-new"><span>Neues Spiel${c ? '' : `<small>${esc(cultName(draft))}</small>`}</span></button>${btn('page', PAGES.anleitung, { page: 'anleitung' })}</div>
+       <nav class="minis">${[['segen', 'segen', 'Segen'], ['pruefungen', 'pruefung', 'Prüfungen'], ['buch', 'buch', 'Götter'], ['einstellungen', 'einstellung', 'Optionen']].map(([id, ic, name]) => `<button data-act="page" data-page="${id}">${icon(ic)}<span>${name}</span></button>`).join('')}</nav>
+       <p class="fine">Alle Kulte, Götter und Zeichen sind frei erfunden.</p></div></div>`;
+ }
+ 
+-const PAGES = { segen: 'Segen', pruefungen: 'Prüfungen', buch: 'Buch der Götter', einstellungen: 'Optionen' };
++const PAGES = { anleitung: 'So geht\'s', segen: 'Segen', pruefungen: 'Prüfungen', buch: 'Buch der Götter', einstellungen: 'Optionen' };
+ const book = (id, side, body, back = 'title') => `<div class="book" data-screen="${id}"><header class="bhead"><button class="back" data-act="${back}" aria-label="Zurück">${icon('zurueck')}</button><h2>${PAGES[id]}</h2>${side}</header><div class="bbody">${body}</div></div>`;
+ 
++// Die Anleitung. epoch = laufende Runde; am Titelbild ist die Zeit noch offen, dann stehen alle drei Namen da.
++export function guidePage(epoch = null) {
++  const step = (ic, name, text) => `<article class="item">${win(ic)}<div class="body"><b>${name}</b><span>${text}</span></div></article>`;
++  const line = (ic, text) => `<div class="line">${icon(ic, 'ink')}<span>${text}</span></div>`;
++  return book('anleitung', '', `<p class="lead"><b>Dein Ziel:</b> Werde zum Gott, bevor es ein anderer wird.</p>
++    <div class="cols guide"><div class="sheet card"><h4>${icon('gehen', 'ink')}Dein Weg</h4>
++      ${step('predigen', '1. Gewinne Anhänger', 'Tippe auf einen Ort und predige. Werden die Leute müde, zieh weiter. Bauten halten ihren Glauben wach.')}
++      ${step('gebot', `2. Werde ${TIERS[1].name}`, `Ab ${TIERS[1].at} Anhängern. Du wählst ein Gebot, ein Jünger folgt dir, und du wirkst dein erstes Wunder.`)}
++      ${step('duell', `3. Werde ${TIERS[2].name}`, `Ab ${TIERS[2].at} Anhängern. Es gibt noch ein Gebot und noch einen Jünger, und du darfst Rivalen zum Duell fordern.`)}
++      ${step('netz', '4. Verbinde deine Orte', `Folgen dir ${pct(HOLY.share)} eines Orts mit Glaube ${HOLY.faith}, wird er geweiht. Geweihte Orte an Straßen zu deinem Herzort bilden dein Pilgernetz.`)}
++      ${step('thron', '5. Erhebe dich', `Mit ${RISE.followers} Anhängern und ${RISE.places} Orten im Netz baust du auf einem Kraftort den Thron${epoch ? ` (${named('{thron}', epoch)})` : ''}. Halte ihn gut ${Math.floor(RISE.time / 60)} Minuten, dann bist du ein Gott.`)}</div>
++    <div class="sheet card"><h4>${icon('finsternis', 'ink')}So verlierst du</h4>
++      ${line('thron', 'Ein Rivale vollendet seine Erhebung zuerst. Stell dich an seinen Thron, das bremst.')}
++      ${line('anhaenger', `Du warst schon ${TIERS[1].name}, und dann laufen dir alle davon.`)}
++      ${line('seele', 'Du fällst im Duell und hast keinen Seelenfunken mehr.')}
++      <h4>${icon('info', 'ink')}Oben im Bild</h4>
++      ${Object.values(RES).map(([ic, name, text]) => line(ic, `<b>${name}:</b> ${named(text, epoch)}`)).join('')}
++      ${line('seele', '<b>Seelenfunken:</b> Die Flämmchen neben deinem Rang. So oft darfst du sterben und kehrst zurück.')}
++      <h4>${icon('uhr', 'ink')}Jede Zeit hat ihre Regel</h4>
++      ${EPOCH_IDS.map((id) => line(RULE_ICON[id], `<b>${EPOCHS[id].name}:</b> ${EPOCHS[id].rule.short}`)).join('')}</div></div>`, epoch ? 'menu' : 'title');
++}
++
+ export function blessingsPage(meta) {
+   const eq = meta.equipped;
+   return book('segen', relics(meta.relics), `<p class="lead">Segen gelten für jede neue Runde. Bis zu ${META.equipMax} kannst du zugleich anlegen.</p>
+@@ -66,7 +90,8 @@ export function pauseScreen(state) {
+   const me = state.cults[0], log = state.log.slice(-5).reverse();
+   return `<div class="sheet card pause" data-screen="pause"><header class="ph"><span class="mini">${cultSigil(me, me.tier)}</span><div><h3>Pause</h3><p>${esc(me.name)}, ${mmss(state.time)}</p></div></header><div class="scroll"><div>
+     <div class="row">${btn('resume', 'Weiter', { cls: 'primary', key: 'Esc' })}</div>
+-    <div class="row">${btn('page', 'Optionen', { ic: 'einstellung', page: 'einstellungen' })}${btn('to-title', 'Zum Titel', { ic: 'haus' })}</div></div>
++    <div class="row">${btn('page', PAGES.einstellungen, { ic: 'einstellung', page: 'einstellungen' })}${btn('page', PAGES.anleitung, { ic: 'tipps', page: 'anleitung' })}</div>
++    <div class="row">${btn('to-title', 'Zum Titel', { ic: 'haus' })}</div></div>
+     <div><h4>${icon('chronik', 'ink')}Zuletzt geschehen</h4><ul class="log">${log.length ? log.map((l) => `<li><b>${mmss(l.t)}</b><span>${esc(l.text)}</span></li>`).join('') : '<li><span>Noch nichts. Das ändert sich gleich.</span></li>'}</ul>
+     <p class="fine">Gespeichert wird von selbst. Karte ${state.seed}${state.omens.length ? `, Omen: ${state.omens.map((o) => OMENS[o].name).join(', ')}` : ''}.</p></div></div></div>`;
+ }
+@@ -92,14 +117,21 @@ function nextGoal(meta) {
+ // Die Legende der Runde zum Aufklappen, aus den echten Ereignissen erzählt
+ const tale = (lines) => (lines?.length ? `<details class="tale"><summary>${icon('buch', 'ink')}Die Legende deines Kults${icon('auf', 'ink chev')}</summary>${lines.map((l) => `<p>${esc(l)}</p>`).join('')}</details>` : '');
+ 
++// Warum ist es vorbei, und was hilft beim nächsten Mal? [Grund, Rat]
++export function defeatText(state, reason, foe) {
++  if (foe) return [`${esc(foe.leaderName)} hat den Thron bis zum Ende gehalten. In der Geschichte kommst du vor, aber nur in einer Fußnote.`, named('Stell dich in den Lichtkreis am Thron, das bremst. Oder schick {zorn.akk} hinein.', state.epoch)];
++  if (reason === 'duel') return ['Du bist ohne Seelenfunken gefallen. Deine Leute gehen nach Hause und reden nicht darüber.', `Achte vor dem Duell auf die Siegchance. Ausweichen kostet dich nur ${DUEL.declineFaith} Glaube.`];
++  return ['Deine letzten Anhänger haben sich abgewandt. Einer hat noch gewunken.', named(`Unter Glaube ${FAITH.defectBelow} laufen die Leute weg. Predige rechtzeitig wieder bei ihnen, auch das Wunder {vision} hebt den Glauben.`, state.epoch)];
++}
++
+ export function endScreen(state, meta, run, before, { won, reason, by = null }) {
+   const me = state.cults[0], foe = by !== null ? state.cults[by] : null, star = won ? me : foe ?? me;
+   const title = won ? 'Du bist ein Gott' : foe ? `${esc(foe.leaderName)} ist ein Gott` : reason === 'duel' ? 'Der letzte Funke ist aus' : 'Niemand hört mehr zu';
+-  const text = won ? `${esc(me.god[0].toUpperCase() + me.god.slice(1))} steht am Himmel, und ${Math.floor(me.followers)} Menschen sehen hinauf. Nach ${mmss(state.wonAt)} ist die Welt aus deinem Papier.`
+-    : foe ? 'Die Geschichte wird ohne dich erzählt. Du kommst darin vor, aber nur in einer Fußnote.' : reason === 'duel' ? 'Du bist ohne Seelenfunken gefallen. Deine Leute gehen nach Hause und reden nicht darüber.' : 'Deine letzten Anhänger haben sich abgewandt. Einer hat noch gewunken.';
++  const [why, tip] = won ? [] : defeatText(state, reason, foe);
++  const text = won ? `${esc(me.god[0].toUpperCase() + me.god.slice(1))} steht am Himmel, und ${Math.floor(me.followers)} Menschen sehen hinauf. Nach ${mmss(state.wonAt)} ist die Welt aus deinem Papier.` : why;
+   return `<div class="end ${won ? 'won' : 'lost'}" data-screen="ende"><div class="stage ${stageClass(state.epoch, won ? 'sieg' : 'niederlage', star)}">
+       <div class="fighter solo"><i class="fig ${figClass({ epoch: state.epoch, cult: star, tier: won || foe ? 3 : 0, pose: won || foe ? 'goettlich' : 'faellt' })}"></i></div><h1>${title}</h1></div>
+-    <div class="sheet card"><p>${text}</p>${relicRows(state, run, before)}${nextGoal(meta)}
++    <div class="sheet card"><p>${text}</p>${tip ? `<div class="line">${icon('tipps', 'ink')}<span><b>Beim nächsten Mal:</b> ${tip}</span></div>` : ''}${relicRows(state, run, before)}${nextGoal(meta)}
+       <div class="row">${won ? btn('win-continue', 'Weiterspielen') : btn('title', 'Zum Titel')}${btn('menu-new', 'Neue Runde', { cls: 'primary' })}</div>${tale(legendLines(state))}</div></div>`;
+ }
+ 
+diff --git a/src/ui/tutorial.js b/src/ui/tutorial.js
+index 07fe6de..52177cb 100644
+--- a/src/ui/tutorial.js
++++ b/src/ui/tutorial.js
+@@ -53,6 +53,8 @@ const STEPS = [
+     text: () => 'Sinkt der <b>Glaube</b>, laufen Leute weg. Predigten und Heiligtümer heben ihn.', sel: ['.faith'], at: (st) => mine(st).sort((a, b) => a.faith[0] - b.faith[0])[0] },
+   { id: 'weihe', when: (st) => mine(st).some((s) => s.f[0] / s.pop > 0.35), done: (st) => st.settlements.some((s) => s.holy === 0), time: 40,
+     text: () => `Folgen dir ${pct(HOLY.share)} mit Glaube ${HOLY.faith}, wird der Ort <b>geweiht</b>.`, sel: [], at: (st) => mine(st).sort((a, b) => b.f[0] / b.pop - a.f[0] / a.pop)[0] },
++  { id: 'verlieren', when: (st) => st.cults[0].stats.peak >= 1, done: () => false, time: 13,
++    text: () => 'Ab jetzt gilt: Laufen dir <b>alle</b> davon, ist die Runde vorbei. Und auch andere wollen Gott werden.', sel: ['#r-followers'] },
+   { id: 'gebot', when: (st) => st.cults[0].commandments.length > 0, done: (st, ui) => ui.sheet === 'me', time: 13,
+     text: () => 'Dein Gebot gilt bis zum Ende der Runde. Du findest es unter <b>Ich</b>.', sel: ['#b-me'] },
+   { id: 'wunder', when: (st) => st.cults[0].unlocked.powers.length > 0, done: (st) => Object.keys(st.cults[0].stats.powers).length > 0, time: 60,
+diff --git a/style.css b/style.css
+index a4c095f..623c952 100644
+--- a/style.css
++++ b/style.css
+@@ -26,7 +26,7 @@ kbd { display: none; font: 700 12px/1 var(--font); padding: 3px 5px; border-radi
+ .good { color: var(--good); } .bad { color: var(--bad); }
+ 
+ /* Gestanzte Titel stehen in Großbuchstaben: Das kleine t dieser Schrift sähe wie ein Kreuz aus. */
+-.ph h3, .bhead h2, .duel h2, #tier-label, #panel h4, .pause h4, .place h3, .god b, .epoch b, .found .card h3, .keys h3, .dhead, .splash, .tell.big, .end h1, #banner .big { text-transform: uppercase; letter-spacing: 0.02em; } .found .card h3 small { text-transform: none; letter-spacing: 0; }
++.ph h3, .bhead h2, .duel h2, #tier-label, #panel h4, .pause h4, .guide h4, .place h3, .god b, .epoch b, .found .card h3, .keys h3, .dhead, .splash, .tell.big, .end h1, #banner .big { text-transform: uppercase; letter-spacing: 0.02em; } .found .card h3 small { text-transform: none; letter-spacing: 0; }
+ 
+ /* ---------- Zeichen ---------- */
+ .ic { display: block; width: 28px; height: 28px; flex: none; fill: url(#lit); overflow: visible; }
+@@ -138,7 +138,7 @@ kbd { display: none; font: 700 12px/1 var(--font); padding: 3px 5px; border-radi
+ #panel > .scroll { max-height: min(46vh, 470px); } @media (max-height: 700px) and (orientation: portrait) { #panel > .scroll { max-height: 37vh; } } .deciding:not(.wide) #panel { visibility: hidden; }
+ .close, .later { position: absolute; z-index: 2; right: 5px; top: 6px; width: 48px; height: 48px; display: grid; place-items: center; } .close .ic, .later .ic { width: 20px; height: 20px; }
+ #panel p { line-height: 1.34; margin: 5px 0; } .fine { font-size: 13.4px; color: var(--ink2); } .fine .ic { display: inline-block; vertical-align: -4px; width: 17px; height: 17px; }
+-#panel h4, .pause h4 { display: flex; align-items: center; gap: 7px; font: 400 16.5px/1.2 var(--title); margin: 13px 0 5px; padding-top: 10px; border-top: 2px dotted rgba(90, 60, 80, 0.35); }
++#panel h4, .pause h4, .guide h4 { display: flex; align-items: center; gap: 7px; font: 400 16.5px/1.2 var(--title); margin: 13px 0 5px; padding-top: 10px; border-top: 2px dotted rgba(90, 60, 80, 0.35); } .guide h4:first-child { margin-top: 0; padding-top: 0; border: 0; }
+ .say { font-weight: 700; color: var(--cut); }
+ .shares { display: flex; height: 17px; background: #2a1d33; box-shadow: inset 0 2px 3px #000; padding: 2px; gap: 2px; } .shares i { min-width: 3px; background: radial-gradient(circle, rgba(255, 255, 255, 0.92) 0 1.7px, transparent 2.3px) 1px 0 / 8px 13px, var(--c); } .shares .free { background: radial-gradient(circle, rgba(43, 32, 54, 0.28) 0 1.2px, transparent 1.8px) 1px 0 / 8px 13px, #cfc3b4; }
+ .legend { display: flex; flex-wrap: wrap; gap: 3px 13px; font-size: 14.2px; margin-top: 6px; } .legend span { display: inline-flex; align-items: center; gap: 5px; } .legend .sigil { width: 21px; height: 21px; } .legend .ic { width: 18px; height: 18px; }
+@@ -218,7 +218,7 @@ kbd { display: none; font: 700 12px/1 var(--font); padding: 3px 5px; border-radi
+ .knobs { display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px; margin-top: 6px; } .step { display: flex; align-items: center; font-weight: 700; } .step span { flex: 1; } .step b { min-width: 26px; text-align: center; font-size: 17px; } .step button { width: 44px; height: 46px; display: grid; place-items: center; }
+ .switch { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 46px; font-weight: 700; } .switch > i { flex: none; width: 48px; height: 26px; background: #2a1d33; box-shadow: inset 0 2px 4px #000; position: relative; } .switch > i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; background: #b5a79b; transition: transform 0.15s; } .switch.on > i { background: linear-gradient(var(--warm), var(--lit)); box-shadow: 0 0 9px rgba(255, 190, 70, 0.8); } .switch.on > i::after { transform: translateX(22px); background: #fffdf0; box-shadow: 0 1px 3px #5a3010; } .switch.line2 { width: 100%; padding: 8px 13px 9px 10px; } .line2 > span:nth-child(2) { flex: 1; } .line2 b { display: block; font-size: 16.5px; } .line2 small { font-weight: 500; font-size: 13.8px; color: var(--ink2); }
+ .slide { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 13px; font-weight: 700; min-height: 46px; } input[type='range'] { -webkit-appearance: none; appearance: none; height: 44px; background: none; margin: 0; width: 100%; touch-action: pan-x; } input[type='range']::-webkit-slider-runnable-track { height: 9px; background: radial-gradient(circle, var(--warm) 0 1.6px, transparent 2.2px) 0 0 / 10px 9px, #2a1d33; box-shadow: inset 0 1px 3px #000; } input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10px; border-radius: 50%; background: var(--gold); box-shadow: 0 2px 5px rgba(40, 10, 30, 0.6), 0 0 0 1px var(--dark); } input[type='range']::-moz-range-track { height: 9px; background: #2a1d33; } input[type='range']::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--lit); }
+-.docs { display: grid; gap: 8px; } .doc { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 62px; padding: 8px 12px 9px 9px; } .doc > span:nth-child(2) { flex: 1; } .doc b { font-size: 16.5px; line-height: 1.15; } .doc small { display: block; font-size: 13.9px; line-height: 1.26; color: var(--ink2); margin-top: 2px; } .doc small b { font-size: 13.9px; } .doc small .ic { display: inline-block; vertical-align: -4px; width: 17px; height: 17px; margin-right: 4px; } .doc.sel small.bad { color: #7d101c; } .doc.locked::after { background: var(--soft) 0 0 / 128px, #cfc2b6; }
++.docs { display: grid; gap: 8px; } .doc { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 62px; padding: 8px 12px 9px 9px; } .doc > span:nth-child(2) { flex: 1; } .doc b { font-size: 16.5px; line-height: 1.15; } .doc small { display: block; font-size: 13.9px; line-height: 1.26; color: var(--ink2); margin-top: 2px; } .doc small b { font-size: 13.9px; } .doc small .ic { display: inline-block; vertical-align: -4px; width: 17px; height: 17px; margin-right: 4px; } .doc small.bad, .epoch small.bad { color: #7d101c; } .doc.locked::after { background: var(--soft) 0 0 / 128px, #cfc2b6; }
+ .found .card h3 { font: 400 18px/1.1 var(--title); margin-bottom: 9px; } .found .card h3 small { font: 500 13.6px var(--font); color: var(--ink2); margin-left: 5px; } .chips { display: grid; gap: 6px; margin-top: 9px; } .chipb { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 5px 10px; background: var(--sheet2); box-shadow: 0 1.5px 0 rgba(70, 45, 60, 0.6), inset 0 1px 0 #fff; } .chipb .ic { width: 24px; height: 24px; } .chipb b { display: block; line-height: 1.15; } .chipb small { display: block; font-size: 13.6px; line-height: 1.2; color: var(--ink2); } .chipb.sel { background: var(--gold); outline: 2px dotted #fffdf0; outline-offset: -4px; } .chipb.sel small { color: #4c3218; } .chipb em { font: 400 18px var(--title); }
+ .startmap { position: relative; width: min(100%, 290px); aspect-ratio: 1; margin: 0 auto; background-size: cover; image-rendering: auto; box-shadow: inset 0 0 0 5px var(--front), 0 2px 6px rgba(40, 20, 50, 0.5); } .pin { position: absolute; width: 44px; height: 44px; margin: -22px; display: grid; place-items: center; font: 400 17px var(--title); color: var(--core); } .pin::before { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: var(--front); z-index: -1; box-shadow: 0 0 0 2px #fffdf0; } .pin { isolation: isolate; } .pin.sel { color: #3d2410; } .pin.sel::before { background: var(--gold); box-shadow: 0 0 0 2px #fffdf0, 0 0 12px var(--lit); }
+ .god { display: flex; align-items: center; gap: 13px; padding: 11px; } .halo { width: 108px; height: 108px; flex: none; padding: 9px; background-size: cover; background-position: center; display: block; box-shadow: inset 0 2px 6px #000; } .god .body { min-width: 0; } .god b { font: 400 18px/1.1 var(--title); display: block; margin-bottom: 3px; } .god .body span { display: block; font-size: 14px; line-height: 1.3; color: var(--ink2); } .empty-page { display: grid; justify-items: center; gap: 17px; text-align: center; padding: 34px 20px; } .empty-page .halo { width: 180px; height: 150px; padding: 12px; }
