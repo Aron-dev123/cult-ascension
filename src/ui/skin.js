@@ -81,7 +81,7 @@ function epochStrip(epoch, cult) {
   const sky = g.createLinearGradient(0, 0, w, 0); sky.addColorStop(0, pal.deep); sky.addColorStop(0.5, pal.water1); sky.addColorStop(1, L.paper); g.fillStyle = sky; g.fillRect(0, 0, w, h);
   const holes = new Path2D(); eachHole(cult, 22, 120, (f, r, a, s, o) => hole(holes, f, 272 + Math.cos(a) * r, 58 + Math.sin(a) * r, s, a + o), 0.8); g.fillStyle = L.core; g.fill(holes);
   [[pal.land0, 34], [pal.land3, 50], [pal.hill0, 66]].forEach(([col, y], q) => { const pts = edge(w, y, epoch, q + 3).map(([x, v]) => [x, v + Math.sin(x * 0.012 + q * 2) * 9]); const s = P((p) => poly(p, [...pts, [w + 9, h + 9], [-9, h + 9]])); shadow(g, D, 1, -2, 5, pal.shade, 0.5); g.fillStyle = col; g.fill(s); noShadow(g); g.fillStyle = pal.core; g.fill(s); g.save(); g.clip(s); g.translate(0, 1.4); g.fillStyle = col; g.fill(s); g.fillStyle = texture(g, MAT[epoch].tex, 0.4); g.fillRect(0, 0, w, h); g.restore();
-    if (q === 1) for (let k = 0; k < 3; k++) HOUSE[epoch](g, D, pal, { x: 214 + k * 36, y: 50 + (k % 2) * 5, r: 12, rot: 1, v: 0.3 + k * 0.2, k }, k === 1 ? null : L, false);
+    if (q === 1) for (let k = 0; k < 3; k++) HOUSE[epoch](g, D, pal, { x: 214 + k * 36, y: 50 + (k % 2) * 5, r: epoch === 'neu' ? 9 : 12, rot: 1, v: 0.3 + k * 0.2, k }, k === 1 ? null : L, false);
     if (q === 0) for (let k = 0; k < 4; k++) treeSprites(epoch)[k].put(g, 176 + k * 9, 44 + (k % 2) * 6, 0.62); });
   return c;
 }

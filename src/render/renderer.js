@@ -357,7 +357,7 @@ export class Renderer {
     if (level !== 'weit') for (const w of state.wanderers) if (inView(w)) drawWanderer(ctx, w, state, pal, t, night, info);
     drawMarks(ctx, state, seen.towns, (s) => this.territory.look(state, s, t), pal, night, t, z);
     if (level !== 'weit') this.drawDisciples(ctx, state, inView, t, z, night);
-    for (const c of state.cults) {
+    for (const c of [...state.cults].reverse()) {   // du zuletzt, also obenauf
       if (!c.alive || !inView(leaderSpot(c))) continue;
       this.drawPreachProgress(ctx, c, z);
       drawLeader(ctx, c, pal, t, z, state.epoch, night);

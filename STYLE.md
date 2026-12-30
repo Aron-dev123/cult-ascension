@@ -112,7 +112,7 @@ Oben und unten rahmt ein Passepartout aus Nachtpapier das Bild. Knöpfe sind Las
 ## 12. Drei Zoomstufen
 | Stufe | Zoom | Zeigt |
 |---|---|---|
-| weit | < 0,45 | Höhenbögen, Gebiete mit Randkranz, Schilder, Pilgernetz, Anführer als Scheibe, Thron. Keine Menschen, keine Kleinteile |
+| weit | < 0,45 | Höhenbögen, Gebiete mit Randkranz, Schilder, Pilgernetz, Anführer als Scheibe, dein dunkles „Du"-Schild mit Zeiger, Thron. Keine Menschen, keine Kleinteile |
 | mittel | 0,45–1,15 | Orte, Häuser, Gruppen von Menschen, Gebäude, Tiere, Boote, Wetter |
 | nah | > 1,15 | Kleinteile: Wäsche, Werkzeug, Vorräte, Fensterlicht, Gesten, Lochstaub |
 

@@ -1,6 +1,7 @@
 // Schilder auf der Karte: Papierstreifen mit Kultlasche und Anteilsband für Orte, Namensstreifen für Anführer.
 // Sie weichen einander aus: Das Ortsschild rückt nach oben, wenn darunter ein Anführer steht, Namensstreifen
 // wechseln die Seite. Wechsel haben Trägheit (Vorrang für die bisherige Lage) und gleiten, damit nichts flackert.
+// Weit herausgezoomt bleibt nur dein eigener Streifen: dunkel, mit Zeiger auf die Figur. Rivalen verrät dort die Farbe.
 import { TOWN_RADIUS } from '../core/config.js';
 import { hash2 } from '../core/rng.js';
 import { PALETTES, cultLight, tone } from './palette.js';
@@ -53,14 +54,21 @@ function townTag(state, s, info, zoom) {
   const top = info.parts.reduce((a, b) => (!a || b.share > a.share ? b : a), null), shares = info.parts.map((p) => [Math.min(1, p.share), state.cults[p.cid].color]);
   return tag(`${state.epoch}${txt}|${near}|${shares.join()}|${top?.cid}|${seal}|${sign}`, state.epoch, txt, near ? 13 : 11.5, { cult: top ? state.cults[top.cid] : null, shares: shares.length ? shares : null, seal, sign });
 }
-export function leaderTag(epoch, cult) {
+export function leaderTag(epoch, cult, far = false) {
   const L = cultLight(cult.color), me = cult.isPlayer, name = me ? 'Du' : cult.leaderName;
+  if (far) return tag(`l${epoch}${name}weit`, epoch, name, 15, { bg: PALETTES[epoch].shade, ink: '#ffe9b0', gold: true });
   return tag(`l${epoch}${name}${cult.color}${me}`, epoch, name, me ? 13 : 12, me ? { bg: '#fff6df', ink: '#4a3208', gold: true } : { bg: L.warm, ink: L.cut });
 }
 // Größe, in der leaders.js die Figur zeichnet
 const figureScale = (zoom) => Math.max(1.12, 0.54 / zoom);
 // Einzelnes Namensschild an fester Stelle (Musterbögen)
 export function drawLeaderTag(ctx, state, cult, zoom) { leaderTag(state.epoch, cult).put(ctx, cult.leader.x, cult.leader.y + 22 * figureScale(zoom) + 10 / zoom, 1 / zoom); }
+
+// Goldener Papierzeiger vom Streifen (x1, y1) zum Rand der Figur (Mitte x0, y0, Halbmesser r)
+function pointer(ctx, x0, y0, r, x1, y1, z) {
+  const l = Math.hypot(x1 - x0, y1 - y0) || 1, u = (x1 - x0) / l, v = (y1 - y0) / l, at = (d, s) => [(x0 + u * d - v * s) / z, (y0 + v * d + u * s) / z];
+  for (const [b, o, c] of [[7.4, -1.6, '#5a3c10'], [5.4, 0.6, '#f0bb47']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(...at(r + o, 0)); ctx.lineTo(...at(l, b)); ctx.lineTo(...at(l, -b)); ctx.closePath(); ctx.fill(); }
+}
 
 const cover = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
 const grow = (r, m) => [r[0] - m, r[1] - m, r[2] + m, r[3] + m];
@@ -85,13 +93,16 @@ export class Labels {
       hearts.forEach((c, i) => { const u = (x + w + 1) / z + i * 14 * q, v = (y - m.up + h) / z; ctx.globalCompositeOperation = 'lighter'; glow(ctx, u + 6 * q, v - 21 * q, (17 + Math.sin(t * 2.3 + s.id) * 1.4) * q, cultLight(c.color).paper, 0.35 + night * 0.45); ctx.globalCompositeOperation = 'source-over'; lantern(state.epoch, c, PALETTES[state.epoch]).put(ctx, u, v, q); });
     }
     // Namensstreifen: unten, rechts, links, oben; der eigene zuerst
-    if (z >= 0.45) for (const p of [...people].sort((a, b) => (b.c.isPlayer ? 1 : 0) - (a.c.isPlayer ? 1 : 0) || a.c.id - b.c.id)) {
-      const e = leaderTag(state.epoch, p.c), w = e.hw - PAD, h = e.hh - PAD, side = 19 * k + w + 3, spots = [[0, 22 * k + 10], [side, 2], [-side, 2], [0, -Math.max(32 * k, (HALO[p.c.tier] ?? 0) * k) - h - 3], [0, 22 * k + 12 + h * 2]];
+    const far = z < 0.45, named = far ? people.filter((p) => p.c.isPlayer) : [...people].sort((a, b) => (b.c.isPlayer ? 1 : 0) - (a.c.isPlayer ? 1 : 0) || a.c.id - b.c.id);
+    for (const p of named) {
+      const e = leaderTag(state.epoch, p.c, far), w = e.hw - PAD, h = e.hh - PAD, r = Math.max(17, (HALO[p.c.tier] ?? 0) * 1.12) * k, up = 6 * k, side = far ? r + w + 9 : 19 * k + w + 3;
+      const spots = far ? [[0, r + h + 9 - up], [side, -up], [-side, -up], [0, -r - h - 9 - up], [0, r + h * 3 + 9 - up]] : [[0, 22 * k + 10], [side, 2], [-side, 2], [0, -Math.max(32 * k, (HALO[p.c.tier] ?? 0) * k) - h - 3], [0, 22 * k + 12 + h * 2]];
       const box = ([dx, dy]) => [p.x + dx - w, p.y + dy - h, p.x + dx + w, p.y + dy + h], cost = (o, i) => { const b = grow(box(o), 1), area = 4 * w * h; let c = [0, 0.09, 0.1, 0.13, 0.16][i]; for (const r of signs) c += cover(b, r) / area; for (const q of people) if (q !== p) c += (0.7 * cover(b, q.box)) / area; return c; };
       const all = spots.map(cost); let best = 0; all.forEach((c, i) => { if (c < all[best]) best = i; });
       let m = this.lead.get(p.c.id); const fresh = !m; if (fresh) this.lead.set(p.c.id, (m = { at: best, since: t, dx: spots[best][0], dy: spots[best][1] })); seenL.add(p.c.id);
       if (best !== m.at && all[m.at] - all[best] > 0.12 && (t - m.since > 0.6 || t < m.since)) { m.at = best; m.since = t; }
       m.dx = ease(m.dx, spots[m.at][0], 11); m.dy = ease(m.dy, spots[m.at][1], 11);
+      if (far) pointer(ctx, p.x, p.y - up, r + 1, p.x + m.dx, p.y + m.dy, z);
       signs.push(box([m.dx, m.dy])); e.put(ctx, (p.x + m.dx) / z, (p.y + m.dy) / z, 1 / z);
     }
     for (const id of this.town.keys()) if (!seenT.has(id)) this.town.delete(id);

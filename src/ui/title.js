@@ -29,7 +29,7 @@ const wordWidth = (w, gap) => [...w].reduce((s, c) => s + G[c][0] + gap, -gap);
 function word(p, text, cx, y, h, gap = 0.11) { let x = cx - (wordWidth(text, gap) * h) / 2; for (const c of text) { const x0 = x; G[c][1](p, (u, v) => [x0 + u * h, y + v * h]); x += (G[c][0] + gap) * h; } }
 
 const CULT = { id: 0, color: '#ffcf4a', sigil: { rays: 5, shape: 0, rot: 0.2, ring: true } };
-let raf = 0;
+let raf = 0, timer = 0, rebuild = null;
 // Der Himmel im Titelbild folgt der Uhr des Geräts (?stunde=22 zum Ausprobieren): [Farben von der Lampe nach außen], Schleier über den Lagen
 const HIMMEL = {
   morgen: { stops: ['#fffdf2', '#ffe9cf', '#ffc7a6', '#d98d9d', '#6d5a8c'], reach: 1.9, veil: ['#8a6a9a', 0.16] },
@@ -38,12 +38,16 @@ const HIMMEL = {
   nacht: { stops: ['#fffdf2', '#ffdf9a', '#a35a7c', '#3c2458', '#170f30'], reach: 1.18, veil: ['#1b1238', 0.55], stars: true },
 };
 export function tageszeit(hour = +(new URLSearchParams(location.search).get('stunde') ?? new Date().getHours())) { return hour < 5 || hour >= 21 ? 'nacht' : hour < 9 ? 'morgen' : hour < 17 ? 'tag' : 'abend'; }
-export function unmountTitle() { cancelAnimationFrame(raf); raf = 0; }
+export function unmountTitle() { cancelAnimationFrame(raf); clearTimeout(timer); raf = 0; rebuild = null; }
+// Handy gedreht oder Fenster gezogen: neu geschnitten wird erst, wenn die Größe steht. Bis dahin
+// beschneidet object-fit das alte Bild, statt es zu verzerren
+window.addEventListener('resize', () => { clearTimeout(timer); if (rebuild) timer = setTimeout(() => rebuild?.(), 180); });
 
 // cult: der zuletzt gespielte Kult steht auf dem Hügel (Farbe, Lehre, Rang)
-export function mountTitle(cv, epoch, cult = null) {
+export function mountTitle(cv, epoch, cult = null, t0 = performance.now()) {
   unmountTitle();
   const W = window.innerWidth, H = window.innerHeight, D = Math.min(2, window.devicePixelRatio || 1), pal = PALETTES[epoch], L = cultLight(CULT.color), M = MAT[epoch];
+  rebuild = () => { if (cv.isConnected && (window.innerWidth !== W || window.innerHeight !== H)) mountTitle(cv, epoch, cult, t0); };
   cv.width = W * D; cv.height = H * D;
   const ctx = cv.getContext('2d'), menuH = cv.parentElement.querySelector('.tmenu')?.offsetHeight ?? 190, tex = M.tex;
   // Hochformat und Schreibtisch: Schrift oben, Bühne in der Mitte. Handy quer: Bühne links, Schrift über dem Menü rechts.
@@ -107,7 +111,6 @@ export function mountTitle(cv, epoch, cult = null) {
     const dots = new Path2D(); for (let x = 16; x < W - 10; x += 10) hole(dots, 'punkt', x, 17, x % 30 < 10 ? 2 : 1.2, 0); punchAll(g, dots, 5);
   });
   const LAGEN = [[far, 0.8], [mid, 1.6], [crowd, 2.4]], art = figureCanvas({ epoch, cult: { ...CULT, doctrine: 'weg', ...cult, id: 0 }, tier: 0, pose: 'goettlich' }, 2), ak = 0.62 * u;
-  const t0 = performance.now();
   let odd = false;
   function frameDraw(now) {
     if (!cv.isConnected) { raf = 0; return; }
@@ -128,5 +131,5 @@ export function mountTitle(cv, epoch, cult = null) {
     ctx.setTransform(D, 0, 0, D, 0, 0); ctx.drawImage(art, cx + sway * 1.8 - (FIG.w / 2) * ak, sun + 100 * u - FIG.foot * ak, FIG.w * ak, FIG.h * ak); ctx.setTransform(1, 0, 0, 1, 0, 0);
     put(LAGEN[2][0], LAGEN[2][1]); put(wing, 3.6); put(mats, 5);
   }
-  frameDraw(t0);
+  frameDraw(performance.now());
 }

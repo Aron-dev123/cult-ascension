@@ -82,27 +82,33 @@ function gable(ctx, S, pal, h, L, night) {
   ctx.restore();
 }
 
-const CARDS = [['#c79f6c', 'wellpappe'], ['#e4e1d6', 'zeitung'], ['#5d8fb8', 'blaupause'], ['#d99a86', 'raster']];
+const CARDS = [['#c79f6c', 'wellpappe'], ['#e4e1d6', 'zeitung'], ['#b0b3b9', 'raster'], ['#d9cbb0', 'wellpappe']];
+// Stadthaus als Aufsteller, höher als breit: Vorderseite mit Fensterreihen und Eingang, schmale Seitenwand im Schatten,
+// flaches Dach mit Antenne, Wassertank oder Treppenhaus
 function block(ctx, S, pal, h, L, night) {
-  const [cc, tx] = CARDS[h.k % 4], w = h.r * 1.85, d = h.r * (1.4 + h.v * 0.5), up = 7 + h.v * 13, col = night ? nightTone(pal, cc, L ? 0.45 : 0.74) : cc;
-  const x0 = h.x - w / 2, y0 = h.y - d / 2, rx = -up * 0.28, ry = -up * 0.62;
-  shadow(ctx, S, up * 0.55, up * 0.5, 3.5, pal.shade, 0.5); ctx.fillStyle = col; ctx.fillRect(x0, y0, w, d); noShadow(ctx);
-  // Wände: rechts und vorn, mit gestanzten Fensterreihen
-  const right = P((p) => poly(p, [[x0 + w, y0], [x0 + w, y0 + d], [x0 + w + rx, y0 + d + ry], [x0 + w + rx, y0 + ry]]));
-  const front = P((p) => poly(p, [[x0, y0 + d], [x0 + w, y0 + d], [x0 + w + rx, y0 + d + ry], [x0 + rx, y0 + d + ry]]));
-  ctx.fillStyle = tone(col, pal.shade, 0.5); ctx.fill(right); ctx.fillStyle = tone(col, pal.shade, 0.28); ctx.fill(front);
-  const rows = Math.max(2, Math.round(up / 4.5)), win = new Path2D(), cols = 5;
-  for (let q = 0; q < rows; q++) for (let k = 0; k < cols; k++) {
-    const t = (q + 0.5) / rows, u = (k + 0.5) / cols; if (hash2(h.k, q, k) < 0.18) continue;
-    win.rect(x0 + w * u + rx * t - w * 0.06, y0 + d + ry * t - 1.1, w * 0.12, 1.9);
-  }
-  ctx.fillStyle = L ? L.core : rgba(pal.shade, night ? 0.7 : 0.5); ctx.fill(win);
-  const roof = P((p) => p.rect(x0 + rx, y0 + ry, w, d));
-  piece(ctx, S, roof, col, { lift: 0, shade: pal.shade, edge: 0.4, tex: texture(ctx, tx, 0.22) });
-  ctx.strokeStyle = rgba(pal.shade, 0.35); ctx.lineWidth = 0.6; ctx.strokeRect(x0 + rx + 1.6, y0 + ry + 1.6, w - 3.2, d - 3.2);
-  const px = x0 + rx + w * 0.5, py = y0 + ry + d * 0.5;
-  if (h.v > 0.5) piece(ctx, S, rectPath(px - w * 0.18, py - d * 0.1, w * 0.3, d * 0.34), tone(col, '#ffffff', 0.25), { lift: 1.8, shade: pal.shade });
-  if (L) { const dots = new Path2D(); for (let q = 0; q < 3; q++) for (let k = 0; k < 4; k++) hole(dots, 'punkt', px + (k - 0.6) * w * 0.17, py + (q - 0.4) * d * 0.22, 0.6 + q * 0.3, 0); ctx.fillStyle = L.core; ctx.fill(dots); ctx.strokeStyle = L.paper; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + rx, y0 + ry, w, d); }
+  const r = h.r, [cc, tx] = CARDS[h.k % 4], dim = (c, k = 0.74) => (night ? nightTone(pal, c, L ? 0.45 : k) : c), col = dim(L ? tone(cc, L.warm, 0.3) : cc), cols = h.k % 3 === 1 ? 2 : 3, floors = 3 + Math.round(h.v * 2.4);
+  const cell = r * 0.5, w = cols * cell + r * 0.3, fl = r * 0.52, base = r * 0.72, H = floors * fl + base + r * 0.16, d = r * 0.44, up = d * 0.55, x0 = -w / 2 - d * 0.3, x1 = x0 + w, o = { shade: pal.shade, edge: 0.4 };
+  ctx.save(); ctx.translate(h.x, h.y + r * 0.95);
+  // Schatten nach rechts unten, Lichtteppich vor der Tür
+  ctx.fillStyle = rgba(pal.shade, night ? 0.5 : 0.36); shadow(ctx, S, 0, 0, 3, pal.shade, 0.5); ctx.beginPath(); ctx.moveTo(x0 + 2, 0); ctx.lineTo(x1, 0); ctx.lineTo(x1 + d, -up); ctx.lineTo(x1 + d + r * 0.8, r * 0.05); ctx.lineTo(x1 + r * 0.45, r * 0.36); ctx.fill(); noShadow(ctx);
+  const dx = x0 + r * 0.15 + cell * (cols === 2 ? 0.5 : 1.5), dw = r * 0.19; if (L) { const g = ctx.createLinearGradient(0, 0, 0, r * 0.62); g.addColorStop(0, rgba(L.core, 0.8)); g.addColorStop(1, rgba(L.warm, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(dx - dw, 0); ctx.lineTo(dx + dw, 0); ctx.lineTo(dx + dw * 2.4, r * 0.62); ctx.lineTo(dx - dw * 2.4, r * 0.62); ctx.fill(); }
+  piece(ctx, S, P((p) => poly(p, [[x1 - 0.5, 0], [x1 + d, -up], [x1 + d, -H - up], [x1 - 0.5, -H]])), tone(col, pal.shade, 0.42), { lift: 1.6, ...o });
+  piece(ctx, S, P((p) => poly(p, [[x0, -H], [x0 + d, -H - up], [x1 + d, -H - up], [x1, -H]])), tone(col, '#fffdf6', night ? 0.1 : 0.42), { lift: 0, ...o });
+  // Dachaufbau
+  const mx = (x0 + x1 + d) / 2, my = -H - up * 0.45, line = (pts, b, c) => { ctx.strokeStyle = c; ctx.lineWidth = b; ctx.lineCap = 'round'; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); }, metal = dim('#4d5160', 0.4), kind = h.k % 3;
+  if (kind === 0) { line([[mx, my], [mx, my - r * 0.95]], 1.1, metal); line([[mx - r * 0.42, my - r * 0.86], [mx + r * 0.42, my - r * 0.98]], 0.9, metal); for (let i = 0; i < 4; i++) { const u = mx - r * 0.38 + i * r * 0.25, v = my - r * 0.87 - i * r * 0.035; line([[u, v - r * (0.17 - i * 0.02)], [u, v + r * (0.17 - i * 0.02)]], 0.7, metal); } }
+  if (kind === 1) { const t = r * 0.4, by = my - r * 0.28; for (const u of [-0.8, 0, 0.8]) line([[mx + u * t, my + (u ? 0 : 1)], [mx + u * t * 0.8, by]], 0.9, metal); piece(ctx, S, P((p) => { p.moveTo(mx - t, by - r * 0.58); p.lineTo(mx - t, by); p.quadraticCurveTo(mx, by + r * 0.16, mx + t, by); p.lineTo(mx + t, by - r * 0.58); p.closePath(); }), dim('#b98f62'), { lift: 1.2, ...o, tex: texture(ctx, 'wellpappe', 0.12) }); piece(ctx, S, P((p) => { p.moveTo(mx - t * 1.18, by - r * 0.54); p.lineTo(mx, by - r * 0.96); p.lineTo(mx + t * 1.18, by - r * 0.54); p.quadraticCurveTo(mx, by - r * 0.38, mx - t * 1.18, by - r * 0.54); p.closePath(); }), dim('#8d8078'), { lift: 0.8, ...o }); }
+  if (kind === 2) { piece(ctx, S, P((p) => p.rect(mx - r * 0.5, my - r * 0.42, r * 0.56, r * 0.46)), tone(col, '#fffdf6', 0.2), { lift: 1.2, ...o }); piece(ctx, S, P((p) => p.rect(mx + r * 0.22, my - r * 0.24, r * 0.26, r * 0.26)), metal, { lift: 0.8, ...o }); }
+  // Vorderseite, Dachkante, Erdgeschoss
+  piece(ctx, S, P((p) => p.rect(x0, -H, w, H)), col, { lift: 0, ...o, tex: texture(ctx, tx, 0.18) });
+  ctx.fillStyle = rgba(pal.shade, 0.22); ctx.fillRect(x0 + 0.5, -base, w - 0.8, base - 0.4);
+  piece(ctx, S, P((p) => p.rect(x0 - 0.8, -H - 0.8, w + 1.6, r * 0.2)), tone(col, '#fffdf6', night ? 0.16 : 0.5), { lift: 0.8, ...o });
+  // Fenster: gestanzt, die meisten hell; unten der Eingang mit Vordach
+  const on = new Path2D(), off = new Path2D(), door = P((p) => p.rect(dx - dw, -base * 0.68, dw * 2, base * 0.68)); for (let q = 0; q < floors; q++) for (let k = 0; k < cols; k++) (hash2(h.k + 3, q, k) < 0.24 ? off : on).rect(x0 + r * 0.15 + cell * (k + 0.23), -base - fl * (q + 0.82), cell * 0.54, fl * 0.58);
+  for (let k = 0; k < cols; k++) { const u = x0 + r * 0.15 + cell * (k + 0.5); if (Math.abs(u - dx) > dw * 2) on.rect(u - cell * 0.3, -base * 0.62, cell * 0.6, base * 0.36); }
+  const cutOut = (p, light) => { ctx.save(); ctx.translate(-0.3, -0.42); ctx.fillStyle = rgba(pal.shade, 0.6); ctx.fill(p); ctx.restore(); if (light) shadow(ctx, S, 0, 0, 2, L.core, 0.9); ctx.fillStyle = light ? '#fffdf2' : rgba(pal.shade, L ? 0.42 : 0.55); ctx.fill(p); noShadow(ctx); };
+  cutOut(off, false); cutOut(on, !!L); cutOut(door, !!L); piece(ctx, S, P((p) => poly(p, [[dx - dw * 1.7, -base * 0.7], [dx + dw * 1.7, -base * 0.7], [dx + dw * 2.1, -base * 0.5], [dx - dw * 2.1, -base * 0.5]])), dim('#6b6f7b', 0.5), { lift: 1, ...o });
+  ctx.restore();
 }
 export const HOUSE = { stamm: hut, mittel: gable, neu: block };
 
