@@ -173,7 +173,7 @@ function expose(state, c) {
   state.scars.push({ kind: 'enthuellung', x: L.x, y: L.y, cid: c.id, t: state.time, until: state.time + BUILD.ruinTime });
   state.fx.push({ type: 'scandal', cid: c.id, x: L.x, y: L.y });
   logMsg(state, c.isPlayer
-    ? `Enthüllung! Alles kommt heraus, sogar das mit dem Whirlpool. Glaube −${R.exposeFaith}, und ${Math.round(R.exposeLoss * 100)} % deiner Anhänger gehen.`
+    ? `Enthüllung! Alles kommt heraus, sogar das mit dem Whirlpool. Glaube −${R.exposeFaith}, und ${Math.round(R.exposeLoss * 100)} % deiner Anhänger gehen.`
     : `Enthüllung über ${c.leaderName}! Die Anhänger laufen davon.`, c.isPlayer ? 'bad' : 'info');
 }
 

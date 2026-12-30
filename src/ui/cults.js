@@ -24,7 +24,7 @@ export function cultsSheet(state) {
     const r = riseStatus(state, c.id), sees = !c.isPlayer && seesIntent(state, 0, c.id), known = knowsNumbers(state, 0, c.id);
     return `<button class="rival" data-act="${c.isPlayer ? 'me' : 'leader'}" data-id="${c.id}"><span class="mini">${cultSigil(c, c.tier)}</span><span class="body"><b>${c.isPlayer ? 'Du' : esc(c.leaderName)}</b><small>${TIERS[c.tier].name}${c.isPlayer ? '' : `, ${PERSONALITIES[c.personality].name}`}</small>
       <span class="bar"><i style="width:${known ? ((c.followers / top) * 100).toFixed(0) : 100}%;--c:${c.color}" class="${known ? '' : 'veil'}"></i></span>
-      ${r ? `<small class="bad">Erhebung bei ${Math.floor(r.p)} %</small>` : sees ? `<small>${intentText(state, c)}</small>` : ''}</span><span class="num">${number(state, c)}${!c.isPlayer && hasPact(state, 0, c.id) ? icon('pakt', 'ink') : ''}</span></button>`;
+      ${r ? `<small class="bad">Erhebung bei ${Math.floor(r.p)} %</small>` : sees ? `<small>${intentText(state, c)}</small>` : ''}</span><span class="num">${number(state, c)}${!c.isPlayer && hasPact(state, 0, c.id) ? icon('pakt', 'ink') : ''}</span></button>`;
   };
   return `${head('Kulte', list.length ? 'Tippe einen Rivalen an, um mehr zu erfahren.' : 'Keine Rivalen mehr. Es ist still geworden.', win('kulte'))}<div class="scroll">${[me, ...list].map(line).join('')}</div>`;
 }

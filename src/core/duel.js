@@ -287,7 +287,7 @@ function fall(state, W, P) {
   P.leader.dead = DUEL.respawn;
   P.leader.task = null;
   if (!P.isPlayer) {
-    logMsg(state, W.isPlayer ? `${P.leaderName} fällt, kehrt aber zurück. Du nimmst ${Math.round(DUEL.deathTaken * k * 100)} % der Anhänger.`
+    logMsg(state, W.isPlayer ? `${P.leaderName} fällt, kehrt aber zurück. Du nimmst ${Math.round(DUEL.deathTaken * k * 100)} % der Anhänger.`
       : `${W.leaderName} besiegt ${P.leaderName}, der jedoch wiederkehren wird.`, W.isPlayer ? 'good' : 'warn');
     return;
   }

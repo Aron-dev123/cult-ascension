@@ -4,8 +4,8 @@
 export const BLESSINGS = {
   funke: { name: 'Zweiter Atem', desc: '+1 Seelenfunke', cost: 60 },
   gaben: { name: 'Volle Opferschale', desc: '+30 Opfergaben zu Beginn', cost: 30 },
-  stimme: { name: 'Goldene Stimme', desc: '+10 % Predigtkraft', cost: 80 },
-  ruf: { name: 'Weiter Ruf', desc: '+15 % Einfluss', cost: 50 },
+  stimme: { name: 'Goldene Stimme', desc: '+10 % Predigtkraft', cost: 80 },
+  ruf: { name: 'Weiter Ruf', desc: '+15 % Einfluss', cost: 50 },
   gefaehrte: { name: 'Treuer Gefährte', desc: 'Ein Jünger von Anfang an, zusätzlich zu den Plätzen', cost: 90 },
   zunge: { name: 'Silberzunge', desc: 'Pakte: +20 Punkte Annahme, doppelte Dauer', cost: 50 },
   unscheinbar: { name: 'Unscheinbar', desc: 'Rivalen greifen dich 6 Minuten lang nicht an', cost: 60 },
@@ -14,12 +14,12 @@ export const BLESSINGS = {
   viertes: { name: 'Viertes Gebot', desc: 'Vier statt drei Gebote zur Wahl', cost: 70 },
   nachtauge: { name: 'Nachtauge', desc: 'Bei Nacht und Finsternis wirken Predigten ×1,3', cost: 60 },
   wiederkehr: { name: 'Sanfte Wiederkehr', desc: 'Beim Tod sinkt deine Stufe nicht', cost: 80 },
-  deuter: { name: 'Zeichendeuter', desc: 'Ereignisse sind 15 s vorher sichtbar', cost: 40 },
+  deuter: { name: 'Zeichendeuter', desc: 'Ereignisse sind 15 s vorher sichtbar', cost: 40 },
   wahl: { name: 'Gute Ankunft', desc: 'Wähle deinen Startort aus drei Orten', cost: 50 },
 };
 
 export const OMENS = {
-  karg: { name: 'Karge Schalen', desc: 'Deine Opfergaben −25 %' },
+  karg: { name: 'Karge Schalen', desc: 'Deine Opfergaben −25 %' },
   eifer: { name: 'Wacher Neid', desc: 'Rivalen denken und handeln schneller' },
   naechte: { name: 'Lange Schatten', desc: 'Die Nächte dauern doppelt so lang' },
   unruhe: { name: 'Unruhige Zeiten', desc: 'Doppelt so viele Ereignisse' },

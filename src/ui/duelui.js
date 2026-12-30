@@ -39,7 +39,7 @@ export function duelPreview(state, rid, incoming) {
     <div class="sheet card">
       <div class="chance"><span>Siegchance</span><b class="${p >= 0.5 ? 'good' : 'bad'}">${pct(p)}</b><span class="perf" style="--p:${p.toFixed(2)}"></span></div>
       <ul class="stakes"><li>${icon('haken', 'ink')}<span>${stand && me.rise ? 'Siegst du, geht deine Erhebung weiter.' : r.rise ? `Siegst du, fällt die Erhebung um ${RISE.duel} zurück.` : r.lives > 0 ? `Siegst du, bekommst du ${pct(DUEL.deathTaken)} der Anhänger. ${esc(r.leaderName)} kehrt noch ${r.lives}-mal zurück.` : `Siegst du, ist ${esc(r.leaderName)} Geschichte. ${pct(DUEL.takeover)} der Anhänger und alle Bauten gehören dir.`}</span></li>
-      <li>${icon('seele', 'ink')}<span>Verlierst du, gehen ${lose} % deiner Anhänger. ${me.lives > 0 ? `Du hast noch ${me.lives} Seelenfunken.` : '<b class="bad">Ohne Seelenfunken wäre das dein Ende.</b>'}</span></li>
+      <li>${icon('seele', 'ink')}<span>Verlierst du, gehen ${lose} % deiner Anhänger. ${me.lives > 0 ? `Du hast noch ${me.lives} Seelenfunken.` : '<b class="bad">Ohne Seelenfunken wäre das dein Ende.</b>'}</span></li>
       <li>${icon(`d_${D.id}`, 'ink')}<span><b>${D.name}</b>, dein göttlicher Zug: ${D.desc}</span></li></ul>
       <div class="row">${incoming ? btn('duel-decline', 'Ausweichen', { sub: `Glaube −${DUEL.declineFaith}${stand ? `, Erhebung −${RISE.standDecline}` : ''}`, key: 'Esc' }) : btn('duel-cancel', 'Zurück', { key: 'Esc' })}${btn('duel-start', 'Kämpfen', { cls: 'primary', ic: 'duell', id: rid, key: '↵' })}</div>
     </div></div>`;

@@ -226,7 +226,7 @@ export function tickSpot(state) {
 // mood ('mild' | 'hart' | 'schlau') passt zur Persönlichkeit der KI; die Möglichkeit ohne
 // Kosten ist die vorsichtige Wahl. waage: nur für die Lehre der Waage sichtbar.
 
-const pc = (v) => `${Math.round(v * 100)} %`;
+const pc = (v) => `${Math.round(v * 100)} %`;
 
 const biggest = (state, c, n = 1) => state.settlements.filter((s) => (s.f[c.id] || 0) >= 1).sort((a, b) => b.f[c.id] - a.f[c.id]).slice(0, n);
 

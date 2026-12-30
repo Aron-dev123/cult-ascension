@@ -35,7 +35,7 @@ export function meSheet(state, ui) {
     <h4>${icon('netz', 'ink')}Pilgernetz</h4>
     <p>${me.net.length ? `<b>${me.net.length}</b> ${me.net.length === 1 ? 'Ort hängt' : 'Orte hängen'} am Herzort ${esc(heart?.name ?? '')}.` : heart ? `Der Herzort ${esc(heart.name)} ist noch nicht geweiht. Solange ruht dein Netz.` : 'Du hast noch keinen Herzort.'}${holy.length > me.net.length ? ` ${holy.length - me.net.length} geweihte ohne Anschluss.` : ''}</p>
     <h4>${icon('thron', 'ink')}Weg zum Gott</h4>
-    ${state.won ? '<p>Du hast es geschafft. Der Himmel ist jetzt dein Büro.</p>' : r ? `<p>Die Erhebung steht bei <b>${Math.floor(r.p)} %</b>${r.eta ? `, beim jetzigen Tempo noch ${mmss(r.eta)}` : ''}. Hingabe im Netz: Tempo ${pct(r.devotion)}.</p>`
+    ${state.won ? '<p>Du hast es geschafft. Der Himmel ist jetzt dein Büro.</p>' : r ? `<p>Die Erhebung steht bei <b>${Math.floor(r.p)} %</b>${r.eta ? `, beim jetzigen Tempo noch ${mmss(r.eta)}` : ''}. Hingabe im Netz: Tempo ${pct(r.devotion)}.</p>`
       : `${claimList(claim)}<p class="fine">${claim.ok ? (claim.throne === null ? `Baue jetzt den Thron (${EPOCHS[state.epoch].buildings.thron.name}) auf einem Kraftort.` : 'Geh zu deinem Thron und beginne die Erhebung.') : 'Dann darfst du auf einem Kraftort den Thron bauen und dich erheben.'}</p>`}
     ${claim.ok && !r && !state.won && claim.throne === null ? `<div class="row">${btn('build-pick', 'Thron bauen', { ic: 'thron', cls: 'primary', type: 'thron' })}</div>` : ''}</div>`;
 }

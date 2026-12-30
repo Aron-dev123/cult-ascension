@@ -53,7 +53,7 @@ export const EPOCHS = {
     desc: 'Dörfer, Burgen, Pilgerwege. Gerüchte reisen mit den Händlern.',
     rule: {
       name: 'Gunst der Herren',
-      desc: 'Die vier größten Orte haben eine Herrin oder einen Herrn. Wer dort mindestens 60 Gunst und am meisten von allen hat, besitzt den Freibrief: Rivalen dürfen dort nicht predigen, und die Opfergaben steigen um 30 %.',
+      desc: 'Die vier größten Orte haben eine Herrin oder einen Herrn. Wer dort mindestens 60 Gunst und am meisten von allen hat, besitzt den Freibrief: Rivalen dürfen dort nicht predigen, und die Opfergaben steigen um 30 %.',
       action: { name: 'Geschenk', desc: 'Hebt deine Gunst vor Ort um 25 und senkt die der anderen um 5.' },
       risk: 'Gunst schwindet langsam, andere können dich überbieten, und ein Turnier mischt alles neu.',
     },
@@ -98,8 +98,8 @@ export const EPOCHS = {
     rule: {
       name: 'Sendung und Skandal',
       desc: 'Orte im Umkreis deiner Leuchtsäulen und Sendemasten bespielst du aus der Ferne. Jede Sendung, jedes Abwerben und jeder Angriff nährt aber den Skandal.',
-      action: { name: 'Senden', desc: 'Predigt ohne Anreise mit 60 % Wirkung.' },
-      risk: 'Bei 100 Skandal kommt die Enthüllung: überall Glaube −15, und 6 % deiner Anhänger gehen.',
+      action: { name: 'Senden', desc: 'Predigt ohne Anreise mit 60 % Wirkung.' },
+      risk: 'Bei 100 Skandal kommt die Enthüllung: überall Glaube −15, und 6 % deiner Anhänger gehen.',
     },
     buildings: {
       altar: { name: 'Kiosk', desc: 'Flyer, Kaffee, offene Ohren.' },

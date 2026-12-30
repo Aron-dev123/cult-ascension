@@ -53,7 +53,7 @@ export class Hud {
     let k = 1, line = 'Höchste Stufe';
     if (me.leader.dead > 0) { line = `Wiederkehr in ${Math.ceil(me.leader.dead)} s`; k = 0; }
     else if (goal) { const left = Math.ceil(goal - me.followers); k = (me.followers - tier.at) / (goal - tier.at); line = left > 0 ? `noch ${left} bis ${next.name}` : `gleich ${next.name}`; }
-    else if (me.rise) { const s = riseStatus(state, 0); k = s.p / 100; line = `Erhebung ${Math.floor(s.p)} %`; }
+    else if (me.rise) { const s = riseStatus(state, 0); k = s.p / 100; line = `Erhebung ${Math.floor(s.p)} %`; }
     else if (me.tier < TIERS.length - 1) { const c = riseClaim(state, 0), f = c.items.find((i) => i.id === 'followers'); k = Math.min(1, f.have / f.need); line = c.ok ? 'Bereit für den Thron' : f.ok ? `Netz: ${c.items.find((i) => i.id === 'net').have} von ${c.items.find((i) => i.id === 'net').need} Orten` : `noch ${f.need - f.have} bis zum Anspruch`; }
     this.set('tier', `${tier.name}|${me.lives}`, () => { $('tier-label').innerHTML = `${tier.name}<span class="souls" title="Seelenfunken">${icon('seele').repeat(Math.max(0, me.lives))}</span>`; });
     this.set('line', line, (v) => { $('tier-next').textContent = v; });

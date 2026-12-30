@@ -6,7 +6,7 @@ export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s).replace(/„([^"“”]*)"/g, '„$1“').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const fmt = (n) => (n >= 10000 ? `${(n / 1000).toFixed(0)}k` : n >= 1000 ? `${(n / 1000).toFixed(1).replace('.', ',')}k` : `${Math.floor(n)}`);
 export const dec = (n, d = 1) => n.toFixed(d).replace(/\.0+$/, '').replace('.', ',');
-export const pct = (v) => `${Math.round(v * 100)} %`;
+export const pct = (v) => `${Math.round(v * 100)} %`;
 export const sign = (n) => `${n < 0 ? '−' : '+'}${dec(Math.abs(n))}`;
 export const mmss = (sec) => `${Math.floor(Math.max(0, sec) / 60)}:${String(Math.floor(Math.max(0, sec) % 60)).padStart(2, '0')}`;
 export const reduced = () => document.body.classList.contains('ruhig');

@@ -1,6 +1,6 @@
 // Alle Bildschirme rund um die Partie: Titel, Gründung, Segen, Prüfungen, Buch der Götter, Optionen.
 // W, H = Handygröße · NUR=2,4 zeigt nur diese Bilder · EPOCH = Epoche der Gründung
-import { press, size, schau, wait } from './lib.mjs';
+import { press, size, schau, soll, wait } from './lib.mjs';
 export const query = '';
 const META = { relics: 95, owned: ['funke', 'gaben', 'wahl', 'zunge', 'stimme'], equipped: ['funke', 'wahl', 'zunge'], trials: ['netz', 'erste'], wins: { stamm: 1 }, hall: [
   { name: 'Sippe der Aschemutter', god: 'die Aschemutter', color: '#e2474b', sigil: { shape: 1, rays: 4, ring: true, rot: 1 }, doctrine: 'glut', epoch: 'stamm', difficulty: 'normal', omens: ['karg'], time: 1840, followers: 512 },
@@ -15,7 +15,8 @@ export default async function (page, v, shot) {
   await page.evaluate(([m, e]) => { localStorage.setItem('cult-ascension-meta', JSON.stringify(m)); localStorage.setItem('cult-ascension-founding', JSON.stringify({ epoch: e, cult: { sigil: {} } })); }, [META, E]);
   await page.reload(); await wait(page, 700);
   await press(page, v, '[data-act="menu-new"]'); await zeig('2-zeit');
-  await press(page, v, '.bfoot .btn'); await press(page, v, '[data-shape="2"]'); await press(page, v, '[data-color="#3fc1c9"]'); await zeig('3-kult');
+  await press(page, v, '.bfoot .btn'); await wait(page, 350); soll(await page.evaluate(() => document.querySelector('.bbody').scrollTop) === 0, 'Die nächste Seite beginnt oben');
+  await press(page, v, '[data-shape="2"]'); await press(page, v, '[data-color="#3fc1c9"]'); await zeig('3-kult');
   await page.evaluate(() => { document.querySelector('.bbody').scrollTop = 9999; }); await zeig('4-kult-unten', 200);
   await press(page, v, '.bfoot .btn'); await zeig('5-lehre');
   await page.evaluate(() => { document.querySelector('.bbody').scrollTop = 9999; }); await zeig('6-startort', 300);

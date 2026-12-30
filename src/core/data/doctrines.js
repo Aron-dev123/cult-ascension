@@ -3,26 +3,26 @@
 export const DOCTRINES = {
   wurzel: {
     name: 'Lehre der Wurzel', motto: 'Wir gehen nicht weg. Wir waren schon immer hier.',
-    rule: 'Gebäude kosten 20 % weniger. Deine geweihten Orte wehren Abwerbung zur Hälfte ab.',
-    drawback: 'Dein Anführer geht 12 % langsamer.',
+    rule: 'Gebäude kosten 20 % weniger. Deine geweihten Orte wehren Abwerbung zur Hälfte ab.',
+    drawback: 'Dein Anführer geht 12 % langsamer.',
     move: { id: 'fels', name: 'Fels', desc: 'Diese und die nächste Runde nimmst du keinen Schaden.' },
   },
   glut: {
     name: 'Lehre der Glut', motto: 'Wer nicht brennt, wärmt niemanden.',
-    rule: 'Deine Predigten wirken 10 % stärker, werben Rivalen doppelt so viele Anhänger ab und nehmen ihnen am Ort 8 Glauben. Zorn kostet 30 % weniger.',
-    drawback: 'Dein Glaube sinkt 15 % schneller.',
+    rule: 'Deine Predigten wirken 10 % stärker, werben Rivalen doppelt so viele Anhänger ab und nehmen ihnen am Ort 8 Glauben. Zorn kostet 30 % weniger.',
+    drawback: 'Dein Glaube sinkt 15 % schneller.',
     move: { id: 'flamme', name: 'Flamme', desc: 'Ein Schlag mit doppeltem Schaden. Ein Schild hält ihn trotzdem auf.' },
   },
   weg: {
     name: 'Lehre des Weges', motto: 'Ankommen ist was für Leute ohne Ziel.',
-    rule: 'Dein Anführer geht 20 % schneller, jeder zweite bekehrte Wanderer bringt einen Begleiter mit, und dein Pilgernetz reicht über einen ungeweihten Ort hinweg.',
-    drawback: 'Tempel bekehren 60 % langsamer.',
+    rule: 'Dein Anführer geht 20 % schneller, jeder zweite bekehrte Wanderer bringt einen Begleiter mit, und dein Pilgernetz reicht über einen ungeweihten Ort hinweg.',
+    drawback: 'Tempel bekehren 60 % langsamer.',
     move: { id: 'ausweichen', name: 'Ausweichen', desc: 'Diese Runde trifft nichts, und du siehst den nächsten Zug voraus.' },
   },
   fest: {
     name: 'Lehre des Festes', motto: 'Erst essen, dann erleuchten.',
-    rule: 'Du kannst an Orten ein Fest feiern (25 Opfergaben): Glaube +25, Ermüdung weg, 60 s vierfache Mundpropaganda.',
-    drawback: 'Opfergaben-Einkommen −5 %. Irgendwer muss den Kuchen bezahlen.',
+    rule: 'Du kannst an Orten ein Fest feiern (25 Opfergaben): Glaube +25, Ermüdung weg, 60 s vierfache Mundpropaganda.',
+    drawback: 'Opfergaben-Einkommen −5 %. Irgendwer muss den Kuchen bezahlen.',
     move: { id: 'rausch', name: 'Rausch', desc: 'Du ahmst deinen Gegner nach, und der Gleichstand zählt als dein Sieg.' },
   },
   schleier: {
@@ -43,16 +43,16 @@ export const DOCTRINE_IDS = Object.keys(DOCTRINES);
 export const FREE_DOCTRINES = ['wurzel', 'glut', 'weg'];
 
 export const COMMANDMENTS = {
-  teilen: { name: 'Du sollst teilen', desc: 'Mundpropaganda ×1,6, aber Opfergaben −10 %.' },
+  teilen: { name: 'Du sollst teilen', desc: 'Mundpropaganda ×1,6, aber Opfergaben −10 %.' },
   wachen: { name: 'Du sollst wachen', desc: 'Deine Gebäude an Orten mit Glaube ab 60 überstehen je den ersten Zorn.' },
-  wandern: { name: 'Du sollst wandern', desc: 'Alle 40 s bricht aus deinem Herzort ein bekehrter Pilger in den nächsten fremden Ort auf.' },
-  schweigen: { name: 'Du sollst schweigen', desc: 'Rivalen werben dir nur halb so viele ab. Deine eigenen Predigten wirken 18 % schwächer.' },
-  bauen: { name: 'Du sollst bauen', desc: 'Ausbau kostet 35 % weniger, Bauzeit halbiert.' },
-  fuerchten: { name: 'Du sollst fürchten', desc: 'Zorn, Zwietracht und Wegbruch kosten 35 % weniger. Jeder Einsatz kostet dich überall 4 Glaube.' },
+  wandern: { name: 'Du sollst wandern', desc: 'Alle 40 s bricht aus deinem Herzort ein bekehrter Pilger in den nächsten fremden Ort auf.' },
+  schweigen: { name: 'Du sollst schweigen', desc: 'Rivalen werben dir nur halb so viele ab. Deine eigenen Predigten wirken 18 % schwächer.' },
+  bauen: { name: 'Du sollst bauen', desc: 'Ausbau kostet 35 % weniger, Bauzeit halbiert.' },
+  fuerchten: { name: 'Du sollst fürchten', desc: 'Zorn, Zwietracht und Wegbruch kosten 35 % weniger. Jeder Einsatz kostet dich überall 4 Glaube.' },
   erinnern: { name: 'Du sollst erinnern', desc: 'Stirbst du, verlierst du nur halb so viele Anhänger. Ruinen wirken wie ein halbes Gebäude weiter.' },
   zweifeln: { name: 'Du sollst zweifeln', desc: 'Abtrünnige aus deinen Reihen beginnen mit einem Pakt mit dir. Ketzerei braucht doppelt so lange.' },
-  zaehlen: { name: 'Du sollst zählen', desc: 'Die Erhebung braucht 12 % weniger Anhänger.' },
-  heilen: { name: 'Du sollst heilen', desc: 'Seuchen in deinen Orten dauern halb so lange, danach ziehen 8 % neue Bewohner zu.' },
+  zaehlen: { name: 'Du sollst zählen', desc: 'Die Erhebung braucht 12 % weniger Anhänger.' },
+  heilen: { name: 'Du sollst heilen', desc: 'Seuchen in deinen Orten dauern halb so lange, danach ziehen 8 % neue Bewohner zu.' },
 };
 
 export const COMMANDMENT_IDS = Object.keys(COMMANDMENTS);
