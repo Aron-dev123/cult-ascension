@@ -73,6 +73,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - ✅ **17** Predigt, Wunder, Verneigen, Winken (M2, M3, M4, M13).
 - ✅ **18** Pilgerzüge, Streit, Flucht, Gepäck (M5, M6, M7, M10).
 - 🔨 **19** Bekehrte, Nachtruhe (M11, M12). Danach alles grün.
+  Zwischenstand nach Schritt 18: 174 von 174 Tests, 88 von 89 Läufen grün. Rot nur `menschen` Teil `taten`: Der Test wartet die Haltung „raise" nicht ab, wird in 19 berichtigt.
 
 **F · Abnahme Phase 4**
 - ✅ **20a** Skill `code-review` (high) über `src/core`, `src/game`, `src/ui`, `src/main.js`. Bestätigte Funde sofort als Liste in `docs/FUNDE.md` schreiben.
