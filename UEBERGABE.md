@@ -51,7 +51,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 **B · Balancing zu Ende messen** ([docs/BALANCING.md](docs/BALANCING.md), Abschnitt „Offen").
 - ✅ **7** `KERNE=5 node tools/bot.mjs stamm,mittel,neu 24 <Grad> <Profil> --ab=1001` für `normal passiv`, `normal normal`, `leicht aktiv`,
   `leicht normal`, `schwer aktiv`, `schwer normal` (zusammen etwa 5 min). Jedes Ergebnis sofort in die Tabelle „Offen" eintragen.
-- ⬜ **8** Bewerten (Prüfpunkte stehen dort). Ändern sich Zahlen in `src/core/`, auch Normal aktiv neu messen, Seeds ab 2001.
+- ✅ **8** Bewerten (Prüfpunkte stehen dort). Ändern sich Zahlen in `src/core/`, auch Normal aktiv neu messen, Seeds ab 2001.
 
 **C · Geschichten sichtbar machen.** Logik und Texte sind fertig (`src/core/{rumors,legend}.js`, `data/stories.js`), es fehlt die Anzeige.
 - ✅ **9** Gerüchte und Kommentare der Rivalen: `rumor` und `say` aus `state.fx` in `src/game/fx.js` behandeln (S2, S4).
