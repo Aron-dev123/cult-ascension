@@ -64,7 +64,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - ✅ **12** Grundriss, Wahrzeichen (`landmarkOf` und `LANDMARKS` verbinden, auch auf dem Ortsschild), Wachstum (O1, O2, O3).
 - ✅ **13** Felder, Vorräte, Kleinkram (O4, O5, O12).
 - ✅ **14** Seuche, Fest, wenig Glaube, Aufstand (O6, O7, O10, O11).
-- 🔨 **15** Kultzeichen, umkämpft, Fenster, Sitz der Herrin, Herzort (O8, O9, O13, O14, O15).
+- ✅ **15** Kultzeichen, umkämpft, Fenster, Sitz der Herrin, Herzort (O8, O9, O13, O14, O15).
 
 **E · Menschen** (neu `src/render/people.js`, dazu `figures.js`). Darf gleichzeitig mit D laufen; `drawPeople` liegt noch in `sprites.js` und nutzt `layoutOf` aus `villages.js`.
 - ✅ **16** `people.js` anlegen, `drawPeople` umziehen, Gehen, Arbeiten, Kinder (M1, M8, M9).

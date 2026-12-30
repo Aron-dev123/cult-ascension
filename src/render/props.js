@@ -2,9 +2,9 @@
 // Alle Farben aus palette.js; night wählt die abgedunkelte Fassung. Ursprung ist der Fußpunkt, wenn nichts anderes steht.
 import { PALETTES, LIGHT, WEAR, CRAFT, FIELD, PLIGHT, cultLight, tone, rgba } from './palette.js';
 import { TAU, bake, piece, P, poly, shadow, noShadow } from './paper.js';
-import { kit, oval, rect, sheetPath } from './works.js';
+import { kit, oval, rect, arch, sheetPath } from './works.js';
 import { Store } from './figures.js';
-import { hole } from './patterns.js';
+import { hole, patternOf, HOLE_KIND } from './patterns.js';
 import { hash2 } from '../core/rng.js';
 
 export const GOLD = '#ffcf4a';
@@ -222,3 +222,34 @@ export const lampion = (L) => once(`lampion${L.color}`, () => bake(5, 6, 5, (g, 
   piece(g, S, oval(0, 0, 2.9, 3.1), L.paper, { lift: 0, shade: L.cut, light: L.core, dark: L.cut, edge: 0.45 }); g.strokeStyle = rgba(L.cut, 0.55); g.lineWidth = 0.4; for (const y of [-1.3, 0, 1.3]) { g.beginPath(); g.ellipse(0, y - 0.4, 2.6 - Math.abs(y) * 0.5, 0.7, 0, 0, Math.PI); g.stroke(); }
   g.fillStyle = L.core; g.fill(oval(-0.5, -0.3, 1.1, 1.6)); g.fillStyle = L.cut; g.fillRect(-1.1, -3.7, 2.2, 0.9); g.fillRect(-0.9, 2.8, 1.8, 0.7); g.fillRect(-0.2, 3.4, 0.4, 1.6);
 }));
+
+// ---------- Besitz: Banner, Rosette, Plakate, Kreide, Herrensitz, Laternenkranz ----------
+// Leitloch eines Kults um (cx, cy), Halbmesser etwa 5 (Ortsschild, Banner, Dachluken)
+export function emblem(cult, cx, cy) {
+  const q = new Path2D(), kind = HOLE_KIND[patternOf(cult)];
+  if (kind === 'keil') for (let k = 0; k < 7; k++) hole(q, 'keil', cx + Math.cos((k / 7) * TAU - 1.571) * 3.9, cy + Math.sin((k / 7) * TAU - 1.571) * 3.9, 1.1, (k / 7) * TAU - 1.571);
+  else if (kind === 'punkt') for (let k = 0; k < 7; k++) hole(q, 'punkt', cx + Math.cos(k * 2.4) * k * 0.75, cy + Math.sin(k * 2.4) * k * 0.75, 1.15, 0);
+  else hole(q, kind, cx - (kind === 'sichel' ? 1 : 0), cy, kind === 'welle' ? 1.7 : 2.9, kind === 'dreieck' ? -Math.PI / 2 : Math.PI / 2);
+  return q;
+}
+const stamp = (K, cult, L, x, y, k) => { const { g } = K; g.save(); g.translate(x, y); g.scale(k, k); const e = emblem(cult, 0, 0); g.save(); g.translate(-0.8, -1.1); g.fillStyle = L.cut; g.fill(e); g.restore(); g.fillStyle = L.core; g.fill(e); g.restore(); };
+// Banner am Mast mit gestanztem Zeichen; torn = im Streit unten abgerissen
+export function mast(K, cult, L, torn) {
+  const { M } = K; K.cast(-1, 1, 1, 20, 0.22); K.line([[0, 1.4], [0, -26]], 1.5, K.ep === 'neu' ? M.stone : M.wood); K.line([[-5, -24], [5, -24]], 1.2, K.ep === 'neu' ? M.stone : M.wood); K.pc(oval(0, -27, 1.5), M.gold, { lift: 0.6 });
+  const low = torn ? [[4.4, -10], [2.6, -12.6], [1.2, -9.4], [-0.8, -13], [-2.4, -9.8], [-4.4, -12]] : K.ep === 'neu' ? [[4.4, -8], [-4.4, -8]] : [[4.4, -8.4], [0, -11], [-4.4, -8.4]];
+  K.pc(P((p) => poly(p, [[-4.4, -23.6], [4.4, -23.6], ...low])), K.night ? L.paper : L.deep, { lift: 1.6, raw: true, light: L.warm, dark: L.cut, edge: 0.45 }); stamp(K, cult, L, 0, -17.6, 0.62);
+}
+// Runde Dachluke in Kultform
+export const hatch = (K, cult, L, r) => { K.pc(oval(0, 0, r), K.M.sheet, { lift: 0.9, edge: 0.3 }); K.g.fillStyle = K.night ? L.paper : L.deep; K.g.fill(oval(0, 0, r * 0.8)); stamp(K, cult, L, 0, 0, r * 0.135); };
+// Abgerissenes Plakat an der Hauswand
+export const poster = (K, L, r, v) => { const w = r * 0.62, h = r * 0.66, x = (v - 0.5) * r * 0.7, y = -r * 0.34; K.pc(P((p) => poly(p, [[x - w / 2, y - h / 2], [x + w / 2, y - h / 2 + 0.4], [x + w / 2, y + h * 0.06], [x + w * 0.16, y - h * 0.04], [x + w * 0.02, y + h * 0.3], [x - w * 0.24, y + h * 0.16], [x - w / 2, y + h * 0.46]])), CRAFT.bone, { lift: 0.8, edge: 0.3 }); K.g.fillStyle = K.night ? L.paper : L.deep; K.g.fillRect(x - w * 0.36, y - h * 0.34, w * 0.72, h * 0.22); K.g.fillStyle = rgba(K.pal.shade, 0.5); K.g.fillRect(x - w * 0.36, y - h * 0.02, w * 0.4, 0.6); };
+// Strichliste mit Kreide: n Striche, jeder fünfte quer
+export const tally = (K, L, x, y, n) => { const { g } = K, p = new Path2D(); for (let k = 0; k < n; k++) { const b = Math.floor(k / 5), i = k % 5, u = x + b * 9; if (i < 4) { p.moveTo(u + i * 1.8, y); p.lineTo(u + i * 1.8 + 0.5, y - 5.2); } else { p.moveTo(u - 1.2, y - 1.2); p.lineTo(u + 7, y - 4.2); } } g.lineCap = 'round'; for (const [c, w] of [[rgba(L.cut, 0.4), 2], [K.night ? L.warm : L.deep, 1.15]]) { g.strokeStyle = c; g.lineWidth = w; g.stroke(p); } };
+// Sitz der Herrin: Torbau mit zwei Türmen, hohe Fahne in der Farbe des Freibriefs (ohne Freibrief ungefärbt)
+export function manor(K, r, L) {
+  const { M } = K, tower = (x, y, w, h) => { K.cyl(x, y, w, h, M.wall, { top: null }); K.pc(P((p) => { for (let k = 0; k < 3; k++) p.rect(x - w + k * w * 0.76, y - h - r * 0.2, w * 0.48, r * 0.26); p.rect(x - w, y - h, w * 2, r * 0.12); }), M.sheet, { lift: 0.7, edge: 0.3 }); K.win(P((p) => arch(p, x, y - h * 0.5, w * 0.56, r * 0.4)), 0.5); };
+  K.saddle(0, -r * 0.3, r * 1.7, r * 0.9, r * 0.66, { roof: M.roof, gilt: true }); K.line([[0, -r * 1.5], [0, -r * 2.75]], 1.1, M.wood); const c = L ? (K.night ? L.paper : L.deep) : K.N(M.sheet2); K.pc(P((p) => { p.moveTo(0.4, -r * 2.75); p.quadraticCurveTo(r * 0.5, -r * 2.95, r * 1.25, -r * 2.66); p.lineTo(r * 0.94, -r * 2.38); p.lineTo(r * 1.25, -r * 2.08); p.quadraticCurveTo(r * 0.5, -r * 2.3, 0.4, -r * 2.06); p.closePath(); }), c, { lift: 1.4, raw: true, light: L ? L.warm : null, dark: L ? L.cut : null, edge: 0.45 }); if (L) { K.g.fillStyle = L.core; K.g.fill(oval(r * 0.42, -r * 2.42, r * 0.13)); }
+  tower(-r * 0.92, 0, r * 0.4, r * 1.34); tower(r * 0.92, 0, r * 0.4, r * 1.34); K.wall(0, r * 0.12, r * 1.16, r * 0.84, M.wall); K.win(P((p) => arch(p, 0, r * 0.12, r * 0.5, r * 0.62)), 1); K.pc(rect(-r * 0.66, -r * 0.84, r * 1.32, r * 0.14), M.gold, { lift: 0.5 });
+}
+// Laterne des Herzorts am Rand
+export const wreathLamp = (K, L) => { K.line([[0, 1.6], [0, -5.4]], 1.1, K.ep === 'neu' ? K.M.stone : K.M.wood); K.pc(K.ep === 'neu' ? rect(-2.4, -11.6, 4.8, 6.4) : P((p) => poly(p, [[-2.2, -5.2], [-2.9, -9.2], [0, -12.4], [2.9, -9.2], [2.2, -5.2]])), L.paper, { lift: 1.1, raw: true, light: L.core, dark: L.cut, edge: 0.4 }); K.g.fillStyle = L.core; K.g.fill(oval(0, -8.2, 1.2, 1.9)); };

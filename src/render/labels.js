@@ -4,7 +4,7 @@
 import { hash2 } from '../core/rng.js';
 import { PALETTES, cultLight, tone } from './palette.js';
 import { TAU, bake, makeCanvas, piece, P, poly, shadow, noShadow } from './paper.js';
-import { hole, patternOf, HOLE_KIND } from './patterns.js';
+import { emblem } from './props.js';
 import { SETTLEMENT_RADIUS } from './villages.js';
 import { HALO } from './leaders.js';
 import { lantern } from './roads.js';
@@ -23,14 +23,6 @@ function strip(w, h, epoch, seed) {
   if (epoch === 'neu') return P((p) => { const r = 2.6; p.moveTo(0, 0); p.lineTo(w, 0); p.lineTo(w, h / 2 - r); p.arc(w, h / 2, r, -Math.PI / 2, Math.PI / 2, true); p.lineTo(w, h); p.lineTo(0, h); p.lineTo(0, h / 2 + r); p.arc(0, h / 2, r, Math.PI / 2, -Math.PI / 2, true); p.closePath(); });
   if (epoch === 'mittel') return P((p) => poly(p, [[0, 0], [w, 0], [w - 4, h / 2], [w, h], [0, h], [4, h / 2]]));
   return P((p) => { const top = [], bot = [], n = Math.ceil(w / 7); for (let k = 0; k <= n; k++) { top.push([(k / n) * w, hash2(seed, k, 1) * 1.8]); bot.unshift([(k / n) * w, h - hash2(seed, k, 2) * 1.8]); } poly(p, [...top, [w - 1.6, h * 0.35], [w + 0.6, h * 0.65], ...bot, [1.6, h * 0.7], [-0.6, h * 0.35]]); });
-}
-// Leitloch des Kults auf der Lasche
-function emblem(cult, cx, cy) {
-  const q = new Path2D(), kind = HOLE_KIND[patternOf(cult)];
-  if (kind === 'keil') for (let k = 0; k < 7; k++) hole(q, 'keil', cx + Math.cos((k / 7) * TAU - 1.571) * 3.9, cy + Math.sin((k / 7) * TAU - 1.571) * 3.9, 1.1, (k / 7) * TAU - 1.571);
-  else if (kind === 'punkt') for (let k = 0; k < 7; k++) hole(q, 'punkt', cx + Math.cos(k * 2.4) * k * 0.75, cy + Math.sin(k * 2.4) * k * 0.75, 1.15, 0);
-  else hole(q, kind, cx - (kind === 'sichel' ? 1 : 0), cy, kind === 'welle' ? 1.7 : 2.9, kind === 'dreieck' ? -Math.PI / 2 : Math.PI / 2);
-  return q;
 }
 // seal = Farbe eines Siegels am rechten Rand (Freibrief), sign = gestanztes Wahrzeichen vor dem Namen.
 // Das Zeichen teilt sich den Platz mit den Rändern, damit das Schild kaum breiter wird
