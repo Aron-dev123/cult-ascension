@@ -3,87 +3,142 @@
 Für jemanden, der nur dieses Repo kennt. Zuerst diese Datei lesen, dann [AUFTRAG.md](AUFTRAG.md) Abschnitt 0 und 1.
 Verlauf und Subagent-Liste stehen in [STATUS.md](STATUS.md).
 
-## 1. Wo wir stehen
-- **26.12.2026, abends · Branch `grosser-umbau`.** Nie auf `main` pushen: Das ist die Live-Seite mit dem alten Stand.
-- **PAUSIERT auf Wunsch des Nutzers.** Es läuft kein Subagent. Weiter geht es, sobald der Nutzer es sagt.
-- **Letzter inhaltlicher Commit:** `3a8a9fa` (Balancing: Schlussmessung Normal); davor `c0de241` (Landschaft) und `de84726` (Oberfläche).
-- **Phase 4 von 6**, fast fertig. Abnahme: 5A bis 5C fertig, alle Szenarien grün, Funde aus `code-review` (high) behoben.
-- Phasen 0 bis 2 fertig, Phase 3 bis auf Restmessungen im Balancing. Phase 5: Landschaft fertig, Rest offen. Phase 6 und Live-Gang offen.
-- **Pflicht nach jedem Schritt:** Ein Sonnet-Subagent schreibt diese Datei neu, du prüfst sie, committest (Unfertiges als „WIP") und pushst mit
-  `git push origin grosser-umbau`. Je Subagent eine Zeile in STATUS.md.
+## So arbeiten wir (gilt für jeden Chat und jeden Account)
+Der Nutzer wechselt zwischen zwei Claude-Accounts. Läuft einer ins Limit, macht ein Chat auf dem anderen Account weiter, später umgekehrt.
+Ein Limit kommt ohne Warnung. Deshalb ist die ganze Restarbeit unten in kleine, nummerierte Schritte geteilt:
+**⬜ offen · 🔨 in Arbeit · ✅ fertig und geprüft.**
 
-## 2. Genauer nächster Schritt
-Befehle in Bash; in PowerShell `$env:EPOCH='neu'; node …`. Bilder landen in `shots/`.
-1. **5A abschließen:** `W=844 H=390 EPOCH=neu node tools/shots.mjs buehne mobil`, dann die übrigen Lücken aus 5A ansehen und beheben.
-   Danach `KERNE=2 node tools/all.mjs` mit allen Szenarien.
-2. **5B abschließen** (siehe dort).
-3. **Drei Opus-Subagents gleichzeitig: 5C, 5F, 5G.** Danach Skill `code-review` (high), dann der Rest von Phase 5.
+**Wenn du hier einsteigst** (der Nutzer sagt zum Beispiel „mach weiter"):
+1. `git switch grosser-umbau`, dann `git status`. Offene Dateien sind Arbeit des vorigen Chats: ansehen, behalten, als „WIP" committen, nie verwerfen.
+   Danach `git pull`. Das gilt auch, wenn du hier schon einmal gearbeitet hast: Diese Datei ist neuer als deine Erinnerung.
+2. Suche den Schritt mit 🔨. Dort hat das Limit den vorigen Chat gestoppt. Er kann **gar nicht, halb oder schon ganz** gemacht sein.
+   Prüfe es mit `git log --oneline --grep "Schritt 12:"` (Nummer einsetzen), mit dem Code und mit „Fertig, wenn".
+   Ist er ganz gemacht, setze ✅ und nimm den nächsten. Sonst mach genau dort weiter.
+3. Gibt es kein 🔨, beginne mit dem ersten ⬜. Sag dem Nutzer in einem Satz, bei welchem Schritt du einsteigst.
+
+**Bei jedem Schritt:**
+1. **Vorher** 🔨 setzen, committen („Schritt 12: begonnen") und pushen.
+2. **Währenddessen** jedes brauchbare Teilstück committen („WIP Schritt 12: …") und pushen. Was nur im Chat steht, ist beim Limit weg:
+   Funde, Messwerte und Gründe sofort in die passende Datei schreiben, Wichtiges für den Nachfolger kurz hinter den Schritt.
+3. **Nachher** prüfen, ✅ setzen, committen („Schritt 12: fertig, …") und pushen. Erst dann den nächsten beginnen.
+4. Ist ein Schritt zu groß, vorher in 12a, 12b … teilen. Neue Arbeit bekommt eine eigene Zeile. Nummern nie neu vergeben.
+5. Subagents (höchstens vier, nie zwei an derselben Datei) bekommen immer nur **einen** Schritt auf einmal, dann stehen mehrere auf 🔨.
+   Es committet nur der Hauptchat. Je Einsatz eine Zeile in STATUS.md.
+6. Ab etwa 80 % des Limits nichts Großes und keine Subagents mehr beginnen.
+7. Am Ende jedes Blocks schreibt ein Sonnet-Subagent den Rest dieser Datei neu (Stand, Messwerte, Fehler), der Hauptchat prüft ihn.
+   Dieser Abschnitt und die Schrittliste bleiben dabei erhalten.
+
+Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen** (Live-Seite), außer in Schritt 45.
+
+## 1. Wo wir stehen
+- **30.12.2026 · Branch `grosser-umbau` · Phase 4 von 6**, fast fertig. Aus Phase 5 ist die Landschaft schon fertig.
+- **Pausiert auf Wunsch des Nutzers**, es läuft nichts. Sagt der Nutzer, dass es weitergeht, ist die Pause aufgehoben.
+- **Nächster Schritt: 1.** Letzter inhaltlicher Commit: `3a8a9fa` (Balancing); davor `c0de241` (Landschaft), `de84726` (Oberfläche).
+
+## 2. Schrittliste
+Befehle in Bash; in PowerShell `$env:EPOCH='neu'; node …`. Bilder landen in `shots/` und werden immer selbst angesehen.
+„Alles grün" heißt: `npm test` (allein laufen lassen), danach `KERNE=2 node tools/all.mjs`.
+O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bauen oder prüfen, **im Bild sehen**, erst dann dort abhaken.
+
+**A · Oberfläche fertig ansehen** (`src/ui/`, `src/game/`, `style.css`). Fertig, wenn alles gesehen und Gefundenes behoben ist.
+- ⬜ **1** Bühne Neuzeit quer: `W=844 H=390 EPOCH=neu node tools/shots.mjs buehne mobil`. Dabei prüfen: Fahnen liegen nicht mehr unter Karten.
+- ⬜ **2** Bühne, übrige Größen: Mittelalter 390×844 und 844×390 · Stamm 390×844 (Name im Duell nicht abgeschnitten) und 844×390 · Neuzeit 375×667 und `desktop`.
+- ⬜ **3** Szenario `schirme`: Neuzeit 375×667, 390×844, 844×390 · Stamm 390×844 · Mittelalter 375×667.
+- ⬜ **4** Szenario `rahmen`: 390×844, dazu 375×667 mit `EPOCH=mittel` und `EPOCH=neu` · `altstand` (Hinweis zum alten Spielstand).
+- ⬜ **5** Neue Regeltexte (Lehren Glut, Waage, Schleier, Weg; zwei Gebote) bei 375 px auf Umbruch prüfen.
+- ⬜ **6** Erster Gesamtlauf seit den letzten Änderungen, auch `klang` (rechnet nur, spielt nichts ab). Fertig, wenn alles grün ist.
+
+**B · Balancing zu Ende messen** ([docs/BALANCING.md](docs/BALANCING.md), Abschnitt „Offen").
+- ⬜ **7** `KERNE=5 node tools/bot.mjs stamm,mittel,neu 24 <Grad> <Profil> --ab=1001` für `normal passiv`, `normal normal`, `leicht aktiv`,
+  `leicht normal`, `schwer aktiv`, `schwer normal` (zusammen etwa 5 min). Jedes Ergebnis sofort in die Tabelle „Offen" eintragen.
+- ⬜ **8** Bewerten (Prüfpunkte stehen dort). Ändern sich Zahlen in `src/core/`, auch Normal aktiv neu messen, Seeds ab 2001.
+
+**C · Geschichten sichtbar machen.** Logik und Texte sind fertig (`src/core/{rumors,legend}.js`, `data/stories.js`), es fehlt die Anzeige.
+- ⬜ **9** Gerüchte und Kommentare der Rivalen: `rumor` und `say` aus `state.fx` in `src/game/fx.js` behandeln (S2, S4).
+- ⬜ **10** Beinamen (`epithet`) anzeigen; Fassungen `geweiht`, `entweiht`, `geheilt`, `zwietracht`, `rueckkehr` über `variants` statt fester Sätze (S3, S7).
+- ⬜ **11** Ortsgeschichte (`townStory`) in der Ortskarte, Legende (`legendLines`) bei Sieg und Niederlage, Überraschungen mit `wunderlinge` prüfen (S1, S5, S6).
+
+**D · Orte** (`src/render/villages.js`, `marks.js`), jeder Schritt in allen drei Epochen.
+- ⬜ **12** Grundriss, Wahrzeichen (`landmarkOf` und `LANDMARKS` verbinden, auch auf dem Ortsschild), Wachstum (O1, O2, O3).
+- ⬜ **13** Felder, Vorräte, Kleinkram (O4, O5, O12).
+- ⬜ **14** Seuche, Fest, wenig Glaube, Aufstand (O6, O7, O10, O11).
+- ⬜ **15** Kultzeichen, umkämpft, Fenster, Sitz der Herrin, Herzort (O8, O9, O13, O14, O15).
+
+**E · Menschen** (neu `src/render/people.js`, dazu `figures.js`). Darf gleichzeitig mit D laufen; `drawPeople` liegt noch in `sprites.js` und nutzt `layoutOf` aus `villages.js`.
+- ⬜ **16** `people.js` anlegen, `drawPeople` umziehen, Gehen, Arbeiten, Kinder (M1, M8, M9).
+- ⬜ **17** Predigt, Wunder, Verneigen, Winken (M2, M3, M4, M13).
+- ⬜ **18** Pilgerzüge, Streit, Flucht, Gepäck (M5, M6, M7, M10).
+- ⬜ **19** Bekehrte, Nachtruhe (M11, M12). Danach alles grün.
+
+**F · Abnahme Phase 4**
+- ⬜ **20** Skill `code-review` (high) über den Umbau. Bestätigte Funde sofort als Liste in `docs/FUNDE.md` schreiben.
+- ⬜ **21** Funde dort einzeln beheben und abhaken. Danach alles grün.
+
+**G · Übrige Details.** Vieles ist schon gebaut und nur zu prüfen; Fehlendes nachbauen.
+- ⬜ **22** Gebäude G1 bis G11 (`structures.js`, `works.js`).
+- ⬜ **23** Anführer und Jünger A1 bis A10 (`leaders.js`).
+- ⬜ **24** Wunder und Duelle W1 bis W9 (`effects.js`, `src/ui/duelui.js`).
+- ⬜ **25** Oberfläche und Klang K1 bis K10 (`src/ui/`). **Ton nie abspielen.**
+- ⬜ **26** Grafikschwächen: Geschenk und Bekehrung blass auf Gold; Zorn und Wegbruch je Epoche fast gleich; Finsternisscheibe wuchtig; Wagen fahren über den Kraftort.
+- ⬜ **27** Dürre und Regen als Zustand: `state.drought` in `src/core/events.js` (jetzt nach Neuladen weg), Regen für den Klang (`rain: 0` in `src/game/fx.js`). Mit Test und altem Spielstand.
+- ⬜ **28** Landschaft in `gallery.html` aufnehmen, Szenario `gallery` grün.
+- ⬜ **29** Zählen: mindestens 60 Details abgehakt (jetzt 20), mindestens die Hälfte mit „Z". Alle Epochen und Zoomstufen bei 375 px auf Lesbarkeit ansehen.
+
+**H · Abschluss Phase 5**
+- ⬜ **30** Skill `simplify` einmal, danach alles grün.
+- ⬜ **31** Skill `code-review` (high), Funde in `docs/FUNDE.md`.
+- ⬜ **32** Funde beheben. Danach alles grün.
+- ⬜ **33** FPS messen, wenn sonst nichts läuft: `EPOCH=stamm|mittel|neu node tools/shots.mjs fps mobil`. Werte in Abschnitt 5 eintragen.
+- ⬜ **34** Leistung verbessern, bis auch nachts mindestens 45 erreicht sind, oder ehrlich Grund und Messwert notieren.
+
+**I · Phase 6, Runde 1.** Frische Subagents, die den Chat nicht kennen; Funde in `docs/FUNDE.md`.
+- ⬜ **35** Stil: Ein Subagent sieht nur Bilder und beschreibt ihn. Klingt es beliebig oder uneinheitlich, überarbeiten.
+- ⬜ **36** Fehler und Handybedienung, alle drei Epochen gleich gründlich.
+- ⬜ **37** Verständlichkeit für neue Spieler und Balancing, alle drei Epochen.
+- ⬜ **38** Skill `code-review` (high).
+- ⬜ **39** Alle Funde beheben. Danach alles grün.
+
+**J · Phase 6, Runde 2**
+- ⬜ **40** Prüfungen aus 35 bis 38 mit neuen Subagents wiederholen.
+- ⬜ **41** Funde beheben. Danach alles grün. Bleibt Ernstes offen, eine dritte Runde anhängen.
+
+**K · Live stellen**
+- ⬜ **42** Dokumente und `gallery.html` aktuell; „FERTIG, WENN" aus AUFTRAG.md Punkt für Punkt prüfen (Mindestmengen, nichts vom alten Stil übrig).
+- ⬜ **43** Nachher-Bilder: `EPOCH=… node tools/shots.mjs compare`, verkleinert neben die Vorher-Bilder in `docs/vergleich/`.
+- ⬜ **44** Schlussmessung nach der letzten Änderung: alles grün, FPS, Balancing (neu, falls seit Schritt 8 Regeln geändert wurden).
+- ⬜ **45** `grosser-umbau` in `main` übernehmen und pushen. **Nur wenn Tests und alle Szenarien fehlerfrei sind.** Verfehlt nur ein Messwert sein Ziel, trotzdem live stellen und es sagen.
+- ⬜ **46** Live-Seite prüfen (Adresse in README.md), Handy und Desktop, alle drei Epochen.
+- ⬜ **47** Abschlussbericht an den Nutzer (AUFTRAG.md, „ABSCHLUSS").
 
 ## 3. Fertig und geprüft
 - **Logik `src/core`** mit 170 Tests: Lehren, Gebote, Weihe und Pilgernetz, Jünger, Erhebung als Finale (auch für Rivalen), Epochenregeln,
   8 Gebäude und Thron, 8 Wunder, 18 Ereignisse, 7 Persönlichkeiten, 14 Segen, Prüfungen, Omen, Spielstand v2.
 - **Grafik `src/render`:** Karte, Gebiete, Bauten mit Bauphase und Ruine, Figuren, Jünger, warme Nacht, Schilder, Fundort, Wunder und Effekte.
-- **Galerie** (`gallery.html`): 540 Felder in drei Epochen, Szenario `gallery` grün. Die Landschaft fehlt darin noch.
-- **Landschaft** (`scenery.js`, `wildlife.js`, `weather.js`): L1 bis L20, `EPOCH=neu TEIL=wetter node tools/shots.mjs landschaft mobil`.
+- **Galerie** (`gallery.html`): 540 Felder in drei Epochen. **Landschaft** (`scenery.js`, `wildlife.js`, `weather.js`): L1 bis L20.
 - **Seltene Überraschungen** (`marvels.js`): alle zehn, Szenario `wunderlinge`.
-- **Oberfläche:** Tutorial (einzeln, abschaltbar, übersteht Neuladen), Klangschalter, Übergänge, neue Szenarien für alle Systeme.
+- **Oberfläche:** Tutorial (einzeln, abschaltbar, übersteht Neuladen), Klangschalter, Übergänge, Szenarien für alle Systeme.
+- **Klang** (`src/ui/{audio,music,ambience}.js`): nur rechnerisch geprüft, nie gehört. Das gehört in den Abschlussbericht.
 
-## 4. Halb fertig
-| Teil | Fehlt | Dateien |
-|---|---|---|
-| Oberfläche | ungesehene Bildschirme, letzter Gesamtlauf (5A) | `src/ui/`, `src/game/`, `src/main.js`, `style.css` |
-| Balancing | Messung für passiv, Durchschnitt, Leicht, Schwer (5B) | `src/core/`, `tools/bot*` |
-| Geschichten | Logik und Texte da, Anzeige fehlt (5C) | `src/core/{rumors,legend}.js`, `src/game/fx.js` |
-| Klang | nur stumm geprüft, nie gehört; Szenario `klang` zuletzt nicht gelaufen | `src/ui/{audio,music,ambience}.js` |
-| Grafik, Schwächen | Geschenk und Bekehrung blass auf Gold; Zorn und Wegbruch je Epoche fast gleich; Wagen fahren über den Kraftort; Dürre verschwindet nach Neuladen (Wunsch: `state.drought` in `events.js`); Regen fehlt als Zustand für den Klang (`rain: 0` in `src/game/fx.js`) | `src/render/` |
-
-## 5. Offene Aufgaben zum Neustarten
-Höchstens vier Subagents zugleich, nie zwei an derselben Datei. Jeder liest zuerst PLAN.md und STYLE.md.
-
-**5A Oberfläche.** Die Szenarien `rahmen`, `schirme`, `buehne` knipsen und vermessen jeden Bildschirm (Umgebungsvariablen `W`, `H`, `EPOCH`, `LEHRE`, `NUR`).
-Noch nicht gesehen: `schirme` Neuzeit in 375×667, 390×844 und quer, Stamm 390×844, Mittelalter 375×667 · `buehne` Mittelalter am Handy hoch und quer,
-Stamm 390×844 und quer, Neuzeit 375×667 und Desktop · `rahmen` 390×844, 375×667 nur Stamm · Hinweis zum alten Spielstand.
-Behoben, aber nicht nachgemessen: Fahnen unter Karten (quer), abgeschnittener Name im Duell (390×844).
-*Fertig:* alles gesehen, `node tools/all.mjs` grün.
-
-**5B Balancing.** Normal ist mit frischen Seeds gemessen, alle Ziele erreicht ([docs/BALANCING.md](docs/BALANCING.md)). Offen, etwa 5 min:
-`KERNE=5 node tools/bot.mjs stamm,mittel,neu 24 <Grad> <Profil> --ab=1001` für `normal passiv`, `normal normal`, `leicht aktiv`, `schwer aktiv`,
-`leicht normal`, `schwer normal`, dann dort die Tabelle „Offen" ersetzen. Ändern sich dabei Zahlen, auch Normal neu messen (Seeds ab 2001).
-Neue Regeltexte (Lehren Glut, Waage, Schleier, Weg, zwei Gebote) in der Oberfläche auf Umbruch prüfen.
-
-**5C Geschichten anzeigen.** `src/game/fx.js` behandelt `rumor`, `say`, `epithet` aus `state.fx` noch nicht; Wahrzeichen aus `landmarkOf` zeichnen
-(`LANDMARKS` in `src/render/villages.js`, mit 5F absprechen); Legende bei Sieg und Niederlage; Textfassungen `geweiht`, `entweiht`, `geheilt`, `zwietracht`,
-`rueckkehr` aus `src/core/data/stories.js` statt fester Sätze.
-
-**5F Orte** (`src/render/villages.js`, `marks.js`; O1 bis O15 aus DETAILS.md) und **5G Menschen** (neu `src/render/people.js`, `figures.js`; M1 bis M13):
-Erst abhaken, was im Bild gesehen wurde. `drawPeople` liegt noch in `sprites.js` und nutzt `layoutOf` aus `villages.js`.
-
-**Danach:** übrige Details (G, A, W, K, S; vieles ist schon gebaut und nur zu prüfen und abzuhaken, Ziel ≥ 60), `simplify`, `code-review`,
-Feinschliff Leistung, Phase 6 (≥ 2 Prüfrunden mit `code-review`), README, Nachher-Bilder, Übernahme in `main`, Live-Prüfung,
-Abschlussbericht (AUFTRAG.md, „ABSCHLUSS").
-
-## 6. Stil und Entscheidungen
+## 4. Stil und Entscheidungen
 - **„Leuchtkasten"** ([STYLE.md](STYLE.md)): Die Welt ist geschnittenes Papier, Glaube ist das Licht dahinter, jeder Kult stanzt sein Lochmuster. Nichts anderes einmischen.
-- Regeln: [PLAN.md](PLAN.md) (Datenvertrag Abschnitt 4). Details: [DETAILS.md](DETAILS.md) (20 abgehakt). Gründe: [DECISIONS.md](DECISIONS.md).
+- Regeln: [PLAN.md](PLAN.md) (Datenvertrag Abschnitt 4). Gründe: [DECISIONS.md](DECISIONS.md). Vor dem Bauen PLAN.md und STYLE.md lesen.
 - Ruhendes liegt in einem Standbild (`paint`, erneuert über `invalidate`), Bewegtes nur im Sichtfeld; Zusätze über `renderer.layers`.
-- Tag und Nacht folgen `state.phase` (0,25 Mittag, 0,75 Mitternacht), nicht `state.time`. Feinschliff der Leistung erst nach Phase 5.
+- Tag und Nacht folgen `state.phase` (0,25 Mittag, 0,75 Mitternacht), nicht `state.time`.
 
-## 7. Messwerte, Fehler, Fehlversuche
+## 5. Messwerte, Fehler, Fehlversuche
 - **Tests** 26.12.: 170 von 170 grün. Unter Last scheitern `fuzz`-Läufe am Zeitlimit, dann allein wiederholen.
-- **Szenarien** 26.12.: einzeln grün waren alle Spielszenarien, `gallery` und `landschaft`. Danach wurden Startkamera, Fahnen und Meldungen noch geändert;
-  **ein Gesamtlauf fehlt**. Nicht gelaufen: `klang`, `perf`. `duel` und `rivals` prüfen nur schwach. `longplay` misst Rechenzeit statt FPS.
-- **FPS** 26.12., vor Landschaft und Schildern, 4-fach gedrosselt (`EPOCH=stamm node tools/shots.mjs fps mobil`), Ziel ≥ 45, Schwankung etwa ±5.
+- **Szenarien** 26.12.: einzeln grün waren alle Spielszenarien, `gallery` und `landschaft`. Danach wurden Startkamera, Fahnen und Meldungen noch geändert.
+  Nicht gelaufen: `klang`, `perf`. `duel` und `rivals` prüfen nur schwach. `longplay` misst Rechenzeit statt FPS.
+- **FPS** 26.12., vor Landschaft und Schildern, 4-fach gedrosselt, Ziel ≥ 45, Schwankung etwa ±5.
   Tag/Tag nah/Tag weit/Abend/Nacht/Nacht nah/Nacht weit/Kamera nachts: Stamm 60/60/59/60/54/60/**44**/**41** · Mittel 60/60/49/54/58/60/45/58 ·
-  Neu 60/60/57/60/51/**43**/52/**41**. Direkt nach Zoomsprüngen 11–57. Neu messen, wenn sonst nichts läuft.
-- **Balancing:** Normal, aktiver Bot, 864 Runden (Seeds 1001–1048), Stamm / Mittel / Neu: Bot siegt in 79 / 70 / 74 %, Median 28,7 / 29,1 / 29,6 min;
-  Rivalen siegen in 20 / 27 / 26 %; Lehren höchstens Faktor 1,08 auseinander. Nur ältere Vorab-Werte: passiv verliert 46 von 48; Durchschnittsspieler 24 von 48 Siege;
-  Leicht aktiv 46 von 48; Schwer aktiv 23 von 72. Erfolglos: Mindestzeit der Erhebung auf 30 min oder nur ein Störer änderte an den Siegen nichts.
+  Neu 60/60/57/60/51/**43**/52/**41**. Direkt nach Zoomsprüngen 11–57.
+- **Balancing** Normal, aktiver Bot, 864 Runden, Stamm / Mittel / Neu: Bot siegt in 79 / 70 / 74 %, Median 28,7 / 29,1 / 29,6 min; Rivalen siegen in 20 / 27 / 26 %;
+  Lehren höchstens Faktor 1,08 auseinander. Ältere Vorab-Werte und erfolglose Versuche: docs/BALANCING.md.
 - **Verworfen:** Stile Ton, Gewebe, Kultur (zu langsam oder Besitz schlecht lesbar). Szenarien laufen lassen, während andere `src/render` umbauen
   (Importfehler): lieber in einer sauberen Kopie testen.
 
-## 8. Einrichtung auf einem neuen Account
+## 6. Einrichtung auf einem neuen Account
 1. Klonen, **`git switch grosser-umbau`**, `npm install`, `npx playwright install chromium`. Bisher Node 26 und Python 3 (`npm run serve`).
 2. Bei GitHub meldet sich der Nutzer selbst an.
 3. `.claude/settings.json` ist nicht im Git. Die Regeln stehen in AUFTRAG.md Abschnitt 2; vor dem Eintragen den Nutzer fragen.
-4. Vorher-Bilder: `docs/vergleich/`. Nachher-Bilder: `EPOCH=… node tools/shots.mjs compare`.
-5. Skills `run`, `code-review`, `simplify`; fehlt einer, ohne ihn arbeiten. **Ton nie abspielen.**
+4. Skills `run`, `code-review`, `simplify`; fehlt einer, ohne ihn arbeiten. **Ton nie abspielen.**

@@ -12,10 +12,11 @@ Bei Widersprüchen gilt die jüngere Anweisung.
 2. **Alle Freigaben sind erteilt** (Abschnitt 2, Antwort „Alles ja"). Bis zum Ende ohne Rückfragen arbeiten, selbst entscheiden und
    in DECISIONS.md begründen. Fragen nur bei Kosten, neuen Konten, Löschen außerhalb des Projekts oder etwas, das sich nicht rückgängig machen lässt.
 3. **Feste Übergabe** (Abschnitt 3): nach jeder Phase, jedem größeren Schritt, vor langen Schritten und vor dem Start mehrerer Subagents.
-   Danach committen und `grosser-umbau` pushen.
+   Danach committen und `grosser-umbau` pushen. **Seit 30.12. dazu: kleine, nummerierte Schritte** mit ⬜ 🔨 ✅ in UEBERGABE.md,
+   Stand vor und nach jedem Schritt pushen (Wortlaut in Abschnitt 4).
 4. **Live-Gang erst am Ende:** `main` veröffentlicht die Live-Seite. Übernahme nur, wenn Tests und alle Szenarien nach der letzten Änderung
    fehlerfrei sind. Verfehlt nur ein Messwert sein Ziel, trotzdem live gehen und es dem Nutzer sagen.
-5. **Die Pause vom 23.12. ist aufgehoben** („Mach normal weiter", 26.12.).
+5. **Pause seit 26.12.** (Abschnitt 4). Sie endet, sobald der Nutzer sagt, dass es weitergeht, zum Beispiel „mach weiter". Die Pause vom 23.12. ist aufgehoben.
 6. Aus den älteren Aufträgen (Abschnitt 5) gelten weiter: alles frei erfunden, keine realen Religionen; ehrlich berichten, nichts als fertig
    melden, was nicht getestet ist; nichts erfinden; keine noch größeren Modelle als Opus; keine verschachtelten Subagents; je Einsatz eine Zeile in STATUS.md.
    Überholt sind dort die alten Modellnamen, die Grenze von zwei Subagents, die Meilensteine M1 bis M7 und der Holzschnitt-Stil.
@@ -321,6 +322,37 @@ Schreibe in STATUS.md: aktuelle Phase, was fertig ist, was halb fertig ist, was 
 Subagents noch offen haben und den genauen nächsten Schritt.
 Sag mir Bescheid, wenn alles gesichert ist, und warte dann.
 ~~~~
+
+- 26.12.2026, abends, **ausgeführt; die Pause gilt, bis der Nutzer weitermachen lässt**:
+
+~~~~text
+Bitte pausieren. Starte keine neuen Subagents und keinen neuen Schritt. Lass laufende
+Subagents kurz abschließen, wer länger braucht, bricht ab und meldet seinen Stand.
+Aktualisiere dann UEBERGABE.md, committe alles (Unfertiges als "WIP") und pushe den
+Arbeitsbranch. Nichts veröffentlichen. Sag mir, wenn alles gesichert ist, nenn mir den
+Branch und warte dann.
+~~~~
+
+- 30.12.2026, **gilt ab sofort dauerhaft**, Antwort auf die Frage, was bei einem Abbruch am Limit mitten in einem Schritt passiert:
+
+~~~~text
+Dann können wir das so machen, dass du dann die Arbeit, also das, was noch zu tun ist,
+noch in kleinere Schritte unterteilst und die auch so in der Übergabe drinstehen und dann
+eben nach jedem kleineren Schritt schreibst du eben die Zahl rein oder was weiß ich,
+irgendwas, damit der neue Chat, den ich dann nutzen würde, falls du gegen das Limit läufst,
+weiß, wo er weitermachen soll. Und das würde ich dir auch entsprechend dann sagen, wenn du
+gegen das Limit gelaufen bist und ich wieder Limit habe, dass dann eben der neue Chat wieder
+das Gleiche machen. Das heißt, das soll auch drinstehen in der Übergabe, dass das unser
+Vorgehen ist. Das heißt, dass jeder dann weiß, okay, wenn er gegen das Limit gelaufen ist,
+der nächste Punkt, der Punkt, den er aktuell gemacht hat, ist vermutlich schon gemacht. Und
+eben dann ein anderer Status von dem neuen Chat. Also man soll dann immer bei dem letzten
+Punkt, der drin steht, dann eben weitermachen und der wurde eben dann noch gar nicht gemacht,
+sozusagen. Verstehst du, was ich meine?
+~~~~
+
+Umgesetzt als Abschnitt „So arbeiten wir" und Schrittliste in UEBERGABE.md. Weil der Schritt in Arbeit beim Abbruch gar nicht, halb oder ganz
+gemacht sein kann, trägt er 🔨 und wird vom nächsten Chat zuerst geprüft. Die Grenze von zwei Seiten gilt seitdem nur noch für den Rest der Datei,
+nicht für Vorgehen und Schrittliste.
 
 ## 5. Ältere Aufträge (Vorgeschichte, soweit nicht überholt)
 
