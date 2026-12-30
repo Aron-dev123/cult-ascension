@@ -10,6 +10,7 @@ import { figClass } from './figure.js';
 import { stageClass } from './stage.js';
 import { cultSigil } from './sigil.js';
 import { chanceOf } from './cults.js';
+import { divineScene } from './divine.js';
 
 const MOVE = {
   schlag: { name: 'Schlag', beats: 'zeichen', pose: 'holt weit aus' },
@@ -18,7 +19,8 @@ const MOVE = {
 };
 const counterOf = (m) => Object.keys(MOVE).find((k) => MOVE[k].beats === m);
 const LAYERS = 10;
-export const CLASH = 900;   // so lange stehen beide in ihren Zügen, bevor die nächste Haltung kommt
+// So lange stehen beide in ihren Zügen, bevor die nächste Haltung kommt. Ein göttlicher Zug braucht seine Szene.
+export const clashTime = (d) => (d?.last?.divine || d?.last?.otherDivine ? 1700 : 900);
 
 function fighter(state, c, side, pose, hp, { hurt = 0, cls = '' } = {}) {
   const on = Math.ceil((hp / DUEL.hp) * LAYERS);
@@ -47,7 +49,7 @@ export function duelPreview(state, rid, incoming) {
 
 export function duelScreen(state, clash = false) {
   const d = state.duel, me = state.cults[d.a], r = state.cults[d.b], n = esc(r.leaderName), last = d.last;
-  let pa = 'ruhe', pb = d.tell?.shown ?? 'ruhe', line, cls = '', splash = '', ha = 0, hb = 0;
+  let scene = '', pa = 'ruhe', pb = d.tell?.shown ?? 'ruhe', line, cls = '', splash = '', ha = 0, hb = 0;
   if (d.over) {
     pa = d.winner === d.a ? 'zeichen' : d.winner === d.b ? 'faellt' : 'ruhe'; pb = d.winner === d.b ? 'zeichen' : d.winner === d.a ? 'faellt' : 'ruhe';
     line = d.winner === d.a ? `${n} fällt!` : d.winner === d.b ? 'Du fällst.' : 'Beide ziehen sich erschöpft zurück.'; cls = d.winner === d.a ? 'good' : 'bad';
@@ -57,6 +59,7 @@ export function duelScreen(state, clash = false) {
   if (last && (clash || d.over)) {
     ha = last.da; hb = last.db;
     const dv = last.divine ? DOCTRINES[me.doctrine].move.name : null, od = last.otherDivine ? DOCTRINES[r.doctrine].move.name : null;
+    if (clash) scene = (dv ? divineScene(DOCTRINES[me.doctrine].move.id, 'a', me.color, r.color) : '') + (od ? divineScene(DOCTRINES[r.doctrine].move.id, 'b', r.color, me.color) : '');
     splash = last.result === 'bereit' ? `${dv}! Diese Haltung lügt nicht.` : dv || od ? `${dv ? `Dein göttlicher Zug: ${dv}!` : ''} ${od ? `${n} nutzt ${od}!` : ''}` : last.result === 'gleich' ? `Beide wählen ${MOVE[last.move].name}` : last.result === 'sieg' ? `${MOVE[last.move].name} schlägt ${MOVE[last.other].name}` : `${MOVE[last.other].name} schlägt ${MOVE[last.move].name}`;
   }
   const tell = d.tell && !d.over ? `<p class="tell">${icon(`m_${d.tell.shown}`, 'ink')}<span><b>${n} ${MOVE[d.tell.shown].pose}.</b> ${d.tell.sure ? 'Diesmal ist die Haltung ehrlich.' : 'Vielleicht ist das nur ein Trick.'}</span></p>` : `<p class="tell big ${cls}">${line ?? ''}</p>`;
@@ -65,7 +68,7 @@ export function duelScreen(state, clash = false) {
     : `<div class="moves">${Object.entries(MOVE).map(([id, m], k) => `<button class="move${id === tip ? ' tip' : ''}" data-act="duel-move" data-move="${id}">${icon(`m_${id}`)}<b>${m.name}</b><small>schlägt ${MOVE[m.beats].name}</small><kbd>${k + 1}</kbd></button>`).join('')}</div>
       <button class="divine${can ? '' : ' off'}" data-act="duel-move" data-move="goettlich"${can ? '' : ' data-why="Der göttliche Zug geht nur einmal je Duell" aria-disabled="true"'}>${icon(`d_${D.id}`)}<span><b>${D.name}${can ? '' : ' (verbraucht)'}</b><small>${D.desc}</small></span><kbd>4</kbd></button>`;
   return `<div class="duel" data-screen="duel"><div class="dhead"><b>Runde ${Math.min(d.round + (d.over ? 0 : 1), DUEL.maxRounds)} von ${DUEL.maxRounds}</b>${d.stand ? '<span>Letztes Aufbegehren</span>' : ''}</div>
-    <div class="stage ${stageClass(state.epoch, 'duell', me)}${clash ? ' clash' : ''}" data-k="${clash ? `c${d.round}` : 's'}">${fighter(state, me, 'a', pa, d.hp[d.a], { hurt: ha, cls: ha ? 'hit' : '' })}${fighter(state, r, 'b', pb, d.hp[d.b], { hurt: hb, cls: hb ? 'hit' : '' })}${splash ? `<p class="splash">${splash}</p>` : ''}</div>
+    <div class="stage ${stageClass(state.epoch, 'duell', me)}${clash ? ' clash' : ''}" data-k="${clash ? `c${d.round}` : 's'}">${fighter(state, me, 'a', pa, d.hp[d.a], { hurt: ha, cls: ha ? 'hit' : '' })}${fighter(state, r, 'b', pb, d.hp[d.b], { hurt: hb, cls: hb ? 'hit' : '' })}${scene}${splash ? `<p class="splash">${splash}</p>` : ''}</div>
     <div class="plates">${plate(me, d.hp[d.a])}${plate(r, d.hp[d.b])}</div>
     <div class="sheet card ctl">${tell}${moves}</div></div>`;
 }

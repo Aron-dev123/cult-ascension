@@ -1,6 +1,6 @@
 // Kurze Effekte zu den Meldungen der Logik (state.fx). Jeder Eintrag: (F = Effektkasten aus particles.js,
 // e = Effekt, at = Ort, cult, state), this = Renderer. Unbekanntes wird überhört. Die Wunder stehen in particles.js.
-import { LEADER } from '../core/config.js';
+import { LEADER, POWERS } from '../core/config.js';
 import { LIGHT, WEAR } from './palette.js';
 import { risesOf } from './view.js';
 import { GOLD } from './props.js';
@@ -12,7 +12,12 @@ export const FX = {
   preach(F, e, at, cult) { if (cult) F.wave(at.x, at.y, cult, LEADER.preachRange * 1.25, 1.2, false); F.drums(at.x, at.y, LEADER.preachRange, { color: col(cult), beats: 1, life: 1.2 }); F.glow(at.x, at.y, col(cult), 84, 0.8); },
   ascend(F, e, at, cult) { if (!cult) return; const L = cult.leader; F.tension(L.x, L.y, 200, { color: cult.color, life: 0.5 }); F.fold(L.x, L.y, 74, { delay: 0.35, color: cult.color, cult, n: 12, life: 1.7 }); F.wave(L.x, L.y, cult, 250, 1.9, true, 0.4); F.shafts(L.x, L.y, cult.color, 260, 16, 2, 0.4); F.glow(L.x, L.y, cult.color, 230, 1.8, 0.4); F.burst(L.x, L.y, cult.color, 28, 150, 1.4, 0.4); },
   build(F, e, at, cult) { F.fold(at.x, at.y, 40, { color: col(cult), cult, n: 8, life: 1.1 }); F.rain(at.x, at.y, 46, LIGHTPAPER, 8, 1.2, 'zettel'); F.glow(at.x, at.y, col(cult), 80, 0.9); },
-  power(F, e, at, cult, state) { if (e.blocked) return; this.miracle(state, e, at, cult); },   // abgefangen: das zeigt guard
+  power(F, e, at, cult, state) {
+    if (e.blocked) return;
+    this.miracle(state, e, at, cult);
+    // Zuschauer verstärken das Wunder: In ihren Orten steigen Laternen auf
+    if (e.boosted) for (const s of state.settlements) { const n = s.f[e.cid] || 0; if (n >= 1 && Math.hypot(s.x - e.x, s.y - e.y) <= POWERS.spectatorRange) F.lanterns(s.x, s.y, 44, col(cult), Math.min(16, 4 + Math.round(n / 6)), 0.5); }
+  },   // abgefangen: das zeigt guard
   // Papierschirm der Warte: der Einschlag zersplittert daran
   guard(F, e, at, cult) { F.closing(at.x, at.y - 30, 110, 46, { color: WEAR.ember, life: 0.4, size: 3.6 }); F.guard(at.x, at.y + 6, col(cult)); F.burst(at.x, at.y - 54, WEAR.ember, 22, 150, 1, 0.3); F.glow(at.x, at.y - 44, LIGHT.ember, 88, 0.7, 0.28); },
   event(F, e, at) { if (e.kind === 'plague') { F.closing(at.x, at.y, 60, 108, { color: '#7f8f4a', life: 1.3, hole: 'punkt', size: 4 }); F.rain(at.x, at.y, 84, '#6f8a4a', 26, 1.8, 'schnipsel'); } else if (e.kind === 'aufstand') { F.seam(at.x, at.y, 0.3, 190, { life: 1, amp: 10 }); F.burst(at.x, at.y, WEAR.ember, 20, 120, 1); } else { F.rise(at.x, at.y, '#ff8a3d', 18); F.glow(at.x, at.y, LIGHT.flame, 84, 1.2); } },

@@ -56,6 +56,8 @@ export class Particles {
     for (let i = 0; i < n; i++) { const a = this.rnd() * TAU, v = speed * (0.4 + this.rnd() * 0.8); this.add({ kind: 'snip', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.4, g: speed * 0.6, color, age: -delay, life: life * (0.6 + this.rnd() * 0.6), size: 2.2 + this.rnd() * 2.6 }); }
   }
   rise(x, y, color, n, delay = 0) { for (let i = 0; i < n; i++) this.add({ kind: 'snip', x: x + (this.rnd() - 0.5) * 60, y: y + (this.rnd() - 0.5) * 40, vy: -26 - this.rnd() * 44, color, age: -delay, life: 1 + this.rnd(), size: 2 + this.rnd() * 2 }); }
+  // Kleine Papierlaternen steigen auf: die Lichter der Zuschauer
+  lanterns(x, y, radius, color, n, delay = 0) { for (let i = 0; i < n; i++) { const a = this.rnd() * TAU, r = Math.sqrt(this.rnd()) * radius; this.add({ kind: 'licht', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.8, vy: -20 - this.rnd() * 16, color, age: -delay - this.rnd() * 0.9, life: 2.4 + this.rnd() * 1.2, size: 2.6 + this.rnd() * 1.6 }); } }
   text(x, y, text, color, delay = 0) { this.add({ kind: 'text', x, y, vy: -26, text, color, age: -delay, life: 1.5 }); }
   rain(x, y, radius, color, n, life = 2.2, shape = 'tropfen', delay = 0) {
     for (let i = 0; i < Math.min(n, 70); i++) { const a = this.rnd() * TAU, r = Math.sqrt(this.rnd()) * radius; this.add({ kind: 'fall', shape, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, color, life: shape === 'tropfen' ? 0.75 : 1.5, age: -delay - this.rnd() * Math.max(0.2, life - 0.75), size: 4.4 + this.rnd() * 3 }); }
@@ -107,6 +109,11 @@ export class Particles {
         const s = p.size, c = Math.cos(p.seed + p.age * 7), w = s * Math.abs(c) + 0.5, L = cultLight(p.color);
         ctx.globalAlpha = Math.min(1, k * 1.8); ctx.fillStyle = rgba(pal.shade, 0.35); ctx.fillRect(p.x - w + 1.6, p.y - s * 0.6 + 2.6, w * 2, s * 1.2);
         ctx.fillStyle = c > 0 ? L.paper : L.core; ctx.fillRect(p.x - w, p.y - s * 0.6, w * 2, s * 1.2);
+      } else if (p.kind === 'licht') {
+        const L = cultLight(p.color), s = p.size, x = p.x + Math.sin(p.age * 2.2 + p.seed) * 5, y = p.y, a = Math.min(1, u * 8) * Math.min(1, k * 2.2);
+        ctx.globalAlpha = a * (0.2 + 0.16 * night); ctx.fillStyle = L.paper; ctx.beginPath(); ctx.arc(x, y, s * 3.4, 0, TAU); ctx.fill();
+        ctx.globalAlpha = a; ctx.fillStyle = L.cut; ctx.beginPath(); ctx.moveTo(x - s, y - s * 1.3); ctx.lineTo(x + s, y - s * 1.3); ctx.lineTo(x + s * 0.72, y + s * 1.3); ctx.lineTo(x - s * 0.72, y + s * 1.3); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = L.core; ctx.fillRect(x - s * 0.52, y - s * 0.85, s * 1.04, s * 1.75);
       } else if (p.kind === 'fall') fall(ctx, p, u, pal);
       else if (p.kind === 'text') {
         const L = cultLight(p.color), px = 17 / Math.max(zoom, 0.4);

@@ -15,7 +15,7 @@ import { setHeart } from '../core/network.js';
 import { sendDisciple } from '../core/disciples.js';
 import { choose } from '../core/decisions.js';
 import { buyBlessing, equipBlessing, unequipBlessing, unlockedDoctrines } from '../core/meta.js';
-import { duelPreview, CLASH } from '../ui/duelui.js';
+import { duelPreview, clashTime } from '../ui/duelui.js';
 import { dismissHint } from '../ui/tutorial.js';
 import { savePrefs, buzz } from '../ui/prefs.js';
 import { rollSigil, rollNames, saveDraft, loadDraft } from '../ui/founding.js';
@@ -75,7 +75,7 @@ function duelStep(g, move) {
   if (r.divine || r.otherDivine) g.sound.play('goettlich');
   if (r.result !== 'bereit') { g.sound.play(r.result === 'sieg' ? 'hit' : r.result === 'niederlage' ? 'hurt' : 'clash'); buzz(g.prefs, r.result === 'niederlage' ? 110 : 45); }
   g.showDuel(true);
-  clearTimeout(g.duelT); g.duelT = setTimeout(() => { if (g.state.duel) g.showDuel(false); }, CLASH);
+  clearTimeout(g.duelT); g.duelT = setTimeout(() => { if (g.state.duel) g.showDuel(false); }, clashTime(g.state.duel));
 }
 
 export const COMMANDS = {
