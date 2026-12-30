@@ -32,8 +32,8 @@ Zoom: w = weit, m = mittel, n = nah.
 - [x] M8 B m: Arbeiten: hacken, tragen, fischen, hämmern, fegen, telefonieren je nach Epoche.
 - [x] M9 C n: Kinder rennen, lassen Drachen steigen oder folgen dem Anführer.
 - [x] M10 B Z m: Wanderer tragen Bündel, Pilger Laternen, Flüchtlinge Karren.
-- [ ] M11 B Z m: Neu Bekehrte klappen ihren Umhang um: Papier wird hell, Kragen in Kultfarbe.
-- [ ] M12 B Z m: Nachts schlafen die meisten; in hellen Orten sitzen sie ums Licht.
+- [x] M11 B Z m: Neu Bekehrte klappen ihren Umhang um: Papier wird hell, Kragen in Kultfarbe.
+- [x] M12 B Z m: Nachts schlafen die meisten; in hellen Orten sitzen sie ums Licht.
 - [x] M13 C Z n: Wer den eigenen Anführer sieht, winkt; Rivalenanhänger drehen sich weg.
 
 ## Landschaft (`src/render/wildlife.js`, `scenery.js`, `weather.js`, alle neu anlegen)

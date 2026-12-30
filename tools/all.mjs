@@ -8,7 +8,7 @@ const dir = import.meta.dirname;
 const skip = new Set(['lib', 'perf', 'compare', 'proto', 'fps']);
 // Lange Szenarien laufen in Teilen nebeneinander (Umgebungsvariable TEIL), geprüft wird trotzdem alles
 const PARTS = { landschaft: ['karte,marken', 'tiere', 'wunder', 'netz', 'sparsam,wege', 'wetter', 'zeit'],
-  menschen: ['alltag,kinder,anteil', 'taten', 'nacht,sparsam', 'predigt', 'wunder', 'andacht,gruss', 'zug,wanderer', 'streit,fest', 'flucht', 'zeit', 'dauer'],
+  menschen: ['alltag,kinder,anteil', 'taten', 'nacht,sparsam', 'predigt', 'wunder', 'andacht,gruss', 'zug,wanderer', 'streit,fest', 'flucht', 'bekehrt', 'schlaf', 'zeit', 'dauer'],
   orte: ['plan,marke', 'wachstum', 'zoom', 'feld,vorrat,kram', 'lage', 'besitz', 'zeit'] };
 const names = process.argv.slice(2).length ? process.argv.slice(2)
   : readdirSync(join(dir, 'scenarios')).map((f) => f.replace('.mjs', '')).filter((n) => !skip.has(n) && !n.startsWith('_'));

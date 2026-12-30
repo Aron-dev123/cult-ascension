@@ -39,7 +39,7 @@ Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen*
 - **Keine Pause:** Der Nutzer hat am 30.12. „Mach weiter" gesagt. Die Schritte der Reihe nach abarbeiten, ohne Rückfragen.
 - **Nächster Schritt:** die mit 🔨, sonst der erste ⬜ in der Liste unten. Seit 30.12. laufen viele Schritte gleichzeitig. Nach einem Abbruch:
   Schritt 19 kann halb fertig in `people.js` und `figures.js` liegen. Prüfschritte (20b, 35 bis 37) haben ihre Funde bis dahin in `docs/funde/`;
-  fehlt dort am Ende die Zeile „Fertig", den Rest neu prüfen lassen. Schritt 30a lief in einer eigenen Arbeitskopie: Ist er nicht committet, neu beginnen.
+  fehlt dort am Ende die Zeile „Fertig", den Rest neu prüfen lassen. Schritte 21a, 21b, 30a und 39a laufen in eigenen Arbeitskopien: Sind sie nicht committet, neu beginnen.
 
 ## 2. Schrittliste
 Befehle in Bash; in PowerShell `$env:EPOCH='neu'; node …`. Bilder landen in `shots/` und werden immer selbst angesehen.
@@ -74,7 +74,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - ✅ **16** `people.js` anlegen, `drawPeople` umziehen, Gehen, Arbeiten, Kinder (M1, M8, M9).
 - ✅ **17** Predigt, Wunder, Verneigen, Winken (M2, M3, M4, M13).
 - ✅ **18** Pilgerzüge, Streit, Flucht, Gepäck (M5, M6, M7, M10).
-- 🔨 **19** Bekehrte, Nachtruhe (M11, M12). Danach alles grün.
+- ✅ **19** Bekehrte, Nachtruhe (M11, M12). Danach alles grün.
   Zwischenstand nach Schritt 18: 174 von 174 Tests, 88 von 89 Läufen grün. Rot nur `menschen` Teil `taten`: Der Test wartet die Haltung „raise" nicht ab, wird in 19 berichtigt.
 
 **F · Abnahme Phase 4**
@@ -82,7 +82,9 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - 🔨 **20b1** Dasselbe über `src/render`, Grundlagen und Boden (renderer, sprites, view, paper, patterns, terrain, territory, roads, scars, decor, rise, effects, marks, labels).
 - 🔨 **20b2** Orte und Bauten (villages, landmarks, props, works, structures).
 - 🔨 **20b3** Anführer, Landschaft, Tiere, Wetter, Teilchen (leaders, gait, birds, wildlife, scenery, weather, particles, marvels). `people.js` und `figures.js` folgen in 31.
-- ⬜ **21** Funde dort einzeln beheben und abhaken. Danach alles grün.
+- ⬜ **21** Funde dort einzeln beheben und abhaken, geteilt in 21a und 21b. Danach alles grün.
+- ⬜ **21a** Landschaft, Tiere, Wetter, Anführer, Teilchen: `docs/funde/20b3.md`, dazu die Stilfunde zu Jüngern, Thron und Wasser aus `35.md`.
+- ⬜ **21b** Orte, Bauten, Grundlagen: `docs/funde/20b1.md`, `20b2.md`, dazu die Stilfunde zu Orten, Nacht und Schildern aus `35.md`.
 
 **G · Übrige Details.** Vieles ist schon gebaut und nur zu prüfen; Fehlendes nachbauen.
 - ✅ **22** Gebäude G1 bis G11 (`structures.js`, `works.js`).
@@ -109,7 +111,9 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - 🔨 **36c** Dasselbe: Neuzeit.
 - 🔨 **37** Verständlichkeit für neue Spieler und Balancing, alle drei Epochen.
 - ⬜ **38** Skill `code-review` (high).
-- ⬜ **39** Alle Funde beheben. Danach alles grün.
+- ⬜ **39** Alle Funde beheben, geteilt in 39a und 39b. Danach alles grün.
+- ⬜ **39a** Texte und Anleitung nach `docs/funde/37.md`.
+- ⬜ **39b** Duellbühne, Kulissen, Rahmen aus `docs/funde/35.md` und alles aus `36a` bis `36c`, erst nach 30a.
 
 **J · Phase 6, Runde 2**
 - ⬜ **40** Prüfungen aus 35 bis 38 (36a bis 36c) mit neuen Subagents wiederholen.
