@@ -36,8 +36,15 @@ Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen*
 
 ## 1. Wo wir stehen
 - **30.12.2026 · Branch `grosser-umbau` · Phase 4 von 6**, dazu vorgezogene Teile aus Phase 5 (Schritte 22 bis 28).
-- **Stand 30.12.2026, abends: Limit fast erreicht.** Fertig, geprüft und gepusht: 21a, 30a, 36b, 48A1, 48A2, 48B1, 48B2, 48C1, 48D (ganz), 48E1, 48G1, 48H1.
-  Halb fertig, Zwischenstand als Patch in `docs/wip/`: **48E2, 48G2, 48H2** (ungeprüft, die Berichte der Subagents fehlen). Danach offen: 48A3, 48A4, 48B3, 48C2, 48C3, 48G3, 48G4, 48H3, dann Gesamtlauf und Welle 2.
+- **ANGEHALTEN am 30.12.2026 abends** (Wunsch des Nutzers, Limit fast erreicht). Es läuft kein Subagent mehr. Weiter geht es, sobald er „mach weiter" sagt.
+  Fertig, geprüft und gepusht: 21a, 30a, 36b, 48A1, 48A2, 48B1, 48B2, 48C1, 48D (ganz), 48E1, 48G1, 48H1. **Noch kein neuer Gesamtlauf.**
+- **Zuerst diese drei Patches aus `docs/wip/`** (`git apply --3way`, prüfen, committen, Patch löschen):
+  1. **48G2** Anleitung „So geht's": vom Subagent fertig gemeldet (178 Tests und seine Szenarien grün), von mir durchgelesen und in einem Bild gesehen, aber noch nicht übernommen und nicht nachgetestet.
+     Danach im Szenario `schirme`, Teil p, vor `resume` ergänzen: `await press(page, v, '[data-page="anleitung"]'); await zeig('p-anleitung'); await ev(() => { document.querySelector('.bbody').scrollTop = 9999; }); await zeig('p-anleitung-unten', 200); await press(page, v, '.bhead .back');`
+     Testen: `menu`, `schirme`, `regeltexte`, `tutorial`, `kult`, `einstellungen`, `npm test`.
+  2. **48H2** Bedienung: mitten in der Arbeit angehalten, kein Bericht. Schadenszahl im Duell liegt laut Subagent richtig, Kopfzeile und Zettel wollte er noch nachmessen. Alles prüfen, auch gegen 48G2 (beide ändern `main.js` und `style.css`, dort ist die Kopfzeile länger geworden).
+  3. **48E2** Menschen: Funde stehen im Patch in `docs/funde/48E2.md`, das Beheben hatte gerade erst begonnen. Am besten neu vergeben, mit dieser Fundliste.
+- **Danach offen:** 48A3, 48A4, 48B3, 48C2, 48C3, 48G3, 48G4, 48H3, dann Gesamtlauf und Welle 2.
 - **Arbeitsweise:** 5 bis 6 Subagents gleichzeitig, je Bereich einer, Regeln für sie: [docs/SUBAGENTS.md](docs/SUBAGENTS.md). Für jedes Paket besser einen frischen nehmen, das spart Limit.
 - **So steigst du ein:** Abschnitt L der Schrittliste, jedes Paket hat eine Zeile. Bei 🔨 zuerst `git log --grep "48A3"` und `docs/wip/<Paket>.patch` ansehen. Liegt dort ein Patch:
   `git apply --3way`, durchlesen, Szenarien des Bereichs, Bilder ansehen, übernehmen, Patch löschen. Fehlt etwas aus der Paketzeile, den Rest neu vergeben.
