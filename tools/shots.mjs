@@ -1,6 +1,7 @@
 // Headless-Test: startet einen statischen Server, lädt das Spiel im Handy- und
 // Desktop-Format, sammelt Konsolenfehler und macht Screenshots nach shots/.
 // Aufruf: node tools/shots.mjs [szenario] [mobil|desktop]
+// ORDNER=name legt die Bilder nach shots/name, damit mehrere Größen gleichzeitig laufen können
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
@@ -17,7 +18,8 @@ const server = createServer(async (req, res) => {
   } catch { res.writeHead(404); res.end(); }
 }).listen(0);
 const url = `http://127.0.0.1:${server.address().port}/`;
-await mkdir(join(root, 'shots'), { recursive: true });
+const ziel = join(root, 'shots', process.env.ORDNER || '');
+await mkdir(ziel, { recursive: true });
 
 const scenario = process.argv[2] || 'basic';
 const views = [
@@ -37,7 +39,7 @@ for (const v of views.filter((o) => !only || o.name === only)) {
   // Szenarien starten direkt ein Spiel, außer sie geben selbst eine Adresse vor
   await page.goto(url + (scen.query ?? '?start=stamm'));
   await page.waitForTimeout(1200);
-  const report = await scen.default(page, v, (n) => page.screenshot({ path: join(root, 'shots', `${scenario}-${v.name}-${n}.png`) }));
+  const report = await scen.default(page, v, (n) => page.screenshot({ path: join(ziel, `${scenario}-${v.name}-${n}.png`) }));
   console.log(`[${v.name}] ${report}`);
   if (errors.length) { failed = true; console.log(`[${v.name}] FEHLER:\n  ` + errors.join('\n  ')); }
   await ctx.close();
