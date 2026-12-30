@@ -85,6 +85,7 @@ export function removeThrone(state, cid) {
   const old = throneOf(state, cid);
   if (!old) return;
   state.buildings = state.buildings.filter((b) => b !== old);
+  for (const d of state.cults[cid].disciples) if (d.bid === old.id) { d.bid = null; d.moving = false; }   // die Wache begleitet dich wieder
   leaveRuin(state, old);
 }
 

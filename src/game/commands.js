@@ -3,7 +3,7 @@ import { DIPLO, POWERS, META } from '../core/config.js';
 import { EPOCHS } from '../core/data/epochs.js';
 import { nearestSettlement, PLAYER } from '../core/state.js';
 import { commandMove, commandPreach, canPreach } from '../core/actions.js';
-import { build, upgrade, canBuild, siteInfo, reach, isUnlocked } from '../core/buildings.js';
+import { build, upgrade, canBuild, buildCost, dealFor, siteInfo, reach, isUnlocked } from '../core/buildings.js';
 import { usePower, canUse, aim, POWER_IDS } from '../core/powers.js';
 import { roadPoint } from '../core/world.js';
 import { startRise } from '../core/rise.js';
@@ -41,6 +41,8 @@ function goodSpot(g, type) {
   }
   const s = ui.selected !== null ? state.settlements[ui.selected] : nearestSettlement(state, L.x, L.y, (o) => (o.f[0] || 0) >= 1);
   if (!s) return L;
+  // Reicht es nur mit Nachlass (eigene Ruine, Baumeister), dann gleich dorthin
+  const deal = dealFor(state, PLAYER, type); if (deal && state.cults[PLAYER].offerings < buildCost(state, PLAYER, type) && canBuild(state, PLAYER, type, deal.x, deal.y).ok) return { x: deal.x, y: deal.y };
   let best = null, top = -1;
   for (const r of [84, 112, 150]) for (let a = 0; a < 6.2; a += 0.52) {
     const x = s.x + Math.cos(a + 0.6) * r, y = s.y + Math.sin(a + 0.6) * r, i = siteInfo(state, x, y, PLAYER);
@@ -241,7 +243,7 @@ export function onKey(g, k, e) {
   if (state.decision && ui.slim !== state.decision.id && n >= 1 && n <= state.decision.options.length) { act('choose', { id: state.decision.options[n - 1].id }); return; }
   if (k === ' ') { e.preventDefault(); ui.paused = !ui.paused; } else if (k === 't') act('speed');
   else if (k === 'p') act('preach'); else if (k === 'c') act('center'); else if (k === 'i') act('me'); else if (k === 'b') act('build'); else if (k === 'v') act('powers'); else if (k === 'k') act('cults');
-  else if (k === 'enter') press('#panel .btn.primary');
+  else if (k === 'enter') { if (e.target.tagName !== 'BUTTON') press('#panel .btn.primary'); }   // sonst löst der Browser den Knopf mit Fokus selbst aus
   else if (k === 'n') press('#panel [data-act="fire"], #panel [data-act="gift"], #panel [data-act="broadcast"]');
   else if (k === 'f') press('#panel [data-act="feast"]'); else if (k === 'h') press('#panel [data-act="heart"]'); else if (k === 'u') press('#panel [data-act="upgrade"]');
   else if (k === 'j') press('#panel [data-act="send-pick"]') || act('me'); else if (k === 'x') press('#panel [data-act="challenge"]'); else if (k === 'e') press('#panel [data-act="rise"]');

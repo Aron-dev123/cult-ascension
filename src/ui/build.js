@@ -2,7 +2,7 @@
 import { BUILD, RISE } from '../core/config.js';
 import { EPOCHS } from '../core/data/epochs.js';
 import { riseClaim, riseStatus } from '../core/info.js';
-import { BUILDING_TYPES, isUnlocked, unlockLevel, buildCost, canBuild, siteInfo, reach, buildingStats, canUpgrade, upgradeCost, isDone } from '../core/buildings.js';
+import { BUILDING_TYPES, isUnlocked, unlockLevel, buildCost, dealFor, canBuild, siteInfo, reach, buildingStats, canUpgrade, upgradeCost, isDone } from '../core/buildings.js';
 import { canStartRise } from '../core/rise.js';
 import { canUse, powerCost } from '../core/powers.js';
 import { hasPact } from '../core/diplomacy.js';
@@ -41,10 +41,10 @@ export function claimList(claim) {
 export function buildSheet(state, ui) {
   const me = state.cults[0], names = EPOCHS[state.epoch].buildings;
   const rows = BUILDING_TYPES.filter((t) => isUnlocked(me, 'buildings', t)).map((type) => {
-    const n = buildCost(state, 0, type), poor = me.offerings < n;
+    const n = buildCost(state, 0, type), deal = me.offerings < n ? dealFor(state, 0, type) : null, poor = me.offerings < (deal?.cost ?? n);
     return row({ id: type, art: buildingWin(state.epoch, type), name: names[type].name, text: effect(state, type), open: ui.open.has(type), fresh: ui.fresh.buildings.has(type),
       more: `${names[type].desc} Reichweite ${BUILD[type].radius}, Bauzeit ${BUILD[type].time} s.${type === 'altar' || type === 'tempel' ? ` Mehrere Heiligtümer geben zusammen höchstens +${BUILD.faithBonusMax} Glaube.` : ''}`,
-      right: btn('build-pick', n ? cost(n) : 'gratis', { cls: 'price primary', type, why: poor ? `Dir fehlen ${Math.ceil(n - me.offerings)} Opfergaben` : null }) });
+      right: btn('build-pick', n ? cost(deal && !poor ? deal.cost : n) : 'gratis', { cls: 'price primary', type, why: poor ? `Dir fehlen ${Math.ceil((deal?.cost ?? n) - me.offerings)} Opfergaben` : null }) });
   });
   const next = BUILDING_TYPES.filter((t) => !isUnlocked(me, 'buildings', t)).sort((a, b) => BUILD[a].at - BUILD[b].at)[0];
   const claim = riseClaim(state, 0);

@@ -78,6 +78,16 @@ export function buildCost(state, cid, type, x = null, y = null) {
   return Math.round(cost);
 }
 
+// Günstigster Platz mit Nachlass: { x, y, cost } oder null. Ohne Nachlass gilt überall der Listenpreis.
+export function dealFor(state, cid, type) {
+  const list = buildCost(state, cid, type), cult = state.cults[cid];
+  const spots = [...state.scars.filter((r) => r.kind === 'ruin' && r.cid === cid && r.type === type && r.until > state.time)];
+  for (const d of cult.disciples) if (d.trait === 'baumeister' && d.sid !== null && !d.moving) for (let a = 0; a < 6.2; a += 0.52) for (const r of [84, 130, 190]) spots.push({ x: d.x + Math.cos(a) * r, y: d.y + Math.sin(a) * r });
+  let best = null;
+  for (const p of spots) { const cost = buildCost(state, cid, type, p.x, p.y); if (cost < list && (!best || cost < best.cost) && siteInfo(state, p.x, p.y, cid).ok) best = { x: p.x, y: p.y, cost }; }
+  return best;
+}
+
 export function canBuild(state, cid, type, x, y) {
   if (type === 'thron') return canBuildThrone(state, cid, x, y);
   const site = siteInfo(state, x, y, cid);

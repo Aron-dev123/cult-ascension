@@ -1,4 +1,7 @@
 import { test } from 'node:test';
+import { dealFor } from '../src/core/buildings.js';
+import { removeThrone } from '../src/core/rise.js';
+import { addDisciple } from '../src/core/disciples.js';
 import assert from 'node:assert/strict';
 import { newGame, unaffiliated } from '../src/core/state.js';
 import { econTick } from '../src/core/sim.js';
@@ -81,4 +84,23 @@ test('Statue bringt Einfluss', () => {
     return st.cults[0].influence - i0;
   };
   assert.ok(run(true) > run(false) + 5);
+});
+
+test('Eigene Ruine mit „Heilende Narben": günstiger Platz wird gefunden und ist bezahlbar', () => {
+  const st = newGame({ seed: 11, doctrine: 'glut', blessings: ['narben'] }), me = st.cults[0], s = st.settlements[st.startSettlement];
+  const [x, y] = spotNear(st, s);
+  assert.equal(dealFor(st, 0, 'tempel'), null);
+  st.scars.push({ kind: 'ruin', x, y, type: 'tempel', cid: 0, level: 0, t: 0, until: 999 });
+  me.offerings = 50;
+  const deal = dealFor(st, 0, 'tempel');
+  assert.ok(deal.cost <= 50);
+  assert.ok(canBuild(st, 0, 'tempel', deal.x, deal.y).ok);
+});
+
+test('Fällt der alte Thron weg, begleitet seine Wache wieder den Anführer', () => {
+  const st = newGame({ seed: 11 }), me = st.cults[0], d = addDisciple(st, me, 'waechter', 'Probe');
+  st.buildings.push({ id: 5000, cid: 0, type: 'thron', x: 900, y: 900, level: 0, done: 0 });
+  d.bid = 5000;
+  removeThrone(st, 0);
+  assert.equal(d.bid, null);
 });
