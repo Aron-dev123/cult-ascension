@@ -5,6 +5,7 @@ Zuerst lesen, dann [STYLE.md](../STYLE.md) ganz und aus [PLAN.md](../PLAN.md) nu
 ## Dateien
 - Ändere **nur** die Dateien aus deinem Auftrag. Brauchst du eine andere (auch `config.js`, `palette.js`, `paper.js`, `gallery.html`, `tools/`), melde es dem Hauptchat mit genauem Vorschlag.
 - Arbeite nur in deiner Arbeitskopie (Pfad steht im Auftrag), nie im Hauptordner und nie in fremden Arbeitskopien. Nicht committen, nicht pushen, nichts außerhalb löschen.
+- **Kein `git stash`:** Der Zwischenspeicher gilt für alle Arbeitskopien gemeinsam, am 30.12. haben sich so zwei Stände vertauscht. Den alten Stand einer Datei liefert `git show HEAD:pfad`.
 - `node_modules` findet Node einen Ordner höher, nichts installieren.
 - Eigene Hilfsskripte nach `tools/scenarios/_name.mjs` (Unterstrich vorn, werden nie übernommen).
 

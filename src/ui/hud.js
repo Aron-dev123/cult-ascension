@@ -15,13 +15,17 @@ const RES = {
 };
 export const dots = (n, on, cls = '') => `<span class="pips ${cls}">${Array.from({ length: n }, (_, k) => `<i class="${k < on ? 'on' : ''}"></i>`).join('')}</span>`;
 
+// Ein Doppeltipp gilt einmal: Der zweite Tipp träfe sonst ungelesen, was eben erst unter dem Finger erschienen ist.
+// Wer denselben Knopf schnell hintereinander drückt (Würfel, Tempo), meint es so, außer bei diesen, die etwas kosten.
+const TWICE = { ms: 350, px: 40 }, COSTLY = new Set(['duel-move', 'upgrade', 'gift', 'feast', 'choose', 'offer-pact']);
+
 export class Hud {
   constructor(onAction) {
     this.last = {}; this.queue = []; this.shown = []; this.banners = []; this.note = null;
     // Alle Knöpfe laufen über eine Stelle. Gesperrte Knöpfe sagen, warum sie gesperrt sind.
     document.body.addEventListener('click', (e) => {
       const b = e.target.closest('[data-act]');
-      if (!b || b.disabled) return;
+      if (!b || b.disabled || (e.detail && this.echo(e.clientX, e.clientY, e.timeStamp, b))) return;
       if (b.dataset.why) onAction('blocked', { why: b.dataset.why });
       else onAction(b.dataset.act, b.dataset, b);
     });
@@ -32,6 +36,15 @@ export class Hud {
       <circle cy="10" r="5.4" fill="#e8e4ff"/><circle cx="2.4" cy="8.2" r="1.7" fill="#b9b2dc"/><circle cx="-2.6" cy="12.6" r=".9" fill="#b9b2dc"/>${[[-9, 7], [-13, 3.4], [9, 6], [13, 4], [-6, 15], [7, 14.6]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".9" fill="#fff3c4"/>`).join('')}</g>
       <path d="M-24 -24H24V24H-24zM-20 5A20 20 0 0 1 20 5z" fill="var(--mid)" fill-rule="evenodd"/><path d="M-20 5A20 20 0 0 1 20 5z" fill="none" stroke="#120a22" stroke-width="1.6"/><path d="M-20 5.8H20" stroke="var(--warm)" stroke-width="1.2" stroke-dasharray="1.4 2.6"/></svg><span id="clock-t"></span>`;
     for (const k in RES) $(`r-${k}`).innerHTML = `${icon(RES[k][0])}<b>0</b>`;
+  }
+
+  // Kam dieser Tipp zu schnell nach dem letzten an derselben Stelle? on = Knopf oder null für die Karte
+  // at = Zeit der Berührung selbst: Auf trägen Geräten kommt sie erst später hier an
+  echo(x, y, at, on = null) {
+    const l = this.tap, key = on ? JSON.stringify({ ...on.dataset }) : '';
+    if (l && at - l.at < TWICE.ms && Math.hypot(x - l.x, y - l.y) < TWICE.px && (key !== l.key || COSTLY.has(on?.dataset.act))) return true;
+    this.tap = { at, x, y, key };
+    return false;
   }
 
   set(key, value, fn) { if (this.last[key] !== value) { this.last[key] = value; fn(value); } }

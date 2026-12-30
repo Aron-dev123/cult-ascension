@@ -110,8 +110,8 @@ const g = {
 const titleCult = () => { const c = g.resumable ? g.state.cults[0] : g.draft.cult; return { color: c.color, doctrine: g.resumable ? c.doctrine : g.draft.doctrine, sigil: c.sigil }; };
 
 // ---------- Karte antippen ----------
-function onTap(sx, sy) {
-  if (g.hud.overlayOpen || pausesGame(g.state)) return;
+function onTap(sx, sy, at) {
+  if (g.hud.overlayOpen || pausesGame(g.state) || g.hud.echo(sx, sy, at)) return;
   const { state, cam, ui } = g, [x, y] = toWorld(cam, sx, sy);
   g.sound.play('tap');
   if (ui.build || ui.target) { Object.assign(ui.build || ui.target, { x, y }); refresh(); return; }

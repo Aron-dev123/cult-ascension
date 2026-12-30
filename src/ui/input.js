@@ -51,7 +51,7 @@ export function attachInput(canvas, cam, handlers) {
     pointers.delete(e.pointerId);
     pinch = pointers.size >= 2 ? pinchState() : null;
     if (tapCandidate && pointers.size === 0 && performance.now() - tapCandidate.t < TAP_TIME) {
-      handlers.onTap?.(e.clientX, e.clientY);
+      handlers.onTap?.(e.clientX, e.clientY, e.timeStamp);
     }
     if (pointers.size === 0) tapCandidate = null;
   };

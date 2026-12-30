@@ -34,7 +34,7 @@ for (const v of views.filter((o) => !only || o.name === only)) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('pageerror', (e) => errors.push(e.stack || String(e)));
   const scen = await import(`./scenarios/${scenario}.mjs`);
   // Szenarien starten direkt ein Spiel, außer sie geben selbst eine Adresse vor
   await page.goto(url + (scen.query ?? '?start=stamm'));
