@@ -39,7 +39,8 @@ Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen*
 - **Keine Pause:** Der Nutzer hat am 30.12. „Mach weiter" gesagt. Die Schritte der Reihe nach abarbeiten, ohne Rückfragen.
 - **Nächster Schritt:** die mit 🔨, sonst der erste ⬜ in der Liste unten. Seit 30.12. laufen viele Schritte gleichzeitig. Nach einem Abbruch:
   Schritt 19 kann halb fertig in `people.js` und `figures.js` liegen. Prüfschritte (20b, 35 bis 37) haben ihre Funde bis dahin in `docs/funde/`;
-  fehlt dort am Ende die Zeile „Fertig", den Rest neu prüfen lassen. Schritte 21a, 21b, 30a und 39a laufen in eigenen Arbeitskopien: Sind sie nicht committet, neu beginnen.
+  fehlt dort am Ende die Zeile „Fertig", den Rest neu prüfen lassen. Die Schritte 21a (Kopie `fixa`), 21b (`fixb`), 30a (`einfach`) und 39a (`fixt`) laufen in eigenen Arbeitskopien.
+  `git worktree list` zeigt, wo sie liegen (nur auf demselben Rechner). Steht dort Ungesichertes, mit `git -C <Kopie> diff` ansehen, prüfen und übernehmen, sonst neu beginnen.
 
 ## 2. Schrittliste
 Befehle in Bash; in PowerShell `$env:EPOCH='neu'; node …`. Bilder landen in `shots/` und werden immer selbst angesehen.
