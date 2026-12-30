@@ -70,7 +70,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - ✅ **16** `people.js` anlegen, `drawPeople` umziehen, Gehen, Arbeiten, Kinder (M1, M8, M9).
 - ✅ **17** Predigt, Wunder, Verneigen, Winken (M2, M3, M4, M13).
 - ✅ **18** Pilgerzüge, Streit, Flucht, Gepäck (M5, M6, M7, M10).
-- ⬜ **19** Bekehrte, Nachtruhe (M11, M12). Danach alles grün.
+- 🔨 **19** Bekehrte, Nachtruhe (M11, M12). Danach alles grün.
 
 **F · Abnahme Phase 4**
 - ✅ **20a** Skill `code-review` (high) über `src/core`, `src/game`, `src/ui`, `src/main.js`. Bestätigte Funde sofort als Liste in `docs/FUNDE.md` schreiben.
