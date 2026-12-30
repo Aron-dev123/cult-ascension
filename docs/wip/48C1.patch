@@ -62,7 +62,7 @@ index 7155b81..1423ac7 100644
      if (!own.any && !bright.any && !crow.any) return;
      ctx.fillStyle = rgba(pal.shade, 0.18); ctx.fill(this.dark);
 diff --git a/src/render/scenery.js b/src/render/scenery.js
-index 7b9da17..910ddbc 100644
+index 7b9da17..1014458 100644
 --- a/src/render/scenery.js
 +++ b/src/render/scenery.js
 @@ -49,7 +49,35 @@ export function listen(renderer, fn) {
@@ -79,8 +79,8 @@ index 7b9da17..910ddbc 100644
 +export class Share {
 +  // Rangfolge: immer das Ding, das am weitesten von allen vorigen entfernt liegt, dann bleibt jede Auswahl gleichmäßig verteilt. rank geht vor
 +  constructor(list) {
-+    const gap = list.map(() => Infinity), rest = list.map((o, i) => i); this.list = []; this.key = ''; this.next = 0;
-+    while (rest.length) { let at = 0; for (let k = 1; k < rest.length; k++) { const a = list[rest[k]].rank ?? 0, b = list[rest[at]].rank ?? 0; if (a < b || (a === b && gap[rest[k]] > gap[rest[at]])) at = k; } const o = list[rest[at]]; rest[at] = rest.at(-1); rest.pop(); this.list.push(o); for (const i of rest) gap[i] = Math.min(gap[i], (list[i].x - o.x) ** 2 + (list[i].y - o.y) ** 2); }
++    const n = list.length, X = Float64Array.from(list, (o) => o.x), Y = Float64Array.from(list, (o) => o.y), gap = Float64Array.from(list, (o) => 1e8 - (o.rank ?? 0) * 1e9), lead = Float64Array.from(list, (o) => (o.rank ?? 0) * 1e9); this.list = []; this.key = ''; this.next = 0;
++    for (let c = 0, at = gap.indexOf(Math.max(...gap)); c < n; c++) { const x = X[at], y = Y[at]; this.list.push(list[at]); gap[at] = NaN; let top = -Infinity; for (let i = 0; i < n; i++) { const d = (X[i] - x) ** 2 + (Y[i] - y) ** 2 - lead[i]; if (d < gap[i]) gap[i] = d; if (gap[i] > top) { top = gap[i]; at = i; } } }
 +  }
 +  // Einmal je Bild, vor show
 +  frame({ view: v, zoom: z, dt }, limit) {
