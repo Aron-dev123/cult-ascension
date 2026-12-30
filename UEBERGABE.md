@@ -150,7 +150,7 @@ Funde stehen mit Dateiname und Zeile in `docs/funde/`, unten nur Stichworte.
   - ⬜ **48A4** (dazu: Belag von Schnee und Dürre liegt weit draußen über, nah unter den Bäumen; `frame()` aus `scenery.js` auch ins Zwischenbild) Stil (35): Gebiet über Wasser, graue Vielecke, Sicheln, Enthüllung, Schilder über Effekten, Frühling/Sommer · Vereinfachen aus 20b1
 - **48B Orte und Bauten:** villages, landmarks, props, structures, works, sprites, marks
   - ✅ **48B1** Stil (35): Ort nachts Braunoliv, Ort überladen (höchstens zwei Schmuckarten, Zählring frei), Wimpelkette, Tafeln und Flammen beim Aufstand
-  - 🔨 **48B2** `villages.js:259`, `:354` · `sprites.js:29` (zweimal) · `structures.js:86`, `:143` samt `marks.js` („Weniger Bewegung")
+  - ✅ **48B2** `villages.js:259`, `:354` · `sprites.js:29` (zweimal) · `structures.js:86`, `:143` samt `marks.js` („Weniger Bewegung")
   - ⬜ **48B3** `villages.js:212` · `structures.js:153`, `:179` · Seuchenlöcher (35) · Vereinfachen aus 20b2
 - **48C Landschaft:** scenery, wildlife, birds, weather, marvels, particles
   - ✅ **48C1** Obergrenzen gleichmäßig verteilen (`scenery.js:304`, `:285`, `wildlife.js:151`, `birds.js:46`) · Regen und Schnee im Bild prüfen · `birds.js:64` · `scenery.js:189`, `:192`

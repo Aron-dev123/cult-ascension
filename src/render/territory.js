@@ -52,7 +52,7 @@ export function survey(state, s) {
   }
   const lobes = near.filter((b) => !state.settlements.some((o) => o !== s && Math.hypot(o.x - b.x, o.y - b.y) < Math.hypot(s.x - b.x, s.y - b.y)))
     .map((b) => ({ cid: b.cid, x: b.x - s.x, y: b.y - s.y, r: (LOBE[b.type] ?? 44) * (1 + b.level * 0.06) }));
-  const sig = parts.map((p) => `${p.cid},${p.share},${p.faith},${p.grade}${p.tear ? 't' : ''}${p.holy ? 'h' : ''}`).join('|') + '#' + lobes.map((b) => `${b.cid},${b.x | 0},${b.y | 0},${b.r | 0}`).join('|') + (s.plague > 0 ? '!' : '');
+  const sig = parts.map((p) => `${p.cid},${p.share},${p.faith},${p.grade}${p.tear ? 't' : ''}${p.holy ? 'h' : ''}`).join('|') + '#' + lobes.map((b) => `${b.cid},${b.x | 0},${b.y | 0},${b.r | 0}`).join('|') + (s.plague > 0 ? '!' : '') + (parts.length > 1 ? `@${Math.round(parts[0].a0 * 20)}` : '');
   return { parts, lobes, sum, sig, plague: s.plague > 0, r: parts.length ? parts[0].r : 0 };
 }
 export const sectorAt = (parts, ang) => parts.find((p) => mod(ang - p.a0, TAU) < p.a1 - p.a0) ?? parts[0];

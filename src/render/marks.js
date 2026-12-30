@@ -86,7 +86,7 @@ function bunting(ctx, s, r, L, pal, t) {
 // Fundort: aufgeschnittener Boden mit Beute, hoher goldener Wimpel, ringsum ein Kranz, der mit der Zeit erlischt.
 // In der Fernsicht wächst alles mit, damit er nie untergeht.
 export function drawSpot(ctx, state, v, pal, night, t, z) {
-  const p = state.spot; if (!p) return;
+  const p = state.spot; if (!p) return; if (land.calm) t = 0;
   const q = Math.max(1, 0.62 / z), m = 70 * q; if (p.x < v.x0 - m || p.x > v.x1 + m || p.y < v.y0 - m || p.y > v.y1 + m) return;
   const left = Math.max(0, Math.min(1, (p.until - state.time) / EVENTS.spotTime)), n = 28, on = Math.ceil(left * n), r = 40, lit = new Path2D(), out = new Path2D(), L = cultLight(GOLD), pop = 1 + 0.03 * Math.sin(t * 3), sway = Math.sin(t * 2.6);
   ctx.save(); ctx.translate(p.x, p.y); ctx.scale(q, q);

@@ -355,7 +355,7 @@ export class Renderer {
     if (sel) this.dots(ctx, sel.x, sel.y, TOWN_RADIUS[sel.size] + 25, z, '#ffffff', t * 0.15, 2.4);
     const selB = state.buildings.find((b) => b.id === ui.selBuilding);
     if (selB) this.drawRadius(ctx, state, selB, z, t, true);
-    for (const b of seen.buildings) drawBuildingLive(ctx, state, b, t, night);
+    for (const b of seen.buildings) drawBuildingLive(ctx, state, b, t, night, z);
     if (level !== 'weit') for (const s of seen.towns) drawPeople(ctx, state, s, this.territory.look(state, s, t), t, night, info);
     if (level !== 'weit') drawPilgrims(ctx, state, info);
     if (level !== 'weit') for (const w of state.wanderers) if (inView(w)) drawWanderer(ctx, w, state, pal, t, night, info);
