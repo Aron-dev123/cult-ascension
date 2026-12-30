@@ -9,6 +9,7 @@ import { hole, eachHole, patternOf } from './patterns.js';
 import { bloom } from './light.js';
 import { Store, snip, cutout, groundShadow, person, figureSprite, folkFrame, SKIN, HAIR, nightTone, pace } from './figures.js';
 import { drawFlame, sheetArt, FOOTPRINT } from './structures.js';
+import { land } from './scenery.js';
 
 export const HALO = [0, 22, 30, 36];  // Halbmesser der Scheiben; der Gott reicht mit seinen Bögen bis 41
 const GOLD = '#e9b445', CREAM = '#fffaf0';
@@ -112,6 +113,8 @@ const arts = new Store(3e6), NONE = { put() {} };
 const once = (key, make, now = false) => arts.get(key) ?? (now || pace.take() ? arts.set(key, make()) : NONE);
 export const clearLeaders = () => arts.clear();
 export const leaderMemory = () => arts.px * 4;
+// Maßstab der gebackenen Figur zu den Bildpunkten je Einheit: nah scharf, ohne mehr zu backen als nötig
+const sharp = (px) => (px < 3.55 ? 3.4 : px < 4.3 ? 4.1 : 5);
 const who = (epoch, c) => `${epoch}${c.color}${c.id}${doctrineOf(c)}${c.isPlayer ? 'du' : c.personality}`;
 const rims = (c) => { const L = cultLight(c.color); return c.isPlayer ? [['#7a5312', 1.75], [GOLD, 1.4], [CREAM, 0.55]] : [[L.cut, 1.3], [CREAM, 0.9]]; };
 const bodyArt = (epoch, c, pose, scale, now) => once(`k${who(epoch, c)}${pose}${scale}`, () => cutout(26, 34, scale, (g, S) => chief(g, S, epoch, c, pose === 'geh1' ? 1 : pose === 'geh2' ? 2 : 0, pose === 'predigt'), rims(c)), now);
@@ -145,39 +148,47 @@ const walks = (F) => !!F.task && (F.task.kind === 'move' || F.channel === 0), ga
 // Einmal je Bild, ehe etwas gezeichnet wird (gait.js). size = wie viel Platz eine Figur bekommt: Weit herausgezoomt sind sie
 // größer gezeichnet und dürfen sich überlappen, sonst stünden sie zu weit von ihrem wahren Ort
 export function placeLeaders(state, t, zoom) {
-  const size = zoom > 0.48 ? 1.12 : 1.4, gone = scene.state === state ? state.time - scene.time : 0; let anew = scene.state !== state || size !== scene.size;
+  const size = zoom > 0.48 ? 1.12 : 1.4, same = scene.state === state, gone = same ? state.time - scene.time : 0, zoomed = size !== scene.size; let anew = !same || zoomed;
   if (gone > 0) scene.at = t; const rest = t - scene.at > 0.2;   // Pause: Dann rückt auch niemand
   for (const c of state.cults) {
-    const F = c.leader; let p = places.get(F); if (!c.alive || F.dead > 0) { if (p) { places.delete(F); anew = true; } continue; }
+    const F = c.leader; let p = places.get(F);
+    if (!c.alive || F.dead > 0) { if (p) { places.delete(F); anew = true; } continue; }
+    // x, y = wahrer Ort zuletzt, dx, dy = Versatz, tx, ty = sein Ziel, sx, sy = Ort der Figur beim letzten Schritt (seen), since = zuletzt gegangen
     if (!p) { places.set(F, (p = { x: F.x, y: F.y, dx: 0, dy: 0, tx: 0, ty: 0, vx: 0, vy: 0, sx: F.x, sy: F.y, seen: -9, since: walks(F) ? state.time : -9, stands: false, fresh: true, nr: 0, look: 0 })); anew = true; }
-    const d = gap(F, p); if (d > 0.01) { p.x = F.x; p.y = F.y; p.since = d > 120 ? -9 : state.time; if (d > 120) { p.stands = false; p.fresh = true; } }
-    const stands = state.time - p.since > 0.25 || state.time < p.since; if (stands !== p.stands) { p.stands = stands; p.nr = ++scene.nr; p.tx = p.ty = p.look = 0; anew = true; }
+    const d = gap(F, p), jump = d > 120; if (d > 0.01) { p.x = F.x; p.y = F.y; p.since = jump ? -9 : state.time; }
+    if (jump) { p.stands = false; p.fresh = true; }
+    const stands = state.time - p.since > 0.25 || state.time < p.since;
+    if (stands !== p.stands) { p.stands = stands; p.nr = ++scene.nr; p.tx = p.ty = p.look = 0; anew = true; }
   }
-  if (anew) settle(state, size, size !== scene.size); scene.state = state; scene.time = state.time;
+  if (anew) settle(state, size, zoomed);
   for (const c of state.cults) {
     const F = c.leader, p = places.get(F); if (!p) continue;
-    if (p.fresh || (rest && size !== scene.size)) { p.dx = p.tx; p.dy = p.ty; p.vx = p.vy = 0; if (p.fresh) { p.sx = F.x + p.dx; p.sy = F.y + p.dy; } p.fresh = false; }
-    else for (let left = Math.min(gone, 0.2), w = p.stands ? 7 : 4; left > 0.001; left -= STEP) { // gedämpfte Feder, höchstens so schnell, wie einer eilt
-      const h = Math.min(left, STEP); p.vx += ((p.tx - p.dx) * w - p.vx * 2) * w * h; p.vy += ((p.ty - p.dy) * w - p.vy * 2) * w * h; const f = Math.min(1, 200 / (Math.hypot(p.vx, p.vy) || 1)); p.vx *= f; p.vy *= f; p.dx += p.vx * h; p.dy += p.vy * h;
-    }
-    if (Math.abs(p.tx - p.dx) + Math.abs(p.ty - p.dy) < 0.05) { p.dx = p.tx; p.dy = p.ty; p.vx = p.vy = 0; }
+    if (p.fresh || (rest && zoomed)) { p.dx = p.tx; p.dy = p.ty; p.vx = p.vy = 0; if (p.fresh) { p.sx = F.x + p.dx; p.sy = F.y + p.dy; } p.fresh = false; } else slip(p, Math.min(gone, 0.2));
     const x = F.x + p.dx, y = F.y + p.dy; if (Math.hypot(x - p.sx, y - p.sy) > 0.6) { p.sx = x; p.sy = y; p.seen = t; }
   }
-  scene.size = size;
+  Object.assign(scene, { state, size, time: state.time });
 }
-// Plätze verteilen: der Reihe nach, jeder an seinem Ort oder auf der nächsten freien Stelle
+// Rücken: gedämpfte Feder, höchstens so schnell, wie einer eilt
+function slip(p, left) {
+  for (const w = p.stands ? 7 : 4; left > 0.001; left -= STEP) {
+    const h = Math.min(left, STEP); p.vx += ((p.tx - p.dx) * w - p.vx * 2) * w * h; p.vy += ((p.ty - p.dy) * w - p.vy * 2) * w * h;
+    const f = Math.min(1, 200 / (Math.hypot(p.vx, p.vy) || 1)); p.vx *= f; p.vy *= f; p.dx += p.vx * h; p.dy += p.vy * h;
+  }
+  if (Math.abs(p.tx - p.dx) + Math.abs(p.ty - p.dy) < 0.05) { p.dx = p.tx; p.dy = p.ty; p.vx = p.vy = 0; }
+}
+// Plätze verteilen: der Reihe nach, jeder an seinem Ort oder auf der nächsten freien Stelle. Wer schon gerückt ist, bleibt dort
 function settle(state, size, anew) {
-  const set = [], at = (c) => places.get(c.leader), list = state.cults.filter((c) => at(c)?.stands).sort((a, b) => (b.isPlayer ? 1 : 0) - (a.isPlayer ? 1 : 0) || at(a).nr - at(b).nr);
+  const set = [], at = (c) => places.get(c.leader), list = state.cults.filter((c) => at(c)?.stands).sort((a, b) => !!b.isPlayer - !!a.isPlayer || at(a).nr - at(b).nr);
   for (const c of list) {
-    const F = c.leader, p = at(c), r = (Math.max(24, HALO[Math.min(3, c.tier || 0)]) + 4) * size, free = (x, y, k) => set.every((o) => Math.hypot(o.x - x, o.y - y) >= (o.r + r) * k), moved = p.tx || p.ty;
+    const F = c.leader, p = at(c), r = (Math.max(24, HALO[Math.min(3, c.tier || 0)]) + 4) * size, free = (x, y, k) => set.every((o) => Math.hypot(o.x - x, o.y - y) >= (o.r + r) * k);
     if (c.isPlayer) p.tx = p.ty = 0;
-    else if (anew || !moved || !free(F.x + p.tx, F.y + p.ty, 0.8)) { p.tx = p.ty = p.look = 0; if (!free(F.x, F.y, 0.8)) findSpot(state, F, p, r, size, free); }
+    else if (anew || !(p.tx || p.ty) || !free(F.x + p.tx, F.y + p.ty, 0.8)) { p.tx = p.ty = p.look = 0; if (!free(F.x, F.y, 0.8)) findSpot(state, F, p, r, size, free); }
     set.push({ x: F.x + p.tx, y: F.y + p.ty, r });
   }
 }
 function findSpot(state, F, p, r, size, free) {
-  const thron = state.buildings.find((b) => b.type === 'thron' && gap(b, F) <= RISE.range), s = thron ? null : state.settlements.find((o) => gap(o, F) <= TOWN_RADIUS[o.size] + 70), mid = thron ?? s, wet = isWater(state.seed, F.x, F.y); let best = 1e9;
-  const look = (x, y, more) => {
+  const thron = state.buildings.find((b) => b.type === 'thron' && gap(b, F) <= RISE.range), town = thron ? null : state.settlements.find((o) => gap(o, F) <= TOWN_RADIUS[o.size] + 70), mid = thron ?? town, wet = isWater(state.seed, F.x, F.y); let best = 1e9;
+  const look = (x, y, more = 0) => {   // weiter Weg, Wasser, Bauten und Häuser zählen als Kosten
     let v = Math.hypot(x - F.x, y - F.y) + more; if (v >= best || !free(x, y, 1)) return;
     if (!wet && isWater(state.seed, x, y)) v += 400;
     if (thron && y < thron.y && Math.abs(x - thron.x) < 42 + 14 * size) v += 200;   // nicht hinter den Thron
@@ -185,66 +196,141 @@ function findSpot(state, F, p, r, size, free) {
     for (const o of state.settlements) if (gap(o, { x, y }) < TOWN_RADIUS[o.size]) v += 150;
     if (v < best) { best = v; p.tx = x - F.x; p.ty = y - F.y; p.look = mid ? Math.sign(mid.x - x) : 0; }
   };
-  if (mid) { const a = Math.atan2(F.y - mid.y, F.x - mid.x), R = Math.max(gap(F, mid), (thron ? FOOTPRINT.thron : TOWN_RADIUS[s.size]) + 14 * size); for (const q of [R, R + r * 2]) for (let k = 1; k <= 36; k++) { const w = a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (TAU / 36); look(mid.x + Math.cos(w) * q, mid.y + Math.sin(w) * q, q - R); } }
-  else for (const q of [1, 1.5, 2, 2.6, 3.4]) for (let k = 0; k < 16; k++) { const w = (k / 16) * TAU; look(F.x + Math.cos(w) * r * q, F.y + Math.sin(w) * r * q, 0); }
+  const round = (o, R, n, a, more) => { for (let k = 0; k < n; k++) look(o.x + Math.cos(a + (k / n) * TAU) * R, o.y + Math.sin(a + (k / n) * TAU) * R, more); };
+  if (!mid) { for (const q of [1, 1.5, 2, 2.6, 3.4]) round(F, r * q, 16, 0); return; }
+  const R = Math.max(gap(F, mid), (thron ? FOOTPRINT.thron : TOWN_RADIUS[town.size]) + 14 * size), a = Math.atan2(F.y - mid.y, F.x - mid.x);
+  round(mid, R, 36, a, 0); round(mid, R + r * 2, 36, a, r * 2);
 }
 
 // Zustände, die gait.js je Bild aus dem Spielstand liest: erschöpft nach einem Duell, auf dem Wasser (Kult-Nummern)
 export const mood = { weary: new Set(), afloat: new Set() };
+// Scheiben je Rang (0 nur weit herausgezoomt): Rückscheibe [Halbmesser, Strahlen], davor die Ringe [Halbmesser, Zacken, Tiefe, Mitte, Farbe, Lochmaß]
+const DISCS = [{ back: [17, 0], rings: [] }, { back: [22, 0], rings: [[18, 0, 0, 0.44, 'hell', 0.5]] }, { back: [30, 0], rings: [[26, 24, 0.16, 0.62, 'dunkel', 0.56], [17.4, 15, 0.17, 0.42, 'blass', 0.44]] }, { back: [41, 14], rings: [[32, 30, 0.13, 0.56, 'dunkel', 0.62], [20, 17, 0.14, 0.42, 'blass', 0.46]] }];
 export function drawLeader(ctx, cult, pal, t, zoom, epoch, night = 0) {
   const F = cult.leader; if (F.dead > 0) return;
   // Gehen zeigt der Weg der Figur: In der Pause steht sie. Ohne Aufstellung (Musterbogen, Doppelgänger) gilt der Auftrag
   const p = places.get(F), slide = p?.stands ? p.tx - p.dx : 0, face = Math.abs(slide) > 3 ? slide : p?.look || F.face, { x, y } = leaderSpot(cult);
-  const k = figureScale(zoom), moving = p ? t - p.seen < 0.2 : walks(F), preach = !!F.task && F.task.kind === 'preach' && F.channel > 0, L = cultLight(cult.color), tier = Math.min(3, cult.tier || 0), dir = face < 0 ? -1 : 1, seed = cult.id * 1.7;
-  const bob = moving ? Math.abs(Math.sin(t * 8 + seed)) * 1.9 : Math.sin(t * 1.6 + seed) * 0.35, hy = y - 6 * k, w = preach ? 0.8 : 0.2, dark = tone(L.deep, L.dark, 0.34), pale = tone(L.paper, L.core, 0.42), R = HALO[tier] || (zoom < 0.45 ? 17 : 0);
-  if (night > 0) bloom(ctx, x, hy, (R + 26) * k, L, night * 0.6);
-  if (R) {
-    if (tier === 3) { backArt(cult, 41, 14).put(ctx, x, hy, k); spin(ctx, ringArt(cult, 32, 30, 0.13, 0.56, dark, 0.62), x, hy, t * w, k); spin(ctx, ringArt(cult, 20, 17, 0.14, 0.42, pale, 0.46), x, hy, -t * w * 1.5, k); }
-    else if (tier === 2) { backArt(cult, 30, 0).put(ctx, x, hy, k); spin(ctx, ringArt(cult, 26, 24, 0.16, 0.62, dark, 0.56), x, hy, t * w, k); spin(ctx, ringArt(cult, 17.4, 15, 0.17, 0.42, pale, 0.44), x, hy, -t * w * 1.5, k); }
-    else { backArt(cult, tier ? 22 : 17, 0).put(ctx, x, hy, k); if (tier) spin(ctx, ringArt(cult, 18, 0, 0, 0.44, tier === 1 ? L.paper : pale, 0.5), x, hy, t * w, k); }
+  const moving = p ? t - p.seen < 0.2 : walks(F), preach = F.task?.kind === 'preach' && F.channel > 0, busy = moving || preach;
+  const k = figureScale(zoom), px = ctx.getTransform().a, L = cultLight(cult.color), tier = Math.min(3, cult.tier || 0), dir = face < 0 ? -1 : 1, seed = cult.id * 1.7, hy = y - 6 * k;
+  const idle = land.calm ? 0 : t, wave = (f) => (land.calm ? 0 : Math.sin(t * f + seed));   // „Weniger Bewegung“: Zierde ruht, Gehen und Predigt bleiben
+  if (night > 0) bloom(ctx, x, hy, ((HALO[tier] || (zoom < 0.45 ? 17 : 0)) + 26) * k, L, night * 0.6);
+  if (tier || zoom < 0.45) {
+    const { back, rings } = DISCS[tier], tint = { hell: L.paper, dunkel: tone(L.deep, L.dark, 0.34), blass: tone(L.paper, L.core, 0.42) }; backArt(cult, ...back).put(ctx, x, hy, k);
+    rings.forEach(([R, teeth, depth, inner, col, h], i) => spin(ctx, ringArt(cult, R, teeth, depth, inner, tint[col], h), x, hy, idle * (preach ? 0.8 : 0.2) * (i ? -1.5 : 1), k));
   }
   standArt(epoch, cult).put(ctx, x, y + 12.4 * k, k);
-  if (zoom > 0.6) { // Gefolge, leicht hinterher
-    const crew = natureOf(cult).crew, n = Math.min(crew.length, 2 + tier), sc = ctx.getTransform().a > 2.4 ? 3.6 : 2.6;
-    for (let i = 0; i < n; i++) { const [dx, dy, v, p] = crew[i], pose = moving ? (p === 'carry' ? 'carry' : 'walk') : preach ? 'raise' : p; figureSprite(epoch, v, pose, folkFrame(pose, t, i * 3 + cult.id), cult.color, false, sc).put(ctx, x + dx * dir * k * 0.96, y + dy * k * 0.9, 1, dir < 0 || dx > 0); }
+  if (zoom > 0.6) for (const [i, [dx, dy, v, own]] of natureOf(cult).crew.slice(0, 2 + tier).entries()) { // Gefolge, leicht hinterher
+    const pose = moving ? (own === 'carry' ? 'carry' : 'walk') : preach ? 'raise' : own;
+    figureSprite(epoch, v, pose, folkFrame(pose, busy ? t : idle, i * 3 + cult.id), cult.color, false, px > 2.4 ? 3.6 : 2.6).put(ctx, x + dx * dir * k * 0.96, y + dy * k * 0.9, 1, dir < 0 || dx > 0);
   }
-  const pose = preach ? 'predigt' : moving ? (Math.sin(t * 8 + seed) > 0 ? 'geh1' : 'geh2') : 'steh', beat = preach ? 3.4 : moving ? 4 : 0.55, tap = Math.max(0, Math.sin(t * beat * 1.6 + seed)) ** (moving || preach ? 1 : 6) * 2.2, sc = k * ctx.getTransform().a > 4.6 ? 5 : 3.4;
-  // Erschöpft: geknickt, tiefer Atem, der Stab stützt
-  const weary = mood.weary.has(cult.id) && !preach, breath = weary ? Math.sin(t * 1.1 + seed) * 0.022 : 0;
-  ctx.save(); ctx.translate(x, y - bob * k); ctx.scale(dir * k, k); if (weary) { ctx.translate(0, 13); ctx.transform(1, 0, -0.13, 0.9 + breath, 0, 0); ctx.translate(0, -13); }
-  if (doctrineOf(cult) === 'glut') drawFlame(ctx, cult.color, FIRE[0] + 0.3, FIRE[1] + 1 - tap, 0.95, t, seed);
+  // Der Stab stößt auf; erschöpft: geknickt, tiefer Atem, der Stab stützt
+  const step = Math.sin(t * 8 + seed), bob = moving ? Math.abs(step) * 1.9 : wave(1.6) * 0.35, pose = preach ? 'predigt' : moving ? (step > 0 ? 'geh1' : 'geh2') : 'steh', sc = sharp(k * px);
+  const tap = (busy ? Math.max(0, Math.sin(t * (preach ? 5.44 : 6.4) + seed)) : Math.max(0, wave(0.88)) ** 6) * 2.2, weary = mood.weary.has(cult.id) && !preach;
+  ctx.save(); ctx.translate(x, y - bob * k); ctx.scale(dir * k, k); if (weary) { ctx.translate(0, 13); ctx.transform(1, 0, -0.13, 0.9 + wave(1.1) * 0.022, 0, 0); ctx.translate(0, -13); }
+  if (doctrineOf(cult) === 'glut') drawFlame(ctx, cult.color, FIRE[0] + 0.3, FIRE[1] + 1 - tap, 0.95, idle, seed);
   gearArt(epoch, cult, sc).put(ctx, 0, -tap); bodyArt(epoch, cult, pose, sc).put(ctx, 0, 0); ctx.restore();
-  if (tier === 3) for (let i = 0; i < 6; i++) { const a = t * 0.3 + (i / 6) * TAU; ctx.save(); ctx.translate(x + Math.cos(a) * 36.5 * k, hy + (Math.sin(a) * 36.5 + Math.sin(t * 1.7 + i) * 1.4) * k); ctx.rotate(Math.sin(t + i * 2) * 0.25 + a + Math.PI / 2); sheetArt(cult).put(ctx, 0, 0, 0.92 * k); ctx.restore(); }
-  if (night > 0) bloom(ctx, x + 13 * k * dir, y - 17 * k, 11 * k * (1 + Math.sin(t * 7) * 0.06), L, night * 0.7);
+  if (tier === 3) for (let i = 0; i < 6; i++) { // schwebende Bögen
+    const a = idle * 0.3 + (i / 6) * TAU; ctx.save(); ctx.translate(x + Math.cos(a) * 36.5 * k, hy + (Math.sin(a) * 36.5 + Math.sin(idle * 1.7 + i) * 1.4) * k); ctx.rotate(Math.sin(idle + i * 2) * 0.25 + a + Math.PI / 2); sheetArt(cult).put(ctx, 0, 0, 0.92 * k); ctx.restore();
+  }
+  if (night > 0) bloom(ctx, x + 13 * k * dir, y - 17 * k, 11 * k * (1 + Math.sin(idle * 7) * 0.06), L, night * 0.7);
 }
 
 // ---------- Jünger ----------
 export const TRAITS = ['redner', 'heiler', 'waechter', 'baumeister', 'spaeher', 'haendler', 'verfuehrer'];
-const LOOK = {
-  redner: { cloth: '#8c7f8e', form: 'mann', hat: null, q: { l: [0.9, -0.9], r: [1.9, 2.1] } }, heiler: { cloth: '#93a28c', form: 'frau', hat: 'haube', q: { l: [0.8, -0.9], r: [0.8, -0.9] } },
-  waechter: { cloth: '#7d8492', form: 'mann', hat: 'kappe', hatCol: '#6b7180', robe: false, q: { l: [0.7, 0.2], r: [0.5, 0.2] } }, baumeister: { cloth: '#a78d6c', form: 'arbeiter', hat: 'bast', q: { l: [1, 1.7], r: [1.1, 2] } },
-  spaeher: { cloth: '#7f8d7e', form: 'mann', hat: 'kappe', hatCol: '#5f6d60', robe: false, q: { l: [0.4, 0.1], r: [1.7, 2.5] } }, haendler: { cloth: '#b0977a', form: 'mann', hat: 'tuch', hatCol: '#d9c9ac', q: { l: [0.4, 0.2], r: [1.3, 1.9] } }, verfuehrer: { cloth: '#6f5d78', form: 'frau', hat: null, robe: true, q: { l: [0.5, 0.6], r: [1.8, 2.5] } },
+// Kleidung und Gegenstand je Epoche: l, r = Arme (Winkel wie in figures.js), back = hinter dem Leib, hold = davor und in den Händen.
+// K: cut schneidet ein Papierteil (SVG-Pfad oder Ecken), rod zieht einen Stab, ink zeichnet dünn, at setzt um; R, L = Hände, H = Kopf, C = Kultlicht
+const LEAF = 'M0 0Q1.9 -2.6 0 -6.4Q-1.9 -2.6 0 0Z', ring = (x, y, r, q = r) => `M${x - r} ${y}a${r} ${q} 0 1 0 ${2 * r} 0a${r} ${q} 0 1 0 ${-2 * r} 0Z`, box = (x, y, w, h) => `M${x} ${y}h${w}v${h}h${-w}Z`;
+const leaves = (K, x, y, list) => { for (const [a, k, c] of list) K.at(x, y, a, k, () => K.cut(LEAF, c, { lift: 0.4 })); };
+const apron = (K, col) => K.cut('M-2.3 -2.2H2.3L3 4.6Q0 5.6 -3 4.6Z', col, { lift: 0.4 });
+const DRESS = {
+  stamm: {
+    redner: { cloth: '#a5795a', hat: 'band', robe: true, l: [0.9, -0.9], r: [1.9, 2.1], hold(K) { // Muscheltrompete
+      K.cut('M1.4 -7.4Q4.4 -8.4 5.6 -11.2L7 -10.6L7.8 -13L9.4 -11.8L11 -13.6L11.8 -11.6Q14.6 -9.6 13.4 -6Q11.6 -3.6 8 -4.4Q4.4 -5 1.4 -6Z', '#f0d3c0', { light: CREAM }); K.cut(ring(11.4, -7.8, 1.7, 3), '#c4806c', { lift: 0 }); K.ink('M4.4 -8.6Q5.4 -7 4.8 -5.4M6.8 -10.4Q8.4 -7.6 7.2 -4.8', '#b98c72', 0.6); } },
+    heiler: { cloth: '#8f9670', form: 'frau', l: [0.8, -0.9], r: [1.7, 2.5], hold(K) { // Kräuterbündel und Tonschale
+      leaves(K, ...K.R, [[-0.75, 1, '#7f9a68'], [0.95, 1, '#8fa878'], [-0.35, 1.2, '#a6b98c'], [0.55, 1.2, '#7f9a68'], [0.1, 1.35, '#b7c79c']]); K.cut(box(K.R[0] - 1.2, K.R[1] - 1.2, 2.4, 1.5), '#c9ae82', { lift: 0.3 });
+      K.cut('M-5 0.4H3.4Q2.8 5 -0.8 5Q-4.4 5 -5 0.4Z', '#c08f72'); K.cut(ring(-0.8, 0.5, 4.2, 1), '#7f9a68', { lift: 0 }); leaves(K, 0, K.H[1] - 1.6, [[-1.3, 0.62, '#8fa878'], [1.3, 0.62, '#8fa878'], [-0.6, 0.6, '#b7c79c'], [0.6, 0.6, '#b7c79c'], [0, 0.62, '#8fa878']]); } },
+    waechter: { cloth: '#8b705a', hat: 'band', l: [0.7, 0.2], r: [0.5, 0.2], hold(K) { // Rindenschild und Speer
+      K.rod([[K.R[0], 6.4], [K.R[0] + 0.6, -11]], 1.1, '#7a604c'); K.at(K.R[0] + 0.6, -10.6, 0, 0.75, () => K.cut(LEAF, '#a39c9c', { lift: 0.4 }));
+      K.cut(ring(-5.4, -0.4, 4.6, 7.6), '#a8784f', { light: '#dcb78c', edge: 0.6 }); K.ink('M-7.8 -4.6Q-8.4 0 -7.6 4M-3.2 -5.2Q-2.4 -0.6 -3.2 4.4M-5.6 -7Q-5.2 -5.4 -5.6 -4M-5.4 3.6Q-5 5 -5.4 6.4', '#6d4d36', 0.6); for (const y of [-2.6, 0, 2.6]) K.cut(ring(-5.5, y, 1.05), K.C.core, { lift: 0 }); } },
+    baumeister: { cloth: '#a58a68', form: 'arbeiter', hat: 'band', l: [0.9, 0.5], r: [1.9, 2.9], // Balken auf der Schulter, Steinhammer
+      hold(K) { K.rod([[2, -5], [13.2, -9.8]], 3.5, '#a07a56'); K.rod([[-1.8, -3.6], [-12.6, 1]], 3.5, '#a07a56'); K.cut(ring(13.2, -9.8, 1.3, 1.8), '#e2c89c', { lift: 0 }); K.ink(ring(13.2, -9.8, 0.55, 0.85), '#a07a56', 0.35);
+        const [x, y] = K.L; K.rod([[x, y - 1.6], [x - 0.6, y + 3.4]], 1.1, '#7a604c'); K.rod([[x - 3.8, y + 3.9], [x + 2.6, y + 4.3]], 3.2, '#a39c9c'); K.ink(`M${x - 1.2} ${y + 2.6}v3M${x + 0.2} ${y + 2.7}v3`, '#e2c89c', 0.6); } },
+    spaeher: { cloth: '#7f8762', hat: 'band', l: [1.3, 1.9], r: [2.3, -2.36], hold(K) { // Blätterumhang, Falke auf der Faust, Hand über den Augen
+      leaves(K, 0, -4.8, [[2.5, 1, '#7f9a68'], [-2.5, 1, '#8fa878'], [2.95, 1.05, '#a6b98c'], [-2.95, 1.05, '#7f9a68']]); K.rod([[2.9, -8.3], [-0.6, -9]], 1.3, K.skin);
+      K.at(K.L[0], K.L[1] - 0.6, 0, 1, () => { K.cut('M-2.2 -3L-3.6 3.6L-0.8 2.6L0.6 -1Z', '#6f5a4c', { lift: 0.3 }); K.cut('M-2.6 -4.6Q-2.4 -9 0.6 -8.8Q2.6 -8.4 2.5 -6Q2.4 0 -0.4 0.6Q-2.6 -0.6 -2.6 -4.6Z', '#efe0c6', { lift: 0.5 }); K.cut('M-2.6 -5.6Q-0.2 -5 -0.4 -1Q-1.4 0.8 -2.6 1.4Q-3.6 -2 -2.6 -5.6Z', '#8d6f57', { lift: 0.4 }); K.cut('M-2.4 -6.4Q-1.8 -9.2 0.8 -8.9Q2.7 -8.4 2.6 -7L4.3 -6.2L2.4 -5.8Q0 -6.6 -2.4 -6.4Z', '#8d6f57', { lift: 0.3 }); K.cut(ring(1.2, -7.4, 0.5), '#2b1f2a', { lift: 0, light: '#2b1f2a' }); }); } },
+    haendler: { cloth: '#b48d63', hat: 'tuch', hatCol: '#96584a', l: [1.5, 1.8], r: [1.5, 1.8], // Tragjoch mit zwei Körben
+      hold(K) { K.rod([[-11.6, -4], [-6, -5.4], [6, -5.4], [11.6, -4]], 1.2, '#7a604c'); for (const d of [-1, 1]) { K.ink(`M${d * 11} -4L${d * 13.4} 0.8M${d * 11} -4L${d * 8.4} 0.8`, '#6d5644', 0.5); for (const [u, c] of d < 0 ? [[-1.7, '#b9604c'], [0.2, '#e4c67e'], [1.8, '#b9604c']] : [[-1.3, '#cf8f55'], [1.3, '#c3cbd0']]) K.cut(ring(d * 10.9 + u, 0.2, 1.6), c, { lift: 0.2 }); K.cut(`M${d * 10.9 - 3.3} 0.8H${d * 10.9 + 3.3}Q${d * 10.9 + 2.8} 5 ${d * 10.9} 5Q${d * 10.9 - 2.8} 5 ${d * 10.9 - 3.3} 0.8Z`, '#c9a570'); K.ink(`M${d * 10.9 - 2.8} 2.6H${d * 10.9 + 2.8}`, '#8d6f45', 0.5); } } },
+    verfuehrer: { cloth: '#8c6070', form: 'frau', l: [0.9, -1.1], r: [1.6, 2.2], hold(K) { // große Blüte in der Hand, Blüten im Haar
+      const bloom = (x, y, k, c) => K.at(x, y, 0.2, k, () => { for (let i = 0; i < 7; i++) K.at(0, 0, (i / 7) * TAU, 0.62, () => K.cut(LEAF, c, { lift: 0.3 })); K.cut(ring(0, 0, 1.3), GOLD, { lift: 0 }); });
+      K.rod([[K.R[0] - 0.6, K.R[1] + 3.4], K.R, [K.R[0] + 0.8, K.R[1] - 3]], 0.9, '#7f9a68'); bloom(K.R[0] + 1, K.R[1] - 4.4, 1.2, '#f3c9c0'); bloom(-2.2, K.H[1] - 2.2, 0.5, '#f3c9c0'); bloom(0.3, K.H[1] - 3.1, 0.56, K.C.warm); bloom(2.5, K.H[1] - 2, 0.5, '#f3c9c0'); } },
+  },
+  mittel: {
+    redner: { cloth: '#7d6c86', l: [1.2, 1.9], r: [1.8, 2.7], hold(K) { // Ausrufer: Schriftrolle und Handglocke
+      beret(K, '#5f5470'); const [x, y] = K.L; K.cut(box(x - 3, y, 6, 10), '#fbf4e2', { light: GOLD }); K.ink(`M${x - 1.8} ${y + 2.6}h3.6M${x - 1.8} ${y + 4.2}h2.8M${x - 1.8} ${y + 5.8}h3.6`, '#8a7560', 0.6); for (const q of [0, 10]) K.rod([[x - 3.5, y + q], [x + 3.5, y + q]], 1.3, '#e6d3ab'); K.cut(ring(x + 1.2, y + 8, 1.1), K.C.deep, { lift: 0.2 });
+      K.at(...K.R, -0.6, 1.05, () => { K.rod([[0, -1.4], [0, 1.6]], 1.2, '#6c584b'); K.cut(ring(0, 7.2, 1), '#8a6a30', { lift: 0 }); K.cut('M-1.3 1.4H1.3Q1.7 4.6 3.9 6.8H-3.9Q-1.7 4.6 -1.3 1.4Z', '#dba84a', { light: '#ffe9b0' }); K.ink('M-3 5.6H3', '#8a6a30', 0.6); }); } },
+    heiler: { cloth: '#7e8f98', form: 'frau', hat: 'haube', l: [0.55, 0.2], r: [1.35, 1.95], hold(K) { // Schürze, Kräuterkorb und Phiole
+      apron(K, '#fbf6ea'); const [x, y] = K.L; leaves(K, x - 0.6, y + 1.6, [[-0.8, 0.7, '#7c9682'], [0.7, 0.7, '#9db09a'], [0, 0.8, '#9db09a']]); K.cut(`M${x - 3.6} ${y + 1.2}H${x + 2.4}L${x + 1.7} ${y + 4.6}H${x - 2.9}Z`, '#b08d5e'); K.ink(`M${x - 3.2} ${y + 2.8}H${x + 2}`, '#7d6140', 0.45);
+      const [u, v] = K.R; K.cut(`M${u - 1.1} ${v - 3.6}H${u + 1.5}V${v - 0.2}A4 4 0 1 1 ${u - 1.1} ${v - 0.2}Z`, '#e8f0e8', { light: '#ffffff' }); K.cut(`M${u - 3.4} ${v + 2.6}H${u + 3.8}A3.7 3.7 0 0 1 ${u - 3.4} ${v + 2.6}Z`, '#8fb56a', { lift: 0 }); K.cut(box(u - 1, v - 5.2, 2.4, 1.8), '#a07c54', { lift: 0.2 }); K.cut(ring(u + 1.2, v + 1, 0.6), '#ffffff', { lift: 0 }); } },
+    waechter: { cloth: '#8d929e', l: [0.7, 0.2], r: [0.5, 0.2], hold(K) { // Eisenhut, Wappenschild, Lanze mit Wimpel
+      const [, y] = K.H; K.cut(`M-3.2 ${y - 1}Q-2.6 ${y - 4.6} 0 ${y - 4.6}Q2.6 ${y - 4.6} 3.2 ${y - 1}Z`, '#a9aeb9', { light: '#eef0f4' }); K.cut(ring(0, y - 1.1, 5, 1.2), '#8f95a3', { light: '#eef0f4' });
+      const x = K.R[0]; K.rod([[x, 6.4], [x + 0.4, -14]], 1, '#8a6c50'); K.cut(`M${x + 0.6} -13.6L${x + 7.6} -11.8L${x + 0.6} -9.4Z`, K.C.deep, { light: K.C.warm });
+      K.cut('M-10.6 -5.8H-0.6V0.4Q-1.2 5 -5.6 7.2Q-10 5 -10.6 0.4Z', '#fdf6e4', { light: GOLD, edge: 0.7 }); K.cut('M-10.2 -5.4H-1V-2.4H-10.2Z', K.C.deep, { lift: 0 }); for (const [u, v] of [[-7.6, 0], [-3.6, 0], [-5.6, 3.4]]) K.cut(ring(u, v, 1.15), K.C.deep, { lift: 0 }); } },
+    baumeister: { cloth: '#9a8a78', hat: 'bast', l: [1, 1.7], r: [1.1, 2], hold(K) { // Lederschürze, Winkelmaß mit Maßstrichen: ein einziger rechter Winkel, nie ein Zickzack (Rune!)
+      apron(K, '#a9774c'); const [x, y] = K.L, [u, v] = K.R; K.cut([[x - 1.5, y - 9.4], [x + 1.5, y - 9.4], [x + 1.5, y + 3.6], [x - 5.8, y + 3.6], [x - 5.8, y + 0.7], [x - 1.5, y + 0.7]], '#ecd9ae', { light: GOLD }); K.ink([0, 1, 2, 3, 4].map((k) => `M${x - 1.3} ${y - 8 + k * 1.9}h${k % 2 ? 0.9 : 1.6}`).join('') + `M${x - 4.4} ${y + 0.9}v1.2M${x - 2.7} ${y + 0.9}v1.2`, '#6f5a44', 0.45);
+      K.rod([[u, v + 2.4], [u + 0.8, v - 4.4]], 1.1, '#8a6c50'); K.rod([[u - 2.4, v - 5.1], [u + 4.4, v - 4.1]], 2.8, '#8f909b'); } },
+    spaeher: { cloth: '#66745f', hat: 'haube', hatCol: '#66745f', robe: true, l: [0.4, 0.1], r: [1.7, 2.5], hold(K) { // Kapuzenumhang und Fernrohr
+      K.cut('M-3.9 -4.4Q0 -6.2 3.9 -4.4L4.4 -1.6Q0 0.4 -4.4 -1.6Z', '#7c8b72', { lift: 0.6 }); K.at(1.4, K.H[1] + 0.2, -0.3, 1, () => { K.cut(box(0, -1.1, 4.4, 2.2), '#a8824c'); K.cut(box(4, -1.6, 4, 3.2), '#c79c58', { light: '#ffe9b0' }); K.cut(box(7.6, -2.1, 4.2, 4.2), '#dcb468', { light: '#ffe9b0' }); K.cut(ring(11.8, 0, 0.8, 2), K.C.core, { lift: 0 }); }); } },
+    haendler: { cloth: '#8a5f58', robe: true, belly: 0.7, l: [0.4, 0.2], r: [1.5, 2.1], // Pelzkragen, Warensack und Waage
+      back(K) { const y = K.H[1]; K.cut(`M-6.8 3Q-8 ${y - 4} -3 ${y - 5}H3Q8 ${y - 4} 6.8 3Z`, '#c3a274'); K.cut(ring(0, y - 5.4, 5.4, 1.9), '#e6d7bb', { lift: 0 }); },
+      hold(K) { beret(K, '#6d4a48'); K.cut('M-3.6 -5Q0 -3.2 3.6 -5L4 -3Q0 -1 -4 -3Z', '#efe4cf', { lift: 0.4 }); const [x, y] = K.R; K.rod([[x, y], [x, y - 3.6]], 0.8, GOLD); K.rod([[x - 4.4, y - 2.8], [x + 4.4, y - 2.8]], 0.9, GOLD); for (const d of [-1, 1]) { const u = x + d * 4.4, v = y + 1.8 + d * 0.8; K.ink(`M${u} ${y - 2.8}L${u - 2} ${v}M${u} ${y - 2.8}L${u + 2} ${v}`, '#4a3f42', 0.4); K.cut(`M${u - 2.4} ${v}H${u + 2.4}Q${u} ${v + 3.6} ${u - 2.4} ${v}Z`, GOLD, { lift: 0.2 }); } } },
+    verfuehrer: { cloth: '#79546f', form: 'frau', l: [0.5, 0.6], r: [1.8, 2.5], hold(K) { // Spitzhut mit Schleier, Handspiegel
+      const [, y] = K.H; K.cut(`M0.4 ${y - 11.4}Q-8 ${y - 6} -6.4 ${y + 6}Q-4.4 ${y + 1} -2.4 ${y - 2}Z`, '#f4ecdf', { lift: 0.3 }); K.cut(`M-3 ${y - 1.4}L0.6 ${y - 12}L3 ${y - 1.4}Q0 ${y - 2.8} -3 ${y - 1.4}Z`, '#a5788f', { light: GOLD }); K.ink(`M-2.7 ${y - 2.2}Q0 ${y - 3.5} 2.7 ${y - 2.2}`, K.C.deep, 1.1);
+      const [u, v] = K.R; K.rod([[u, v + 2], [u + 0.6, v - 1.6]], 1.3, GOLD); K.cut(ring(u + 1, v - 5.4, 3.7, 4.3), GOLD); K.cut(ring(u + 1, v - 5.4, 2.6, 3.2), '#a9c6cf', { lift: 0 }); K.ink(`M${u - 0.4} ${v - 4.4}l2 -2.6M${u + 1.2} ${v - 4}l1.4 -1.8`, '#ffffff', 0.7); } },
+  },
+  neu: {
+    redner: { cloth: '#5d6370', l: [0.9, -0.9], r: [1.9, 2.1], hold(K) { // Anzug, Schlips und Megafon
+      suit(K); K.cut('M1.8 -8L4.4 -8.8V-5L1.8 -5.8Z', '#4c5260', { lift: 0.2 }); K.cut('M4 -9.2L11.6 -13V-1.4L4 -4.8Z', '#eceae4', { light: '#ffffff' }); K.cut('M6.4 -10.4L8 -11.2V-3L6.4 -3.7Z', K.C.deep, { lift: 0 }); K.cut(ring(11.7, -7.2, 1.5, 5.8), '#b4b6bb', { light: '#ffffff' }); K.cut(ring(11.8, -7.2, 0.7, 3.2), '#4c5260', { lift: 0 }); } },
+    heiler: { cloth: '#f2f0ea', form: 'frau', robe: true, sleeve: '#f2f0ea', l: [0.8, -0.9], r: [0.45, 0.1], hold(K) { // weißer Kittel, Abhörschlauch, Koffer mit Blatt
+      K.ink('M0 -2.6V5', '#9aa0a6', 0.5); K.cut('M-1.5 -5.2H1.5L0 -2Z', '#8fa89a', { lift: 0 }); K.ink('M-1.9 -5Q-2.4 -0.6 0 -0.4Q2.4 -0.6 1.9 -5M0 -0.4V1.4', '#3d4352', 0.75); K.cut(ring(0, 2, 1.1), '#c9ced4', { lift: 0.2 });
+      const [x, y] = K.R; K.ink(`M${x - 0.8} ${y + 1.2}V${y - 0.4}H${x + 2.8}V${y + 1.2}`, '#3d4352', 0.9); K.cut(`M${x - 3.2} ${y + 0.8}h8.6v5.4h-8.6Z`, '#c3a078', { light: '#f0dcbc' }); K.cut(ring(x + 1.1, y + 3.5, 2), '#fbf7ea', { lift: 0 }); K.at(x + 0.1, y + 4.8, 0.6, 0.46, () => K.cut(LEAF, '#5f8a5a', { lift: 0 })); } },
+    waechter: { cloth: '#6d7583', l: [0.7, 0.2], r: [0.3, 0.1], hold(K) { // Helm mit Blende, Schutzweste, Lochschild mit Sichtfenster
+      K.cut('M-3 -5H-1.2V-3.6H1.2V-5H3L3.4 1.6H-3.4Z', '#454c5a', { lift: 0.5 }); for (const y of [-1.8, 0.4]) K.cut(box(-3.2, y, 6.4, 0.9), '#eef0e6', { lift: 0 }); const h = K.H[1]; K.cut(`M-3.5 ${h + 0.4}Q-4 ${h - 4.6} 0 ${h - 4.6}Q4 ${h - 4.6} 3.5 ${h + 0.4}L2.6 ${h - 1}H-2.6Z`, '#434a58', { light: '#8d95a5' }); K.cut(`M-2.7 ${h - 2.6}H3.6V${h - 1.2}H-2.7Z`, '#c8d3d8', { lift: 0 });
+      const x = K.R[0]; K.cut(box(x - 0.9, K.R[1] - 2.4, 2, 4), '#30343f', { lift: 0.2 }); K.rod([[x + 0.6, K.R[1] - 2.4], [x + 0.6, K.R[1] - 5]], 0.5, '#30343f');
+      K.cut('M-11 -6.6Q-6 -9.6 -1 -6.6V5.2Q-6 8.4 -11 5.2Z', '#8e97a3', { light: '#ffffff', edge: 0.6 }); K.cut('M-9.8 -5.6Q-6 -7.8 -2.2 -5.6V-1.6H-9.8Z', '#e6eef0', { lift: 0 }); K.ink('M-8.4 -2.8L-5.8 -5.8M-6 -2.8L-4 -5', '#ffffff', 0.8); K.cut('M-10.9 -0.8H-1.1V1.2H-10.9Z', K.C.deep, { lift: 0 });
+      K.ink([0, 1, 2, 3, 4].map((c) => [0, 1].map((r) => `M${-9.2 + c * 1.6} ${2.8 + r * 1.7}h0.01`).join('')).join(''), '#3d4352', 0.95); } },
+    baumeister: { cloth: '#8b8f96', l: [1.1, 1.5], r: [1.45, 1.85], hold(K) { // Helm, Warnweste, Bauplan und Wasserwaage
+      const [, h] = K.H; K.cut('M-3 -5H-1L0 -2.6L1 -5H3L3.4 2H-3.4Z', '#d59a4e', { lift: 0.4 }); K.cut(box(-3.3, -0.4, 6.6, 1), '#f6f1e0', { lift: 0 }); K.cut(`M-3.4 ${h - 0.9}Q-3.4 ${h - 5} 0 ${h - 5}Q3.4 ${h - 5} 3.4 ${h - 0.9}Z`, '#ecc25c', { light: '#fff1c4' }); K.cut(box(-4.2, h - 1.4, 8.8, 1.1), '#d9a73e', { lift: 0.2 });
+      const [x, y] = K.L, [u, v] = K.R; K.cut(box(x - 4, y - 4.4, 7, 8), '#f3f1ea', { light: '#ffffff' }); K.ink(`M${x - 2.8} ${y + 2.4}V${y - 0.8}L${x - 0.5} ${y - 3}L${x + 1.8} ${y - 0.8}V${y + 2.4}ZM${x - 0.5} ${y + 2.4}V${y + 0.4}`, '#6c7484', 0.6); K.rod([[x - 4.3, y + 3.8], [x + 3.3, y + 3.8]], 1.2, '#dcdad2');
+      K.cut(box(u - 6, v - 3.4, 12, 3), '#e3c04e', { light: '#fff1c4' }); K.cut(box(u - 1.8, v - 2.9, 3.6, 1.9), '#c5e08a', { lift: 0 }); K.ink(`M${u - 0.8} ${v - 2.9}v1.9M${u + 0.8} ${v - 2.9}v1.9`, '#4c5a34', 0.4); K.cut(ring(u - 4.2, v - 1.9, 0.7), '#4c5260', { lift: 0 }); K.cut(ring(u + 4.2, v - 1.9, 0.7), '#4c5260', { lift: 0 }); } },
+    spaeher: { cloth: '#7f8468', hat: 'kappe', hatCol: '#5d644c', l: [2.3, -2.36], r: [2.3, -2.36], // Rucksack mit Antenne, Fernglas
+      back(K) { K.cut('M-5.6 -4.6H5.6L6 2.4H-6Z', '#6a6f58'); K.cut([[-4.8, -4.6], [-6.4, -15], [-5.7, -15], [-3.9, -4.6]], '#4c5260', { light: null }); K.cut(ring(-6, -15, 1.1), K.C.core, { lift: 0 }); },
+      hold(K) { const y = K.H[1] + 0.2; K.cut(box(-3, -2.4, 2.2, 2), '#6f7459', { lift: 0.2 }); K.cut(box(1, -2.4, 2.2, 2), '#6f7459', { lift: 0.2 }); K.cut(box(-1, y - 1, 2, 1.8), '#30343f', { lift: 0 }); for (const d of [-1, 1]) { K.cut(ring(d * 4.3, y + 0.5, 1.2), K.skin, { lift: 0 }); K.cut(ring(d * 2.1, y - 0.3, 2), '#3d4352', { light: '#aeb6c6' }); K.cut(ring(d * 2.1, y - 0.3, 1.15), K.C.core, { lift: 0 }); } } },
+    haendler: { cloth: '#9a8f7c', hat: 'schieber', l: [0.95, -0.2], r: [0.95, -0.2], hold(K) { // Bauchladen mit Preisschild
+      K.ink('M-2.6 -5L-6.4 -0.4M2.6 -5L6.4 -0.4', '#4c5260', 0.9); for (const [x, w, h, c] of [[-6.6, 2.6, 3.6, '#b9604c'], [-3.6, 2.2, 2.4, '#e4c67e'], [-1, 1.6, 4.2, '#8fae74'], [1, 2.8, 2.8, '#c99f6b'], [4.2, 2.2, 3.8, '#c3cbd0']]) K.cut(box(x, -0.4 - h, w, h), c, { lift: 0.3 }); K.cut('M-7.6 -0.6H7.6L7 3H-7Z', '#a98a68', { light: '#e6cfa8' });
+      K.cut('M5.4 1.4L9.2 0.2L13 1.4V7H5.4Z', '#fbf7ea', { light: '#ffffff' }); K.cut(ring(9.2, 1.9, 0.6), '#4c5260', { lift: 0 }); K.ink('M7.2 6L11.2 3', K.C.deep, 0.8); K.cut(ring(7.5, 3.6, 0.75), K.C.deep, { lift: 0 }); K.cut(ring(10.9, 5.6, 0.75), K.C.deep, { lift: 0 }); } },
+    verfuehrer: { cloth: '#5d4a64', form: 'frau', robe: false, l: [0.9, -1.1], r: [1.8, 2.2], hold(K) { // Sonnenbrille, Telefon am Stab, das Herz schon gesendet
+      const y = K.H[1] + 0.3, [u, v] = K.R; K.cut(`M-2.7 ${y - 0.9}H2.7L2.2 ${y + 1}H0.5L0 ${y - 0.1}L-0.5 ${y + 1}H-2.2Z`, '#22242e', { lift: 0, light: '#8d93a4' }); K.rod([[u - 1, v + 1.6], [u + 2.4, v - 4]], 0.8, '#6c7484');
+      K.at(u + 3, v - 6.6, 0.12, 1, () => { K.cut('M-2.7 -4.2H2.7V4.2H-2.7Z', '#30343f', { light: '#aeb6c6' }); K.cut(box(-2, -3.4, 4, 6.8), K.C.core, { lift: 0 }); K.cut('M0 2.2Q-3.4 -0.6 -1.4 -1.8Q-0.3 -2.2 0 -0.9Q0.3 -2.2 1.4 -1.8Q3.4 -0.6 0 2.2Z', K.C.deep, { lift: 0 }); }); } },
+  },
 };
-function token(trait, L) {
-  return (g, S, h) => {
-    const o = { ...h.opt, shade: L.cut, lift: 0.7 }, [rx, ry] = h.aR[2], [lx, ly] = h.aL[2], sn = (f, c, q = {}) => snip(g, S, P(f), h.N(c), { ...o, ...q });
-    if (trait === 'redner') { sn((p) => poly(p, [[h.hx + 1.6, h.hy + 0.8], [h.hx + 9.4, h.hy - 4.2], [h.hx + 10.8, h.hy + 3.4], [h.hx + 1.8, h.hy + 2.6]]), '#f3e8d2', { light: GOLD }); sn((p) => p.ellipse(h.hx + 10.1, h.hy - 0.4, 1.5, 3.9, -0.16, 0, TAU), L.deep); }
-    if (trait === 'heiler') { for (const [a, l, c] of [[-2.3, 6, '#8fa583'], [-0.8, 6, '#a9ba9b'], [-1.57, 7.4, '#8fa583'], [-1.95, 5.4, '#bccab0'], [-1.2, 5.4, '#bccab0']]) sn((p) => { const u = 0, v = 1.2, k = Math.cos(a), s = Math.sin(a); p.moveTo(u, v); p.quadraticCurveTo(u + k * l * 0.5 - s * 1.8, v + s * l * 0.5 + k * 1.8, u + k * l, v + s * l); p.quadraticCurveTo(u + k * l * 0.5 + s * 1.8, v + s * l * 0.5 - k * 1.8, u, v); }, c, { lift: 0.4 }); sn((p) => { p.moveTo(-4.6, 0.6); p.quadraticCurveTo(-3.6, 5.4, 0, 5.4); p.quadraticCurveTo(3.6, 5.4, 4.6, 0.6); p.closePath(); }, '#e9ddc6', { light: GOLD }); }
-    if (trait === 'waechter') { sn((p) => { p.moveTo(-9.4, -5.6); p.quadraticCurveTo(-5.2, -7.4, -1, -5.6); p.lineTo(-1, 1); p.quadraticCurveTo(-1.6, 5, -5.2, 7); p.quadraticCurveTo(-8.8, 5, -9.4, 1); p.closePath(); }, '#f3ead8', { light: GOLD, edge: 0.6 }); g.fillStyle = L.deep; for (const [u, v] of [[-5.2, -3.4], [-7.2, -0.6], [-3.2, -0.6], [-5.2, 2.2]]) { g.beginPath(); g.arc(u, v, 0.95, 0, TAU); g.fill(); } h.stroke([[rx, -11], [rx + 0.4, 6.2]], 1, h.N('#8a6c50')); }
-    if (trait === 'baumeister') { // Winkelmaß mit Maßstrichen: ein einziger rechter Winkel, nie ein Zickzack (Rune!)
-      sn((p) => poly(p, [[lx - 1.5, ly - 9.4], [lx + 1.3, ly - 9.4], [lx + 1.3, ly + 3.4], [lx - 5.6, ly + 3.4], [lx - 5.6, ly + 0.8], [lx - 1.5, ly + 0.8]]), '#ecd9ae', { light: GOLD }); g.fillStyle = h.N('#6f5a44'); for (let k = 0; k < 5; k++) g.fillRect(lx - 1.4, ly - 8.2 + k * 1.9, k % 2 ? 0.9 : 1.5, 0.45); for (let k = 0; k < 2; k++) g.fillRect(lx - 4.6 + k * 1.7, ly + 0.9, 0.45, 1.2);
-      h.stroke([[rx, ry + 2], [rx + 0.8, ry - 4.4]], 1, h.N('#8a6c50')); h.stroke([[rx - 1.2, ry - 4.8], [rx + 2.8, ry - 4.2]], 2.3, h.N('#8f909b')); }
-    if (trait === 'spaeher') { h.stroke([[h.hx + 1.6, h.hy + 0.2], [h.hx + 5.4, h.hy - 1.2]], 2, h.N('#a8824c')); h.stroke([[h.hx + 5.4, h.hy - 1.2], [h.hx + 9.6, h.hy - 2.8]], 3, h.N('#c79c58')); g.fillStyle = L.core; g.beginPath(); g.arc(h.hx + 10.4, h.hy - 3.1, 1.2, 0, TAU); g.fill(); }
-    if (trait === 'haendler') { h.stroke([[rx - 3.6, ry - 2.4], [rx, ry - 3.4], [rx + 3.6, ry - 2.4]], 0.8, h.N(GOLD)); for (const d of [-1, 1]) sn((p) => { p.moveTo(rx + d * 3.6 - 2, ry + 1.4 + d * 0.5); p.quadraticCurveTo(rx + d * 3.6, ry + 4.4 + d * 0.5, rx + d * 3.6 + 2, ry + 1.4 + d * 0.5); p.closePath(); }, GOLD, { lift: 0 }); g.strokeStyle = h.N('#4a3f42'); g.lineWidth = 0.35; g.beginPath(); for (const d of [-1, 1]) { g.moveTo(rx + d * 3.6, ry - 2.4); g.lineTo(rx + d * 3.6, ry + 1.6); } g.stroke(); }
-    if (trait === 'verfuehrer') { h.stroke([[rx, ry + 1.6], [rx + 0.6, ry - 1.6]], 1.2, h.N(GOLD)); sn((p) => p.ellipse(rx + 1, ry - 5, 3.2, 3.9, 0.1, 0, TAU), GOLD); g.fillStyle = '#a9c6cf'; g.beginPath(); g.ellipse(rx + 1, ry - 5, 2.3, 3, 0.1, 0, TAU); g.fill(); g.strokeStyle = '#ffffff'; g.lineCap = 'round'; for (const [d, w, r] of [[-0.5, 0.75, 1.5], [0.75, 0.4, 1]]) { g.lineWidth = w; g.beginPath(); g.moveTo(rx + 1 + d - r * 0.55, ry - 5 + d * 0.6 + r); g.lineTo(rx + 1 + d + r * 0.55, ry - 5 + d * 0.6 - r); g.stroke(); } sn((p) => { p.moveTo(h.hx - 0.6, h.hy - 2.4); p.quadraticCurveTo(h.hx - 6, h.hy - 6, h.hx - 4.4, h.hy - 9.4); p.quadraticCurveTo(h.hx - 1.6, h.hy - 7.6, h.hx + 0.6, h.hy - 3); p.closePath(); }, L.deep); }
-  };
-}
+// Barett mit Feder in Kultfarbe; Hemd und Schlips
+function beret(K, col) { const y = K.H[1]; K.cut(`M-3.4 ${y - 1.2}Q-5 ${y - 4.6} -0.4 ${y - 4.6}Q5.4 ${y - 4.8} 4.6 ${y - 2.2}Q3.6 ${y - 0.8} 3 ${y - 1.1}Q0 ${y - 2} -3.4 ${y - 1.2}Z`, col); K.at(-2, y - 3, -0.5, 1, () => K.cut(LEAF, K.C.deep, { light: K.C.warm })); }
+function suit(K) { K.cut('M-1.7 -5.2H1.7L0 -0.4Z', '#f6f3ea', { lift: 0 }); K.cut('M-0.6 -4.8H0.6L0.8 -1.6L0 -0.4L-0.8 -1.6Z', K.C.deep, { lift: 0 }); }
+const EDGE = { stamm: '#f3e2c4', mittel: null, neu: '#f4f4f0' };   // helle Schnittkante; null = aus der Papierfarbe gemischt
+
 export function discipleArt(epoch, trait, color, pose = 'stand', f = 0, night = false, scale = 5) {
-  const t = LOOK[trait] ? trait : 'redner', o = LOOK[t];
+  const t = TRAITS.includes(trait) ? trait : 'redner', o = DRESS[epoch][t]; f = pose === 'walk' ? [0, 1, 2, 1][f % 4] : 0;   // Schritt 1 und 3 sehen gleich aus
   return once(`j${epoch}${t}${color}${pose}${f}${night ? 1 : 0}${scale}`, () => {
-    const pal = PALETTES[epoch], L = cultLight(color), i = TRAITS.indexOf(t), s = [1, 0, -1, 0][f % 4], walk = pose === 'walk', q = { ...o.q, ...(walk && { feet: [-1.3 - s * 1.7, 1.3 + s * 1.7], up: [s > 0 ? 0.7 : 0, s < 0 ? 0.7 : 0], dy: f % 2 ? -0.8 : 0 }) };
-    const pack = t === 'haendler' ? (g, S, h) => { snip(g, S, P((p) => { p.moveTo(-6.6, 3); p.quadraticCurveTo(-7.8, h.hy - 4, -3, h.hy - 5); p.lineTo(3, h.hy - 5); p.quadraticCurveTo(7.8, h.hy - 4, 6.6, 3); p.closePath(); }), nightTone(pal, '#c3a274', night ? 0.35 : 0), { shade: pal.shade, edge: 0.4 }); snip(g, S, P((p) => p.ellipse(0, h.hy - 5.4, 5.4, 1.9, 0, 0, TAU)), nightTone(pal, '#e6d7bb', night ? 0.35 : 0), { shade: pal.shade }); } : undefined;
-    return cutout(15, t === 'verfuehrer' ? 21 : 17, scale, (g, S) => person(g, S, { ep: epoch, pal, night, form: o.form, robe: o.robe, hat: o.hat ?? 'keiner', hatCol: o.hatCol, cloth: o.cloth, skin: SKIN[(i * 2 + 1) % 5], hair: HAIR[(i + 2) % 5], q, sash: L, back: pack, hold: token(t, L) }), [[L.cut, 0.85], [CREAM, 0.55]], (c, S) => { const e = (r) => P((p) => p.ellipse(0, 6.8, r, r * 0.46, 0, 0, TAU)); piece(c, S, e(9), L.deep, { lift: 1.3, shade: pal.shade }); piece(c, S, e(7.9), nightTone(pal, CREAM, night ? 0.25 : 0), { lift: 0, shade: pal.shade, edge: 0.3 }); });
+    const pal = PALETTES[epoch], C = cultLight(color), i = TRAITS.indexOf(t) + Object.keys(DRESS).indexOf(epoch), s = [1, 0, -1][f], dim = (k) => (c) => nightTone(pal, c, night ? k : 0);
+    const q = { l: o.l, r: o.r, ...(pose === 'walk' && { feet: [-1.3 - s * 1.7, 1.3 + s * 1.7], up: [s > 0 ? 0.7 : 0, s < 0 ? 0.7 : 0], dy: f % 2 ? -0.8 : 0 }) };
+    // Werkzeug zum Zeichnen; dy hebt alles mit, wenn der Leib beim Gehen wippt
+    const tools = (fn, N) => (g, S, h) => { const dy = q.dy ?? 0, K = { C, skin: h.skin, H: [h.hx, h.hy - dy], L: [h.aL[2][0], h.aL[2][1] - dy], R: [h.aR[2][0], h.aR[2][1] - dy],
+      cut: (d, c, { light = EDGE[epoch], ...p } = {}) => snip(g, S, typeof d === 'string' ? new Path2D(d) : P((a) => poly(a, d)), N(c), { shade: C.cut, lift: 0.7, light: light && N(light), ...p }),
+      ink: (d, c, w) => { g.strokeStyle = N(c); g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.stroke(new Path2D(d)); },
+      rod: (pts, w, c) => h.stroke(pts, w, N(c)),   // nur in hold: hinter dem Leib gibt es keine Stäbe
+      at: (x, y, a, k, draw) => { g.save(); g.translate(x, y); g.rotate(a); g.scale(k, k); draw(); g.restore(); } }; g.save(); g.translate(0, dy); fn(K); g.restore(); };
+    return cutout(16.5, t === 'verfuehrer' ? 22 : 18.5, scale, (g, S) => person(g, S, { ep: epoch, pal, night, form: o.form, robe: o.robe, belly: o.belly, sleeve: o.sleeve, hat: o.hat ?? 'keiner', hatCol: o.hatCol, cloth: o.cloth, skin: SKIN[(i * 2 + 1) % 5], hair: HAIR[(i + 2) % 5], q, sash: C, back: o.back && tools(o.back, dim(0.35)), hold: tools(o.hold, dim(0.2)) }), [[C.cut, 0.85], [CREAM, 0.55]],
+      (c, S) => { const e = (r) => P((p) => p.ellipse(0, 6.8, r, r * 0.46, 0, 0, TAU)); piece(c, S, e(9), C.deep, { lift: 1.3, shade: pal.shade }); piece(c, S, e(7.9), dim(0.25)(CREAM), { lift: 0, shade: pal.shade, edge: 0.3 }); });
   });
 }
 // Wo der i-te Jünger d eines Kults zu sehen ist: Begleiter halten einen Bogen links hinter dem Anführer,
@@ -258,7 +344,7 @@ export function aideSpot(cult, d, i, zoom) {
 // Jünger auf der Karte: 1,4-fache Größe, Standbogen, Gangart beim Reisen
 export function drawDisciple(ctx, state, cult, d, t, zoom, night = 0) {
   if (zoom < 0.4 || d.x == null) return;
-  const k = 1.4 * Math.max(1, 0.6 / zoom), f = d.moving ? Math.floor(t * 7 + hash2(d.id ?? 0, 1, 1) * 4) % 4 : 0, y = d.y - (d.moving ? 0 : Math.max(0, Math.sin(t * 1.5 + (d.id ?? 0))) * 0.5);
+  const k = 1.4 * Math.max(1, 0.6 / zoom), f = d.moving ? Math.floor(t * 7 + hash2(d.id ?? 0, 1, 1) * 4) % 4 : 0, y = d.y - (d.moving || land.calm ? 0 : Math.max(0, Math.sin(t * 1.5 + (d.id ?? 0))) * 0.5);
   if (night > 0) bloom(ctx, d.x, d.y, 24 * k, cultLight(cult.color), night * 0.5);
-  discipleArt(state.epoch, d.trait, cult.color, d.moving ? 'walk' : 'stand', f, night > 0.5, ctx.getTransform().a > 2.4 ? 5 : 3.4).put(ctx, d.x, y, k);
+  discipleArt(state.epoch, d.trait, cult.color, d.moving ? 'walk' : 'stand', f, night > 0.5, sharp(k * ctx.getTransform().a)).put(ctx, d.x, y, k);
 }

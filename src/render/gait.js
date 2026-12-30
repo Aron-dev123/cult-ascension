@@ -14,6 +14,7 @@ import { Store } from './figures.js';
 import { glow } from './light.js';
 import { mood, leaderArt, aideSpot, leaderSpot, placeLeaders, figureScale } from './leaders.js';
 import { FX } from './effects.js';
+import { land } from './scenery.js';
 
 const store = new Store(1.2e6), once = (key, make) => store.get(key) ?? store.set(key, make());
 export const clearGait = () => store.clear();
@@ -66,21 +67,27 @@ export function installGait(renderer) {
     c.globalAlpha = 1;
   });
   renderer.layers.live.push(function zeichen(c, state, info) {
-    const { t, zoom: z, view: v } = info, n = info.night > 0.5, k = figureScale(z);
+    const { t, zoom: z, view: v } = info, n = info.night > 0.5, k = figureScale(z), wave = (f, a = 0) => (land.calm ? 0 : Math.sin(t * f + a));   // „Weniger Bewegung“: nichts wippt
     for (const cult of state.cults) {
-      const F = cult.leader, dead = !cult.alive || F.dead > 0, f = dead ? falls.get(cult.id) : null, { x, y } = f ?? leaderSpot(cult); if (!see(v, x, y, 60)) continue;
+      const F = cult.leader, dead = !cult.alive || F.dead > 0, f = dead ? falls.get(cult.id) : null, { x, y } = f ?? leaderSpot(cult), id = cult.id; if (!see(v, x, y, 60)) continue;
       if (dead) { // Die Figur faltet sich, dann hängt am Ort des Falls die Laterne; ein erloschener Kult kehrt nicht wieder
-        const age = f ? t - f.t : 9; if (age < 0.75) { const u = age / 0.75, q = 1 - u * u; c.save(); c.translate(f.x, f.y + 13 * k); c.rotate(u * 0.5); c.scale((F.face < 0 ? -k : k) * (1 + u * 0.3), k * Math.max(0.03, q)); leaderArt(state.epoch, cult).put(c, 0, -13); c.restore(); }
-        if (!cult.alive) continue; const a = Math.min(1, age * 1.6); c.globalAlpha = a; c.globalCompositeOperation = 'lighter'; glow(c, x, y + 4, 40 + Math.sin(t * 5) * 2, cultLight(cult.color).paper, 0.4 + info.night * 0.3); c.globalCompositeOperation = 'source-over'; lantern(cult.color, n).put(c, x, y + 4, k); c.globalAlpha = 1; continue;
+        const age = f ? t - f.t : 9, u = age / 0.75;
+        if (u < 1) { c.save(); c.translate(x, y + 13 * k); c.rotate(u * 0.5); c.scale((F.face < 0 ? -k : k) * (1 + u * 0.3), k * Math.max(0.03, 1 - u * u)); leaderArt(state.epoch, cult).put(c, 0, -13); c.restore(); }
+        if (!cult.alive) continue;
+        c.globalAlpha = Math.min(1, age * 1.6); c.globalCompositeOperation = 'lighter'; glow(c, x, y + 4, 40 + wave(5) * 2, cultLight(cult.color).paper, 0.4 + info.night * 0.3); c.globalCompositeOperation = 'source-over'; lantern(cult.color, n).put(c, x, y + 4, k); c.globalAlpha = 1; continue;
       }
-      if (mood.afloat.has(cult.id) && z > 0.3) { const r = Math.sin(t * 1.9 + cult.id); c.save(); c.translate(x, y + 12 * k); c.rotate(r * 0.06); c.strokeStyle = rgba('#ffffff', 0.7); c.lineWidth = 1.4; c.beginPath(); c.ellipse(0, 8 * k, (24 + r) * k, 4.6 * k, 0, 0.2, Math.PI - 0.2); c.stroke(); boat(cult.color, n).put(c, 0, 0, k); c.restore(); }
+      if (mood.afloat.has(id) && z > 0.3) {
+        const r = wave(1.9, id); c.save(); c.translate(x, y + 12 * k); c.rotate(r * 0.06); c.strokeStyle = rgba('#ffffff', 0.7); c.lineWidth = 1.4; c.beginPath(); c.ellipse(0, 8 * k, (24 + r) * k, 4.6 * k, 0, 0.2, Math.PI - 0.2); c.stroke(); boat(cult.color, n).put(c, 0, 0, k); c.restore();
+      }
       // Absicht: nur, wenn Warte oder Späher sie verraten
-      const name = !cult.isPlayer && INTENT[cult.ai?.intent?.kind]; if (name && seesIntent(state, 0, cult.id)) { const R = [30, 32, 40, 52][Math.min(3, cult.tier || 0)] * k, s = Math.max(1, 0.62 / z); sign(name, cult.color, n).put(c, x, y - R - 12 * s + Math.sin(t * 2.2 + cult.id) * 1.6, s); }
+      const name = !cult.isPlayer && INTENT[cult.ai?.intent?.kind];
+      if (name && seesIntent(state, 0, id)) { const R = [30, 32, 40, 52][Math.min(3, cult.tier || 0)] * k, s = Math.max(1, 0.62 / z); sign(name, cult.color, n).put(c, x, y - R - 12 * s + wave(2.2, id) * 1.6, s); }
     }
-    // Jünger bei der Arbeit: Alle paar Sekunden steigt das Zeichen ihrer Begabung auf
+    // Jünger bei der Arbeit: Alle paar Sekunden steigt das Zeichen ihrer Begabung auf (bei „Weniger Bewegung“ erscheint es nur)
     if (info.level !== 'weit' && !info.lowFx) for (const cult of state.cults) for (const [i, d] of (cult.disciples || []).entries()) {
-      if (d.moving || (d.sid === null && d.bid === null) || d.x == null || !see(v, d.x, d.y, 30)) continue; const u = ((t + hash2(d.id ?? 0, 3, 3) * 5) % 5) / 1.7; if (u >= 1) continue;
-      c.globalAlpha = Math.min(1, u * 5, (1 - u) * 3); const p = aideSpot(cult, d, i, z); sign(d.trait, cult.color, n).put(c, p.x, p.y - 30 - u * 14, 0.8 * Math.max(1, 0.6 / z)); c.globalAlpha = 1;
+      if (d.moving || (d.sid === null && d.bid === null) || d.x == null || !see(v, d.x, d.y, 30)) continue;
+      const u = ((t + hash2(d.id ?? 0, 3, 3) * 5) % 5) / 1.7, p = aideSpot(cult, d, i, z); if (u >= 1) continue;
+      c.globalAlpha = Math.min(1, u * 5, (1 - u) * 3); sign(d.trait, cult.color, n).put(c, p.x, p.y - 30 - (land.calm ? 0.5 : u) * 14, 0.8 * Math.max(1, 0.6 / z)); c.globalAlpha = 1;
     }
   });
   // Fall merken: Ort und Zeit für Faltung und Laterne
