@@ -1,5 +1,5 @@
 diff --git a/src/render/birds.js b/src/render/birds.js
-index 7155b81..1423ac7 100644
+index 7155b81..9ee350b 100644
 --- a/src/render/birds.js
 +++ b/src/render/birds.js
 @@ -7,10 +7,10 @@ import { WORLD, TOWN_RADIUS } from '../core/config.js';
@@ -28,12 +28,12 @@ index 7155b81..1423ac7 100644
    }
    draw(ctx, pal, v, t, night) {
 -    const { state, info } = this; if (!state || land.calm) return; const ep = info.epoch, kind = KIND[ep], n = night > 0.5, set = () => ({ a: new Path2D(), b: new Path2D(), c: new Path2D(), any: false }), own = set(), bright = set(), crow = set(); this.dark = new Path2D(); let left = MAX;
-+    const { state, info } = this; if (!state || land.calm) return; const ep = info.epoch, kind = KIND[ep], n = night > 0.5, set = () => ({ a: new Path2D(), b: new Path2D(), c: new Path2D(), any: false }), own = set(), bright = set(), crow = set(); this.dark = new Path2D(); let left = GROUND, room = GROUND, high = SKY;
++    const { state, info } = this; if (!state || land.calm) return; const ep = info.epoch, kind = KIND[ep], n = night > 0.5, set = () => ({ a: new Path2D(), b: new Path2D(), c: new Path2D(), any: false }), own = set(), bright = set(), crow = set(); this.dark = new Path2D(); let left = GROUND, high = SKY;
      // Schwärme am Boden und im Umzug
 -    for (const f of this.flocks) {
 -      if (!inBox(v, (f.x + f.x1) / 2, (f.y + f.y1) / 2, 190)) continue; let age = t - f.t0; const T = 5.2;
-+    for (const f of this.share.frame(info, left)) {
-+      if (!inBox(v, (f.x + f.x1) / 2, (f.y + f.y1) / 2, 190)) continue; const seen = inBox(v, f.x, f.y, -50) ? f.n : 0, on = this.share.has(f) && seen <= room; if (on) room -= seen; if (!this.share.show(f, on)) continue; let age = t - f.t0; const T = 5.2;
++    for (const f of this.share.groups(info, left, (f) => inBox(v, (f.x + f.x1) / 2, (f.y + f.y1) / 2, 190), (f) => (inBox(v, f.x, f.y, -50) ? f.n : 0))) {
++      let age = t - f.t0; const T = 5.2;
        if (age > T + 1 || age < 0) { if (f.t0 > 0) { f.x = f.x1; f.y = f.y1; f.t0 = -99; } age = 99; if (this.startle(f)) { f.hop++; f.t0 = t; age = 0; f.x1 = f.x; f.y1 = f.y; for (let q = 0; q < 12; q++) { const a = hash2(f.id, f.hop, q) * TAU, d = 150 + hash2(f.id + 9, f.hop, q) * 130, x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d; if (this.ok(x, y) && !state.cults.some((c) => c.alive && Math.hypot(c.leader.x - x, c.leader.y - y) < 110)) { f.x1 = x; f.y1 = y; break; } } } }
        for (let i = 0; i < f.n && left > 0; i++) {
          const a = i * 2.39996 + f.id, d = 7 * Math.sqrt(i + 0.4), ox = Math.cos(a) * d, oy = Math.sin(a) * d * 0.7, u = (age - i * 0.09) / (T - 0.6);
@@ -62,10 +62,10 @@ index 7155b81..1423ac7 100644
      if (!own.any && !bright.any && !crow.any) return;
      ctx.fillStyle = rgba(pal.shade, 0.18); ctx.fill(this.dark);
 diff --git a/src/render/scenery.js b/src/render/scenery.js
-index 7b9da17..1014458 100644
+index 7b9da17..10e7142 100644
 --- a/src/render/scenery.js
 +++ b/src/render/scenery.js
-@@ -49,7 +49,35 @@ export function listen(renderer, fn) {
+@@ -49,7 +49,45 @@ export function listen(renderer, fn) {
  export const inBox = (v, x, y, r) => x > v.x0 - r && x < v.x1 + r && y > v.y0 - r && y < v.y1 + r;
  // Nächster lebender Anführer im Umkreis r oder null
  export function leaderNear(state, x, y, r) { let best = null, d = r; for (const c of state.cults) { if (!c.alive || c.leader.dead > 0) continue; const q = Math.hypot(c.leader.x - x, c.leader.y - y); if (q < d) { d = q; best = c; } } return best; }
@@ -98,11 +98,21 @@ index 7b9da17..1014458 100644
 +  has(o) { return o.from <= this.q; }
 +  // Blendet beim Zoomen weich ein und aus: o.on = 0..1
 +  show(o, on = o.from <= this.q) { o.on = clamp01((o.on ?? 0) + (on ? this.dt : -this.dt) * 2.5); return o.on > 0; }
++  // Herden und Schwärme: immer nur als Ganzes. Bleibt nach der Auswahl noch Platz, füllen ihn weitere, die dafür aber von außen ins Bild
++  // kommen müssen, damit nie etwas mittendrin auftaucht. near(o): in der Nähe des Bildes, count(o): so viele sind gerade zu sehen
++  groups(info, limit, near, count, must = () => false) {
++    const out = []; let room = limit; this.frame(info, limit);
++    for (const first of [true, false]) for (const o of this.list) {
++      if ((this.has(o) || must(o)) !== first) continue; if (!near(o)) { o.fresh = true; continue; }
++      const n = count(o), on = (first || o.fresh !== false || o.on > 0) && n <= room; o.fresh = false; if (on) room -= n; if (this.show(o, on)) out.push(o);
++    }
++    return out;
++  }
 +}
  export const topPart = (renderer, state, s) => renderer.territory.look(state, s, renderer.t).parts[0] ?? null;
  
  const foot = (g, S, pal, x, y, rx, ry, a = 0.4) => { g.save(); g.translate(x, y); g.scale(1, ry / rx); shadow(g, S, 0, 0, rx * 0.3, pal.shade, a); g.fillStyle = rgba(pal.shade, a * 0.8); g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill(); noShadow(g); g.restore(); };
-@@ -184,11 +212,13 @@ const LIVE = {
+@@ -184,11 +222,13 @@ const LIVE = {
    windkraft(c, m, o) { m.turn = (m.turn ?? m.n) + o.dt * (0.1 + land.wind * 3); c.save(); c.translate(m.x + 0.6, m.y - 68.5); c.rotate(m.turn); part('rotor', o.ep, o.n).put(c, 0, 0); c.restore(); if (o.night > 0.4 && Math.sin(o.t * 2.4 + m.n) > 0.4) { c.globalCompositeOperation = 'lighter'; glow(c, m.x + 1, m.y - 73, 9, LIGHT.ember, 0.8); c.globalCompositeOperation = 'source-over'; } },
    // schnauft vor sich hin; ein Wunder in der Nähe lässt ihn ausbrechen
    geysir(c, m, o) {
@@ -119,7 +129,7 @@ index 7b9da17..1014458 100644
    riesenbaum(c, m, o) { if (o.night < 0.3 || o.ep === 'mittel') return; // Lichterkette in der Neuzeit, Lampions am Baumhaus der Stammeszeit
      c.globalCompositeOperation = 'lighter'; const n = o.ep === 'neu' ? 11 : 4; for (let i = 0; i < n; i++) { const a = (i / (n - 1)) * Math.PI, x = m.x + Math.cos(a) * 44, y = m.y - 74 + Math.sin(a) * 18 + (i % 2) * 3; glow(c, x, y, 7.5, i % 3 ? LIGHT.lamp : LIGHT.flame, (0.65 + 0.35 * Math.sin(o.t * 2 + i * 1.7)) * o.night); } c.globalCompositeOperation = 'source-over'; },
  };
-@@ -253,21 +283,19 @@ const gleam = (color) => stamp('glanz', 'stamm', false, [-16, -4, 16, 4], (K, g)
+@@ -253,21 +293,19 @@ const gleam = (color) => stamp('glanz', 'stamm', false, [-16, -4, 16, 4], (K, g)
  
  class Water {
    constructor(T) {
@@ -146,7 +156,7 @@ index 7b9da17..1014458 100644
    }
    // Wasserstellen rund um einen Ort, in denen sich sein Licht spiegelt
    mirror(s) {
-@@ -276,15 +304,14 @@ class Water {
+@@ -276,15 +314,14 @@ class Water {
      this.shine.set(s.id, list); return list;
    }
    draw(c, state, info, r) {
@@ -166,7 +176,7 @@ index 7b9da17..1014458 100644
        c.globalAlpha = 1;
      }
      // Kultlicht auf dem Wasser: am Tag ein Hauch, nachts ein Teppich aus Schlitzen
-@@ -299,13 +326,15 @@ class Water {
+@@ -299,13 +336,15 @@ class Water {
  }
  
  // ---------- Glühwürmchen: über Wiese und Wald, weichen aus, sammeln sich bei Festen ----------
@@ -188,7 +198,7 @@ index 7b9da17..1014458 100644
    c.globalCompositeOperation = 'source-over';
  }
  
-@@ -356,9 +385,9 @@ function frame(c, info) {
+@@ -356,9 +395,9 @@ function frame(c, info) {
  // ---------- Einbau ----------
  // renderer.kraftSpin(i) → Drehung der schwebenden Steine am Kraftort i in rad/s (für Prüfungen)
  export function installScenery(renderer) {
@@ -200,7 +210,7 @@ index 7b9da17..1014458 100644
    listen(renderer, (e, state) => {
      const now = renderer.t ?? 0, at = placeOf(state, e); if (!at) return; const r = e.type === 'power' ? { zorn: 460, fuelle: 0, schleier: 150 }[e.id] ?? 270 : { death: 320, ruin: 260, destroy: 260, rise: 520, riseAct: 620, riseEnd: 520, schism: 200, scandal: 260, cut: 210, ascend: 260 }[e.type]; if (!r) return;
      land.alarms.push({ x: at.x, y: at.y, r, id: e.id ?? e.type, at: now }); if (land.alarms.length > 8) land.alarms.shift();
-@@ -388,7 +417,7 @@ export function installScenery(renderer) {
+@@ -388,7 +427,7 @@ export function installScenery(renderer) {
      for (const m of T.marks) { if (m.gone || !inBox(info.view, m.x, m.y, 60)) continue; LIVE[m.kind]?.(c, m, o); if (RUIN.has(m.kind)) awake(c, m, o); }
      works(c, state, info, T);
    });
@@ -307,7 +317,7 @@ index c0a7603..5fe2105 100644
    });
  }
 diff --git a/src/render/wildlife.js b/src/render/wildlife.js
-index f6b3a21..15cc6b8 100644
+index f6b3a21..1af78e2 100644
 --- a/src/render/wildlife.js
 +++ b/src/render/wildlife.js
 @@ -6,7 +6,7 @@
@@ -339,22 +349,24 @@ index f6b3a21..15cc6b8 100644
      this.wolves = [];
    }
    ok(x, y, sp) { const T = this.T, k = T.sheetAt(x, y); if (x < 50 || y < 50 || x > WORLD.size - 50 || y > WORLD.size - 50) return false; if (sp.water) return k <= 1; return k >= 3 && !T.settlements.some((s) => Math.hypot(s.x - x, s.y - y) < TOWN_RADIUS[s.size] + 34) && !T.avoid.some((a) => Math.hypot(a.x - x, a.y - y) < a.r + 6) && T.roadDist(x, y) > 13; }
-@@ -147,10 +148,11 @@ export class Fauna {
+@@ -147,10 +148,13 @@ export class Fauna {
    pose(m, H, night) { const now = land.now; if (m.up > 0.25) return 5 + (Math.floor(now * 6 + m.ph) & 1); if (m.walk) return 1 + (Math.floor(m.go / (m.run ? 9 : 4.2)) & 1); if (H.mood === 'schlaf') return 4; if (H.mood === 'folgt') return m.kind === 'hund' ? 1 + (Math.floor(now * 5) & 1) * 0 : 0; const q = (now * 0.11 + m.ph) % 1; return q < (H.sp.water ? 0.14 : 0.62) ? 3 : 0; }
    draw(c, state, info, dt) {
      const { view: v, night, epoch: ep } = info, n = night > 0.5, list = (this.list ??= []), most = info.lowFx ? 10 : MAX_ANIMALS; list.length = 0;
 -    const far = state.settlements.some((s) => hasBounty(state, s) && inBox(v, s.x, s.y, 60)) ? 420 : 90;   // zum gesegneten Ort kommen Herden auch von außerhalb des Bildes
 -    for (const H of this.herds) { if (!inBox(v, H.x, H.y, far)) { H.idle = true; continue; } if (H.idle) { H.idle = false; H.mood = 'weide'; } this.step(H, state, dt, night); for (const m of H.all) if (list.length < most && inBox(v, m.x, m.y, -30)) { m.pose = this.pose(m, H, night); list.push(m); } }
 +    const call = state.settlements.filter((s) => hasBounty(state, s) && inBox(v, s.x, s.y, 60)), far = call.length ? 420 : 90;   // zum gesegneten Ort kommen alle Herden der Gegend, auch von außerhalb des Bildes
-+    let room = most;   // reicht der Platz einmal doch nicht, blendet eine ganze Herde aus, nie ein einzelnes Tier
-+    for (const H of this.share.frame(info, most)) { if (!inBox(v, H.x, H.y, far)) { H.idle = true; continue; } let on = this.share.has(H) || call.some((s) => Math.hypot(s.x - H.x, s.y - H.y) < 430); if (on) { let n = 0; for (const m of H.all) if (inBox(v, m.x, m.y, -30)) n++; on = n <= room; if (on) room -= n; } if (!this.share.show(H, on)) { H.idle = true; continue; } if (H.idle) { H.idle = false; H.mood = 'weide'; } this.step(H, state, dt, night); for (const m of H.all) if (list.length < most && inBox(v, m.x, m.y, -30)) { m.pose = this.pose(m, H, night); m.on = H.on; list.push(m); } }
++    const seen = (H) => { let k = 0; for (const m of H.all) if (inBox(v, m.x, m.y, -62)) k++; return k; };   // wirklich zu sehen; am Rand wird weiter gezeichnet
++    for (const H of this.share.groups(info, most, (H) => inBox(v, H.x, H.y, far), seen, (H) => call.some((s) => Math.hypot(s.x - H.x, s.y - H.y) < 430))) {
++      if (land.now - (H.at ?? -9) > 0.5) H.mood = 'weide'; H.at = land.now; this.step(H, state, dt, night); for (const m of H.all) if (inBox(v, m.x, m.y, -30)) { m.pose = this.pose(m, H, night); m.on = H.on; list.push(m); }
++    }
      this.prowl(state, info, dt, list); list.sort((a, b) => a.y - b.y);
 -    for (const m of list) { const e = beast(m.kind, ep, n, m.pose, m.tint, m.small, m.flip); if (!e) continue; e.put(c, m.x, m.y - m.up * 30); if (m.kind === 'wolf') { c.globalCompositeOperation = 'lighter'; glow(c, m.x + (m.flip ? -11 : 11), m.y - 11, 6, LIGHT.flame, 0.85); c.globalCompositeOperation = 'source-over'; } }
 +    for (const m of list) { const e = beast(m.kind, ep, n, m.pose, m.tint, m.small, m.flip); if (!e) continue; c.globalAlpha = m.on; e.put(c, m.x, m.y - m.up * 30); c.globalAlpha = 1; if (m.kind === 'wolf') { c.globalCompositeOperation = 'lighter'; glow(c, m.x + (m.flip ? -11 : 11), m.y - 11, 6, LIGHT.flame, 0.85); c.globalCompositeOperation = 'source-over'; } }
    }
    // Wolfswinter: In der Nacht schleichen Wölfe um jeden Ort, in dem kein Feuer brennt
    prowl(state, info, dt, list) {
-@@ -158,7 +160,7 @@ export class Fauna {
+@@ -158,7 +162,7 @@ export class Fauna {
      for (const s of state.settlements) {
        if (k >= 9 || !inBox(info.view, s.x, s.y, 60) || state.cults.some((c) => c.alive && isLit(state, s, c.id))) continue;
        const rim = Math.max(TOWN_RADIUS[s.size] + 58, info.renderer.territory.look(state, s, info.renderer.t).r + 17);
@@ -363,7 +375,7 @@ index f6b3a21..15cc6b8 100644
      }
    }
  }
-@@ -188,25 +190,28 @@ export class Traffic {
+@@ -188,25 +192,28 @@ export class Traffic {
    constructor(T) {
      this.T = T; this.roads = T.roads.list.map((r) => { const cum = [0]; for (let k = 1; k < r.pts.length; k++) cum.push(cum[k - 1] + Math.hypot(r.pts[k][0] - r.pts[k - 1][0], r.pts[k][1] - r.pts[k - 1][1]));
        const len = cum.at(-1), a = TOWN_RADIUS[T.settlements[r.a]?.size ?? 1] + 14, b = len - TOWN_RADIUS[T.settlements[r.b]?.size ?? 1] - 14, mid = r.pts.reduce((m, q, k) => (Math.hypot(q[0] - r.cutAt.x, q[1] - r.cutAt.y) < m[0] ? [Math.hypot(q[0] - r.cutAt.x, q[1] - r.cutAt.y), cum[k]] : m), [1e9, len / 2])[1];
@@ -397,7 +409,7 @@ index f6b3a21..15cc6b8 100644
          const side = ep === 'neu' ? 3 : 1.6, x = p.x - p.dy * o.dir * side, y = p.y + p.dx * o.dir * side; if (!inBox(v, x, y, -40)) continue; left--; o.x = x; o.y = y; o.ang = Math.atan2(p.dy * o.dir, p.dx * o.dir); o.cult = this.net.get(r.id) ?? null; list.push(o);
        }
      }
-@@ -252,22 +257,25 @@ export class Fleet {
+@@ -252,22 +259,25 @@ export class Fleet {
      for (const q of spots) {
        if (this.loops.length > 13 || this.loops.some((l) => Math.hypot(l.x - q.x, l.y - q.y) < 380)) continue; const r = q.rays.map((d, k) => Math.min(d, q.rays[(k + 1) % N], q.rays[(k + N - 1) % N]) * 0.7), id = this.loops.length, bridge = T.roads.list.some((o) => o.spans.length && o.spans.some(([a, b]) => o.pts.slice(a, b + 1).some(([x, y]) => { const a = mod(Math.atan2(y - q.y, x - q.x), TAU), d = Math.hypot(x - q.x, y - q.y); return d < r[Math.round((a / TAU) * N) % N] + 26; })));
        const list = FLEET[T.epoch], size = r.reduce((a, b) => a + b, 0) / N, num = bridge ? 1 : Math.min(3, 1 + Math.floor(size / 62)); let port = null, pd = 620; for (const s of T.settlements) { const d = Math.hypot(s.x - q.x, s.y - q.y) - size; if (d < pd) { pd = d; port = s.id; } }
