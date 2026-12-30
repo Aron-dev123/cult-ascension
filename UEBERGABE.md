@@ -55,7 +55,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 
 **C · Geschichten sichtbar machen.** Logik und Texte sind fertig (`src/core/{rumors,legend}.js`, `data/stories.js`), es fehlt die Anzeige.
 - ✅ **9** Gerüchte und Kommentare der Rivalen: `rumor` und `say` aus `state.fx` in `src/game/fx.js` behandeln (S2, S4).
-- ⬜ **10** Beinamen (`epithet`) anzeigen; Fassungen `geweiht`, `entweiht`, `geheilt`, `zwietracht`, `rueckkehr` über `variants` statt fester Sätze (S3, S7).
+- ✅ **10** Beinamen (`epithet`) anzeigen; Fassungen `geweiht`, `entweiht`, `geheilt`, `zwietracht`, `rueckkehr` über `variants` statt fester Sätze (S3, S7).
 - ⬜ **11** Ortsgeschichte (`townStory`) in der Ortskarte, Legende (`legendLines`) bei Sieg und Niederlage, Überraschungen mit `wunderlinge` prüfen (S1, S5, S6).
 
 **D · Orte** (`src/render/villages.js`, `marks.js`), jeder Schritt in allen drei Epochen.
