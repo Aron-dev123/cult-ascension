@@ -131,6 +131,7 @@ export function upgrade(state, cid, b) {
   if (!check.ok) return false;
   state.cults[cid].offerings -= check.cost;
   b.level++;
+  delete b.was;   // frisch ausgebaut: die Fetzen des alten Kults sind weg
   state.fx.push({ type: 'build', x: b.x, y: b.y, cid });
   return true;
 }

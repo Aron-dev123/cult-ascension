@@ -62,14 +62,14 @@ Zoom: w = weit, m = mittel, n = nah.
 - [x] G1 A Z m: Drei Ausbaustufen mit klar anderer Silhouette.
 - [x] G2 A Z m: Bauphase in drei Klappschritten mit Bauleuten.
 - [x] G3 A Z m: Zerstörung: Gebäude brennt vom Rand her ein, Ruine mit Rauch bleibt.
-- [ ] G4 B Z m: Besucher gehen ein und aus, mehr bei hohem Glauben.
-- [ ] G5 B m: Eigene Bewegung je Typ: Flamme, drehende Scheibe, Fahnen, Klappdeckel, blätternde Seiten, Lichtschlitz.
-- [ ] G6 B Z m: Speicher füllt sich sichtbar; Schule zeigt die Zahl der Jünger als Plätze.
-- [ ] G7 B Z m: Warte: Lichtschlitz zeigt auf den nächsten Rivalen; abgewehrter Zorn lässt einen Papierschild aufklappen.
-- [ ] G8 B Z m: Gebäude auf Kraftorten schweben eine Lage höher und haben Goldkante.
-- [ ] G9 B Z w: Thron wächst mit dem Fortschritt, Lichtsäule von weit sichtbar.
-- [ ] G10 C Z n: Eroberte Gebäude tragen noch einen Fetzen der alten Kultfarbe.
-- [ ] G11 C n: Kleinkram am Bau: Leiter, Eimer, Blumenkübel, Fahrräder.
+- [x] G4 B Z m: Besucher gehen ein und aus, mehr bei hohem Glauben.
+- [x] G5 B m: Eigene Bewegung je Typ: Flamme, drehende Scheibe, Fahnen, Klappdeckel, blätternde Seiten, Lichtschlitz.
+- [x] G6 B Z m: Speicher füllt sich sichtbar; Schule zeigt die Zahl der Jünger als Plätze.
+- [x] G7 B Z m: Warte: Lichtschlitz zeigt auf den nächsten Rivalen; abgewehrter Zorn lässt einen Papierschild aufklappen.
+- [x] G8 B Z m: Gebäude auf Kraftorten schweben eine Lage höher und haben Goldkante.
+- [x] G9 B Z w: Thron wächst mit dem Fortschritt, Lichtsäule von weit sichtbar.
+- [x] G10 C Z n: Eroberte Gebäude tragen noch einen Fetzen der alten Kultfarbe.
+- [x] G11 C n: Kleinkram am Bau: Leiter, Eimer, Blumenkübel, Fahrräder.
 
 ## Anführer und Jünger (`src/render/leaders.js`)
 - [x] A1 A Z m: Rang an Scheiben, Größe und Schweben erkennbar.

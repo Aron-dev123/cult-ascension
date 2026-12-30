@@ -252,7 +252,7 @@ export function killGod(state, winnerId, loserId) {
   L.disciples = [];
   L.net = [];
   for (const s of state.settlements) if (s.holy === loserId) s.holy = null;
-  for (const b of state.buildings) if (b.cid === loserId) { b.cid = winnerId; b.level = Math.max(0, b.level - 1); }
+  for (const b of state.buildings) if (b.cid === loserId) { b.was = loserId; b.cid = winnerId; b.level = Math.max(0, b.level - 1); }
   for (const r of state.scars) if (r.kind === 'ruin' && r.cid === loserId) r.cid = winnerId;
   L.alive = false;
   L.followers = 0;
