@@ -1,7 +1,7 @@
 # Balancing
 
-**Vorläufig (26.12.2026, vor Abschluss pausiert).** Die Schlussmessung ist nur für den aktiven Bot auf Normal gelaufen.
-Passiv, durchschnittlicher Spieler, Leicht und Schwer sind mit den eingefrorenen Zahlen noch **nicht** gemessen, siehe „Offen".
+**Stand 30.12.2026: vollständig gemessen, alle Ziele erreicht.** Ändern sich danach Zahlen in `src/core/`, gilt das nicht mehr; dann alles
+neu messen, mit Seeds ab 2001.
 
 Werkzeug: `tools/bot.mjs`, der Spieler dahinter `tools/botspieler.mjs`. Eine Runde läuft bis zum Sieg, zur Niederlage oder 60 Spielminuten.
 Zahlen eingefroren mit Commit `c1aebf7`.
@@ -32,27 +32,22 @@ Feuerstelle, Tempel, Statue 100 %, Herberge 96, Warte 93, Schule 91, Heilhaus 86
 Vision, Fülle 100 %, Zorn 97, Schleier 94, Zwietracht 70, Zeichen 69, Wegbruch 34, Ruf 28 %.
 Jünger, Gebote, Nachtfeuer, Geschenke 100 %, Senden 96, Fest 42 (nur Prasser), Erhebung 56 %.
 
-## Offen: nur Vorab-Werte mit älteren Zahlen
-Diese Werte zeigen die Richtung, belegen aber das Ziel nicht. Sie entstanden auf Einstell-Seeds und vor den letzten Änderungen.
+## Andere Schwierigkeiten und Spielweisen
+Seeds 1001–1024, 24 Runden je Epoche, 72 je Zeile, dieselben Zahlen wie oben (30.12.2026).
+`KERNE=5 node tools/bot.mjs stamm,mittel,neu 24 <Grad> <Profil> --ab=1001`
 
-| Messung | Seeds, Runden | Stand der Zahlen | Ergebnis |
-|---|---|---|---|
-| Normal, passiv | 201–216, 48 | vor jeder Änderung, Rivalen damals stärker | Rivalen gewinnen 46 von 48 |
-| Normal, durchschnittlich | 201–216, 48 | Commit `84841ff` | 24 Siege, 22 Niederlagen, Median 37 min |
-| 10-Minuten-Ziel (2 Gebäude, 2 Wunder, 1 Gebot), durchschnittlich | wie oben | wie oben | in 48 von 48 Runden erreicht |
-| Leicht, aktiv | 201–216, 48 | vor jeder Änderung | 46 Siege, Median 24 min |
-| Leicht, durchschnittlich | 201–216, 48 | Commit `84841ff` | 40 Siege, Median 31 min |
-| Schwer, aktiv | 201–224, 72 | Commit `84841ff` mit den heutigen Schwer-Zahlen | 23 Siege (32 %), 44 Niederlagen, Median 38 min |
+| Messung | Siege Stamm / Mittel / Neu | gesamt | Median der Siege | Erwartung | erfüllt |
+|---|---|---|---|---|---|
+| Normal, passiv | 0 / 0 / 0 | 0 % (71 Niederlagen, 1 offen) | – | verliert meistens | ja |
+| Normal, durchschnittlich | 13 / 14 / 9 von 24 | 50 % | 34,5 / 33,5 / 33,2 min | ungefähr offen | ja |
+| Leicht, aktiv | 23 / 23 / 24 | 97 % | 25,5 / 23,9 / 22,6 min | deutlich leichter als 74 % | ja |
+| Leicht, durchschnittlich | 16 / 19 / 22 | 79 % | 27,4 / 28,7 / 27,0 min | gewinnt meistens | ja |
+| Schwer, aktiv | 6 / 11 / 9 | 36 % | 41,5 / 32,2 / 38,7 min | deutlich schwerer, spielbar | ja |
+| Schwer, durchschnittlich | 4 / 6 / 2 | 17 % | 51,1 / 34,1 / 33,6 min | sehr schwer, möglich | ja |
 
-In den Leicht-Runden des aktiven Bots kamen alle Bauten und Wunder der Rivalen vor, am seltensten Ruf (6 %), Speicher (17 %) und die Erhebung (19 %).
-
-**Nächster Schritt**, etwa 5 Minuten Rechenzeit, danach diese Tabelle ersetzen und „Vorläufig" streichen:
-```
-for c in "normal passiv" "normal normal" "leicht aktiv" "schwer aktiv" "leicht normal" "schwer normal"; do set -- $c
-  KERNE=5 node tools/bot.mjs stamm,mittel,neu 24 $1 $2 --ab=1001; done
-```
-Zu prüfen: passiv verliert meistens (über 50 %), Leicht deutlich leichter und Schwer deutlich schwerer als 74 %, beide spielbar, kein Eintrag bei „Rivalen benutzen" auf 0.
-Müssen danach Zahlen geändert werden, gilt auch die Schlussmessung oben nicht mehr; dann neue Seeds ab 2001 nehmen.
+- **10-Minuten-Ziel** (2 Gebäude, 2 Wunder, 1 Gebot neu): aktiv und durchschnittlich in 92 bis 100 % der Runden, passiv in 8 %.
+- In keiner Messung steht bei Rivalen ein Gebäude oder Wunder auf 0. Am seltensten auf Leicht: Wegbruch 6 %, Zeichen 15 %, Thron 17 %.
+- Je Epoche sind es nur 24 Runden, einzelne Werte streuen also um etwa ±10 Punkte. Die durchschnittliche Neuzeit auf Normal (38 %) liegt am unteren Rand.
 
 ## Was geändert wurde und warum
 Ausgangslage auf 576 Runden (Seeds 101–132): 57 % Siege, 41 % Rivalen, Lehren von Glut 44 bis Schleier 70 % (Faktor 1,6).

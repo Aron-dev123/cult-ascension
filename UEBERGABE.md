@@ -49,7 +49,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - ✅ **6** Erster Gesamtlauf seit den letzten Änderungen, auch `klang` (rechnet nur, spielt nichts ab). Fertig, wenn alles grün ist.
 
 **B · Balancing zu Ende messen** ([docs/BALANCING.md](docs/BALANCING.md), Abschnitt „Offen").
-- 🔨 **7** `KERNE=5 node tools/bot.mjs stamm,mittel,neu 24 <Grad> <Profil> --ab=1001` für `normal passiv`, `normal normal`, `leicht aktiv`,
+- ✅ **7** `KERNE=5 node tools/bot.mjs stamm,mittel,neu 24 <Grad> <Profil> --ab=1001` für `normal passiv`, `normal normal`, `leicht aktiv`,
   `leicht normal`, `schwer aktiv`, `schwer normal` (zusammen etwa 5 min). Jedes Ergebnis sofort in die Tabelle „Offen" eintragen.
 - ⬜ **8** Bewerten (Prüfpunkte stehen dort). Ändern sich Zahlen in `src/core/`, auch Normal aktiv neu messen, Seeds ab 2001.
 
@@ -126,14 +126,14 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - Tag und Nacht folgen `state.phase` (0,25 Mittag, 0,75 Mitternacht), nicht `state.time`.
 
 ## 5. Messwerte, Fehler, Fehlversuche
-- **Tests** 26.12.: 170 von 170 grün. Unter Last scheitern `fuzz`-Läufe am Zeitlimit, dann allein wiederholen.
-- **Szenarien** 26.12.: einzeln grün waren alle Spielszenarien, `gallery` und `landschaft`. Danach wurden Startkamera, Fahnen und Meldungen noch geändert.
-  Nicht gelaufen: `klang`, `perf`. `duel` und `rivals` prüfen nur schwach. `longplay` misst Rechenzeit statt FPS.
+- **Tests** 30.12.: 170 von 170 grün. Unter Last scheitern `fuzz`-Läufe am Zeitlimit, dann allein wiederholen.
+- **Szenarien** 30.12.: Gesamtlauf nach Block A komplett grün (59 Läufe, etwa 6 min mit `KERNE=5`), danach neu dazu: `geschichten`, grün.
+  Nicht gelaufen: `perf`. `duel` und `rivals` prüfen nur schwach. `longplay` misst Rechenzeit statt FPS.
 - **FPS** 26.12., vor Landschaft und Schildern, 4-fach gedrosselt, Ziel ≥ 45, Schwankung etwa ±5.
   Tag/Tag nah/Tag weit/Abend/Nacht/Nacht nah/Nacht weit/Kamera nachts: Stamm 60/60/59/60/54/60/**44**/**41** · Mittel 60/60/49/54/58/60/45/58 ·
   Neu 60/60/57/60/51/**43**/52/**41**. Direkt nach Zoomsprüngen 11–57.
 - **Balancing** Normal, aktiver Bot, 864 Runden, Stamm / Mittel / Neu: Bot siegt in 79 / 70 / 74 %, Median 28,7 / 29,1 / 29,6 min; Rivalen siegen in 20 / 27 / 26 %;
-  Lehren höchstens Faktor 1,08 auseinander. Ältere Vorab-Werte und erfolglose Versuche: docs/BALANCING.md.
+  Lehren höchstens Faktor 1,08 auseinander. Durchschnittlicher Spieler 50 %, passiv 0 %; Leicht aktiv 97 %, Schwer aktiv 36 %. Erfolglose Versuche: docs/BALANCING.md.
 - **Verworfen:** Stile Ton, Gewebe, Kultur (zu langsam oder Besitz schlecht lesbar). Szenarien laufen lassen, während andere `src/render` umbauen
   (Importfehler): lieber in einer sauberen Kopie testen.
 
