@@ -59,9 +59,9 @@ Zoom: w = weit, m = mittel, n = nah.
 - [x] L20 B Z m: Erhebung ab Akt 2: Papierschnipsel wirbeln um den Thron.
 
 ## Gebäude (`src/render/structures.js`, `src/render/works.js`)
-- [ ] G1 A Z m: Drei Ausbaustufen mit klar anderer Silhouette.
-- [ ] G2 A Z m: Bauphase in drei Klappschritten mit Bauleuten.
-- [ ] G3 A Z m: Zerstörung: Gebäude brennt vom Rand her ein, Ruine mit Rauch bleibt.
+- [x] G1 A Z m: Drei Ausbaustufen mit klar anderer Silhouette.
+- [x] G2 A Z m: Bauphase in drei Klappschritten mit Bauleuten.
+- [x] G3 A Z m: Zerstörung: Gebäude brennt vom Rand her ein, Ruine mit Rauch bleibt.
 - [ ] G4 B Z m: Besucher gehen ein und aus, mehr bei hohem Glauben.
 - [ ] G5 B m: Eigene Bewegung je Typ: Flamme, drehende Scheibe, Fahnen, Klappdeckel, blätternde Seiten, Lichtschlitz.
 - [ ] G6 B Z m: Speicher füllt sich sichtbar; Schule zeigt die Zahl der Jünger als Plätze.
@@ -72,9 +72,9 @@ Zoom: w = weit, m = mittel, n = nah.
 - [ ] G11 C n: Kleinkram am Bau: Leiter, Eimer, Blumenkübel, Fahrräder.
 
 ## Anführer und Jünger (`src/render/leaders.js`)
-- [ ] A1 A Z m: Rang an Scheiben, Größe und Schweben erkennbar.
-- [ ] A2 A Z m: Lehre an Umhang und Beigabe erkennbar.
-- [ ] A3 B Z m: Persönlichkeit an Haltung und Gefolge erkennbar.
+- [x] A1 A Z m: Rang an Scheiben, Größe und Schweben erkennbar.
+- [x] A2 A Z m: Lehre an Umhang und Beigabe erkennbar.
+- [x] A3 B Z m: Persönlichkeit an Haltung und Gefolge erkennbar.
 - [ ] A4 A Z m: Spur in der Welt: kurz leuchtende Lochtritte in Kultform.
 - [ ] A5 B m: Laufbewegung: Umhang schwingt, Stab tippt, im Wasser Papierboot.
 - [ ] A6 B Z m: Absicht der Rivalen als kleines Zeichen über dem Kopf (wenn Späher oder Warte sie sieht).
@@ -84,15 +84,15 @@ Zoom: w = weit, m = mittel, n = nah.
 - [x] A10 C Z n: Sprüche in kleinen Papierblasen, passend zu Persönlichkeit und Lage.
 
 ## Wunder und Duelle (`src/render/miracles.js` neu anlegen, `src/ui/duelui.js`)
-- [ ] W1 A Z m: Alle 8 Wunder mit Ankündigung, Höhepunkt, Nachwirkung.
-- [ ] W2 A Z m: Spuren: Brandloch, Riss, Flicken, blühender Kreis, Schleierbahn, Zwietracht-Zickzack.
-- [ ] W3 A Z: Duell als Bühne im Leuchtkasten mit beiden Göttern, Haltung sichtbar statt nur im Text.
-- [ ] W4 B Z: Treffer reißen Papierlagen aus der Figur; Lebenspunkte sind Lagen.
-- [ ] W5 B Z: Göttlicher Zug mit eigener kurzer Szene je Lehre.
-- [ ] W6 B Z m: Nach einem Duell bleibt ein Kampfplatz mit Schnipseln.
-- [ ] W7 A Z w: Akt 2 der Erhebung: Lochzeichnung des Gottes über der Karte.
-- [ ] W8 B Z m: Finsternis und Komet als Papierscheiben am oberen Rand mit Schatten auf dem Land.
-- [ ] W9 B Z: Zuschauer-Bonus: Lichter der Zuschauer steigen auf.
+- [x] W1 A Z m: Alle 8 Wunder mit Ankündigung, Höhepunkt, Nachwirkung.
+- [x] W2 A Z m: Spuren: Brandloch, Riss, Flicken, blühender Kreis, Schleierbahn, Zwietracht-Zickzack.
+- [x] W3 A Z: Duell als Bühne im Leuchtkasten mit beiden Göttern, Haltung sichtbar statt nur im Text.
+- [x] W4 B Z: Treffer reißen Papierlagen aus der Figur; Lebenspunkte sind Lagen.
+- [x] W5 B Z: Göttlicher Zug mit eigener kurzer Szene je Lehre.
+- [x] W6 B Z m: Nach einem Duell bleibt ein Kampfplatz mit Schnipseln.
+- [x] W7 A Z w: Akt 2 der Erhebung: Lochzeichnung des Gottes über der Karte.
+- [x] W8 B Z m: Finsternis und Komet als Papierscheiben am oberen Rand mit Schatten auf dem Land.
+- [x] W9 B Z: Zuschauer-Bonus: Lichter der Zuschauer steigen auf.
 
 ## Oberfläche und Klang (`src/ui/**`)
 - [x] K1 A: Eigener Satz gestanzter Symbole für alle Gebäude, Wunder, Jünger, Gebote, Ereignisse.
