@@ -163,9 +163,9 @@ Funde stehen mit Dateiname und Zeile in `docs/funde/`, unten nur Stichworte.
   - 🔨 **48E2** (Besucher auf Dächern zeichnet `guests` in `structures.js`, geht mit 48B2 an B) Code-Prüfung von `people.js` und `figures.js` (fehlte in 20b3), Funde beheben, Backen beim Umschlag auf Nacht (20b3, Vereinfachen)
 - ✅ **36b** Rest der Prüfung Mittelalter. Doppeltipp gilt jetzt einmal (`echo` in `hud.js`, Szenario `doppeltipp`), übrig zwei kleine Funde zum Freibrief, gehören zu 48G3
 - **48G Texte und Anleitung** (39a, `docs/funde/37.md`), `src/core`, `src/game`, in `src/ui` town, hud, tutorial, meta, me, cults, founding, build, risebar, duelui
-  - 🔨 **48G1** Falsche Texte (die ersten zehn Funde)
-  - ⬜ **48G2** „So geht's" im Titel und in der Pause, wie man verliert, Seelenfunken, Epochenregel, Niederlage mit Grund
-  - ⬜ **48G3** Warnungen: Glaube unter 25, Spaltung, verlorene Weihe, Ablauf des Pakts
+  - ✅ **48G1** Falsche Texte. Namen der Epoche kommen aus Platzhaltern (`named`, `anyName` in `data/epochs.js`), `tests/texte.test.mjs` bewacht sie
+  - 🔨 **48G2** „So geht's" im Titel und in der Pause, wie man verliert, Seelenfunken, Epochenregel, Niederlage mit Grund
+  - ⬜ **48G3** Warnungen: Glaube unter 25, Spaltung, verlorene Weihe, Ablauf des Pakts, dazu die zwei Funde zum Freibrief aus 36b
   - ⬜ **48G4** Wörter ohne Erklärung, Führung in den ersten Minuten
 - **48H Bühne, Rahmen, Bedienung** (39b, aus 35 und 36a bis 36c), erst nach 30a: in `src/ui` stage, skin, papertown, title, figure, bubbles, coach, divine, dazu `style.css`, `src/main.js`, `src/render/labels.js`
   - 🔨 **48H1** Titel verzerrt nach Drehen, göttliche Flamme, Kulissenhäuser der Neuzeit, „Du" in der Fernsicht

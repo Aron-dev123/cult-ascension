@@ -30,7 +30,7 @@ export const throneOf = (state, cid) => state.buildings.find((b) => b.type === '
 export function riseClaim(state, cid) {
   const c = state.cults[cid], need = claimNeed(c, state);
   const items = [
-    { id: 'tier', label: `Stufe ${TIERS[2].name}`, have: c.tier, need: 2, ok: c.tier >= 2 },
+    { id: 'tier', label: `Rang ${TIERS[2].name}`, have: c.tier, need: 2, ok: c.tier >= 2 },
     { id: 'followers', label: 'Anhänger', have: Math.floor(c.followers), need, ok: c.followers >= need },
     { id: 'net', label: 'Orte im Pilgernetz', have: c.net.length, need: RISE.places, ok: c.net.length >= RISE.places },
   ];

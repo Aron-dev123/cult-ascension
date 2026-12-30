@@ -3,6 +3,7 @@ import { PREACH, LEADER, EPOCH_RULES, META, WORLD, DOCTRINE } from './config.js'
 import { rand } from './rng.js';
 import { addFollowers, addFaith, unaffiliated, nearest, dist, addWanderer, tierOf, dominantCult } from './state.js';
 import { isNight } from './clock.js';
+import { EPOCHS } from './data/epochs.js';
 import { hasPact } from './diplomacy.js';
 import { mult, stealFactor } from './doctrine.js';
 import { hasBlessing } from './meta.js';
@@ -32,7 +33,7 @@ export function canPreach(state, cid, sid) {
   if (!s) return { ok: false, reason: 'Diesen Ort gibt es nicht' };
   const top = dominantCult(s);
   if (top !== null && top !== cid && hasPact(state, cid, top)) return { ok: false, reason: `Hier hat dein Paktpartner ${state.cults[top].leaderName} die Mehrheit` };
-  if (s.veil && s.veil.until > state.time && s.veil.cid !== cid) return { ok: false, reason: 'Ein Schleier liegt über dem Ort, niemand hört dich' };
+  if (s.veil && s.veil.until > state.time && s.veil.cid !== cid) return { ok: false, reason: `${EPOCHS[state.epoch].powers.schleier.name} über dem Ort: Niemand hört dich` };
   if (charterBlocks(state, s, cid)) return { ok: false, reason: `${state.cults[s.lord.charter].leaderName} besitzt hier den Freibrief von ${s.lord.name}` };
   return { ok: true };
 }

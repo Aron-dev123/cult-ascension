@@ -78,7 +78,7 @@ export function aim(state, cid, id, x, y) {
   }
   if (id === 'zorn') {
     const b = nearestIn(state.buildings.filter((o) => foe(state, cid, o.cid)), at, p.radius);
-    if (b && throneShaken(state, b)) return { ok: false, reason: 'Der Thron bebt noch vom letzten Treffer, Zorn prallt ab' };
+    if (b && throneShaken(state, b)) return { ok: false, reason: 'Der Thron bebt noch vom letzten Treffer, ein neuer prallt ab' };
     if (b) return { ok: true, b };
   }
   if (id === 'zorn' || id === 'zwietracht') {

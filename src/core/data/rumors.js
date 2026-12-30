@@ -144,7 +144,7 @@ export const RUMORS = {
   huhn: { alle: { du: ['Du hast ein Huhn um Rat gefragt. Das Huhn hat jetzt Sprechstunden.'], er: [] } },
   // ---------- Lage: gilt nur, solange es stimmt ----------
   reich: {
-    alle: { du: ['Deine Vorräte sind so voll, dass die Mäuse Eintritt verlangen.'], er: ['{wer} hat so viele Gaben, dass man sie nach Farben sortiert.'] },
+    alle: { du: ['Deine Vorräte sind so voll, dass die Mäuse Eintritt verlangen.'], er: ['{wer} hat so viele Opfergaben, dass man sie nach Farben sortiert.'] },
     neu: { du: ['Dein Spendenkonto hat jetzt einen eigenen Parkplatz.'], er: [] },
   },
   arm: {
@@ -163,7 +163,7 @@ export const RUMORS = {
     alle: { du: ['Du baust so viel, dass sich die Landkarte beschwert.'], er: ['{wer} baut schon wieder. Die Schubkarre hat um Gnade gebeten.'] },
   },
   tod: {
-    alle: { du: ['Du bist gerade tot. Das soll aber vorübergehen.'], er: ['{wer} ist gerade tot und nimmt trotzdem noch Spenden an.'] },
+    alle: { du: ['Du bist gerade tot. Das soll aber vorübergehen.'], er: ['{wer} ist gerade tot und nimmt trotzdem noch Opfergaben an.'] },
   },
   seuche: {
     alle: { du: ['In {ort} hustet man und fragt, ob du zufällig in der Nähe bist.'], er: [] },

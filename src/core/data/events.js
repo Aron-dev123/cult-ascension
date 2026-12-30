@@ -28,7 +28,7 @@ export const EVENT_TEXT = {
     fest: (s) => `Stadtfest in ${s}. Alle sind draußen.`,
     pilger: 'Ein Bus voller Sinnsucher ist angekommen.',
     komet: 'Ein Komet in allen Nachrichten! Die Leute suchen Antworten.',
-    duerre: 'Wirtschaftskrise! Die Spenden brechen ein.',
+    duerre: 'Wirtschaftskrise! Die Opfergaben brechen ein.',
     finsternis: 'Sonnenfinsternis, live auf allen Kanälen! Solange kosten Wunder die Hälfte.',
     fund: 'Ein herrenloser Geldkoffer geht viral. Wer zuerst da ist, dem gehört er.',
     aufstand: (s) => `Protest in ${s}! Man fordert ein Gespräch mit der Leitung.`,

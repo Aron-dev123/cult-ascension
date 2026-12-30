@@ -311,7 +311,7 @@ export const VARIANTS = {
     fest: ['{s} hat eine Straße gesperrt, diesmal zum Tanzen. Alle sind gut gelaunt.', 'Foodtrucks in {s}! Wer satt ist, hört zu.'],
     pilger: ['Eine Reisegruppe „Sinn und Seele" ist gelandet. Halbpension.', 'Dreißig Leute mit Yogamatten suchen einen Ort, der etwas mit ihnen macht.'],
     komet: ['Ein Komet! Die App zeigt „selten", die Leute zeigen nach oben.', 'Alle filmen den Kometen. Danach fragen sie, was er bedeutet.'],
-    duerre: ['Die Kurse fallen, die Mundwinkel auch. Wirtschaftskrise! Die Spenden brechen ein.', 'Krise! Selbst das Kleingeld ist vorsichtig geworden. Die Spenden brechen ein.'],
+    duerre: ['Die Kurse fallen, die Mundwinkel auch. Wirtschaftskrise! Die Opfergaben brechen ein.', 'Krise! Selbst das Kleingeld ist vorsichtig geworden. Die Opfergaben brechen ein.'],
     finsternis: ['Sonnenfinsternis! Die Schutzbrillen sind ausverkauft, und Wunder kosten die Hälfte.', 'Mittags gehen die Straßenlaternen an. Finsternis! Solange kosten Wunder die Hälfte.'],
     fund: ['Jemand hat einen Koffer verloren und will es nicht gewesen sein. Wer zuerst kommt, hat ihn.', 'Ein Paket ohne Absender steht im Grünen. Der Lieferstatus: „Hol es dir."'],
     aufstand: ['In {s} hängen Transparente. Die Rechtschreibung ist gut, die Stimmung nicht.', '{s} streikt gegen den Glauben, bis jemand persönlich vorbeikommt.'],
@@ -326,7 +326,7 @@ export const VARIANTS = {
     geweiht: ['{s} ist dir geweiht.', '{s} gehört jetzt zu dir, mit allen Hühnern.', 'In {s} hängt dein Zeichen über jeder Tür. {s} ist dir geweiht.', '{s} hat sich entschieden: für dich.'],
     entweiht: ['{s} ist nicht länger geweiht.', '{s} nimmt dein Zeichen von der Tür. Der Ort ist nicht länger geweiht.', 'In {s} schaut man an dir vorbei. Die Weihe ist dahin.'],
     rueckkehr: ['Du kehrst in {s} zurück!', 'In {s} klopft es von innen. Du bist wieder da!', '{s} staunt: Du bist zurück und möchtest frühstücken.'],
-    zwietracht: ['Jemand sät Zwietracht in {s}! Glaube −{n}.', 'In {s} flüstert es hinter jeder Hand. Glaube −{n}.', '{s} glaubt plötzlich an das Gegenteil. Glaube −{n}.'],
+    zwietracht: ['Jemand sät Zweifel in {s}! Glaube −{n}.', 'In {s} flüstert es hinter jeder Hand. Glaube −{n}.', '{s} glaubt plötzlich an das Gegenteil. Glaube −{n}.'],
   },
 };
 export const VARIANT_KINDS = [...new Set(Object.values(VARIANTS).flatMap((v) => Object.keys(v)))];

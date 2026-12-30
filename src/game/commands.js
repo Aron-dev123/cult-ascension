@@ -117,7 +117,7 @@ export const COMMANDS = {
   send: (g, d) => {
     const dis = g.state.cults[PLAYER].disciples.find((o) => o.id === +d.did), to = num(d.sid);
     if (!dis || fail(g, sendDisciple(g.state, PLAYER, dis.id, to))) return;
-    g.say(`${dis.name} bricht auf nach ${g.state.settlements[to]?.name ?? 'deinem Thron'}.`, 'good', dis.trait); g.ui.pickFor = null; g.ui.send = null;
+    g.say(`${dis.name} bricht auf ${g.state.settlements[to] ? `nach ${g.state.settlements[to].name}` : 'zu deinem Thron'}.`, 'good', dis.trait); g.ui.pickFor = null; g.ui.send = null;
   },
   'throne-guard': (g, d) => { const me = g.state.cults[PLAYER], best = me.disciples.find((o) => o.trait === 'waechter') || me.disciples.find((o) => o.sid === null) || me.disciples[0]; if (best) COMMANDS.send(g, { did: best.id, sid: d.id }); },
 

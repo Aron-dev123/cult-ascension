@@ -10,7 +10,7 @@ import { rand, range, pick } from './rng.js';
 import { logMsg, addFollowers, addFaith, addFaithEverywhere, unaffiliated, dominantCult, addWanderer, dist, shrink } from './state.js';
 import { ask, canPay, OUTCOMES } from './decisions.js';
 import { hasBlessing } from './meta.js';
-import { hasCommandment, stealFactor } from './doctrine.js';
+import { hasCommandment, stealFactor, buildingName } from './doctrine.js';
 import { hasAide, aidePower } from './disciples.js';
 import { hasDone, coverage } from './buildings.js';
 import { inPreachRange } from './actions.js';
@@ -135,7 +135,7 @@ const WORLD_EVENT = {
     for (const c of state.cults) if (!hasDone(state, c.id, 'speicher')) c.offerings *= 1 - EVENTS.drought;
     state.drought = { from: state.time, until: state.time + EVENTS.droughtTime };
     const safe = hasDone(state, 0, 'speicher');
-    happen(state, 'duerre', tx.duerre + (safe ? ' Deine Speicher sind voll.' : ''), safe ? 'info' : 'warn');
+    happen(state, 'duerre', tx.duerre + (safe ? ` Dich schützt deine ${buildingName(state, 'speicher')}.` : ''), safe ? 'info' : 'warn');
   },
   finsternis(state, tx) {
     state.eclipseFrom = state.time;
@@ -250,11 +250,11 @@ const SCENES = {
   ] },
   streit: { title: 'Streit', options: (state, c, s, q = SCENE.streit) => [
     { id: 'schlichten', label: 'Schlichten', hint: `Glaube in ${s.name} +${q.faith}`, cost: { influence: q.influence }, mood: 'mild', run: () => addFaith(s, c.id, q.faith) },
-    { id: 'urteilen', label: 'Einer Seite recht geben', hint: `Bekehrt ${pc(q.win)} der Ungebundenen, Glaube −${q.lose}`, mood: 'hart', run: () => { win(state, c, s, q.win); addFaith(s, c.id, -q.lose); } },
+    { id: 'urteilen', label: 'Einer Seite recht geben', hint: `Bekehrt ${pc(q.win)} der Freien, Glaube −${q.lose}`, mood: 'hart', run: () => { win(state, c, s, q.win); addFaith(s, c.id, -q.lose); } },
     { id: 'vergleich', label: 'Ein Vergleich', hint: `Bekehrt ${pc(q.waage.win)}, Glaube +${q.waage.faith}`, waage: true, mood: 'schlau', run: () => { win(state, c, s, q.waage.win); addFaith(s, c.id, q.waage.faith); } },
   ] },
   falscher: { title: 'Falscher Prophet', options: (state, c, s, q = SCENE.falscher) => [
-    { id: 'entlarven', label: 'Öffentlich entlarven', hint: `Bekehrt ${pc(q.win)} der Ungebundenen, Glaube +${q.faith}`, cost: { influence: q.influence }, mood: 'hart', run: () => { win(state, c, s, q.win); addFaith(s, c.id, q.faith); } },
+    { id: 'entlarven', label: 'Öffentlich entlarven', hint: `Bekehrt ${pc(q.win)} der Freien, Glaube +${q.faith}`, cost: { influence: q.influence }, mood: 'hart', run: () => { win(state, c, s, q.win); addFaith(s, c.id, q.faith); } },
     { id: 'dulden', label: 'Reden lassen', hint: `Er wirbt ${pc(q.dulden)} für dich, aber Glaube −${q.lose}`, mood: 'mild', run: () => { win(state, c, s, q.dulden); addFaith(s, c.id, -q.lose); } },
     { id: 'anstellen', label: 'Anstellen', hint: `Er wirbt ${pc(q.waage.win)} für dich, ohne Ärger`, cost: { offerings: q.waage.offerings }, waage: true, mood: 'schlau', run: () => win(state, c, s, q.waage.win) },
   ] },
@@ -280,7 +280,7 @@ const SCENES = {
     { id: 'beides', label: '„Von beidem. Träume sind so."', hint: `Einfluss +${q.waage.influence}, Glaube überall +${q.waage.faith}`, waage: true, mood: 'schlau', run: () => { c.influence += q.waage.influence; addFaithEverywhere(state, c.id, q.waage.faith); } },
   ] },
   stammesrat: { title: 'Der Stammesrat', options: (state, c, s, q = SCENE.rat) => [
-    { id: 'teilen', label: 'Vorräte teilen', hint: `Bekehrt ${pc(q.win)} der Ungebundenen in deinen ${q.places} größten Orten`, cost: { offerings: q.offerings }, mood: 'mild', run: () => winBig(state, c, q.places, q.win) },
+    { id: 'teilen', label: 'Vorräte teilen', hint: `Bekehrt ${pc(q.win)} der Freien in deinen ${q.places} größten Orten`, cost: { offerings: q.offerings }, mood: 'mild', run: () => winBig(state, c, q.places, q.win) },
     { id: 'schweigen', label: 'Drei Tage zurückschweigen', hint: `Glaube in ${s.name} −${q.refuse}`, mood: 'hart', run: () => addFaith(s, c.id, -q.refuse) },
     { id: 'tauschen', label: 'Geschichten gegen Korn', hint: `Bekehrt ${pc(q.waage.win)} in deinen ${q.places} größten Orten`, cost: { offerings: q.waage.offerings }, waage: true, mood: 'schlau', run: () => winBig(state, c, q.places, q.waage.win) },
   ] },
@@ -293,7 +293,7 @@ const SCENES = {
     ];
   } },
   talkshow: { title: 'Die Talkshow', options: (state, c, s, q = SCENE.talkshow) => [
-    { id: 'auftreten', label: 'Aufs Sofa setzen', hint: `Bekehrt ${pc(q.win)} der Ungebundenen in deinen ${q.places} größten Orten, Skandal +${q.scandal}`, mood: 'hart', run: () => { winBig(state, c, q.places, q.win); addScandal(state, c.id, q.scandal); } },
+    { id: 'auftreten', label: 'Aufs Sofa setzen', hint: `Bekehrt ${pc(q.win)} der Freien in deinen ${q.places} größten Orten, Skandal +${q.scandal}`, mood: 'hart', run: () => { winBig(state, c, q.places, q.win); addScandal(state, c.id, q.scandal); } },
     { id: 'absagen', label: 'Absagen (Migräne)', hint: `Skandal −${q.calm}`, mood: 'mild', run: () => { c.scandal = Math.max(0, c.scandal - q.calm); } },
     { id: 'schriftlich', label: 'Schriftlich antworten', hint: `Bekehrt ${pc(q.waage.win)}, Skandal +${q.waage.scandal}`, waage: true, mood: 'schlau', run: () => { winBig(state, c, q.places, q.waage.win); addScandal(state, c.id, q.waage.scandal); } },
   ] },

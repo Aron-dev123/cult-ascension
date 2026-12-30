@@ -1,6 +1,6 @@
 // Kultgründung in drei Schritten: Zeit, Kult, Lehre. Alles ist vorbelegt, „Los geht's" geht immer.
 import { META, WORLD } from '../core/config.js';
-import { EPOCHS, EPOCH_IDS, PLAYER_CULT } from '../core/data/epochs.js';
+import { EPOCHS, EPOCH_IDS, PLAYER_CULT, named } from '../core/data/epochs.js';
 import { DIFFICULTY } from '../core/data/personalities.js';
 import { DOCTRINES, DOCTRINE_IDS } from '../core/data/doctrines.js';
 import { CULT_COLORS, startChoices } from '../core/state.js';
@@ -94,10 +94,10 @@ export function foundStep2(d) {
 }
 
 export function foundStep3(d, meta) {
-  const free = unlockedDoctrines(meta), day = d.daily ? dailyProphecy() : null, omens = day ? day.omens : d.omens;
+  const free = unlockedDoctrines(meta), day = d.daily ? dailyProphecy() : null, omens = day ? day.omens : d.omens, epoch = day ? day.epoch : d.epoch;
   const cards = DOCTRINE_IDS.map((id) => {
     const D = DOCTRINES[id], t = doctrineTrial(id), ok = free.includes(id), sel = ok && d.doctrine === id;
-    return `<button class="sheet doc ${sel ? 'sel' : ''}${ok ? '' : ' locked'}" data-act="pick-doc" data-doc="${id}"${ok ? '' : ` data-why="Prüfung „${esc(TRIALS[t].name)}“: ${esc(TRIALS[t].desc)}"`}>${win(ok ? `l_${id}` : 'schloss', ok ? '' : 'dim')}<span><b>${D.name}</b><small>${ok ? D.rule : `Prüfung „${TRIALS[t].name}“: ${TRIALS[t].desc}`}</small>${sel ? `<small class="bad">${D.drawback}</small><small>${icon(`d_${D.move.id}`, 'ink')}<b>${D.move.name}</b> im Duell: ${D.move.desc}</small>` : ''}</span></button>`;
+    return `<button class="sheet doc ${sel ? 'sel' : ''}${ok ? '' : ' locked'}" data-act="pick-doc" data-doc="${id}"${ok ? '' : ` data-why="Prüfung „${esc(TRIALS[t].name)}“: ${esc(TRIALS[t].desc)}"`}>${win(ok ? `l_${id}` : 'schloss', ok ? '' : 'dim')}<span><b>${D.name}</b><small>${ok ? named(D.rule, epoch) : `Prüfung „${TRIALS[t].name}“: ${TRIALS[t].desc}`}</small>${sel ? `<small class="bad">${named(D.drawback, epoch)}</small><small>${icon(`d_${D.move.id}`, 'ink')}<b>${D.move.name}</b> im Duell: ${D.move.desc}</small>` : ''}</span></button>`;
   }).join('');
   const eq = meta.equipped, slots = Array.from({ length: META.equipMax }, (_, k) => (eq[k] ? win(`b_${eq[k]}`, 'gold') : '<span class="win empty"></span>')).join('');
   const bless = meta.owned.length ? `<div class="chips">${meta.owned.map((id) => `<button class="chipb ${eq.includes(id) ? 'sel' : ''}" data-act="equip" data-id="${id}">${icon(`b_${id}`, 'ink')}<span><b>${BLESSINGS[id].name}</b><small>${BLESSINGS[id].desc}</small></span></button>`).join('')}</div>` : '<p class="fine">Noch hast du keinen Segen. Für Reliquien nach jeder Runde bekommst du welche.</p>';

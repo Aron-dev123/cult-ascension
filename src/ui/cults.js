@@ -3,6 +3,7 @@ import { TIERS } from '../core/config.js';
 import { PERSONALITIES } from '../core/data/personalities.js';
 import { DOCTRINES, COMMANDMENTS } from '../core/data/doctrines.js';
 import { TRAITS } from '../core/data/traits.js';
+import { named } from '../core/data/epochs.js';
 import { seesIntent, intentText, knowsNumbers, riseStatus } from '../core/info.js';
 import { hasPact, canPropose, acceptChance, pactTime } from '../core/diplomacy.js';
 import { canChallenge, power, winChance } from '../core/duel.js';
@@ -43,8 +44,8 @@ export function leaderCard(state, c, ui) {
   return `${head(esc(c.leaderName), `${TIERS[c.tier].name}, ${number(state, c)} Anhänger`, `<span class="mini">${cultSigil(c, c.tier)}</span>`)}<div class="scroll">
     ${nick(state, c)}<p class="say">„${esc(say)}“</p>
     <p><b>${P.name}.</b> ${P.desc}</p>
-    <div class="line">${icon('absicht', 'ink')}<span>${sees ? `${intentText(state, c)}.` : `Was ${esc(c.leaderName)} vorhat, verrät dir eine Warte oder ein Späher.`}</span></div>
-    <button class="line tap" data-act="toggle" data-id="lehre" aria-expanded="${open}">${icon(`l_${c.doctrine}`, 'ink')}<span><b>${D.name}</b>${open ? `<br>${D.rule} ${D.drawback}` : ''}</span>${icon('auf', `ink chev${open ? ' up' : ''}`)}</button>
+    <div class="line">${icon('absicht', 'ink')}<span>${sees ? `${intentText(state, c)}.` : named(`Was ${esc(c.leaderName)} vorhat, verrät dir ein {warte} in der Nähe oder ein Späher unter deinen Jüngern.`, state.epoch)}</span></div>
+    <button class="line tap" data-act="toggle" data-id="lehre" aria-expanded="${open}">${icon(`l_${c.doctrine}`, 'ink')}<span><b>${D.name}</b>${open ? `<br>${named(`${D.rule} ${D.drawback}`, state.epoch)}` : ''}</span>${icon('auf', `ink chev${open ? ' up' : ''}`)}</button>
     ${c.commandments.length || c.disciples.length ? `<div class="tags">${c.commandments.map((g) => tag(`g_${g}`, COMMANDMENTS[g].name)).join('')}${c.disciples.map((d) => tag(d.trait, TRAITS[d.trait].name)).join('')}</div>` : ''}
     ${pact ? `<div class="line good">${icon('pakt', 'ink')}<span>Pakt, noch ${mmss(state.cults[0].pacts[c.id] - state.time)}. Ihr werbt euch niemanden ab.</span></div>` : ''}
     <div class="row">${pact ? btn('break-pact', 'Pakt brechen', { id: c.id, ic: 'pakt' })

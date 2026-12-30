@@ -17,12 +17,12 @@ export function effect(state, type, m = 1) {
   const c = BUILD[type];
   switch (type) {
     case 'altar': return `Glaube +${Math.round(c.faith * m)} in der Nähe, ${state.epoch === 'stamm' ? 'hält Orte nachts hell' : `Mundpropaganda ×${dec(1 + (c.wordOfMouth - 1) * m)}`}.`;
-    case 'tempel': return `Bekehrt nach und nach Freie, Glaube +${Math.round(c.faith * m)}, ${perMin(c.offerings * m)} Gaben je Minute.`;
+    case 'tempel': return `Bekehrt nach und nach Freie (folgen noch niemandem), Glaube +${Math.round(c.faith * m)}, ${perMin(c.offerings * m)} Opfergaben je Minute.`;
     case 'statue': return `Ab ${perMin(c.influence * m)} Einfluss je Minute${state.epoch === 'neu' ? ', öffnet dein Sendegebiet' : ', halbiert den Druck der Rivalen'}.`;
     case 'herberge': return `Lockt Wanderer an und bekehrt sie. Orte dürfen ${pct(c.capBonus)} größer werden.`;
     case 'heilhaus': return 'Keine Seuchen. Die Leute werden deiner Predigten nur halb so lange müde.';
     case 'warte': return `Zeigt, was Rivalen vorhaben. Fängt alle ${Math.round(c.cooldown / m)} s einen Angriff ab.`;
-    case 'speicher': return `${perMin(c.perPlace * m)} Gaben je Minute für jeden Ort im Pilgernetz. Schützt vor Dürre.`;
+    case 'speicher': return `${perMin(c.perPlace * m)} Opfergaben je Minute für jeden Ort im Pilgernetz. Schützt vor Dürre.`;
     case 'schule': return `Ein Jünger mehr. Jünger in der Nähe wirken ×${dec(c.aide)}.`;
     default: return 'Hier beginnt deine Erhebung zum Gott.';
   }

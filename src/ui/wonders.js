@@ -40,7 +40,7 @@ export function targetStrip(state, tg) {
   const lay = (cid) => esc(state.cults[cid].leaderName);
   let line = '';
   if (hit.ok) {
-    if (hit.b) line = `Trifft ${EPOCHS[state.epoch].buildings[hit.b.type].name} von ${lay(hit.b.cid)}.`;
+    if (hit.b) line = `Ziel: ${EPOCHS[state.epoch].buildings[hit.b.type].name} von ${lay(hit.b.cid)}.`;
     else if (hit.r) line = `Sperrt den Weg zwischen ${esc(state.settlements[hit.r.a].name)} und ${esc(state.settlements[hit.r.b].name)}.`;
     else if (hit.s) line = `Wirkt in ${esc(hit.s.name)}${hit.victim != null ? ` gegen ${lay(hit.victim)}` : ''}.`;
     else { const n = state.settlements.filter((s) => Math.hypot(s.x - tg.x, s.y - tg.y) <= POWERS[tg.id].radius); line = n.length ? `Erreicht ${n.slice(0, 3).map((s) => esc(s.name)).join(', ')}.` : 'Hier wohnt niemand.'; }

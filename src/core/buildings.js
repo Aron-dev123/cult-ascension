@@ -181,7 +181,7 @@ export function intercept(state, victims, x, y) {
   if (!w) return null;
   w.guard = state.time + BUILD.warte.cooldown / buildingStats(w, state).mult;
   state.fx.push({ type: 'guard', x: w.x, y: w.y, cid: w.cid });
-  if (w.cid === 0) logMsg(state, `${buildingName(state, 'warte')} hat einen Angriff abgefangen!`, 'good');
+  if (w.cid === 0) logMsg(state, `Dein ${buildingName(state, 'warte')} hat einen Angriff abgefangen!`, 'good');
   return w;
 }
 

@@ -61,7 +61,7 @@ OUTCOMES.juenger = (state, cid, d, trait) => {
   const cult = state.cults[cid];
   if (cult.disciples.length >= DISCIPLE.max) return;
   addDisciple(state, cult, trait, d.data.names[trait]);
-  logMsg(state, `${d.data.names[trait]} folgt dir. ${TRAITS[trait].quip} Entsende ${TRAITS[trait].name} an einen Ort.`, 'good');
+  logMsg(state, `${d.data.names[trait]} folgt dir. ${TRAITS[trait].quip} Entsende den ${TRAITS[trait].name} an einen Ort.`, 'good');
 };
 
 // ---------- Entsendung ----------

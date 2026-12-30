@@ -13,12 +13,12 @@ export const EPOCHS = {
     },
     buildings: {
       altar: { name: 'Feuerstelle', desc: 'Hält den Glauben warm und die Nacht fern.' },
-      tempel: { name: 'Steinkreis', desc: 'Zieht Ungebundene an, bringt Opfergaben.' },
-      statue: { name: 'Klangmast', desc: 'Summt im Wind, bringt Einfluss und hält Rivalen fern.' },
+      tempel: { name: 'Steinkreis', plural: 'Steinkreise', desc: 'Zieht Freie an, bringt Opfergaben.' },
+      statue: { name: 'Klangmast', plural: 'Klangmasten', desc: 'Summt im Wind, bringt Einfluss und hält Rivalen fern.' },
       herberge: { name: 'Langhaus', desc: 'Wo es nach Suppe riecht, bleiben Wanderer sitzen und hören zu.' },
       heilhaus: { name: 'Kräuterzelt', desc: 'Hält Seuchen fern. Der Geruch hält auch alles andere fern.' },
       warte: { name: 'Ausguck', desc: 'Sieht, was Rivalen vorhaben, und fängt Blitze ab.' },
-      speicher: { name: 'Vorratsgrube', desc: 'Sammelt Gaben aus dem ganzen Pilgernetz und trotzt der Dürre.' },
+      speicher: { name: 'Vorratsgrube', desc: 'Sammelt Opfergaben aus dem ganzen Pilgernetz und trotzt der Dürre.' },
       schule: { name: 'Geschichtenkreis', desc: 'Wer hier zuhört, will bald selbst erzählen: Platz für einen Jünger mehr.' },
       thron: { name: 'Himmelsstein', desc: 'Hier beginnt deine Erhebung. Bitte nicht wackeln.' },
     },
@@ -28,7 +28,7 @@ export const EPOCHS = {
       fuelle: { name: 'Herdensegen', desc: 'Jede Ziege wirft Zwillinge. Man dankt es dir.' },
       schleier: { name: 'Rauchwand', desc: 'Dichter Rauch: Fremde Prediger finden den Ort nicht.' },
       zeichen: { name: 'Wolkenruf', desc: 'Regen fällt, wo du es befiehlst. Heilt Seuchen.' },
-      zorn: { name: 'Blitz der Ahnen', desc: 'Zerschmettert ein fremdes Heiligtum.' },
+      zorn: { name: 'Blitz der Ahnen', akk: 'den Blitz der Ahnen', desc: 'Zerschmettert ein fremdes Heiligtum.' },
       ruf: { name: 'Großes Trommeln', desc: 'Wer es hört, packt sein Bündel und kommt.' },
       zwietracht: { name: 'Flüstergeister', desc: 'Nachts flüstert es: „Und wenn das alles gar nicht stimmt?"' },
       wegbruch: { name: 'Erdriss', desc: 'Der Boden tut sich auf. Ein Weg weniger.' },
@@ -59,12 +59,12 @@ export const EPOCHS = {
     },
     buildings: {
       altar: { name: 'Schrein', desc: 'Hält den Glauben wach.' },
-      tempel: { name: 'Tempel', desc: 'Zieht Ungebundene an, bringt Opfergaben.' },
-      statue: { name: 'Standbild', desc: 'Bringt Einfluss und hält Rivalen fern.' },
+      tempel: { name: 'Tempel', plural: 'Tempel', desc: 'Zieht Freie an, bringt Opfergaben.' },
+      statue: { name: 'Standbild', plural: 'Standbilder', desc: 'Bringt Einfluss und hält Rivalen fern.' },
       herberge: { name: 'Pilgerherberge', desc: 'Strohsack, Eintopf, Erbauung. Zieht Wanderer an und bekehrt sie.' },
       heilhaus: { name: 'Spital', desc: 'Hält Seuchen fern. Meistens hilft schon das Händewaschen.' },
       warte: { name: 'Glockenturm', desc: 'Sieht, was Rivalen vorhaben, und läutet Himmelsfeuer davon.' },
-      speicher: { name: 'Zehntscheune', desc: 'Sammelt Gaben aus dem ganzen Pilgernetz und trotzt der Missernte.' },
+      speicher: { name: 'Zehntscheune', desc: 'Sammelt Opfergaben aus dem ganzen Pilgernetz und trotzt der Missernte.' },
       schule: { name: 'Skriptorium', desc: 'Lesen, Schreiben, Jünger werden: Platz für einen mehr.' },
       thron: { name: 'Hoher Stuhl', desc: 'Hier beginnt deine Erhebung. Schwindelfreiheit ist von Vorteil.' },
     },
@@ -74,7 +74,7 @@ export const EPOCHS = {
       fuelle: { name: 'Volle Scheunen', desc: 'Das Korn steht mannshoch. Zufall? Du schweigst vielsagend.' },
       schleier: { name: 'Nebelschleier', desc: 'Nebel, so dick, dass fremde Prediger im Moor landen.' },
       zeichen: { name: 'Heilquelle', desc: 'Wasser, das Kranke heilt.' },
-      zorn: { name: 'Himmelsfeuer', desc: 'Feuer fällt auf ein fremdes Heiligtum.' },
+      zorn: { name: 'Himmelsfeuer', akk: 'das Himmelsfeuer', desc: 'Feuer fällt auf ein fremdes Heiligtum.' },
       ruf: { name: 'Glockenruf', desc: 'Alle Glocken zugleich. Wer da nicht kommt, ist taub.' },
       zwietracht: { name: 'Zerrspiegel', desc: 'Sie sehen ihren Propheten, wie er wirklich aussieht.' },
       wegbruch: { name: 'Brückensturz', desc: 'Leider, leider war die Brücke morsch.' },
@@ -103,12 +103,12 @@ export const EPOCHS = {
     },
     buildings: {
       altar: { name: 'Kiosk', desc: 'Flyer, Kaffee, offene Ohren.' },
-      tempel: { name: 'Versammlungshalle', desc: 'Zieht Ungebundene an, bringt Spenden.' },
-      statue: { name: 'Leuchtsäule', desc: 'Bringt Einfluss, übertönt Rivalen und ist dein Sendegebiet.' },
+      tempel: { name: 'Versammlungshalle', plural: 'Versammlungshallen', desc: 'Zieht Freie an, bringt Opfergaben.' },
+      statue: { name: 'Leuchtsäule', plural: 'Leuchtsäulen', desc: 'Bringt Einfluss, übertönt Rivalen und ist dein Sendegebiet.' },
       herberge: { name: 'Gästehaus', desc: 'WLAN, Yoga, Erleuchtung. Zieht Wanderer an und bekehrt sie.' },
       heilhaus: { name: 'Klinik', desc: 'Hält Seuchen fern. Kassenpatienten willkommen.' },
       warte: { name: 'Sendemast', desc: 'Hört Rivalen ab, fängt Blackouts ab und erweitert dein Sendegebiet.' },
-      speicher: { name: 'Stiftung', desc: 'Sammelt Spenden aus dem ganzen Netz, steuerfrei und krisenfest.' },
+      speicher: { name: 'Stiftung', desc: 'Sammelt Opfergaben aus dem ganzen Netz, steuerfrei und krisenfest.' },
       schule: { name: 'Akademie', desc: 'Zertifikat in drei Wochenenden: Platz für einen Jünger mehr.' },
       thron: { name: 'Weltbühne', desc: 'Hier beginnt deine Erhebung. Ton läuft, Kamera läuft.' },
     },
@@ -118,7 +118,7 @@ export const EPOCHS = {
       fuelle: { name: 'Gratisproben', desc: 'Nichts öffnet Herzen so sehr wie „kostenlos".' },
       schleier: { name: 'Funkstille', desc: 'Kein Empfang. Nur deiner.' },
       zeichen: { name: 'Heilungsshow', desc: 'Live vor Publikum. Heilt Seuchen.' },
-      zorn: { name: 'Blackout', desc: 'Legt ein fremdes Heiligtum lahm.' },
+      zorn: { name: 'Blackout', akk: 'den Blackout', desc: 'Legt ein fremdes Heiligtum lahm.' },
       ruf: { name: 'Eilmeldung', desc: 'Auf allen Kanälen: Es passiert hier, und zwar jetzt.' },
       zwietracht: { name: 'Gerüchtewelle', desc: 'Ein Bekannter von einem Bekannten hat gehört …' },
       wegbruch: { name: 'Straßensperre', desc: 'Baustelle bis auf Weiteres. Niemand arbeitet.' },
@@ -138,6 +138,13 @@ export const EPOCHS = {
 };
 
 export const EPOCH_IDS = ['stamm', 'mittel', 'neu'];
+
+// Gebäude und Wunder heißen je Epoche anders, Regeltexte nennen sie deshalb als Platzhalter:
+// {zorn} → „Himmelsfeuer", {zorn.akk} → „das Himmelsfeuer", {statue.plural} → „Standbilder".
+// Artikel davor nur, wo das Geschlecht in allen Epochen gleich ist (warte: der, speicher: die).
+export const named = (text, epoch) => text.replace(/\{(\w+)(?:\.(\w+))?\}/g, (all, id, form = 'name') => (EPOCHS[epoch].buildings[id] ?? EPOCHS[epoch].powers[id])?.[form] ?? all);
+// Solange die Epoche offen ist: „Steinkreis, Tempel oder Versammlungshalle"
+export const anyName = (id) => { const n = EPOCH_IDS.map((e) => named(`{${id}}`, e)); return `${n.slice(0, -1).join(', ')} oder ${n.at(-1)}`; };
 
 // Spielerkult-Vorlage je Epoche
 export const PLAYER_CULT = {

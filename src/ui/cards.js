@@ -1,6 +1,7 @@
 // Entscheidungen als aufklappende Papierkarten. Gebot und Jünger halten das Spiel an,
 // alles andere läuft weiter: Die Lochreihe am Rand zeigt, wie viel Zeit bleibt.
 import { TRAITS } from '../core/data/traits.js';
+import { named } from '../core/data/epochs.js';
 import { $, esc, morph } from './dom.js';
 import { icon, win } from './icons.js';
 import { figClass } from './figure.js';
@@ -15,7 +16,7 @@ function options(state, d) {
   return d.options.map((o, k) => {
     const art = d.kind === 'gebot' ? win(`g_${o.id}`) : d.kind === 'juenger' ? `<span class="folk ${figClass({ epoch: state.epoch, cult: state.cults[0], trait: o.id, skin: k + d.id }, 1.5)}"></span>` : win(OPTION_ICON[o.id] || 'weiter');
     const [name, job] = d.kind === 'juenger' ? o.label.split(', ') : [o.label, ''];
-    return `<button class="opt${o.ok ? '' : ' off'}" style="--k:${k}" data-act="choose" data-id="${o.id}"${o.ok ? '' : ' data-why="Dafür fehlen dir die Mittel" aria-disabled="true"'}>${art}<span><b>${esc(name)}</b>${job ? `<em>${job}</em>` : ''}<small>${esc(o.hint)}${d.kind === 'juenger' ? `<i>${TRAITS[o.id].quip}</i>` : ''}</small></span><kbd>${k + 1}</kbd></button>`;
+    return `<button class="opt${o.ok ? '' : ' off'}" style="--k:${k}" data-act="choose" data-id="${o.id}"${o.ok ? '' : ' data-why="Dafür fehlen dir die Mittel" aria-disabled="true"'}>${art}<span><b>${esc(name)}</b>${job ? `<em>${job}</em>` : ''}<small>${esc(named(o.hint, state.epoch))}${d.kind === 'juenger' ? `<i>${TRAITS[o.id].quip}</i>` : ''}</small></span><kbd>${k + 1}</kbd></button>`;
   }).join('');
 }
 

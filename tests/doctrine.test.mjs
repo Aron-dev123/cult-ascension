@@ -11,6 +11,7 @@ import { split } from '../src/core/faith.js';
 import { claimNeed } from '../src/core/rise.js';
 import { leaderSpeed } from '../src/core/sim.js';
 import { COMMANDMENT_IDS } from '../src/core/data/doctrines.js';
+import { EPOCHS } from '../src/core/data/epochs.js';
 import { calm, econ, own, near } from './helfer/spiel.mjs';
 
 const mixed = (opts, mine = 40, theirs = 60) => {
@@ -171,7 +172,7 @@ test('Pakt und Schleier über dem Ort verbieten fremde Predigt, mit Begründung'
   const { st, s } = mixed({ doctrine: 'glut' });
   assert.ok(canPreach(st, 0, s.id).ok);
   s.veil = { cid: 1, until: st.time + 10 };
-  assert.match(canPreach(st, 0, s.id).reason, /Schleier/);
+  assert.match(canPreach(st, 0, s.id).reason, new RegExp(EPOCHS[st.epoch].powers.schleier.name));
   s.veil = null;
   makePact(st, 0, 1);
   assert.match(canPreach(st, 0, s.id).reason, /Paktpartner/);

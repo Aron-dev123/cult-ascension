@@ -1,6 +1,7 @@
 // Fester Teil der Oberfläche: Kopfzeile, Meldungen, Ansagen, Infofeld, Vollbild-Ebene.
 import { TIERS, CLOCK } from '../core/config.js';
 import { riseClaim, riseStatus, incomeOf } from '../core/info.js';
+import { named } from '../core/data/epochs.js';
 import { dayPhase, isNight, nightness, untilMorning, isEclipse, longNight } from '../core/clock.js';
 import { $, esc, fmt, morph, mmss, sign, btn } from './dom.js';
 import { icon } from './icons.js';
@@ -9,9 +10,9 @@ import { applySkin, isWide } from './skin.js';
 import { mountTitle, unmountTitle } from './title.js';
 
 const RES = {
-  followers: ['anhaenger', 'Anhänger', 'Menschen, die an dich glauben. Sie bringen Gaben, Einfluss und den Aufstieg.'],
+  followers: ['anhaenger', 'Anhänger', 'Menschen, die an dich glauben. Sie bringen Opfergaben, Einfluss und den Aufstieg.'],
   offerings: ['opfer', 'Opfergaben', 'Damit baust und schenkst du. Sie wachsen mit Anhängern und ihrem Glauben.'],
-  influence: ['einfluss', 'Einfluss', 'Bezahlt Wunder, Pakte und den Thron. Standbilder bringen am meisten.'],
+  influence: ['einfluss', 'Einfluss', 'Bezahlt Wunder, Pakte und den Thron. {statue.plural} bringen am meisten.'],
 };
 export const dots = (n, on, cls = '') => `<span class="pips ${cls}">${Array.from({ length: n }, (_, k) => `<i class="${k < on ? 'on' : ''}"></i>`).join('')}</span>`;
 
@@ -65,7 +66,7 @@ export class Hud {
     applySkin(state.epoch);
     for (const k in RES) this.setChip(k, me[k]);
     const tier = TIERS[me.tier], next = TIERS[me.tier + 1], goal = next && Number.isFinite(next.at) ? next.at : null;
-    let k = 1, line = 'Höchste Stufe';
+    let k = 1, line = 'Höchster Rang';
     if (me.leader.dead > 0) { line = `Wiederkehr in ${Math.ceil(me.leader.dead)} s`; k = 0; }
     else if (goal) { const left = Math.ceil(goal - me.followers); k = (me.followers - tier.at) / (goal - tier.at); line = left > 0 ? `noch ${left} bis ${next.name}` : `gleich ${next.name}`; }
     else if (me.rise) { const s = riseStatus(state, 0); k = s.p / 100; line = `Erhebung ${Math.floor(s.p)} %`; }
@@ -101,7 +102,7 @@ export class Hud {
       morph(el, `<b>${dark ? 'Dunkelheit' : night ? 'Nacht' : 'Tag'}</b><span class="num">${longNight(state) ? '' : `noch ${mmss(dark && isEclipse(state) ? state.eclipse - state.time : left)}`}</span><p>${dark ? 'Solange es dunkel ist, kosten Wunder die Hälfte.' : rule}</p>`);
     } else {
       const [ic, name, text] = RES[what], r = incomeOf(state, 0)[what] * 60;
-      morph(el, `${icon(ic, 'ink')}<b>${name}</b><span class="num ${r < -0.05 ? 'bad' : r > 0.05 ? 'good' : ''}">${Math.abs(r) <= 0.05 ? 'bleibt gleich' : `${sign(Math.abs(r) < 10 ? r : Math.round(r))} je Minute`}</span><p>${text}</p>`);
+      morph(el, `${icon(ic, 'ink')}<b>${name}</b><span class="num ${r < -0.05 ? 'bad' : r > 0.05 ? 'good' : ''}">${Math.abs(r) <= 0.05 ? 'bleibt gleich' : `${sign(Math.abs(r) < 10 ? r : Math.round(r))} je Minute`}</span><p>${named(text, state.epoch)}</p>`);
     }
     el.classList.remove('hidden');
   }

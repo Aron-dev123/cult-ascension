@@ -1,4 +1,8 @@
 // Lehren und Gebote: Namen und Texte. Die Zahlen dazu stehen in config.js.
+// Platzhalter wie {zorn} füllt named() aus epochs.js mit dem Namen der Epoche.
+import { DOCTRINE, DOCTRINE_MODS, COMMANDMENT, COMMANDMENT_MODS } from '../config.js';
+
+const less = (factor) => `${Math.round((1 - factor) * 100)} %`;   // 0.7 → „30 %"
 
 export const DOCTRINES = {
   wurzel: {
@@ -9,14 +13,14 @@ export const DOCTRINES = {
   },
   glut: {
     name: 'Lehre der Glut', motto: 'Wer nicht brennt, wärmt niemanden.',
-    rule: 'Deine Predigten wirken 10 % stärker, werben Rivalen doppelt so viele Anhänger ab und nehmen ihnen am Ort 8 Glauben. Zorn kostet 30 % weniger.',
+    rule: `Deine Predigten wirken ${Math.round((DOCTRINE_MODS.glut.preach - 1) * 100)} % stärker, werben Rivalen doppelt so viele Anhänger ab und nehmen ihnen am Ort ${DOCTRINE.doubt} Glauben. {zorn} kostet ${less(DOCTRINE_MODS.glut.zornCost)} weniger.`,
     drawback: 'Dein Glaube sinkt 15 % schneller.',
     move: { id: 'flamme', name: 'Flamme', desc: 'Ein Schlag mit doppeltem Schaden. Ein Schild hält ihn trotzdem auf.' },
   },
   weg: {
     name: 'Lehre des Weges', motto: 'Ankommen ist was für Leute ohne Ziel.',
     rule: 'Dein Anführer geht 20 % schneller, jeder zweite bekehrte Wanderer bringt einen Begleiter mit, und dein Pilgernetz reicht über einen ungeweihten Ort hinweg.',
-    drawback: 'Tempel bekehren 60 % langsamer.',
+    drawback: `{tempel.plural} bekehren ${less(DOCTRINE_MODS.weg.templeConvert)} langsamer.`,
     move: { id: 'ausweichen', name: 'Ausweichen', desc: 'Diese Runde trifft nichts, und du siehst den nächsten Zug voraus.' },
   },
   fest: {
@@ -33,7 +37,7 @@ export const DOCTRINES = {
   },
   waage: {
     name: 'Lehre der Waage', motto: 'Jeder hat recht. Manche nur weniger.',
-    rule: 'Pakte kosten die Hälfte, gelten doppelt so lange, bringen beiden Seiten 0,5 Opfergaben/s und halten auch, wenn du dich erhebst. Bei Entscheidungen siehst du einen dritten Weg.',
+    rule: `Pakte kosten die Hälfte, gelten doppelt so lange, bringen beiden Seiten ${DOCTRINE.pactOfferings * 60} Opfergaben je Minute und halten auch, wenn du dich erhebst. Bei Entscheidungen siehst du einen dritten Weg.`,
     drawback: 'Deine Predigten werben Rivalen nur halb so viele ab.',
     move: { id: 'ausgleich', name: 'Ausgleich', desc: 'Eure Lebenspunkte werden gemittelt.' },
   },
@@ -44,11 +48,11 @@ export const FREE_DOCTRINES = ['wurzel', 'glut', 'weg'];
 
 export const COMMANDMENTS = {
   teilen: { name: 'Du sollst teilen', desc: 'Mundpropaganda ×1,6, aber Opfergaben −10 %.' },
-  wachen: { name: 'Du sollst wachen', desc: 'Deine Gebäude an Orten mit Glaube ab 60 überstehen je den ersten Zorn.' },
+  wachen: { name: 'Du sollst wachen', desc: `Deine Gebäude an Orten mit Glaube ab ${COMMANDMENT.guardFaith} überstehen je einmal {zorn.akk}.` },
   wandern: { name: 'Du sollst wandern', desc: 'Alle 40 s bricht aus deinem Herzort ein bekehrter Pilger in den nächsten fremden Ort auf.' },
   schweigen: { name: 'Du sollst schweigen', desc: 'Rivalen werben dir nur halb so viele ab. Deine eigenen Predigten wirken 18 % schwächer.' },
   bauen: { name: 'Du sollst bauen', desc: 'Ausbau kostet 35 % weniger, Bauzeit halbiert.' },
-  fuerchten: { name: 'Du sollst fürchten', desc: 'Zorn, Zwietracht und Wegbruch kosten 35 % weniger. Jeder Einsatz kostet dich überall 4 Glaube.' },
+  fuerchten: { name: 'Du sollst fürchten', desc: `{zorn}, {zwietracht} und {wegbruch} kosten ${less(COMMANDMENT_MODS.fuerchten.dreadCost)} weniger. Jeder Einsatz kostet dich überall ${COMMANDMENT.dreadFaith} Glaube.` },
   erinnern: { name: 'Du sollst erinnern', desc: 'Stirbst du, verlierst du nur halb so viele Anhänger. Ruinen wirken wie ein halbes Gebäude weiter.' },
   zweifeln: { name: 'Du sollst zweifeln', desc: 'Abtrünnige aus deinen Reihen beginnen mit einem Pakt mit dir. Ketzerei braucht doppelt so lange.' },
   zaehlen: { name: 'Du sollst zählen', desc: 'Die Erhebung braucht 12 % weniger Anhänger.' },

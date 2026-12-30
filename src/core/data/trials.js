@@ -1,5 +1,6 @@
 // Rahmen über die Runde hinaus: Segen, Omen und Prüfungen.
 // check(cult, state) prüft den Spielerkult; stats siehe makeCult in state.js.
+import { anyName } from './epochs.js';
 
 export const BLESSINGS = {
   funke: { name: 'Zweiter Atem', desc: '+1 Seelenfunke', cost: 60 },
@@ -9,11 +10,11 @@ export const BLESSINGS = {
   gefaehrte: { name: 'Treuer Gefährte', desc: 'Ein Jünger von Anfang an, zusätzlich zu den Plätzen', cost: 90 },
   zunge: { name: 'Silberzunge', desc: 'Pakte: +20 Punkte Annahme, doppelte Dauer', cost: 50 },
   unscheinbar: { name: 'Unscheinbar', desc: 'Rivalen greifen dich 6 Minuten lang nicht an', cost: 60 },
-  grundstein: { name: 'Grundstein', desc: 'Dein erster Tempel kostet nichts', cost: 70 },
+  grundstein: { name: 'Grundstein', desc: `Einmal gratis bauen: ${anyName('tempel')}`, cost: 70 },
   narben: { name: 'Heilende Narben', desc: 'Auf eigenen Ruinen kostet der gleiche Bau die Hälfte', cost: 40 },
   viertes: { name: 'Viertes Gebot', desc: 'Vier statt drei Gebote zur Wahl', cost: 70 },
   nachtauge: { name: 'Nachtauge', desc: 'Bei Nacht und Finsternis wirken Predigten ×1,3', cost: 60 },
-  wiederkehr: { name: 'Sanfte Wiederkehr', desc: 'Beim Tod sinkt deine Stufe nicht', cost: 80 },
+  wiederkehr: { name: 'Sanfte Wiederkehr', desc: 'Beim Tod sinkt dein Rang nicht', cost: 80 },
   deuter: { name: 'Zeichendeuter', desc: 'Ereignisse sind 15 s vorher sichtbar', cost: 40 },
   wahl: { name: 'Gute Ankunft', desc: 'Wähle deinen Startort aus drei Orten', cost: 50 },
 };
@@ -31,7 +32,7 @@ const won = (test) => (c, st) => st.won && test(c, st);
 export const TRIALS = {
   erste: { name: 'Aller Anfang ist göttlich', desc: 'Vollende deine erste Erhebung.', relics: 40, check: (c, st) => st.won },
   pfade: { name: 'Drei Zeitalter', desc: 'Siege in jeder Epoche.', relics: 100, check: (c, st, meta) => ['stamm', 'mittel', 'neu'].every((e) => meta.wins[e] > 0) },
-  sanft: { name: 'Sanftes Joch', desc: 'Siege, ohne Zorn zu wirken.', relics: 60, check: won((c) => !c.stats.powers.zorn) },
+  sanft: { name: 'Sanftes Joch', desc: `Siege, ohne ${anyName('zorn')} zu wirken.`, relics: 60, check: won((c) => !c.stats.powers.zorn) },
   wehr: { name: 'Nicht mit mir', desc: 'Wehre die Erhebung eines Rivalen ab, die schon über 66 stand.', relics: 50, unlocks: 'schleier', check: (c) => c.stats.stopped >= 1 },
   karg: { name: 'Kleines Besteck', desc: 'Siege mit höchstens 5 Bauten (der Thron zählt nicht).', relics: 70, check: won((c) => c.stats.built <= 5) },
   handschlag: { name: 'Handschlagqualität', desc: 'Schließe 3 Pakte in einer Runde, ohne einen zu brechen.', relics: 30, unlocks: 'waage', check: (c) => c.stats.pacts >= 3 && c.stats.broken === 0 },

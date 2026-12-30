@@ -4,6 +4,7 @@ import { DUEL, TIERS, RISE } from '../core/config.js';
 import { DOCTRINES } from '../core/data/doctrines.js';
 import { canDivine } from '../core/duel.js';
 import { mult } from '../core/doctrine.js';
+import { hasBlessing } from '../core/meta.js';
 import { esc, btn, pct } from './dom.js';
 import { icon } from './icons.js';
 import { figClass } from './figure.js';
@@ -31,17 +32,23 @@ function fighter(state, c, side, pose, hp, { hurt = 0, cls = '' } = {}) {
 }
 const plate = (c, hp) => `<div class="plate"><span class="mini">${cultSigil(c, 0)}</span><span><b>${c.isPlayer ? 'Du' : esc(c.leaderName)}</b><small>${TIERS[c.tier].name}</small></span>${hp === null ? '' : `<strong>${Math.ceil(hp)}</strong>`}</div>`;
 
+// Was dich eine Niederlage kostet, wie fall() in duel.js es rechnet
+function stakes(me) {
+  if (me.lives <= 0) return '<b class="bad">Verlierst du, ist das dein Ende: Du hast keinen Seelenfunken mehr.</b>';
+  const loss = Math.round((DUEL.deathTaken + DUEL.deathLost) * mult(me, 'deathLoss') * 100);
+  return `Verlierst du, stirbst du: ${loss} % deiner Anhänger gehen, ${me.rise ? `deine Erhebung fällt um ${RISE.duel} zurück, ` : ''}${me.tier > 0 && !hasBlessing(me, 'wiederkehr') ? 'dein Rang sinkt, ' : ''}und du kehrst erst nach ${DUEL.respawn} s zurück. Du hast noch ${me.lives === 1 ? 'einen' : me.lives} Seelenfunken.`;
+}
+
 export function duelPreview(state, rid, incoming) {
   const me = state.cults[0], r = state.cults[rid], p = chanceOf(state, 0, rid), stand = state.challenge?.stand, D = DOCTRINES[me.doctrine].move;
-  const lose = Math.round(DUEL.deathTaken * 100 * mult(me, 'deathLoss'));
   const title = stand ? 'Letztes Aufbegehren' : incoming ? 'Herausforderung' : 'Duell';
   return `<div class="duel preview" data-screen="duelstart"><h2>${title}</h2>
     <div class="stage ${stageClass(state.epoch, 'duell', me)}">${fighter(state, me, 'a', 'ruhe', DUEL.hp)}${fighter(state, r, 'b', incoming ? 'schlag' : 'ruhe', DUEL.hp)}</div>
     <div class="plates">${plate(me, null)}${plate(r, null)}</div>
     <div class="sheet card">
       <div class="chance"><span>Siegchance</span><b class="${p >= 0.5 ? 'good' : 'bad'}">${pct(p)}</b><span class="perf" style="--p:${p.toFixed(2)}"></span></div>
-      <ul class="stakes"><li>${icon('haken', 'ink')}<span>${stand && me.rise ? 'Siegst du, geht deine Erhebung weiter.' : r.rise ? `Siegst du, fällt die Erhebung um ${RISE.duel} zurück.` : r.lives > 0 ? `Siegst du, bekommst du ${pct(DUEL.deathTaken)} der Anhänger. ${esc(r.leaderName)} kehrt noch ${r.lives}-mal zurück.` : `Siegst du, ist ${esc(r.leaderName)} Geschichte. ${pct(DUEL.takeover)} der Anhänger und alle Bauten gehören dir.`}</span></li>
-      <li>${icon('seele', 'ink')}<span>Verlierst du, gehen ${lose} % deiner Anhänger. ${me.lives > 0 ? `Du hast noch ${me.lives} Seelenfunken.` : '<b class="bad">Ohne Seelenfunken wäre das dein Ende.</b>'}</span></li>
+      <ul class="stakes"><li>${icon('haken', 'ink')}<span>${stand && me.rise ? 'Siegst du, geht deine Erhebung weiter.' : r.rise ? `Siegst du, fällt die Erhebung um ${RISE.duel} zurück.` : r.lives > 0 ? `Siegst du, bekommst du ${pct(DUEL.deathTaken * mult(r, 'deathLoss'))} der Anhänger. ${esc(r.leaderName)} kehrt noch ${r.lives}-mal zurück.` : `Siegst du, ist ${esc(r.leaderName)} Geschichte. ${pct(DUEL.takeover)} der Anhänger und alle Bauten gehören dir.`}</span></li>
+      <li>${icon('seele', 'ink')}<span>${stakes(me)}</span></li>
       <li>${icon(`d_${D.id}`, 'ink')}<span><b>${D.name}</b>, dein göttlicher Zug: ${D.desc}</span></li></ul>
       <div class="row">${incoming ? btn('duel-decline', 'Ausweichen', { sub: `Glaube −${DUEL.declineFaith}${stand ? `, Erhebung −${RISE.standDecline}` : ''}`, key: 'Esc' }) : btn('duel-cancel', 'Zurück', { key: 'Esc' })}${btn('duel-start', 'Kämpfen', { cls: 'primary', ic: 'duell', id: rid, key: '↵' })}</div>
     </div></div>`;

@@ -43,7 +43,7 @@ export const PERSONALITIES = {
     traits: ['baumeister', 'waechter', 'heiler', 'haendler'],
     sayings: {
       start: 'Erst das Fundament. Dann die Ewigkeit.',
-      drohung: 'Schöner Schrein. Statisch ein Albtraum.',
+      drohung: 'Schönes Heiligtum. Statisch ein Albtraum.',
       duell: 'Eine Mauer schlägt man nicht. Man bereut sie.',
       pakt: 'Gute Zäune, gute Nachbarn.',
       erhebung: 'Der Bau ist fertig. Fehlt nur noch der Gott oben drauf.',
@@ -52,7 +52,7 @@ export const PERSONALITIES = {
   },
   wanderer: {
     name: 'Wanderprediger',
-    desc: 'Sucht Ungebundene und Wanderer, meidet Streit.',
+    desc: 'Sucht Freie und Wanderer, meidet Streit.',
     free: 1.7, steal: 0.3, build: 0.8, power: 1.0, duel: 0.2, peace: 0.9, treachery: 0,
     duelStyle: [0.3, 0.3, 0.4],
     spread: 1.0, care: 0.8, rise: 0.95, disrupt: 0.6, generous: 0.8, mood: 'mild',
