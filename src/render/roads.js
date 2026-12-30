@@ -127,16 +127,29 @@ export class Roads {
       ctx.save(); ctx.translate(c.x, c.y); ctx.scale(k, k); ctx.rotate(c.rot); (how === 1 ? this.tear : this.tape).call(this, ctx, r, pal, night); ctx.restore();
     }
   }
-  // Riss quer über den Weg, beidseits eine Absperrung aus gestreiftem Papier
+  // Bruchstelle, bis der Weg wieder frei ist. Stammeszeit: Riss mit Felsbrocken und Astkreuz · Mittelalter: Loch mit
+  // geborstenen Bohlen und Schranke · Neuzeit: aufgerissener Asphalt zwischen gestreiften Sperren mit Lampe
   tear(ctx, r, pal, night) {
-    const W = this.w + 13, edge = (d, s) => Array.from({ length: 9 }, (_, k) => { const y = -W + (k / 8) * W * 2; return [d * (6.5 - 5 * Math.abs(y / W) ** 2) + (hash2(r.seed + s, k, 3) - 0.5) * 3.4, y]; });
+    const W = this.w + 13, edge = (d, s) => Array.from({ length: 9 }, (_, k) => { const y = -W + (k / 8) * W * 2; return [d * (this.epoch === 'neu' ? 0.62 : 1) * (6.5 - 5 * Math.abs(y / W) ** 2) + (hash2(r.seed + s, k, 3) - 0.5) * 3.4, y]; });
     const gap = P((p) => poly(p, [...edge(-1, 1), ...edge(1, 2).reverse()])), dim = (c) => (night ? tone(c, pal.night, 0.45) : c);
     ctx.lineJoin = 'round'; ctx.strokeStyle = dim(pal.core); ctx.lineWidth = 4.4; ctx.stroke(gap); ctx.fillStyle = tone(pal.shade, '#000000', 0.25); ctx.fill(gap);
+    const w = this.w, bar = (x0, y0, x1, y1, col, lw) => { for (const [c, o, q] of [[rgba(pal.shade, 0.4), 1.6, 0], [dim(pal.core), 0, 1.3], [dim(col), 0, 0]]) { ctx.strokeStyle = c; ctx.lineWidth = lw + q; ctx.beginPath(); ctx.moveTo(x0 + o, y0 + o); ctx.lineTo(x1 + o, y1 + o); ctx.stroke(); } };
+    if (this.epoch === 'mittel') for (let k = 0; k < 7; k++) { const y = -w - 2 + (k / 6) * (w * 2 + 4), d = k % 2 ? 1 : -1, l = 4 + hash2(r.seed, k, 6) * 6; ctx.lineCap = 'butt'; bar(d * 8, y, d * (8 - l), y + (hash2(r.seed, k, 7) - 0.5) * 5, k % 3 ? '#a3835f' : '#8a6c50', 2.8); }
+    if (this.epoch !== 'neu') {
+      ctx.lineCap = 'round';
+      for (const d of [-1, 1]) {
+        if (this.epoch === 'mittel') { bar(d * 17, -w - 5, d * 17, w + 5, '#8a6c50', 3.2); for (const s of [-1, 1]) bar(d * 17 - 4, s * (w + 1) - 3, d * 17 + 4, s * (w + 1) + 3, '#6f5745', 2.2); continue; }
+        bar(d * 16 - 4, -w - 4, d * 16 + 4, w + 4, '#8a6a4c', 2.4); bar(d * 16 + 4, -w - 4, d * 16 - 4, w + 4, '#9c7b59', 2.4);
+        for (let k = 0; k < 3; k++) { const x = d * (10 + hash2(r.seed, k, 8) * 4), y = (k - 1) * w * 0.8, q = 2.6 + hash2(r.seed, k, 9) * 2; for (const [c, o, e] of [[rgba(pal.shade, 0.45), 1.3, 0], [dim(pal.core), 0, 0.8], [dim(k % 2 ? '#a79a8c' : '#8f8379'), 0, 0]]) { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x + o, y + o, q + e, q * 0.8 + e, 0.4 * k, 0, TAU); ctx.fill(); } }
+      }
+      return;
+    }
     for (const d of [-1, 1]) {
       ctx.save(); ctx.translate(d * 17, 0); ctx.rotate(0.09 * d);
       ctx.fillStyle = rgba(pal.shade, 0.4); ctx.fillRect(-1, -this.w - 4, 6, this.w * 2 + 11);
       ctx.fillStyle = dim('#fbf5e6'); ctx.fillRect(-3, -this.w - 5, 6, this.w * 2 + 10);
       ctx.fillStyle = dim(WEAR.stripe); for (let y = -this.w - 3; y < this.w + 4; y += 5) { ctx.beginPath(); ctx.moveTo(-3, y); ctx.lineTo(3, y - 2); ctx.lineTo(3, y + 0.6); ctx.lineTo(-3, y + 2.6); ctx.fill(); }
+      for (const s of [-1, 1]) { ctx.fillStyle = LIGHT.lamp; ctx.strokeStyle = dim(pal.shade); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(0, s * (this.w + 4), 2.6, 0, TAU); ctx.fill(); ctx.stroke(); }
       ctx.restore();
     }
   }

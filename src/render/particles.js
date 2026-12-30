@@ -41,6 +41,8 @@ const MAX = 160, MAX_ACTS = 36;
 const FONT = "Barlow, 'Barlow Semi Condensed','Bahnschrift','Segoe UI',Roboto,sans-serif";
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const ease = (u) => 1 - (1 - u) * (1 - u);
+// Flammenform: Fuß (x, y), halbe Breite w, Höhe h, sw = Neigung der Spitze, rot dreht sie um den Fuß
+const blaze = (x, y, w, h, sw = 0, rot = 0) => P((p) => { const co = Math.cos(rot), si = Math.sin(rot), at = (u, v) => [x + co * u - si * v, y + si * u + co * v]; p.moveTo(...at(-w, -h * 0.12)); p.quadraticCurveTo(...at(-w * 1.1, -h * 0.5), ...at(sw - w * 0.1, -h)); p.quadraticCurveTo(...at(sw * 0.4 + w * 0.2, -h * 0.66), ...at(w * 0.75, -h * 0.52)); p.quadraticCurveTo(...at(w * 1.3, -h * 0.2), ...at(w, -h * 0.08)); p.quadraticCurveTo(...at(0, h * 0.14), ...at(-w, -h * 0.12)); p.closePath(); });
 const jag = (seed, n, len, amp) => Array.from({ length: n + 1 }, (_, k) => [(k / n - 0.5) * len, (hash2(seed, k, 1) - 0.5) * 2 * amp * Math.sin((k / n) * Math.PI) ** 0.5]);
 
 export class Particles {
@@ -57,7 +59,7 @@ export class Particles {
   }
   rise(x, y, color, n, delay = 0) { for (let i = 0; i < n; i++) this.add({ kind: 'snip', x: x + (this.rnd() - 0.5) * 60, y: y + (this.rnd() - 0.5) * 40, vy: -26 - this.rnd() * 44, color, age: -delay, life: 1 + this.rnd(), size: 2 + this.rnd() * 2 }); }
   // Kleine Papierlaternen steigen auf: die Lichter der Zuschauer
-  lanterns(x, y, radius, color, n, delay = 0) { for (let i = 0; i < n; i++) { const a = this.rnd() * TAU, r = Math.sqrt(this.rnd()) * radius; this.add({ kind: 'licht', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.8, vy: -20 - this.rnd() * 16, color, age: -delay - this.rnd() * 0.9, life: 2.4 + this.rnd() * 1.2, size: 2.6 + this.rnd() * 1.6 }); } }
+  lanterns(x, y, radius, color, n, delay = 0) { for (let i = 0; i < n; i++) { const a = this.rnd() * TAU, r = Math.sqrt(this.rnd()) * radius; this.add({ kind: 'licht', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.8, vy: -20 - this.rnd() * 16, color, age: -delay - this.rnd() * 0.9, life: 2.6 + this.rnd() * 1.2, size: 4.2 + this.rnd() * 2.2 }); } }
   text(x, y, text, color, delay = 0) { this.add({ kind: 'text', x, y, vy: -26, text, color, age: -delay, life: 1.5 }); }
   rain(x, y, radius, color, n, life = 2.2, shape = 'tropfen', delay = 0) {
     for (let i = 0; i < Math.min(n, 70); i++) { const a = this.rnd() * TAU, r = Math.sqrt(this.rnd()) * radius; this.add({ kind: 'fall', shape, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, color, life: shape === 'tropfen' ? 0.75 : 1.5, age: -delay - this.rnd() * Math.max(0.2, life - 0.75), size: 4.4 + this.rnd() * 3 }); }
@@ -84,6 +86,10 @@ export class Particles {
   beams(x, y, radius, color, o = {}) { return this.act('beams', x, y, { radius, color, life: 2.6, ...o }); }
   steps(x, y, radius, o = {}) { return this.act('steps', x, y, { radius, inner: 72, n: 7, life: 26, ...o }); }
   punch(x, y, radius, color, o = {}) { return this.act('punch', x, y, { radius, color, life: 2.2, ...o }); }
+  fireball(x, y, o = {}) { return this.act('fireball', x, y, { radius: 220, life: 2, ...o }); }
+  blackout(x, y, radius, o = {}) { return this.act('blackout', x, y, { radius, life: 2.4, ...o }); }
+  planks(x, y, rot, o = {}) { return this.act('planks', x, y, { rot, radius: 80, life: 1.8, ...o }); }
+  barrier(x, y, rot, o = {}) { return this.act('barrier', x, y, { rot, radius: 70, life: 7, ...o }); }
   guard(x, y, color, o = {}) { return this.act('guard', x, y, { radius: 60, color, life: 1.7, ...o }); }
   rip(x, y, colors, o = {}) { return this.act('rip', x, y, { radius: 40, colors, life: 2, ...o }); }
   traces(x, y, cult, radius, o = {}) { return this.act('traces', x, y, { cult, radius, color: cult.color, life: 34, inner: 70, ...o }); }
@@ -108,6 +114,7 @@ export class Particles {
       if (p.kind === 'snip') {
         const s = p.size, c = Math.cos(p.seed + p.age * 7), w = s * Math.abs(c) + 0.5, L = cultLight(p.color);
         ctx.globalAlpha = Math.min(1, k * 1.8); ctx.fillStyle = rgba(pal.shade, 0.35); ctx.fillRect(p.x - w + 1.6, p.y - s * 0.6 + 2.6, w * 2, s * 1.2);
+        ctx.fillStyle = L.cut; ctx.fillRect(p.x - w - 0.8, p.y - s * 0.6 - 0.8, w * 2 + 1.6, s * 1.2 + 1.6);   // dunkle Kante: bleibt auch auf dem eigenen Gebiet sichtbar
         ctx.fillStyle = c > 0 ? L.paper : L.core; ctx.fillRect(p.x - w, p.y - s * 0.6, w * 2, s * 1.2);
       } else if (p.kind === 'licht') {
         const L = cultLight(p.color), s = p.size, x = p.x + Math.sin(p.age * 2.2 + p.seed) * 5, y = p.y, a = Math.min(1, u * 8) * Math.min(1, k * 2.2);
@@ -308,6 +315,46 @@ const ABOVE = {
     // Papierzähne in den Farben der beiden Seiten stoßen gegeneinander
     e.colors.forEach((col, i) => { const L = cultLight(col), s = i ? 1 : -1, hit = Math.abs(Math.sin(e.age * 9)) * 5, p = new Path2D(); for (let k = -4; k <= 4; k++) { const x = (k * e.len) / 11; if (Math.abs(x) > (e.len / 2) * g) continue; const y = s * (27 + hit + (k & 1) * 6); p.moveTo(x - 9, y + s * 17); p.lineTo(x, y - s * 5); p.lineTo(x + 9, y + s * 17); p.closePath(); } c.fillStyle = rgba(pal.shade, 0.35); c.translate(1.6, 2.4); c.fill(p); c.translate(-1.6, -2.4); c.strokeStyle = L.cut; c.lineWidth = 3.6; c.stroke(p); c.fillStyle = L.paper; c.fill(p); c.strokeStyle = L.core; c.lineWidth = 1.2; c.stroke(p); });
   },
+  // Mittelalter: Feuerbälle mit Papierschweif stürzen herab, dann brennt ein Flammenkranz
+  fireball(c, e, u, pal) {
+    c.lineJoin = 'round';
+    for (let k = 0; k < 3; k++) {
+      const v = clamp01((e.age - k * 0.15) / 0.36); if (v <= 0 || v >= 1) continue;
+      const x = e.x + (k - 1) * 26 + (1 - v) * 190, y = e.y + ((k * 7) % 3 - 1) * 9 - (1 - v) * 430, s = 13 - k * 2;
+      c.save(); c.translate(x, y); c.rotate(-1.155); [[1.35, '#7a1f1c'], [1, WEAR.ember], [0.62, LIGHT.flame], [0.32, LIGHT.core]].forEach(([q, col]) => { c.fillStyle = col; c.fill(blaze(0, 0, s * q, s * 5.4 * q, 0, 1.5708)); }); c.restore();
+    }
+    const g = clamp01((e.age - 0.3) * 3) * clamp01((1 - u) * 2.4); if (g <= 0) return;
+    const ring = Array.from({ length: 11 }, (_, k) => { const a = (k / 11) * TAU + e.seed; return [e.x + Math.cos(a) * 38, e.y + 4 + Math.sin(a) * 25, k]; }).sort((a, b) => a[1] - b[1]);
+    for (const [x, y, k] of ring) { const h = (24 + hash2(e.seed, k, 3) * 14) * g * (0.86 + 0.14 * Math.sin(e.age * 13 + k * 2)), sw = Math.sin(e.age * 8 + k) * 3; [[1.18, '#7a1f1c'], [1, WEAR.ember], [0.6, LIGHT.flame], [0.3, LIGHT.core]].forEach(([q, col]) => { c.fillStyle = col; c.fill(blaze(x, y, 8 * q * (0.6 + 0.4 * g), h * q, sw * q)); }); }
+  },
+  // Neuzeit: Ein schwarzer Bogen fällt über das Viertel, das Licht flackert noch zweimal und ist weg
+  blackout(c, e, u, pal) {
+    const R = Math.min(96, e.radius), t = e.age, on = t < 0.07 || (t > 0.15 && t < 0.22) || t > 0.3, a = (on ? 0.8 : 0.16) * clamp01((1 - u) * 2.6), oct = (r) => P((p) => poly(p, Array.from({ length: 8 }, (_, k) => { const q = ((k + 0.5) / 8) * TAU; return [e.x + Math.cos(q) * r, e.y + Math.sin(q) * r * 0.86]; })));
+    c.globalAlpha = a; c.fillStyle = '#120e1c'; c.fill(oct(R)); c.globalAlpha = a * 0.8; c.strokeStyle = pal.core; c.lineWidth = 1.4; c.stroke(oct(R)); c.setLineDash([2, 7]); c.lineWidth = 1.8; c.stroke(oct(R - 7)); c.setLineDash([]);
+    // Glühbirne mit gerissenem Faden
+    c.globalAlpha = clamp01((1 - u) * 2.6) * (on ? 0.95 : 1); c.translate(e.x, e.y - 8); const bulb = P((p) => { p.arc(0, -8, 17, 2.35, 0.79); p.lineTo(7, 14); p.lineTo(-7, 14); p.closePath(); });
+    c.fillStyle = on ? '#3a3350' : '#fff3c0'; c.fill(bulb); c.strokeStyle = pal.core; c.lineWidth = 2.2; c.lineJoin = 'round'; c.stroke(bulb); c.beginPath(); for (const y of [18, 22.5]) { c.moveTo(-6, y); c.lineTo(6, y); } c.moveTo(-4, 13); c.lineTo(-6, -4); c.lineTo(-2.4, -9); c.moveTo(4, 13); c.lineTo(6, -4); c.lineTo(3, -7); c.stroke();
+    if (on && t < 1.2) { c.strokeStyle = '#cfe4ff'; c.lineWidth = 1.8; c.beginPath(); for (let k = 0; k < 5; k++) { const q = hash2(e.seed, k, Math.floor(t * 14)) * TAU, r = 5 + hash2(e.seed, k + 9, Math.floor(t * 14)) * 9; c.moveTo(0, -8); c.lineTo(Math.cos(q) * r, -8 + Math.sin(q) * r); } c.stroke(); }
+  },
+  // Mittelalter: Die Bohlen der Brücke springen aus der Reihe und stürzen
+  planks(c, e, u, pal) {
+    c.translate(e.x, e.y); c.rotate(e.rot); const wood = ['#8a6c50', '#a3835f', '#755a45'];
+    for (let k = 0; k < 9; k++) {
+      const v = clamp01((e.age - Math.abs(k - 4) * 0.05) / 1.1), h = hash2(e.seed, k, 1) - 0.5, x = (k - 4) * 9 + h * 34 * v, up = Math.sin(v * 2.6) * 26 - v * v * 30, y = -up + h * 16 * v;
+      c.save(); c.translate(x, y); c.rotate(h * 5 * v); c.globalAlpha = clamp01((1 - v) * 3); c.fillStyle = rgba(pal.shade, 0.35); c.fillRect(-2.6 + 3 * v, -17 + 7 * v, 7, 34); c.fillStyle = wood[k % 3]; c.fillRect(-3.5, -17, 7, 34); c.strokeStyle = pal.core; c.lineWidth = 0.8; c.strokeRect(-3.5, -17, 7, 34); c.fillStyle = '#3d2c28'; c.fillRect(-1, -14, 2, 2); c.fillRect(-1, 12, 2, 2); c.restore();
+    }
+  },
+  // Neuzeit: Gestreifte Sperren klappen quer über die Straße hoch, die Lampe blinkt
+  barrier(c, e, u, pal) {
+    const up = ease(clamp01(e.age * 3.2)), out = clamp01((1 - u) * 6); c.translate(e.x, e.y); c.globalAlpha = out;
+    for (const [dx, dy, k] of [[-19, -9, 0], [17, 7, 1]]) {
+      const W = 52, H = 13 * up, y = dy - 12 * up; c.save(); c.translate(dx, 0); c.rotate(Math.sin(e.rot) * 0.18);
+      c.fillStyle = rgba(pal.shade, 0.3); c.fillRect(-W / 2 + 3, dy, W, 5); c.strokeStyle = '#5a5e6a'; c.lineWidth = 2.4; c.beginPath(); for (const s of [-1, 1]) { c.moveTo(s * 18, dy + 3); c.lineTo(s * 15, y); } c.stroke();
+      c.save(); c.beginPath(); c.rect(-W / 2, y - H / 2, W, H); c.clip(); c.fillStyle = '#fdf6ea'; c.fillRect(-W / 2, y - H, W, H * 2); c.fillStyle = '#d2362f'; for (let q = -4; q < 5; q++) { c.beginPath(); poly(c, [[q * 13 - 4, y + H], [q * 13 + 3, y + H], [q * 13 + 10, y - H], [q * 13 + 3, y - H]]); c.fill(); } c.restore();
+      c.strokeStyle = pal.shade; c.lineWidth = 0.9; c.strokeRect(-W / 2, y - H / 2, W, H); if (up > 0.9) { const lit = Math.floor(e.age * 3 + k) % 2; c.fillStyle = lit ? LIGHT.lamp : '#8a5a2a'; c.beginPath(); c.arc(0, y - H / 2 - 4, lit ? 4.4 : 3.6, 0, TAU); c.fill(); if (lit) { c.globalAlpha = out * 0.35; c.beginPath(); c.arc(0, y - H / 2 - 4, 10, 0, TAU); c.fill(); c.globalAlpha = out; } }
+      c.restore();
+    }
+  },
   bolt(c, e, u, pal) {
     const a = 1 - u, l = [], r = []; for (let k = 0; k <= 10; k++) { const y = e.y - 600 + k * 60, x = e.x + (k < 10 ? Math.sin(e.seed + k * 7.3) * 40 : 0), w = (2.4 + a * 8) * (1 - k / 12); l.push([x - w, y]); r.unshift([x + w, y - 8]); }
     const p = P((q) => poly(q, [...l, ...r])); c.globalAlpha = Math.min(1, a * 1.8); c.lineJoin = 'miter'; c.strokeStyle = pal.shade; c.lineWidth = 7; c.globalAlpha *= 0.4; c.stroke(p); c.globalAlpha = Math.min(1, a * 1.8); c.strokeStyle = pal.core; c.lineWidth = 4; c.stroke(p); c.fillStyle = LIGHT.flame; c.fill(p); c.lineWidth = 1; c.strokeStyle = LIGHT.core; c.stroke(p);
@@ -393,12 +440,22 @@ export const MIRACLES = {
     else { F.cloud(m.x, m.y, { epoch: m.epoch }); F.rain(m.x, m.y + 8, 92, WATER, 66, 2.4, 'tropfen', T); F.drums(m.x, m.y, m.R * 0.8, { delay: T + 0.4, color: WATER, beats: 2 }); }
     F.glow(m.x, m.y, m.epoch === 'neu' ? m.color : WATER, m.R, 1.4, T); F.sprouts(m.x, m.y, m.R * 0.9, { delay: T + 1, n: 18, life: 34, color: GREEN[m.epoch] });
   },
-  // Lochkeile zielen auf den Punkt, dann reißt der Himmel
-  zorn(F, m) { F.hush(m.x, m.y, m.R * 1.5, { life: 1.6, dark: 0.55 }); F.closing(m.x, m.y, 150, 40, { color: WEAR.ember, life: T + 0.05, size: 4.4 }); F.bolt(m.x, m.y, { delay: T }); F.tear(m.x, m.y, 0.5, 96, { delay: T + 0.05, color: WEAR.ember, width: 15, life: 1.1 }); F.burst(m.x, m.y, WEAR.ember, 30, 200, 0.9, T); F.glow(m.x, m.y, LIGHT.ember, 130, 0.9, T); F.rain(m.x, m.y, 80, '#3a2a2a', 18, 2.4, 'asche', T + 0.5); F.later(T, () => m.burn(m.x, m.y, 34)); },
+  // Lochkeile zielen auf den Punkt. Stammeszeit: Blitz · Mittelalter: Himmelsfeuer · Neuzeit: Blackout
+  zorn(F, m) {
+    const neu = m.epoch === 'neu'; F.hush(m.x, m.y, m.R * 1.5, { life: neu ? 2.6 : 1.6, dark: 0.55 }); F.closing(m.x, m.y, 150, 40, { color: neu ? '#a9c9ff' : WEAR.ember, life: T + 0.05, size: 4.4 }); F.later(T, () => m.burn(m.x, m.y, 34));
+    if (neu) { F.blackout(m.x, m.y, 96, { delay: T }); F.burst(m.x, m.y, '#bfdcff', 26, 170, 0.8, T); F.burst(m.x, m.y, '#bfdcff', 12, 120, 0.7, T + 0.3); F.rain(m.x, m.y, 80, '#2a2436', 14, 2, 'schnipsel', T + 0.6); return; }
+    if (m.epoch === 'mittel') { F.fireball(m.x, m.y, { delay: T - 0.3 }); F.burst(m.x, m.y, WEAR.ember, 34, 190, 1, T + 0.05); F.glow(m.x, m.y, LIGHT.ember, 150, 1.6, T); F.rain(m.x, m.y, 90, '#3a2a2a', 22, 2.4, 'asche', T + 0.7); return; }
+    F.bolt(m.x, m.y, { delay: T }); F.tear(m.x, m.y, 0.5, 96, { delay: T + 0.05, color: WEAR.ember, width: 15, life: 1.1 }); F.burst(m.x, m.y, WEAR.ember, 30, 200, 0.9, T); F.glow(m.x, m.y, LIGHT.ember, 130, 0.9, T); F.rain(m.x, m.y, 80, '#3a2a2a', 18, 2.4, 'asche', T + 0.5);
+  },
   // Trommelringe hinaus, Fußspuren herein
   ruf(F, m) { const R = wide(m, 230); F.hush(m.x, m.y, R, { life: 3, dark: 0.34 }); F.closing(m.x, m.y, 60, 96, { color: m.color, life: T + 0.1, hole: 'doppel', size: 2.8 }); F.drums(m.x, m.y, R * 0.9, { delay: T, color: m.color, beats: 4, life: 2.8 }); F.beckon(m.x, m.y, R, m.color, { delay: T + 0.3, life: 3 }); F.steps(m.x, m.y, R, { delay: T + 0.5 }); F.glow(m.x, m.y, m.color, R * 0.5, 1.2, T); },
   // Zickzack fährt durch den Ort, die Hälften rücken auseinander
   zwietracht(F, m) { const R = wide(m, 150); F.hush(m.x, m.y, R, { life: 2.8, dark: 0.42 }); F.seam(m.x, m.y, m.rot, 250, { life: T + 0.05, amp: 11 }); F.zigzag(m.x, m.y, m.rot, 240, { delay: T, colors: [m.color, m.rival] }); F.burst(m.x, m.y, m.rival, 18, 120, 1.1, T); F.rain(m.x, m.y, R * 0.7, m.rival, 14, 1.8, 'schnipsel', T + 0.4); F.crack(m.x, m.y, m.rot, 270, { delay: T + 1.8, life: 34 }); },
-  // Schnittlinie quer über die Straße, dann bricht sie
-  wegbruch(F, m) { const a = m.rot + Math.PI / 2; F.hush(m.x, m.y, 120, { life: 1.8, dark: 0.36 }); F.seam(m.x, m.y, a, 130, { life: T + 0.05 }); F.closing(m.x, m.y, 92, 58, { color: '#fffaf0', life: T + 0.05, hole: 'punkt', size: 2.4 }); F.crack(m.x, m.y, a, 104, { delay: T, life: 7 }); F.tear(m.x, m.y, a, 84, { delay: T, color: WEAR.ember, width: 11, life: 1 }); F.burst(m.x, m.y, '#c9bba6', 24, 130, 1.1, T); F.rain(m.x, m.y, 46, '#c9bba6', 12, 1.6, 'zettel', T + 0.3); },
+  // Schnittlinie quer über die Straße. Stammeszeit: Die Erde reißt · Mittelalter: Bohlen stürzen · Neuzeit: Sperren klappen hoch
+  wegbruch(F, m) {
+    const a = m.rot + Math.PI / 2; F.hush(m.x, m.y, 120, { life: 1.8, dark: 0.36 }); F.seam(m.x, m.y, a, 130, { life: T + 0.05 }); F.closing(m.x, m.y, 92, 58, { color: '#fffaf0', life: T + 0.05, hole: 'punkt', size: 2.4 });
+    if (m.epoch === 'neu') { F.barrier(m.x, m.y, a, { delay: T }); F.burst(m.x, m.y, '#d2362f', 14, 90, 0.9, T); F.drums(m.x, m.y, 92, { delay: T, color: '#ffb03c', beats: 2, life: 1.6 }); return; }
+    if (m.epoch === 'mittel') { F.planks(m.x, m.y, m.rot, { delay: T }); F.burst(m.x, m.y, '#a3835f', 26, 150, 1.1, T); F.drums(m.x, m.y, 80, { delay: T + 0.5, color: '#c9bba6', beats: 1, life: 1.2 }); F.crack(m.x, m.y, a, 70, { delay: T + 0.4, life: 6 }); return; }
+    F.crack(m.x, m.y, a, 104, { delay: T, life: 7 }); F.tear(m.x, m.y, a, 84, { delay: T, color: WEAR.ember, width: 11, life: 1 }); F.burst(m.x, m.y, '#c9bba6', 24, 130, 1.1, T); F.rain(m.x, m.y, 46, '#c9bba6', 12, 1.6, 'zettel', T + 0.3);
+  },
 };

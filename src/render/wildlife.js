@@ -205,8 +205,9 @@ export class Traffic {
         const stay = o.wait > 0, move = stay || land.calm ? 0 : Math.min(speed * (0.8 + o.v * 0.4) * dt, Math.max(0, lim)); o.s += move * o.dir; o.go += move; o.still = !stay && move < speed * dt * 0.2;
         if ((o.dir > 0 && o.s > R.b) || (o.dir < 0 && o.s < R.a)) { o.dir *= -1; o.wait = 2 + o.v * 7; o.s = o.dir > 0 ? R.a : R.b; }
         if (stay && (o.k < live || o.a > 0)) o.wait -= dt; if (o.k >= live && stay) o.wait = Math.max(o.wait, 0.5);
-        o.a += ((o.wait > 0 ? 0 : 1) - o.a) * Math.min(1, dt * 4); if (o.a < 0.06 || left <= 0) continue;
-        const p = this.place(R, o.s), side = ep === 'neu' ? 3 : 1.6, x = p.x - p.dy * o.dir * side, y = p.y + p.dx * o.dir * side; if (!inBox(v, x, y, -40)) continue; left--; o.x = x; o.y = y; o.ang = Math.atan2(p.dy * o.dir, p.dx * o.dir); o.cult = this.net.get(r.id) ?? null; list.push(o);
+        const p = this.place(R, o.s), under = state.kraftorte.some((k) => (k.x - p.x) ** 2 + (k.y - p.y) ** 2 < 1500);   // am Kraftort geht es unter dem Papier hindurch
+        o.a += ((o.wait > 0 || under ? 0 : 1) - o.a) * Math.min(1, dt * (under ? 9 : 4)); if (o.a < 0.06 || left <= 0) continue;
+        const side = ep === 'neu' ? 3 : 1.6, x = p.x - p.dy * o.dir * side, y = p.y + p.dx * o.dir * side; if (!inBox(v, x, y, -40)) continue; left--; o.x = x; o.y = y; o.ang = Math.atan2(p.dy * o.dir, p.dx * o.dir); o.cult = this.net.get(r.id) ?? null; list.push(o);
       }
     }
     list.sort((a, b) => a.y - b.y);

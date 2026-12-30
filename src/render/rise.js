@@ -85,7 +85,7 @@ export class Rise {
   drawDisc(c, W, dpr, top, a, color) {
     if (a <= 0) return; const key = `${W}|${color}`;
     if (this.edge?.key !== key) {
-      const h = Math.round(74 * dpr), cv = makeCanvas(W, h), g = cv.getContext('2d'), r = W * 0.85, cy = 34 * dpr - r, cx = W / 2;
+      const h = Math.round(74 * dpr), cv = makeCanvas(W, h), g = cv.getContext('2d'), r = Math.min(W * 0.85, 290 * dpr), cy = 26 * dpr - r, cx = W / 2;
       const q = g.createRadialGradient(cx, cy, r * 0.985, cx, cy, r + 38 * dpr); q.addColorStop(0, rgba(LIGHT.core, 0.85)); q.addColorStop(0.12, rgba(color, 0.5)); q.addColorStop(1, rgba(color, 0)); g.fillStyle = q; g.fillRect(0, 0, W, h);
       const rays = new Path2D(); for (let k = -16; k <= 16; k++) { const b = Math.PI / 2 + k * 0.055; hole(rays, 'keil', cx + Math.cos(b) * (r + (k % 2 ? 13 : 16) * dpr), cy + Math.sin(b) * (r + (k % 2 ? 13 : 16) * dpr), (k % 2 ? 2.2 : 3.6) * dpr, b); } g.fillStyle = rgba(LIGHT.core, 0.8); g.fill(rays);
       g.fillStyle = '#0b0a1a'; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill(); g.strokeStyle = LIGHT.core; g.lineWidth = 2.6 * dpr; g.stroke(); g.strokeStyle = tone('#0b0a1a', '#6a5a7a', 0.5); g.lineWidth = dpr; g.beginPath(); g.arc(cx, cy, r - 5 * dpr, 0, TAU); g.stroke();

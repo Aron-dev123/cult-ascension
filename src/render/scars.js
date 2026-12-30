@@ -102,7 +102,20 @@ const DRAW = {
   // Zwei Schnitte über Kreuz, ringsum Fetzen beider Umhänge
   duel(o) { slash(o, 0.55, 104, 5, o.tape); slash(o, -0.7, 88, 4, o.tape); scraps(o, 18, 16, 62, 4.2); if (o.L) { const { c, L, seed } = o; for (let k = 0; k < 7; k++) { const a = hash2(seed, k, 31) * TAU, r = 20 + hash2(seed, k, 32) * 40; c.save(); c.translate(Math.cos(a) * r, Math.sin(a) * r); c.rotate(a * 3); c.fillStyle = o.dim(L.paper); c.fillRect(-4, -1.6, 8, 3.2); c.restore(); } } strip(o, 14, 10, 0.55 + 1.57, 26, 8, o.tape * 1.4); strip(o, -16, -9, 0.55 + 1.4, 24, 8, o.tape * 1.4 - 0.4); },
   // Langer Sprung mit Seitenästen, an drei Stellen geklebt
-  beben(o) { slash(o, 0.32, 190, 6, o.tape * 0.6); for (const [x, y, r, l] of [[-46, -16, 1.35, 46], [30, 12, -0.9, 52], [58, 20, 1.2, 34]]) { o.c.save(); o.c.translate(x, y); slash({ ...o, seed: o.seed + l }, r, l, 3, o.tape * 0.6); o.c.restore(); } [-52, 4, 54].forEach((d, k) => strip(o, d * 0.95, d * 0.31, 0.32 + 1.57 + (k - 1) * 0.14, 34, 11, clamp01(o.tape * 1.8 - k * 0.35))); },
+  // Wegbruch: Stammeszeit = Risse im Boden · Mittelalter = verstreute Bohlen und Splitter · Neuzeit = Hütchen, Zettel, Reifenspur
+  beben(o) {
+    const { c, pal, dim, seed } = o;
+    if (pal === PALETTES.mittel) {
+      for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU + hash2(seed, k, 41), r = 20 + hash2(seed, k, 42) * 34, l = 9 + hash2(seed, k, 43) * 11; c.save(); c.translate(Math.cos(a) * r, Math.sin(a) * r * 0.8); c.rotate(a * 2.3); c.fillStyle = rgba(pal.shade, 0.35); c.fillRect(-l / 2 + 1.2, -1, l, 5); c.fillStyle = dim(k % 2 ? '#a3835f' : '#8a6c50'); c.fillRect(-l / 2, -2.4, l, 4.8); c.strokeStyle = dim(pal.core); c.lineWidth = 0.7; c.strokeRect(-l / 2, -2.4, l, 4.8); c.restore(); }
+      scraps(o, 8, 16, 46, 2.8); return;
+    }
+    if (pal === PALETTES.neu) {
+      for (const s of [-1, 1]) { c.strokeStyle = rgba(pal.shade, 0.32); c.lineWidth = 2.6; c.setLineDash([5, 3]); c.beginPath(); c.moveTo(-44, 20 + s * 4); c.quadraticCurveTo(-8, 26 + s * 4, 26, 44 + s * 4); c.stroke(); c.setLineDash([]); }
+      for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU + 0.5, x = Math.cos(a) * (30 + hash2(seed, k, 44) * 12), y = Math.sin(a) * (24 + hash2(seed, k, 45) * 10); c.fillStyle = rgba(pal.shade, 0.35); c.beginPath(); c.ellipse(x + 1.4, y + 1, 5.4, 2.4, 0, 0, TAU); c.fill(); c.fillStyle = dim('#e06a2c'); c.fill(P((q) => poly(q, [[x - 4.2, y], [x - 1, y - 10], [x + 1, y - 10], [x + 4.2, y]]))); c.fillStyle = dim('#fdf6ea'); c.fill(P((q) => poly(q, [[x - 2.9, y - 4], [x - 2, y - 6.8], [x + 2, y - 6.8], [x + 2.9, y - 4]]))); }
+      scraps(o, 7, 20, 52, 3, true); return;
+    }
+    slash(o, 0.32, 190, 6, o.tape * 0.6); for (const [x, y, r, l] of [[-46, -16, 1.35, 46], [30, 12, -0.9, 52], [58, 20, 1.2, 34]]) { o.c.save(); o.c.translate(x, y); slash({ ...o, seed: o.seed + l }, r, l, 3, o.tape * 0.6); o.c.restore(); } [-52, 4, 54].forEach((d, k) => strip(o, d * 0.95, d * 0.31, 0.32 + 1.57 + (k - 1) * 0.14, 34, 11, clamp01(o.tape * 1.8 - k * 0.35)));
+  },
   // Verstreute Druckbögen; mittendrin ein zerrissenes Bild des Kults
   enthuellung(o) {
     const { c, pal, dim, L, seed } = o; scraps(o, 17, 12, 74, 8, true);

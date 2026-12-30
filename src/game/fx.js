@@ -22,7 +22,7 @@ export function handleFx(g) {
     const own = e.cid === me;
     if (BUZZ[e.type] && (own || e.cid === undefined || e.target === me)) buzz(g.prefs, BUZZ[e.type]);
     switch (e.type) {
-      case 'power': if (own || visible(e)) sound.play(e.id);
+      case 'power': if (own || visible(e)) { sound.play(e.id); g.bubbles.clear(); }   // Bühne frei
         if (own) hud.toast(e.blocked ? `${EPOCHS[state.epoch].powers[e.id].name} wurde abgefangen.` : e.gained >= 0.5 ? `${EPOCHS[state.epoch].powers[e.id].name}: ${Math.round(e.gained)} neue Anhänger${e.boosted ? ', das Publikum tobt' : ''}` : `${EPOCHS[state.epoch].powers[e.id].name} wirkt.`, e.blocked ? 'warn' : 'good', e.id);
         break;
       case 'unlock': if (own && state.time > 1) { ui.fresh[e.kind].add(e.id); hud.toast(`Neu: ${EPOCHS[state.epoch][e.kind][e.id].name}`, 'good', e.id); sound.play('unlock'); } break;

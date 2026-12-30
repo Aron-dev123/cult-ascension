@@ -18,10 +18,11 @@ export default async function (page, v, shot) {
       const spots = [[s.x, s.y], [s.x + 60, s.y - 40], ...st.roads.slice(0, 400).map((r) => { const p = r.path?.[Math.floor((r.path?.length ?? 0) / 2)]; return p ? [p.x ?? p[0], p.y ?? p[1]] : null; }).filter(Boolean).sort((a, b) => Math.hypot(a[0] - s.x, a[1] - s.y) - Math.hypot(b[0] - s.x, b[1] - s.y)), ...st.settlements.map((o) => [o.x, o.y]), ...st.buildings.map((b) => [b.x, b.y])];
       const at = spots.find(([x, y]) => aim(st, 0, id, x, y).ok); if (!at) return null;
       g.cam.follow = false; g.cam.zoom = 0.75; g.cam.x = at[0]; g.cam.y = at[1]; g.hud.queue = [];
-      const n = st.fx.length, ok = usePower(st, 0, id, { x: at[0], y: at[1] }); return { ok, boosted: st.fx.slice(n).some((e) => e.type === 'power' && e.boosted) };
+      const n = st.fx.length, ok = usePower(st, 0, id, { x: at[0], y: at[1] }), e = st.fx.slice(n).find((o) => o.type === 'power'); if (e) { g.cam.x = e.x; g.cam.y = e.y; } return { ok, boosted: st.fx.slice(n).some((e) => e.type === 'power' && e.boosted) };
     }, [id, night]);
     soll(r?.ok, `${id} lässt sich wirken`); done.push(id + (r.boosted ? '+' : ''));
     for (const [k, t] of [[1, 300], [2, 500], [3, 900], [4, 1800]]) { await wait(page, t); await shot(`${id}-${k}`); }
   }
+  if (!only || only.includes('finsternis')) { await ev(async () => { const { fire } = await import('./src/core/events.js'); window.__game.hud.queue = []; fire(window.__game.state, 'finsternis'); }); await wait(page, 4200); await shot('finsternis'); }
   return `${done.join(', ')} OK (+ = Zuschauer)`;
 }

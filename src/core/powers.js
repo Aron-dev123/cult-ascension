@@ -228,6 +228,7 @@ export function usePower(state, cid, id, target = null) {
     addScandal(state, cid, EPOCH_RULES.scandalAttack);
     if (hasCommandment(cult, 'fuerchten')) addFaithEverywhere(state, cid, -COMMANDMENT.dreadFaith);
   }
-  state.fx.push({ type: 'power', id, x, y, cid, radius: p.radius, gained: r.gained || 0, boosted: !!r.boosted, blocked: !!r.blocked });
+  const at = hit.r ? cutPoint(hit.r) : hit.b ?? hit.s ?? { x, y };   // der Effekt sitzt dort, wo es trifft, nicht am Finger
+  state.fx.push({ type: 'power', id, x: at.x, y: at.y, cid, radius: p.radius, gained: r.gained || 0, boosted: !!r.boosted, blocked: !!r.blocked });
   return true;
 }
