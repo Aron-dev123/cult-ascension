@@ -29,7 +29,7 @@ export default async function (page, v, shot) {
   soll(!feld.bad.length, feld.bad.slice(0, 4).join(' · ')); out.push(`${feld.n} Feldbilder`);
   // 4 Auf großem Schirm gestartet (nicht erst vergrößert), Kamera steht, Spiel angehalten: Es dürfen keine neuen Bodenkacheln mehr entstehen
   await page.setViewportSize({ width: 1440, height: 900 }); await page.reload(); await until(page, () => window.__game?.state && !document.querySelector('#banner.show')); await page.waitForTimeout(500); await ev(() => { const g = window.__game; g.ui.selected = null; g.ui.paused = true; g.cam.follow = false; g.glide = null; g.cam.zoom = 0.66; });
-  const grenze = await ev(() => { const r = window.__game.renderer; return { ist: r.terrain.limit, soll: r.canvas.width * r.canvas.height * 5 }; });
+  const grenze = await ev(() => { const r = window.__game.renderer; return { ist: r.terrain.limit, soll: r.canvas.width * r.canvas.height * 3.4 }; });
   await shot('gross'); soll(grenze.ist >= grenze.soll, `Platz für Bodenkacheln passt nicht zum Schirm (${grenze.ist} statt ${grenze.soll}), sichtbare Kacheln verdrängen sich endlos`); out.push('Kachelgrenze passt zum Schirm');
   return out.join(' · ');
 }

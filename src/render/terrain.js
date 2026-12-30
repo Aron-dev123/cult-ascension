@@ -16,11 +16,11 @@ import { placeMarks } from './scenery.js';
 const CELL = { stamm: 10, mittel: 20, neu: 30 };
 // Bodenkacheln: Übersicht als ein Bild, sonst Kacheln (Weltgröße, Pixel je Einheit)
 const TILES = [{ scale: 0.6 }, { size: 400, scale: 0.95 }, { size: 300, scale: 1.6 }, { size: 180, scale: 3 }];
-const tileFor = (k) => (k < 0.66 ? 0 : k < 1.25 ? 1 : k < 2.4 ? 2 : 3);  // k = Gerätepixel je Einheit
+export const tileFor = (k) => (k < 0.66 ? 0 : k < 1.25 ? 1 : k < 2.4 ? 2 : 3);  // k = Gerätepixel je Einheit
 // Detailstufe für Orte, Bauwerke und Gebiete
 export const lodFor = (zoom) => (zoom < 0.45 ? 0 : zoom < 1.2 ? 1 : 2);
 const MAX_PIXELS = 7e6;    // Obergrenze aller Kacheln zusammen (28 MB); wächst nur mit sehr großen Bildschirmen
-const BLOCK = 300, MAX_BLOCKS = 130;
+const BLOCK = 300, MAX_BLOCKS = 130, GRID = 20;   // GRID: auf diesem Raster liegen die weichen Schatten der Übersicht
 
 // Reihenfolge der Bögen von unten nach oben
 const LAYERS = [
@@ -75,14 +75,15 @@ export class TerrainCache {
     this.roads = new Roads(seed, epoch, settlements, roads, (x, y) => this.field.at(this.field.e, x, y));
     this.sets = { rock: rockSprites(epoch), tuft: tuftSprites(epoch), tiny: tinySprites(epoch), reed: reedSprites(epoch) };
     this.sky = { year: 0.3, frost: 0, snow: 0, dry: 0, wet: 0 }; this.redo = [];   // Jahreszeit 0..4, Anteil verschneiter Bäume, Schnee und Dürre am Boden 0..1
+    this.grown = new Map(); this.turning = null; this.brisk = false;   // Lage, in der die Bäume eines Blocks auf der Übersicht stehen; Block in Arbeit
     this.marks = placeMarks(this);   // Landmarken: hier stehen keine Bäume
     this.tiles = new Map(); this.blocks = new Map(); this.limit = MAX_PIXELS;
+    this.want = new Set(); this.goal = ''; this.source = 0;   // gebrauchte Kacheln, Kennung dieses Bedarfs, lückenlose Stufe
     this.jobs = new Map(); this.dirty = []; this.avoid = [];  // avoid = [{x, y, r}]: hier stehen Bauwerke, keine Bäume
-    // Übersicht: einmal komplett, Bäume gleich mit eingeklebt
+    // Übersicht: einmal komplett. Die Bäume klebt der erste Aufruf von turn() ein, dann ist die Jahreszeit bekannt
     const S = TILES[0].scale; this.overview = makeCanvas(WORLD.size * S, WORLD.size * S);
     const g = this.overview.getContext('2d', { alpha: false }); g.setTransform(S, 0, 0, S, 0, 0);
     for (const _ of this.paintGround(g, 0, 0, WORLD.size, WORLD.size, S, this.pal)) { /* in einem Zug */ }
-    this.drawDecor(g, { x0: 0, y0: 0, x1: WORLD.size, y1: WORLD.size }, 1, 0); this.blocks.clear();
     this.buildMs = performance.now() - t0;
   }
 
@@ -218,9 +219,9 @@ export class TerrainCache {
     this.blocks.set(key, list); if (this.blocks.size > MAX_BLOCKS) this.blocks.delete(this.blocks.keys().next().value);
     return list;
   }
-  // Aufgestellte Teile im Weltausschnitt v; k = Gerätepixel je Einheit, night 0 oder 1
-  drawDecor(ctx, v, k, night) {
-    const last = Math.ceil(WORLD.size / BLOCK) - 1, m = 24, no = this.avoid.filter((a) => a.x + a.r > v.x0 - m && a.x - a.r < v.x1 + m && a.y + a.r > v.y0 - m && a.y - a.r < v.y1 + m);
+  // Aufgestellte Teile im Weltausschnitt v; k = Gerätepixel je Einheit, night 0 oder 1. m: so weit reicht der größte Baum samt Schatten
+  drawDecor(ctx, v, k, night, avoid = this.avoid) {
+    const last = Math.ceil(WORLD.size / BLOCK) - 1, m = 36, no = avoid.filter((a) => a.x + a.r > v.x0 - m && a.x - a.r < v.x1 + m && a.y + a.r > v.y0 - m && a.y - a.r < v.y1 + m);
     for (let bj = Math.max(0, Math.floor((v.y0 - m) / BLOCK)); bj <= Math.min(last, Math.floor((v.y1 + m) / BLOCK)); bj++)
       for (let bi = Math.max(0, Math.floor((v.x0 - m) / BLOCK)); bi <= Math.min(last, Math.floor((v.x1 + m) / BLOCK)); bi++)
         for (const [x, y, size, set, nr, min, h] of this.block(bi, bj)) {
@@ -231,18 +232,41 @@ export class TerrainCache {
         }
   }
   // Fassung eines Baums: jeder wechselt zu seiner eigenen Zeit, bei Schnee und Dürre zuerst die eigensinnigen
-  stageOf(h) { return h < this.sky.frost ? SNOWY : this.sky.dry > 0.2 + h * 1.5 ? 2 : Math.floor(this.sky.year + h * 0.8) & 3; }
-  // Neue Lage melden (Werte in groben Stufen); die Übersicht wird danach Block für Block überklebt
+  stageOf(h, sky = this.sky) { return h < sky.frost ? SNOWY : sky.dry > 0.2 + h * 1.5 ? 2 : Math.floor(sky.year + h * 0.8) & 3; }
+  // Neue Lage melden (Werte in groben Stufen); die Übersicht zieht danach Block für Block nach
   setSky(q) {
     const s = this.sky, ground = q.snow !== s.snow || q.dry !== s.dry || q.wet !== s.wet, trees = q.year !== s.year || q.frost !== s.frost || q.dry !== s.dry; if (!ground && !trees) return;
-    Object.assign(s, q); if (ground) this.dirty.push({ x: 0, y: 0, w: WORLD.size, h: WORLD.size });
-    if (trees) { this.redo.length = 0; const n = Math.ceil(WORLD.size / BLOCK); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) this.redo.push([i, j]); }
+    this.sky = { ...s, ...q }; if (ground) this.dirty.push({ x: 0, y: 0, w: WORLD.size, h: WORLD.size });
+    if (trees) for (const nr of this.grown.keys()) if (!this.redo.includes(nr)) this.redo.push(nr);   // wer noch wartet, bleibt vorn
   }
-  // Je Aufruf ein Block: neue Baumfassungen in die Übersicht, der sichtbare Teil des Standbilds folgt
+  // Je Aufruf ein Schritt, auf schnellen Geräten zwei (brisk), sichtbare Blöcke zuerst. Angefasst wird nur, wo Bäume ihre Fassung wechseln
   turn(v) {
-    if (!this.redo.length) return; const near = this.redo.findIndex(([i, j]) => (i + 1) * BLOCK > v.x0 && i * BLOCK < v.x1 && (j + 1) * BLOCK > v.y0 && j * BLOCK < v.y1), [i, j] = this.redo.splice(Math.max(0, near), 1)[0], S = TILES[0].scale, g = this.overview.getContext('2d', { alpha: false });
-    g.setTransform(S, 0, 0, S, 0, 0); for (const [x, y, size, set, nr, , h] of this.block(i, j)) if (set === 'tree') { const sp = treeSprites(this.epoch, this.stageOf(h))[nr]; g.drawImage(sp.cv, x - sp.hw * size, y - sp.hh * size, sp.hw * 2 * size, sp.hh * 2 * size); }
-    this.dirty.push({ x: i * BLOCK, y: j * BLOCK, w: BLOCK, h: BLOCK });
+    if (!this.grown.size) return this.plant();
+    if (this.turning) { if (this.turning.next().done || (this.brisk && this.turning.next().done)) this.turning = null; return; }
+    for (let n = 0; n < 6 && this.redo.length && !this.turning; n++) {
+      const near = this.redo.findIndex((nr) => { const x = Math.floor(nr / 100) * BLOCK, y = (nr % 100) * BLOCK; return x + BLOCK > v.x0 && x < v.x1 && y + BLOCK > v.y0 && y < v.y1; });
+      const nr = this.redo.splice(Math.max(0, near), 1)[0], b = this.turned(nr); if (b) this.turning = this.renew(b, nr);
+    }
+  }
+  // Alle Bäume auf einmal in die Übersicht (Beginn einer Runde)
+  plant() {
+    const n = Math.ceil(WORLD.size / BLOCK); this.drawDecor(this.overview.getContext('2d', { alpha: false }), { x0: 0, y0: 0, x1: WORLD.size, y1: WORLD.size }, 1, 0, []); this.redo.length = 0;
+    for (let j = 0; j < n; j++) { for (let i = 0; i < n; i++) this.grown.set(i * 100 + j, this.sky); this.dirty.push({ x: 0, y: j * BLOCK, w: WORLD.size, h: BLOCK }); }
+  }
+  // Rechteck um alle Bäume eines Blocks, die auf der Übersicht noch in alter Fassung stehen
+  turned(nr) {
+    const was = this.grown.get(nr); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const [x, y, size, set, , , h] of this.block(Math.floor(nr / 100), nr % 100)) if (set === 'tree' && this.stageOf(h) !== this.stageOf(h, was)) { const r = 26 * size; x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); }
+    if (x1 < x0) { this.grown.set(nr, this.sky); return null; }
+    const lo = (a) => Math.max(0, Math.floor(a / GRID) * GRID), hi = (a) => Math.min(WORLD.size, Math.ceil(a / GRID) * GRID); return { x0: lo(x0), y0: lo(y0), x1: hi(x1), y1: hi(y1) };
+  }
+  // Stück der Übersicht neu: erst der Boden, dann alle Bäume. Neue Bäume bloß über die alten zu kleben, würde Schatten auf Schatten legen
+  *renew(b, nr) {
+    const S = TILES[0].scale, w = b.x1 - b.x0, h = b.y1 - b.y0, cv = makeCanvas(w * S, h * S), g = cv.getContext('2d', { alpha: false });
+    g.setTransform(S, 0, 0, S, -b.x0 * S, -b.y0 * S); yield* this.paintGround(g, b.x0, b.y0, w, h, S, this.pal);
+    this.drawDecor(g, b, 1, 0, []); this.grown.set(nr, this.sky);
+    const o = this.overview.getContext('2d', { alpha: false }); o.save(); o.setTransform(1, 0, 0, 1, 0, 0); o.drawImage(cv, b.x0 * S, b.y0 * S); o.restore(); cv.width = cv.height = 0;
+    this.dirty.push({ x: b.x0, y: b.y0, w, h });
   }
   // Schnee und Dürre als dünne Bögen über dem Boden; Wege werden wieder freigelegt, Gebiete liegen ohnehin darüber
   drawCover(ctx, v, k, gx, gy) {
@@ -276,51 +300,58 @@ export class TerrainCache {
   // Baut wartende Kacheln Bogen für Bogen weiter. Begrenzt wird die Zahl der Schritte: das
   // eigentliche Malen erledigt der Browser erst am Bildende, eine Stoppuhr sähe es nicht.
   work(steps) {
-    if (!this.jobs.size) return;
     for (const [key, job] of this.jobs) {
       job.gen ??= this.buildTile(job);
       while (!job.gen.next().done) if (--steps <= 0) return;
-      this.jobs.delete(key);
+      this.jobs.delete(key); this.goal = '';
       let sum = 0; for (const t of this.tiles.values()) sum += t.px;
-      for (const [k, t] of this.tiles) { if (sum < this.limit) break; if (k === key) continue; this.tiles.delete(k); t.cv.width = t.cv.height = 0; sum -= t.px; }
+      for (const [k, t] of this.tiles) { if (sum < this.limit) break; if (this.want.has(k)) continue; this.tiles.delete(k); t.cv.width = t.cv.height = 0; sum -= t.px; }
       if (--steps <= 0) return;
     }
   }
 
+  // Kacheln einer Stufe, die den Ausschnitt v berühren
+  keys(lod, v) {
+    const { size } = TILES[lod], n = Math.ceil(WORLD.size / size) - 1, out = [], to = (a) => Math.max(0, Math.min(n, Math.floor(a / size)));
+    for (let tj = to(v.y0); tj <= to(v.y1); tj++) for (let ti = to(v.x0); ti <= to(v.x1); ti++) out.push(`${lod}:${ti}:${tj}`);
+    return out;
+  }
+  // Bestellt den Boden für den Ausschnitt v und, soweit Platz ist, einen Rand von edge Einheiten fürs Schieben. Liefert die Stufe, aus der
+  // sich v lückenlos malen lässt: die passende; bis sie fertig ist, eine andere (shown = die gerade gezeigte), notfalls die Übersicht.
+  aim(v, k, edge, shown = 0) {
+    const lod = tileFor(k), need = lod ? this.keys(lod, v) : [], rim = lod ? this.keys(lod, { x0: v.x0 - edge, y0: v.y0 - edge, x1: v.x1 + edge, y1: v.y1 + edge }) : [];
+    const goal = `${need[0]}|${need.at(-1)}|${rim[0]}|${rim.at(-1)}|${lod}|${shown}`; if (goal === this.goal) return this.source; this.goal = goal;
+    const full = (keys) => keys.every((q) => this.tiles.has(q)), px = lod ? (TILES[lod].size * TILES[lod].scale) ** 2 : 0, ready = full(need);
+    this.source = ready ? lod : [3, 2, 1].find((l) => l !== lod && full(this.keys(l, v))) ?? 0;
+    this.want = new Set(need); const far = (q) => { const [, i, j] = q.split(':'), s = TILES[lod].size; return Math.hypot((+i + 0.5) * s - (v.x0 + v.x1) / 2, (+j + 0.5) * s - (v.y0 + v.y1) / 2); };
+    if (ready) for (const q of rim.sort((a, b) => far(a) - far(b))) if ((this.want.size + 1) * px < this.limit) this.want.add(q);
+    for (const q of this.jobs.keys()) if (!this.want.has(q)) this.jobs.delete(q);
+    for (const key of this.want) if (!this.tiles.has(key) && !this.jobs.has(key)) { const [, ti, tj] = key.split(':'); this.jobs.set(key, { key, lod, ti: +ti, tj: +tj, gen: null }); }
+    for (const l of new Set([shown, this.source])) if (l && l !== lod) for (const q of this.keys(l, v)) this.want.add(q);   // wird noch gezeigt, also behalten
+    return this.source;
+  }
+
   // Boden für den Weltausschnitt v in eine Fläche, deren linke obere Ecke bei (gx, gy) Gerätepixeln
-  // liegt; k = Gerätepixel je Welteinheit. Fehlende Kacheln werden bestellt und solange aus der Übersicht ersetzt.
-  draw(ctx, v, k, gx, gy, order = true) {
-    const S = TILES[0].scale, lod = order ? tileFor(k) : 0;
+  // liegt; k = Gerätepixel je Welteinheit, lod = Stufe aus aim(). Fehlt am Rand eine Kachel, hilft die Übersicht aus.
+  draw(ctx, v, k, gx, gy, lod, cover = true) {
+    const S = TILES[0].scale;
     if (lod === 0) {
-      const x0 = Math.max(0, v.x0), y0 = Math.max(0, v.y0), x1 = Math.min(WORLD.size, v.x1), y1 = Math.min(WORLD.size, v.y1);
+      // etwas größer als gefragt, sonst zeichnen sich die Ränder der Teilstücke in der Vergrößerung ab
+      const x0 = Math.max(0, v.x0 - 5), y0 = Math.max(0, v.y0 - 5), x1 = Math.min(WORLD.size, v.x1 + 5), y1 = Math.min(WORLD.size, v.y1 + 5);
       if (x1 > x0 && y1 > y0) ctx.drawImage(this.overview, x0 * S, y0 * S, (x1 - x0) * S, (y1 - y0) * S, x0 * k - gx, y0 * k - gy, (x1 - x0) * k, (y1 - y0) * k);
-      if (order) this.drawCover(ctx, v, k, gx, gy);
-      return;
-    }
-    const { size } = TILES[lod], n = Math.ceil(WORLD.size / size);
-    const ti0 = Math.max(0, Math.floor(v.x0 / size)), ti1 = Math.min(n - 1, Math.floor(v.x1 / size));
-    const tj0 = Math.max(0, Math.floor(v.y0 / size)), tj1 = Math.min(n - 1, Math.floor(v.y1 / size));
-    for (let tj = tj0; tj <= tj1; tj++) for (let ti = ti0; ti <= ti1; ti++) {
-      const sx = Math.round(ti * size * k) - gx, sy = Math.round(tj * size * k) - gy, ex = Math.round((ti + 1) * size * k) - gx, ey = Math.round((tj + 1) * size * k) - gy;
-      const key = `${lod}:${ti}:${tj}`, t = this.tiles.get(key);
-      if (t) { this.tiles.delete(key); this.tiles.set(key, t); ctx.drawImage(t.cv, sx, sy, ex - sx, ey - sy); }
-      else {
-        if (!this.jobs.has(key)) this.jobs.set(key, { key, lod, ti, tj, gen: null });
-        ctx.drawImage(this.overview, ti * size * S, tj * size * S, size * S, size * S, sx, sy, ex - sx, ey - sy);
+    } else {
+      const { size } = TILES[lod];
+      for (const key of this.keys(lod, v)) {
+        const [, ti, tj] = key.split(':'), t = this.tiles.get(key);
+        const sx = Math.round(ti * size * k) - gx, sy = Math.round(tj * size * k) - gy, ex = Math.round((+ti + 1) * size * k) - gx, ey = Math.round((+tj + 1) * size * k) - gy;
+        if (t) { this.tiles.delete(key); this.tiles.set(key, t); ctx.drawImage(t.cv, sx, sy, ex - sx, ey - sy); }
+        else ctx.drawImage(this.overview, ti * size * S, tj * size * S, size * S, size * S, sx, sy, ex - sx, ey - sy);
       }
     }
-    this.drawCover(ctx, v, k, gx, gy);
+    if (cover) this.drawCover(ctx, v, k, gx, gy);
   }
   hasDecor(k) { return tileFor(k) > 0; }  // in der Übersicht kleben die Bäume schon
 
-  // Bestellte Kacheln, die nicht mehr gebraucht werden, fallen weg
-  prune(v, k) {
-    const lod = tileFor(k);
-    for (const [key, j] of this.jobs) {
-      const s = TILES[j.lod].size, x = j.ti * s, y = j.tj * s;
-      if (j.lod !== lod || x > v.x1 || y > v.y1 || x + s < v.x0 || y + s < v.y0) this.jobs.delete(key);
-    }
-  }
   bytes() { let n = this.overview.width * this.overview.height; for (const t of this.tiles.values()) n += t.px; return n * 4; }
-  free() { for (const t of this.tiles.values()) t.cv.width = t.cv.height = 0; this.tiles.clear(); this.jobs.clear(); this.blocks.clear(); this.overview.width = this.overview.height = 0; }
+  free() { for (const t of this.tiles.values()) t.cv.width = t.cv.height = 0; this.tiles.clear(); this.jobs.clear(); this.blocks.clear(); this.goal = ''; this.overview.width = this.overview.height = 0; }
 }

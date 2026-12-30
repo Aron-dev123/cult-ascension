@@ -14,8 +14,8 @@ import { lodFor } from './terrain.js';
 import { holyOf, heartCults, shareSlots, veilOf } from './view.js';
 
 const RING = 21;                          // Platz für den Anteilsring um den Ortsplatz
-const PATCH_SCALE = [0.75, 1.7, 2.6], LIGHT_SCALE = 0.35, COVER = 0.76;
-const MAX_PIXELS = 4.5e6;                 // alle Gebietsbilder zusammen (18 MB)
+const PATCH_SCALE = [0.75, 1.7, 2.6], FINE = [0.75, 1.3, 1.95], LIGHT_SCALE = 0.35, COVER = 0.76;   // FINE: mehr zeigt ein Schirm mit einfacher Pixeldichte nie
+const MAX_PIXELS = 4.5e6;                 // alle Gebietsbilder zusammen (18 MB); wächst mit großen Bildschirmen
 const LOBE = { altar: 34, tempel: 58, statue: 36, thron: 78 };
 const mod = (a, m) => ((a % m) + m) % m;
 
@@ -73,7 +73,9 @@ function seam(ep, seed) {
 }
 
 export class Territory {
-  constructor(terrain) { this.T = terrain; this.patches = new Map(); this.info = new Map(); this.job = null; this.dirty = []; }
+  constructor(terrain) { this.T = terrain; this.patches = new Map(); this.info = new Map(); this.job = null; this.dirty = []; this.limit = MAX_PIXELS; this.dpr = 2; }
+  // Platz und Schärfe passend zum Schirm (Gerätepixel, Pixeldichte)
+  fit(pixels, dpr) { this.limit = Math.max(MAX_PIXELS, pixels * 1.5); if (dpr !== this.dpr) for (const p of this.patches.values()) p.sig = ''; this.dpr = dpr; }
 
   base(state, s, now) {
     let i = this.info.get(s.id);
@@ -97,6 +99,7 @@ export class Territory {
 
   update(state, list, zoom, now) {
     const lod = lodFor(zoom);
+    for (const s of list) { const p = this.patch(s.id, lod); if (p) p.used = now; }   // zu sehen heißt gebraucht, auch wenn das Standbild ruht
     if (this.job) return;
     let pick = null;
     for (const s of list) {
@@ -116,7 +119,7 @@ export class Territory {
   work(steps) { while (this.job && steps-- > 0) if (this.job.next().done) this.job = null; }
 
   *build(state, s, lod, info, now, quiet = false) {
-    const T = this.T, ep = T.epoch, pal = T.pal, S = PATCH_SCALE[lod], seed = s.id * 1.7 + 0.3, far = lod === 0, town = TOWN_RADIUS[s.size] + RING;
+    const T = this.T, ep = T.epoch, pal = T.pal, S = Math.min(PATCH_SCALE[lod], FINE[lod] * this.dpr), seed = s.id * 1.7 + 0.3, far = lod === 0, town = TOWN_RADIUS[s.size] + RING;
     const { parts, lobes } = info, multi = parts.length > 1, cut = seam(ep, seed);
     const wall = (a) => { let d = 1e9; for (const w of info.walls) { const c = Math.cos(a - w.a); if (c > 0.05) d = Math.min(d, w.d / c); } return d; };
     const rims = new Map(parts.map((p) => { const f = rim(ep, p.r, seed + p.cid); return [p, (a) => Math.max(town - 6, Math.min(f(a), wall(a)))]; }));
@@ -241,10 +244,10 @@ export class Territory {
     for (const q of sheets) cast(q.open, 7, q.L.deep, 0.25 + 0.45 * q.faith);
 
     const key = `${s.id}:${lod}`, old = this.patch(s.id, lod); if (old && !quiet) this.dirty.push(old);
-    const patch = { sig: info.sig, body, light, m, at: now, x: s.x + x0, y: s.y + y0, w, h, ox: s.x, oy: s.y, r: info.r, town, spots, sheets: sheets.map((q) => ({ inner: q.inner, open: q.open, L: q.L, faith: q.faith })), faith: parts.length ? parts[0].faith : 0 };
+    const patch = { sig: info.sig, body, light, m, at: now, used: now, x: s.x + x0, y: s.y + y0, w, h, ox: s.x, oy: s.y, r: info.r, town, spots, sheets: sheets.map((q) => ({ inner: q.inner, open: q.open, L: q.L, faith: q.faith })), faith: parts.length ? parts[0].faith : 0 };
     this.patches.delete(key); this.patches.set(key, patch);
     let sum = 0; for (const p of this.patches.values()) sum += p.body.width * p.body.height;
-    for (const [k, p] of this.patches) { if (sum < MAX_PIXELS) break; if (k === key || now - p.used < 2 || k.endsWith(':0')) continue; sum -= p.body.width * p.body.height; this.patches.delete(k); p.body.width = p.body.height = 0; }
+    for (const [k, p] of [...this.patches].sort((a, b) => a[1].used - b[1].used)) { if (sum < this.limit || now - p.used < 2) break; if (k.endsWith(':0')) continue; sum -= p.body.width * p.body.height; this.patches.delete(k); p.body.width = p.body.height = 0; }
     if (!quiet) this.dirty.push(patch);
   }
 

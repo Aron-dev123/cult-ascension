@@ -4,7 +4,7 @@
 import { hash2 } from '../core/rng.js';
 import { PALETTES, LIGHT, cultLight, tone, rgba } from './palette.js';
 import { hole } from './patterns.js';
-import { TAU, bake, makeCanvas, P, poly, shadow, noShadow } from './paper.js';
+import { TAU, bake, makeCanvas, P, poly, shadow, noShadow, texture } from './paper.js';
 
 export const nightTone = (pal, c, k = 0.7) => tone(c, pal.night, k);
 
@@ -44,6 +44,22 @@ export function cutout(hw, hh, scale, draw, rims, under = null) {
     c.drawImage(src.cv, 0, 0);
   });
 }
+// Papierstreifen (Arme, Beine, Stäbe): flach, an den Enden gerade geschnitten, helle Kante oben links, dunkle unten rechts
+function strip(g, pts, w, col, shade, lift = 0) {
+  const line = (c, d) => { g.strokeStyle = c; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x + d, y + d * 1.2) : g.moveTo(x + d, y + d * 1.2))); g.stroke(); };
+  g.lineCap = 'butt'; g.lineJoin = 'bevel'; g.lineWidth = w; if (lift) { g.globalCompositeOperation = 'source-atop'; line(rgba(shade, 0.32), lift); g.globalCompositeOperation = 'source-over'; }
+  line(tone(col, shade, 0.5), 0.2); line(tone(col, '#fffdf6', 0.55), -0.18); line(col, 0);
+}
+// Ausgeschnittenes Papier ohne Umriss: weicher Schatten nach unten rechts, dort die Papierdicke, oben links die helle Schnittkante
+// (der Schattenriss kommt aus dem Schlagschatten des Bilds selbst, das dafür links außerhalb liegt)
+function paperCut(hw, hh, scale, draw, { shade, light, thick, a = 0.72, edge = 0.36 }, under = null) {
+  const src = bake(hw, hh, scale, draw).cv, far = src.width + 40;
+  return bake(hw, hh, scale, (c, S) => {
+    under?.(c, S); c.setTransform(1, 0, 0, 1, 0, 0);
+    const cast = (x, y, col, op = 1, blur = 0) => { shadow(c, S, x + far / S, y, blur, col, op); c.drawImage(src, -far, 0); };
+    cast(edge + 0.5, edge * 1.25 + 0.7, shade, a, 1.1); cast(edge, edge * 1.25, thick); cast(-edge, -edge * 0.4, light); cast(-edge * 0.6, -edge, light); noShadow(c); c.drawImage(src, 0, 0);
+  });
+}
 export function groundShadow(c, S, pal, x, y, rx, ry, a = 0.5) { c.save(); c.translate(x, y); c.scale(1, ry / rx); shadow(c, S, 0, 0, rx * 0.45, pal.shade, a); c.fillStyle = rgba(pal.shade, a); c.beginPath(); c.arc(0, 0, rx * 0.82, 0, TAU); c.fill(); noShadow(c); c.restore(); }
 
 export const SKIN = ['#eccfb4', '#c0906f', '#8f6552', '#ddb592', '#a97b62'];
@@ -61,7 +77,7 @@ export const FRAMES = { stand: 1, walk: 4, raise: 2, bow: 2, sit: 1, carry: 4, h
   bundle: 4, lamp: 4, cart: 4, scold: 2, throw: 2, dance: 4 };
 // Bilder je Schritt: Diese Haltungen gehören zum Gehen, der Rest wird an Ort und Stelle getan
 export const STEPS = new Set(['walk', 'carry', 'flee', 'run', 'haul', 'push', 'roll', 'bundle', 'lamp', 'cart']);
-const WIDE = { bundle: 16, lamp: 17, cart: 27, scold: 14, push: 27, roll: 19, fish: 23, stoke: 17, sweep: 18, chop: 16, repair: 17, reap: 15, hoe: 15 };   // halbe Bildbreite, sonst 12
+const WIDE = { bundle: 16, lamp: 19, cart: 29, scold: 15, push: 29, roll: 19, fish: 23, stoke: 19, sweep: 23, chop: 18, repair: 17, reap: 15, hoe: 15, hammer: 15, point: 14, sleep: 15, run: 14, throw: 15, dance: 14 };   // halbe Bildbreite, sonst 12
 export const POSES = Object.keys(FRAMES);
 // Bilder je Sekunde einer Haltung; folkFrame liefert das passende Einzelbild
 const RATE = { walk: 7, carry: 6, flee: 11, raise: 1.6, bow: 0.8, hoe: 1.8, hammer: 3, wave: 3.4, run: 11, haul: 6, push: 6, roll: 6, chop: 1.7, fish: 0.6, stoke: 1.4, drum: 4.4, sweep: 1.9, reap: 1.7, phone: 0.7, repair: 2.2, kite: 1.1, bundle: 7, lamp: 6, cart: 6, scold: 3.2, throw: 1.1, dance: 5 };
@@ -105,37 +121,39 @@ function stance(pose, f, ep) {
 
 // Zeichnet eine Figur mit den Füßen bei y = 6.5. o: ep, pal, L, night, cloth, skin, hair, form, robe, pose, hat, hold
 export function person(g, S, o) {
-  const { ep, pal, L = null, night = false, form = 'mann', q = {} } = o, dim = night ? (L ? 0.12 : o.sash ? 0.2 : 0.58) : 0, N = dim ? (c) => nightTone(pal, c, dim) : (c) => c;
+  const { ep, pal, L = null, night = false, form = 'mann', q = {} } = o, dim = night ? (L ? 0.12 : o.sash ? 0.2 : 0.46) : 0, N = dim ? (c) => nightTone(pal, c, dim) : (c) => c;
   const cloth = N(o.cloth), skin = N(o.skin), hair = N(o.hair), leg = N(o.legs ?? LEGS[ep]), line = L ? L.cut : pal.shade, bend = q.bend || 0, sink = q.sink || 0, dy = (q.dy || 0) + sink;
   const robe = o.robe ?? (form === 'alt' || (form === 'frau' && ep !== 'neu')), sy = -4.6 + bend * 2.5 + dy, X = (x, y) => x + (q.lean || 0) * (6 - y) * 0.09, opt = { shade: line };
   const hemY = Math.min(5.9, (robe ? 5 : ep === 'neu' ? 1.8 : 3) + dy * 0.8), wide = (robe ? 4.4 : ep === 'neu' ? 3.2 : 3.9) + (o.belly || 0) + (q.sit ? 0.8 : 0);
-  const stroke = (pts, w, col) => { g.lineCap = g.lineJoin = 'round'; for (const [c, ww, d] of [[tone(col, line, 0.6), w + 0.55, 0.12], [col, w, 0]]) { g.strokeStyle = c; g.lineWidth = ww; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x + d, y + d) : g.moveTo(x + d, y + d))); g.stroke(); } };
+  const stroke = (pts, w, col, lift) => strip(g, pts, w, col, line, lift);
   const arm = (d, a) => { const sx = X(d * 2.7, sy), y0 = sy + 0.9, ex = sx + d * Math.sin(a[0]) * 3.1, ey = y0 + Math.cos(a[0]) * 3.1; return [[sx, y0], [ex, ey], [ex + d * Math.sin(a[1]) * 3, ey + Math.cos(a[1]) * 3]]; };
   const aL = arm(-1, q.l || [0.25, 0.05]), aR = arm(1, q.r || [0.25, 0.05]), sleeve = o.sleeve ? N(o.sleeve) : tone(cloth, line, L ? 0.05 : 0.14);
   const hx = X(0, sy - 4) + bend * 1.7, hy = sy - 3.5 + bend * 1.2, R = form === 'kind' ? 3.2 : 2.85;
   // Beine und Schuhe
   if (q.sit) stroke([[-1.6, hemY - 0.6], [-2.6, 6.1]], 2, leg), stroke([[1.6, hemY - 0.6], [2.6, 6.1]], 2, leg);
-  else (q.feet || [-1.5, 1.5]).forEach((fx, i) => { const u = q.up ? q.up[i] : 0; stroke([[i ? 1.3 : -1.3, hemY - 1.2], [fx, 6 - u]], ep === 'neu' ? 2 : 1.7, leg); g.fillStyle = tone(leg, pal.shade, 0.55); g.beginPath(); g.ellipse(fx + (q.lean ? 0.4 : (i ? 0.3 : -0.3)), 6.3 - u, 1.35, 0.8, 0, 0, TAU); g.fill(); });
+  else (q.feet || [-1.5, 1.5]).forEach((fx, i) => { const u = q.up ? q.up[i] : 0; stroke([[i ? 1.3 : -1.3, hemY - 1.2], [fx, 6 - u]], ep === 'neu' ? 2 : 1.7, leg); const x = fx + (q.lean ? 0.4 : (i ? 0.3 : -0.3)), y = 6.9 - u; g.fillStyle = tone(leg, pal.shade, 0.55); g.fill(P((p) => poly(p, [[x - 1.4, y], [x - 1.1, y - 1.3], [x + 0.9, y - 1.3], [x + 1.5, y]]))); });
   o.back?.(g, S, { hx, hy, sy, aL, aR, X });
   if (q.prop === 'buendel') { const [x, y] = aR[2]; stroke([[x + 1.4, y + 1], [-8.4, -10.6]], 0.95, N('#7a604c')); snip(g, S, P((p) => { p.moveTo(-8.4, -10.8); p.bezierCurveTo(-13.6, -9.6, -14, -3, -9.4, -2.6); p.bezierCurveTo(-4.6, -2.8, -4.8, -9, -8.4, -10.8); p.closePath(); }), N(ep === 'neu' ? '#8fa0a0' : '#c9ae86'), opt); g.fillStyle = N(ep === 'neu' ? '#d8dcd4' : '#efdfbf'); for (const [u, v] of [[-10.6, -7], [-8, -5.4], [-10.4, -4.4]]) { g.beginPath(); g.arc(u, v, 0.65, 0, TAU); g.fill(); } }
   // Haar hinter dem Kopf
   if (form === 'frau') snip(g, S, P((p) => p.ellipse(hx, hy + 1, R * 1.12, R * 1.45, 0, 0, TAU)), hair, { ...opt, lift: 0 });
-  // Umhang: links Licht, rechts Falzschatten
-  const sw = form === 'kind' ? 2.4 : 2.9, a = X(-sw, sy), b = X(sw, sy);
-  const body = P((p) => {
-    p.moveTo(a + 0.9, sy - 0.8); p.lineTo(b - 0.9, sy - 0.8); p.lineTo(b, sy + 0.5); p.quadraticCurveTo(X(wide * 0.95, 0), (sy + hemY) / 2, wide, hemY);
-    if (ep === 'stamm') for (let k = 0; k < 5; k++) { const w = (wide * 2) / 5; p.lineTo(wide - (k + 0.5) * w, hemY + 1.3); p.lineTo(wide - (k + 1) * w, hemY); }
-    else p.quadraticCurveTo(0, hemY + (ep === 'mittel' ? 1.4 : 0.5), -wide, hemY);
-    p.quadraticCurveTo(X(-wide * 0.95, 0), (sy + hemY) / 2, a, sy + 0.5); p.closePath();
+  // Umhang: ein gefalteter Bogen, links der helle, rechts der dunkle Ton. Gläubige tragen darunter eine Lage in Kultfarbe, die am Saum vorschaut
+  const sw = form === 'kind' ? 2.4 : 2.9, a = X(-sw, sy), b = X(sw, sy), lit = L && !o.plain;
+  const robeCut = (d) => P((p) => {
+    p.moveTo(a + 0.9, sy - 0.8); p.lineTo(b - 0.9, sy - 0.8); p.lineTo(b, sy + 0.5); p.lineTo(wide + d * 0.2, hemY + d);
+    if (ep === 'stamm') for (let k = 0; k < 5; k++) { const w = (wide * 2) / 5; p.lineTo(wide - (k + 0.5) * w, hemY + 1.3 + d); p.lineTo(wide - (k + 1) * w, hemY + d); }
+    else if (ep === 'mittel') p.quadraticCurveTo(0, hemY + 1.5 + d, -wide - d * 0.2, hemY + d); else { p.lineTo(wide - 0.7, hemY + 0.8 + d); p.lineTo(0.7 - wide, hemY + 0.8 + d); }
+    p.lineTo(-wide - d * 0.2, hemY + d); p.lineTo(a, sy + 0.5); p.closePath();
   });
-  snip(g, S, body, cloth, opt); g.save(); g.clip(body);
-  if (L && !o.plain) { const w = g.createLinearGradient(0, sy, 0, hemY + 1); w.addColorStop(0, rgba(L.warm, 0)); w.addColorStop(0.45, rgba(L.warm, 0.6)); w.addColorStop(1, rgba(L.paper, 0.95)); g.fillStyle = w; g.fillRect(-9, sy - 2, 18, 16); }
-  g.fillStyle = rgba(line, L ? 0.2 : 0.26); g.beginPath(); g.moveTo(X(0.5, sy), sy); g.lineTo(9, sy); g.lineTo(9, 9); g.lineTo(1.3, 9); g.fill();
+  if (lit) snip(g, S, robeCut(1.2), L.paper, { ...opt, lift: 0, light: L.warm });
+  const body = robeCut(0), fold = X(0.35, sy), near = lit ? tone(cloth, L.warm, 0.3) : cloth, far = lit ? tone(L.warm, L.paper, night ? 0.2 : 0.5) : tone(cloth, line, L ? 0.2 : 0.3);
+  snip(g, S, body, near, opt); g.save(); g.clip(body);
+  g.fillStyle = far; g.fill(P((p) => poly(p, [[fold, sy - 1], [12, sy - 1], [12, 10], [1, 10], [1, hemY]]))); g.strokeStyle = tone(near, '#fffdf6', lit ? 0.6 : 0.16); g.lineWidth = 0.25; g.beginPath(); g.moveTo(fold - 0.1, sy - 0.8); g.lineTo(0.9, hemY + 2); g.stroke();
+  if (S >= 3) { g.save(); g.scale(0.5, 0.5); g.globalAlpha = ep === 'neu' ? 0.55 : 0.75; g.fillStyle = texture(g, GRAIN[ep], 0.4); g.fillRect(-12, -16, 24, 32); g.restore(); }   // Papierstruktur, sobald sie groß genug gezeigt wird
   if (form === 'arbeiter') { g.fillStyle = N(ep === 'neu' ? '#d8d2c4' : '#d3c2a4'); g.fillRect(-2, sy + 2.6, 4, 9); }
   g.restore();
   if (o.sash) { const Q = o.sash; snip(g, S, P((p) => poly(p, [[a - 0.1, sy + 0.2], [a + 1.6, sy - 0.8], [wide * 0.92, hemY - 1.6], [wide * 0.96, hemY + 0.6]])), Q.deep, { shade: Q.cut, lift: 0.5, light: Q.warm }); }
   // Arme, Kragen
-  for (const m of [aL, aR]) { stroke(m, 1.75, sleeve); g.fillStyle = skin; g.beginPath(); g.arc(m[2][0], m[2][1], 1.05, 0, TAU); g.fill(); }
+  for (const m of [aL, aR]) { stroke(m, 1.8, sleeve, 0.7); g.fillStyle = skin; g.beginPath(); g.arc(m[2][0], m[2][1], 1.05, 0, TAU); g.fill(); }
   if (L) snip(g, S, P((p) => poly(p, [[a + 0.2, sy - 0.7], [b - 0.2, sy - 0.7], [b - 0.1, sy + 0.7], [X(0, sy) + bend * 0.8, sy + (q.back ? 1.5 : 2.9)], [a + 0.1, sy + 0.7]])), L.deep, { ...opt, lift: 0.5 });
   // Kopf
   const head = P((p) => p.ellipse(hx, hy, R, R * 1.06, 0, 0, TAU)); snip(g, S, head, skin, { ...opt, lift: 0.7, dark: tone(skin, line, 0.5) });
@@ -143,7 +161,7 @@ export function person(g, S, o) {
   g.fillStyle = hair; if (o.hat !== 'glatze') { g.beginPath(); g.ellipse(hx, hy - R * (bend ? 0.35 : 0.72), R * 1.2, R * (bend ? 0.95 : 0.66), 0, 0, TAU); g.fill(); }
   if (q.back && o.hat !== 'glatze') { g.fillRect(hx - R * 1.2, hy - R * 1.2, R * 2.4, R * 1.75); }
   if (form === 'alt' && !q.back) { g.fillStyle = N('#efe9df'); g.beginPath(); g.ellipse(hx, hy + R * 0.95, R * 0.78, R * 0.6, 0, 0, TAU); g.fill(); }
-  g.restore();
+  g.fillStyle = rgba(line, 0.13); g.fillRect(hx + 0.5, hy - 5, 6, 10); g.restore();
   if (bend < 0.5 && !q.back) {
     const ey = hy + 0.35 + bend; g.fillStyle = tone(line, '#241a24', 0.5); for (const d of [-1, 1]) { g.beginPath(); g.ellipse(hx + d * 1.05, ey, 0.36, q.face === 'angst' ? 0.62 : 0.46, 0, 0, TAU); g.fill(); }
     if (q.face === 'zorn') { g.strokeStyle = tone(line, '#241a24', 0.5); g.lineWidth = 0.45; g.beginPath(); for (const d of [-1, 1]) { g.moveTo(hx + d * 0.5, ey - 0.6); g.lineTo(hx + d * 1.7, ey - 1.25); } g.stroke(); g.beginPath(); g.ellipse(hx + 0.2, ey + 1.4, 0.7, 0.4, 0, 0, TAU); g.fill(); }
@@ -244,7 +262,9 @@ function cap(g, S, kind, x, y, R, N, opt, col, hair) {
   if (kind === 'schieber') { snip(g, S, half(R * 1.12, 2.6, -0.8), N('#8b8580'), { ...opt, lift: 0.5 }); g.fillStyle = N('#6d6864'); g.fillRect(x - 0.4, y - 1.3, R * 1.5, 0.8); }
 }
 
-const sprites = new Store(3.2e6);
+const sprites = new Store(3.2e6), GRAIN = { stamm: 'faser', mittel: 'buetten', neu: 'zeitung' };
+// Kante und Schatten eines Papierteils bei Tag und Nacht
+const rimOf = (pal, L, night, col) => ({ shade: night ? '#05051a' : pal.shade, light: night ? (L ? L.core : tone(pal.paper, pal.night, 0.42)) : '#fffdf6', thick: L ? tone(L.cut, L.deep, 0.15) : tone(night ? pal.night : col, pal.shade, 0.6) });
 // Fertiges Bildchen: put(ctx, x, y, k = 1, flip = false); (x, y) liegt in Körpermitte, Füße bei y + 6.5
 export function figureSprite(epoch, variant, pose = 'stand', frame = 0, cultColor = null, night = false, scale = 4) {
   const vi = typeof variant === 'string' ? Math.max(0, VARIANTS.indexOf(variant)) : ((variant % 5) + 5) % 5, tint = typeof variant === 'number' ? Math.floor(variant / 5) % 3 : 0;
@@ -260,8 +280,7 @@ export function figureSprite(epoch, variant, pose = 'stand', frame = 0, cultColo
     if (pose === 'sleep') { g.translate(-1, 5.2); g.rotate(-Math.PI / 2 + 0.12); g.translate(0, 1.5); }
     person(g, S, { ep: epoch, pal, L, night, form, cloth, skin: SKIN[(n * 2 + 1) % 5], hair: form === 'alt' ? '#cfc8c0' : HAIR[(n + 1) % 5], q: stance(pose, f, epoch) });
   };
-  const rim = L ? L.cut : tone(night ? pal.night : CLOTH[epoch][n % 5], pal.shade, 0.72);
-  e = cutout(hw, 18, scale, draw, [[rim, 0.4]], (c, S) => (pose === 'sleep' ? groundShadow(c, S, pal, 0.6, 5, 9.5, 3.2, 0.42) : groundShadow(c, S, pal, 1.8, 6.7, 5.2 * child, 2, 0.5)));
+  e = paperCut(hw, 18, scale, draw, rimOf(pal, L, night, CLOTH[epoch][n % 5]), (c, S) => (pose === 'sleep' ? groundShadow(c, S, pal, 0.8, 5.2, 9.5, 3.2, 0.36) : groundShadow(c, S, pal, 2, 6.9, 5.2 * child, 1.9, 0.4)));
   e.pose = pose; const put = e.put; e.put = (c, x, y, k = 1, flip = false) => { if (!flip) return put(c, x, y, k); c.transform(-1, 0, 0, 1, 2 * x, 0); put(c, x, y, k); c.transform(-1, 0, 0, 1, 2 * x, 0); };
   return sprites.set(key, e);
 }
@@ -306,8 +325,8 @@ export const WORK_FRAMES = { feuer: 3 };
 export function workpiece(epoch, kind, frame = 0, night = false, scale = 4) {
   const f = frame % (WORK_FRAMES[kind] ?? 1), key = `${epoch}*${kind}${f}${night ? 1 : 0}${scale}`; let e = sprites.get(key); if (e) return e;
   const pal = PALETTES[epoch], N = night ? (c) => nightTone(pal, c, kind === 'feuer' ? 0.35 : 0.58) : (c) => c, opt = { shade: pal.shade };
-  const draw = (g, S) => WORKPIECES[kind]({ g, S, ep: epoch, N, f, wood: N('#7a604c'), iron: N('#9b9aa3'), cut: (path, col, o) => snip(g, S, Array.isArray(path) ? P((p) => poly(p, path)) : path, N(col), { ...opt, ...o }), stroke: (pts, w, col) => { g.lineCap = g.lineJoin = 'round'; for (const [c, ww] of [[tone(col, pal.shade, 0.6), w + 0.55], [col, w]]) { g.strokeStyle = c; g.lineWidth = ww; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); } } });
-  e = cutout(kind === 'beet' ? 15 : 13, 16, scale, draw, [[tone(night ? pal.night : '#8a7560', pal.shade, 0.72), 0.35]], (c, S) => kind !== 'beet' && groundShadow(c, S, pal, 1.4, 1, 7.4, 2.2, 0.45));
+  const draw = (g, S) => WORKPIECES[kind]({ g, S, ep: epoch, N, f, wood: N('#7a604c'), iron: N('#9b9aa3'), cut: (path, col, o) => snip(g, S, Array.isArray(path) ? P((p) => poly(p, path)) : path, N(col), { ...opt, ...o }), stroke: (pts, w, col) => strip(g, pts, w, col, pal.shade) });
+  e = paperCut(kind === 'beet' ? 15 : 13, 16, scale, draw, rimOf(pal, null, night, '#8a7560'), (c, S) => kind !== 'beet' && groundShadow(c, S, pal, 1.4, 1, 7.4, 2.2, 0.45));
   return sprites.set(key, e);
 }
 
@@ -315,24 +334,24 @@ export function workpiece(epoch, kind, frame = 0, night = false, scale = 4) {
 export function kiteSprite(epoch, tint, night = false, scale = 4) {
   const key = `${epoch}~${tint % 3}${night ? 1 : 0}${scale}`; let e = sprites.get(key); if (e) return e;
   const pal = PALETTES[epoch], N = night ? (c) => nightTone(pal, c, 0.42) : (c) => c, col = ['#fbf2dd', '#e9d3b4', '#dfe3dc'][tint % 3], dark = ['#c9a878', '#b98663', '#8fa3a0'][tint % 3];
-  e = cutout(12, 16, scale, (g, S) => {
+  e = paperCut(12, 16, scale, (g, S) => {
     g.rotate(0.5); g.strokeStyle = N(dark); g.lineWidth = 0.8; g.beginPath(); g.moveTo(0, 5); g.bezierCurveTo(3, 8, -3.4, 10, 0, 14); g.stroke();
     for (const [x, y] of [[0.8, 8], [-0.9, 10.8], [0, 13.6]]) snip(g, S, P((p) => poly(p, [[x - 1.9, y - 1.1], [x, y], [x + 1.9, y - 1.1], [x + 1.9, y + 1.1], [x, y], [x - 1.9, y + 1.1]])), N(dark), { lift: 0, shade: pal.shade });
     snip(g, S, P((p) => poly(p, [[0, -8], [5.4, -2], [0, 6], [-5.4, -2]])), N(col), { lift: 0, shade: pal.shade }); g.fillStyle = rgba(pal.shade, 0.2); g.fill(P((p) => poly(p, [[0, -8], [5.4, -2], [0, 6]])));
     g.fillStyle = N(dark); for (const [x, y] of [[-2, -2.4], [2, -2.4], [0, 1.4]]) { g.beginPath(); g.arc(x, y, 0.8, 0, TAU); g.fill(); }
-  }, [[tone(night ? pal.night : dark, pal.shade, 0.72), 0.35]]);
+  }, rimOf(pal, null, night, dark));
   return sprites.set(key, e);
 }
 
 // ---------- Papierkugel, Sprechblase mit Lochzeichen, Floß ----------
-const small = (key, hw, hh, scale, draw, rim) => sprites.get(key) ?? sprites.set(key, cutout(hw, hh, scale, draw, [[rim, 0.4]]));
-export const ballSprite = (night, scale = 4) => small(`°${night ? 1 : 0}${scale}`, 4, 4, scale, (g, S) => { snip(g, S, P((p) => poly(p, [[-2, -1], [-0.6, -2.2], [1.4, -1.8], [2.2, 0.2], [1, 2], [-1.2, 1.8], [-2.3, 0.6]])), night ? '#b9b2c4' : '#fdf7e6', { lift: 0, shade: '#8d7a68' }); g.strokeStyle = rgba('#6b5a55', 0.5); g.lineWidth = 0.35; g.beginPath(); g.moveTo(-1.4, -0.8); g.lineTo(0.2, 0.3); g.lineTo(1.4, -0.9); g.moveTo(0.2, 0.3); g.lineTo(-0.4, 1.6); g.stroke(); }, '#5d4c50');
+const small = (key, hw, hh, scale, draw, rim) => sprites.get(key) ?? sprites.set(key, paperCut(hw, hh, scale, draw, rim));
+export const ballSprite = (night, scale = 4) => small(`°${night ? 1 : 0}${scale}`, 4, 4, scale, (g, S) => { snip(g, S, P((p) => poly(p, [[-2, -1], [-0.6, -2.2], [1.4, -1.8], [2.2, 0.2], [1, 2], [-1.2, 1.8], [-2.3, 0.6]])), night ? '#b9b2c4' : '#fdf7e6', { lift: 0, shade: '#8d7a68' }); g.strokeStyle = rgba('#6b5a55', 0.5); g.lineWidth = 0.35; g.beginPath(); g.moveTo(-1.4, -0.8); g.lineTo(0.2, 0.3); g.lineTo(1.4, -0.9); g.moveTo(0.2, 0.3); g.lineTo(-0.4, 1.6); g.stroke(); }, { shade: '#2a2342', light: night ? '#d9d2da' : '#fffdf6', thick: '#8d7a78' });
 // Blase: Spitze unten bei (0, 0); darin das Leitloch des Kults, darunter zwei Striche als Geschimpfe
 export function speechSprite(color, kind, night, scale = 4) {
   const L = cultLight(color); return small(`"${color}${kind}${night ? 1 : 0}${scale}`, 11, 17, scale, (g, S) => {
     snip(g, S, P((p) => { p.moveTo(-8, -14); p.quadraticCurveTo(0, -15.6, 8, -14); p.quadraticCurveTo(9.4, -9, 8, -4.4); p.lineTo(2.4, -3.8); p.lineTo(0, 0); p.lineTo(-1.4, -3.8); p.lineTo(-8, -4.4); p.quadraticCurveTo(-9.4, -9, -8, -14); p.closePath(); }), night ? '#d9d2da' : '#fffaf0', { lift: 0, shade: L.cut });
     const h = new Path2D(); hole(h, kind, 0, -9.2, { keil: 2, welle: 1.4, auge: 1.9, dreieck: 2.8, punkt: 3 }[kind] ?? 2.1, kind === 'dreieck' || kind === 'keil' ? -Math.PI / 2 : 0); g.fillStyle = L.deep; g.fill(h);
-  }, L.cut);
+  }, { shade: L.cut, light: '#fffdf6', thick: L.cut });
 }
 // Kleines Wasserfahrzeug der Wanderer: Floß, Kahn, gefaltetes Zeitungsboot. Wasserlinie bei y = 3; es deckt die Beine zu
 export function raftSprite(epoch, night, scale = 4) {
@@ -341,7 +360,7 @@ export function raftSprite(epoch, night, scale = 4) {
     if (epoch === 'stamm') { for (const [y, c] of [[-2.6, '#a5835f'], [0, '#957250'], [2.6, '#866446']]) cut([[-13, y - 1.4], [13, y - 1.4], [14, y], [13, y + 1.4], [-13, y + 1.4], [-14, y]], c); for (const x of [-8, 8]) { g.strokeStyle = N('#e0c99f'); g.lineWidth = 1.1; g.beginPath(); g.moveTo(x, -4); g.lineTo(x, 4); g.stroke(); } return; }
     if (epoch === 'mittel') { cut([[-14.6, -3.6], [14.6, -3.6], [10, 4.6], [-10, 4.6]], '#9a7855'); cut([[-14.6, -3.8], [14.6, -3.8], [14, -2.2], [-14, -2.2]], '#c4a277', 0.3); return; }
     cut([[-15, -4.6], [-7, 5], [7, 5], [15, -4.6], [6, -1], [0, -3.4], [-6, -1]], '#f1ede0'); g.strokeStyle = N('#8d8f94'); g.lineWidth = 0.5; g.beginPath(); for (const [a, b, y] of [[-6, -1, 1], [1, 6, 1], [-5.4, -1, 2.6], [1, 5.4, 2.6]]) { g.moveTo(a, y); g.lineTo(b, y); } g.stroke();
-  }, tone(night ? pal.night : '#7a6552', pal.shade, 0.7));
+  }, rimOf(pal, null, night, '#7a6552'));
 }
 
 export const clearFigures = () => sprites.clear();

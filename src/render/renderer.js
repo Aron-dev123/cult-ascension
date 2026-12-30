@@ -16,7 +16,7 @@
 //   renderer.fx[name] = (F, e, at, cult, state) => …   Effekt der Logik ersetzen oder ergänzen (Vorlage: effects.js)
 //   renderer.topInset = CSS-Pixel, die die Kopfzeile verdeckt (für die Finsternisscheibe)
 //   renderer.memory() → Megabyte je Zwischenspeicher
-import { TerrainCache, lodFor } from './terrain.js';
+import { TerrainCache, lodFor, tileFor } from './terrain.js';
 import { Territory } from './territory.js';
 import { PALETTES, LIGHT, cultLight, rgba } from './palette.js';
 import { visibleRect } from './camera.js';
@@ -47,6 +47,7 @@ import { buildingStats, siteInfo, reach } from '../core/buildings.js';
 const TAU = Math.PI * 2;
 const NIGHTS = 24, DUSKS = 8, TILE = 160, STRIPS = 10;   // Stufen der Überblendung, Mischkachel, Streifen je Vollbild
 const DUSK = [176, 82, 58];
+const unwind = (c) => { for (let i = 0; i < 40; i++) c.restore(); };   // räumt offene save() und clip() eines gescheiterten Zeichners ab
 
 // ---------- Standbild ----------
 // Zwischenflächen in Bildschirmgröße plus Rand, ringförmig belegt: Weltpixel (X, Y) liegt immer bei
@@ -54,7 +55,8 @@ const DUSK = [176, 82, 58];
 // Ebenen: 0 = Tag, 1 = Nacht, 'mix' = Überblendung, die kachelweise in feinen Stufen nachzieht.
 class Still {
   constructor(paint, pool) { this.paint = paint; this.pool = pool; this.layers = new Map(); }
-  open(w, h, k, x, y) { this.w = w; this.h = h; this.k = k; this.V = { x0: x, y0: y, x1: x + w, y1: y + h }; return this; }
+  // src = Stufe der Bodenkacheln, aus der dieses Standbild gemalt wird (0 = Übersicht)
+  open(w, h, k, x, y, src) { this.w = w; this.h = h; this.k = k; this.src = src; this.V = { x0: x, y0: y, x1: x + w, y1: y + h }; return this; }
   canvas() { const i = this.pool.findIndex((c) => c.width === this.w && c.height === this.h); return i >= 0 ? this.pool.splice(i, 1)[0] : makeCanvas(this.w, this.h); }
   layer(n) {
     let L = this.layers.get(n);
@@ -82,7 +84,7 @@ class Still {
       if (c > a && d > b) fn(a - i * w, b - j * h, c - a, d - b, i * w, j * h);
     }
   }
-  render(n, r) { const L = this.layers.get(n); this.split(...r, (x, y, w, h, gx, gy) => this.paint(L.ctx, n, x, y, w, h, gx, gy, this.k)); }
+  render(n, r) { const L = this.layers.get(n); this.split(...r, (x, y, w, h, gx, gy) => this.paint(L.ctx, n, x, y, w, h, gx, gy, this.k, this.src)); }
   // Meldet ein geändertes Rechteck; was darin liegt oder es schon abdeckt, wird zusammengelegt
   touch(r) {
     const V = this.V; if (r[2] <= V.x0 || r[0] >= V.x1 || r[3] <= V.y0 || r[1] >= V.y1) return;
@@ -136,7 +138,7 @@ export class Renderer {
     this.dpr = 1; this.topInset = 84;
     this.marker = null;  // Tipp-Markierung {x, y, t}
     this.pool = []; this.front = this.back = null;
-    this.changed = []; this.sigs = new Map(); this.built = new Map(); this.lastCut = new Map(); this.walk = new Map();
+    this.changed = []; this.failed = new Set(); this.sigs = new Map(); this.built = new Map(); this.lastCut = new Map(); this.walk = new Map();
     this.scars = new Scars(); this.rise = new Rise(); this.labels = new Labels(); this.birds = new Birds();
     installMarvels(this);
     installScenery(this); installWildlife(this); installWeather(this); installGait(this);
@@ -153,12 +155,12 @@ export class Renderer {
     this.territory = new Territory(this.terrain); this.fitTiles();
     this.pal = PALETTES[state.epoch];
     clearLayoutCache(); clearBuildingCache(); clearMarvels(); clearGait(); assignPatterns(state.cults);
-    this.changed.length = 0; this.sigs.clear(); this.built.clear(); this.lastCut.clear(); this.walk.clear();
+    this.changed.length = 0; this.failed.clear(); this.sigs.clear(); this.built.clear(); this.lastCut.clear(); this.walk.clear();
     this.particles.clear(); this.scars.clear(); this.rise.clear(); this.labels.clear(); this.sky.at = -1;
   }
 
-  // Platz für die Bodenkacheln passend zum Schirm, sonst verdrängen sich sichtbare Kacheln endlos gegenseitig
-  fitTiles() { if (this.terrain) this.terrain.limit = Math.max(7e6, this.canvas.width * this.canvas.height * 5); }
+  // Platz für Bodenkacheln und Gebiete passend zum Schirm
+  fitTiles() { const n = this.canvas.width * this.canvas.height; if (this.terrain) this.terrain.limit = Math.max(7e6, n * 3.4); this.territory?.fit(n, this.dpr); }
   resize(cam) {
     this.cam = cam;
     this.dpr = Math.min(window.devicePixelRatio || 1, this.maxDpr);
@@ -198,32 +200,42 @@ export class Renderer {
   }
 
   // ---------- Ruhendes ----------
-  // Malt ein Rechteck (rx, ry, rw, rh) einer Standbild-Ebene; night ist 0 oder 1
-  paint(c, night, rx, ry, rw, rh, gx, gy, k) {
+  // Malt ein Rechteck (rx, ry, rw, rh) einer Standbild-Ebene; night ist 0 oder 1, src die Stufe der Bodenkacheln.
+  // Scheitert ein Zeichner, fehlt nur sein Teil: Der Fehler steht in der Konsole, der Rest wird weiter gemalt.
+  paint(c, night, rx, ry, rw, rh, gx, gy, k, src) {
     const { pal, terrain: T, state } = this, zoom = k / this.dpr, lod = lodFor(zoom), level = levelOf(zoom), t = this.t;
     const v = { x0: (rx + gx) / k, y0: (ry + gy) / k, x1: (rx + rw + gx) / k, y1: (ry + rh + gy) / k };
     const near = (o, r) => o.x > v.x0 - r && o.x < v.x1 + r && o.y > v.y0 - r && o.y < v.y1 + r;
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.beginPath(); c.rect(rx, ry, rw, rh); c.clip(); c.globalAlpha = 1;
-    c.fillStyle = pal.deep; c.fillRect(rx, ry, rw, rh);
-    T.draw(c, v, k, gx, gy);
-    if (night) { c.globalAlpha = pal.nightA; c.fillStyle = pal.night; c.fillRect(rx, ry, rw, rh); c.globalAlpha = 1; }
+    const frame = () => { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.beginPath(); c.rect(rx, ry, rw, rh); c.clip(); c.globalAlpha = 1; };
+    const part = (fn) => this.guard(c, fn, () => { frame(); c.setTransform(k, 0, 0, k, -gx, -gy); });
+    frame();
+    part(() => {
+      c.fillStyle = pal.deep; c.fillRect(rx, ry, rw, rh);
+      T.draw(c, v, k, gx, gy, src);
+      if (night) { c.globalAlpha = pal.nightA; c.fillStyle = pal.night; c.fillRect(rx, ry, rw, rh); c.globalAlpha = 1; }
+    });
     c.setTransform(k, 0, 0, k, -gx, -gy);
-    this.terrain.roads.drawStill(c, state, v, zoom, night, pal);
-    this.rise.drawStill(c, state, v);
-    this.territory.draw(c, state, state.settlements.filter((s) => near(s, 240)), lod, night, t);
-    this.scars.drawStill(c, state, v, night, lod);
-    state.kraftorte.forEach((o, i) => near(o, 100) && drawKraftort(c, o, pal, i, night));
-    if (T.hasDecor(k)) T.drawDecor(c, v, k, night);
-    for (const s of state.settlements) if (near(s, 110) && !drawSettlement(c, state, s, this.territory.look(state, s, t), lod, night)) this.invalidate(s.x - 105, s.y - 105, 210, 210);
+    part(() => T.roads.drawStill(c, state, v, zoom, night, pal));
+    part(() => this.rise.drawStill(c, state, v));
+    part(() => this.territory.draw(c, state, state.settlements.filter((s) => near(s, 240)), lod, night, t));
+    part(() => this.scars.drawStill(c, state, v, night, lod));
+    part(() => state.kraftorte.forEach((o, i) => near(o, 100) && drawKraftort(c, o, pal, i, night)));
+    if (T.hasDecor(k)) part(() => T.drawDecor(c, v, k, night));
+    for (const s of state.settlements) if (near(s, 110)) part(() => { if (!drawSettlement(c, state, s, this.territory.look(state, s, t), lod, night)) this.invalidate(s.x - 105, s.y - 105, 210, 210); });
     const bs = state.buildings.filter((b) => near(b, 220)).sort((a, b) => a.y - b.y);
-    for (const b of bs) if (!drawBuildingBody(c, state, b, lod, night, { lazy: true })) this.invalidate(...this.boxOf(b));
-    for (const b of bs) { if (b.type === 'statue') drawBeam(c, state, b, night); if (night) drawBuildingGlow(c, state, b, night); }
-    this.each('still', c, { ...this.info, view: v, zoom, level, lod, night, k });
+    for (const b of bs) part(() => { if (!drawBuildingBody(c, state, b, lod, night, { lazy: true })) this.invalidate(...this.boxOf(b)); });
+    for (const b of bs) part(() => { if (b.type === 'statue') drawBeam(c, state, b, night); if (night) drawBuildingGlow(c, state, b, night); });
+    const info = { ...this.info, view: v, zoom, level, lod, night, k };
+    for (const fn of this.layers.still) part(() => { c.save(); fn(c, state, info); c.restore(); });
     c.restore();
+  }
+  // Führt einen Zeichner aus. Wirft er, landet der Fehler einmal in der Konsole und reset stellt die Fläche wieder her
+  guard(c, fn, reset) {
+    try { fn(); } catch (e) { const id = String(e?.stack ?? e); if (!this.failed.has(id) && this.failed.size < 50) { this.failed.add(id); console.error('Zeichnen', e); } unwind(c); reset(); }
   }
   // Rechteck, in dem ein Bauwerk samt Lichtkegel Spuren im Standbild hinterlässt
   boxOf(b) { const r = b.type === 'statue' ? 190 : b.type === 'thron' ? 150 : 90; return [b.x - r, b.y - r, r * 2, r * 2]; }
-  each(name, ctx, info) { for (const fn of this.layers[name]) { ctx.save(); fn(ctx, this.state, info); ctx.restore(); } }
+  each(name, ctx, info) { const m = ctx.getTransform(); for (const fn of this.layers[name]) this.guard(ctx, () => { ctx.save(); fn(ctx, this.state, info); ctx.restore(); }, () => ctx.setTransform(m)); }
 
   // Hält das Standbild aktuell und kopiert es auf den Schirm. Liefert die gezeigte Nachtstufe 0..1.
   still(ctx, px, py, k, sky, steps, t) {
@@ -231,23 +243,32 @@ export class Renderer {
     let q = Math.round(sky.night * NIGHTS); const d = Math.round(sky.dusk * DUSKS), F = this.front;
     if (this.zoomWas !== k) { this.zoomWas = k; this.zoomAt = t; }
     const far = F && (Math.abs(px - M - F.V.x0) > w * 0.6 || Math.abs(py - M - F.V.y0) > h * 0.6), fits = F && F.k === k && !far;
-    if (!fits) {
-      // Neuer Maßstab oder Sprung: hinter den Kulissen in Streifen aufbauen, solange das alte Bild skaliert zeigen
-      if (this.back && (this.back.k !== k || Math.abs(px - M - this.back.V.x0) > M || Math.abs(py - M - this.back.V.y0) > M)) { this.back.free(); this.back = null; }
-      if (!this.back && (!F || far || t - this.zoomAt > 0.11)) this.back = new Still((...a) => this.paint(...a), this.pool).open(w, h, k, px - M, py - M);
-      const B = this.back;
-      if (B) {
-        let left = steps * 2; const need = q === 0 ? [0] : q === NIGHTS ? [1] : [0, 1];
-        for (const n of need) { while (left > 0 && !B.ready(n)) { B.work(n, 1); left--; } if (!B.ready(n)) break; }
-        if (need.every((n) => B.ready(n))) { F?.free(); this.front = B; this.back = null; B.shade(q, d, 1e9); return this.keep(ctx, px, py, W, H, q, d, steps, lead); }
-      }
-      this.terrain.draw(ctx, { x0: px / k, y0: py / k, x1: (px + W) / k, y1: (py + H) / k }, k, px, py, false);
-      if (q > 0) { ctx.globalAlpha = (q / NIGHTS) * this.pal.nightA; ctx.fillStyle = this.pal.night; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
-      if (F) F.show(ctx, px, py, W, H, k / F.k);
-      return q / NIGHTS;
+    // Boden bestellen. src = Stufe, aus der er lückenlos zu malen ist; fit = Stufe, die zum Maßstab passt
+    const T = this.terrain, fit = tileFor(k), src = T.aim({ x0: (px - lead) / k, y0: (py - lead) / k, x1: (px + W + lead) / k, y1: (py + H + lead) / k }, k, (160 * this.dpr) / k, F?.src);
+    const B = this.back; if (B && (B.k !== k || (B.src !== fit && (fits || src === fit)) || (!fits && (Math.abs(px - M - B.V.x0) > M || Math.abs(py - M - B.V.y0) > M)))) { B.free(); this.back = null; }
+    this.soft = fit > 0 && src !== fit;
+    if (fits) {
+      // Alle Kacheln da: das ganze Bild hinter den Kulissen scharf aufbauen und auf einmal wechseln
+      if (src === fit && F.src !== fit) this.back ??= this.fresh(w, h, k, F.V.x0, F.V.y0, fit);
+      if (this.back) { this.back.follow(px, py, px + W, py + H, lead); this.grow(steps, q, d); }
+      return this.keep(ctx, px, py, W, H, q, d, steps, lead);
     }
-    if (this.back) { this.back.free(); this.back = null; }
-    return this.keep(ctx, px, py, W, H, q, d, steps, lead);
+    // Neuer Maßstab oder Sprung: in Streifen aufbauen, solange das alte Bild skaliert zeigen. War es scharf, darf es auf die Kacheln am Rand
+    // kurz warten, sonst würde die Mitte erst matt und dann wieder scharf
+    const since = t - this.zoomAt, wait = F && !far && F.src === fit && src !== fit && since < 0.7;
+    if (!this.back && (!F || far || since > 0.11) && !wait) this.back = this.fresh(w, h, k, px - M, py - M, src);
+    if (this.back && this.grow(steps, q, d)) return this.keep(ctx, px, py, W, H, q, d, steps, lead);
+    T.draw(ctx, { x0: px / k, y0: py / k, x1: (px + W) / k, y1: (py + H) / k }, k, px, py, 0, false);
+    if (q > 0) { ctx.globalAlpha = (q / NIGHTS) * this.pal.nightA; ctx.fillStyle = this.pal.night; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+    if (F) F.show(ctx, px, py, W, H, k / F.k);
+    return q / NIGHTS;
+  }
+  fresh(w, h, k, x, y, src) { return new Still((...a) => this.paint(...a), this.pool).open(w, h, k, x, y, src); }
+  // Baut das nächste Standbild weiter; ist es fertig, löst es das gezeigte ab
+  grow(steps, q, d) {
+    const B = this.back, need = q === 0 ? [0] : q === NIGHTS ? [1] : [0, 1]; let left = steps * 2;
+    for (const n of need) { while (left > 0 && !B.ready(n)) { B.work(n, 1); left--; } if (!B.ready(n)) return false; }
+    this.front?.free(); this.front = B; this.back = null; B.shade(q, d, 1e9); return true;
   }
   keep(ctx, px, py, W, H, q, d, steps, lead) {
     const F = this.front, want = q; F.follow(px, py, px + W, py + H, lead);
@@ -265,7 +286,7 @@ export class Renderer {
 
   // Was sich an Orten, Bauwerken, Straßen, Spuren geändert hat, wird als Rechteck neu gemalt
   watch(state, seen, zoom, t) {
-    const mark = (r) => { for (const F of [this.front, this.back]) if (F) F.touch([Math.floor(r.x * F.k) - 1, Math.floor(r.y * F.k) - 1, Math.ceil((r.x + r.w) * F.k) + 1, Math.ceil((r.y + r.h) * F.k) + 1]); };
+    const mark = (r) => { for (const F of [this.front, this.back]) if (F && (r.lod ?? F.src) === F.src) F.touch([Math.floor(r.x * F.k) - 1, Math.floor(r.y * F.k) - 1, Math.ceil((r.x + r.w) * F.k) + 1, Math.ceil((r.y + r.h) * F.k) + 1]); };
     let grown = false;   // ein Ort ist gewachsen: Vorstadthäuser verdrängen Bäume
     for (const s of seen.towns) { const sig = this.territory.look(state, s, t).sig + Math.round(s.pop / 8) + this.territory.ringSig(state, s) + lifeSig(state, s); if (this.sigs.get(s.id) !== sig) { this.sigs.set(s.id, sig); grown = true; this.changed.push({ x: s.x - 105, y: s.y - 105, w: 210, h: 210 }); } }
     const now = new Map(state.buildings.map((b) => [b.id, { sig: buildingSig(state, b), box: this.boxOf(b) }]));
@@ -289,6 +310,7 @@ export class Renderer {
 
   draw(state, cam, ui, t, dt) {
     this.state = state; this.t = t; this.dt = dt; this.cam = cam;
+    if (this.torn) unwind(this.ctx); this.torn = true;   // das vorige Bild brach mittendrin ab
     if (this.world !== this.worldKey(state)) this.setWorld(state);
     if (this.cultCount !== state.cults.length) { this.cultCount = state.cults.length; assignPatterns(state.cults); }
     const { ctx, pal } = this, z = cam.zoom;
@@ -305,11 +327,10 @@ export class Renderer {
 
     // Bauschritte je Bild nach der letzten Bilddauer: schnelle Geräte bauen zügig, langsame ruckeln nicht
     const steps = dt < 0.021 ? 3 : dt < 0.036 ? 2 : 1;
-    resetBakes();
-    this.terrain.prune(wide, k);
+    resetBakes(); this.terrain.brisk = steps > 2;
     this.territory.update(state, seen.lit, z, t);
     this.frame = (this.frame || 0) + 1; const build = steps > 1 ? steps - 1 : this.frame & 1;   // sehr zäh: nur jedes zweite Bild
-    if (this.territory.job) this.territory.work(lod ? build : build * 3); else if (this.terrain.jobs.size) this.terrain.work(build);
+    if (this.territory.job) this.territory.work(lod ? build : build * 3); else if (this.terrain.jobs.size) this.terrain.work(this.soft && steps > 1 ? build * 2 : build);   // unscharfer Boden drängt, außer auf ganz zähen Geräten
     else if (steps > 2 && lod) this.territory.idle(state, t);   // in Ruhe die Übersicht vorbereiten
     this.watch(state, seen, z, t);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -354,6 +375,7 @@ export class Renderer {
     if (ui.target) this.drawTargeting(ctx, state, ui.target, z, t);
     this.drawMarker(ctx, t, z);
     this.labels.draw(ctx, state, seen.towns, state.cults.filter((c) => c.alive && c.leader.dead <= 0 && inView(leaderSpot(c))), (s) => this.territory.look(state, s, t), z, t, dt, night);
+    this.torn = false;
   }
 
   // Jünger: Ob jemand geht, zeigt sein Weg.
