@@ -10,6 +10,8 @@ import { HALO } from './leaders.js';
 import { lantern } from './roads.js';
 import { glow } from './light.js';
 import { heartCults } from './view.js';
+import { drawSign } from './landmarks.js';
+import { landmarkOf } from '../core/data/stories.js';
 
 const FONT = "Barlow, 'Barlow Semi Condensed', 'Bahnschrift', system-ui, sans-serif", PAD = 6;
 const tags = new Map(); let measure = null, asked = false;
@@ -30,12 +32,13 @@ function emblem(cult, cx, cy) {
   else hole(q, kind, cx - (kind === 'sichel' ? 1 : 0), cy, kind === 'welle' ? 1.7 : 2.9, kind === 'dreieck' ? -Math.PI / 2 : Math.PI / 2);
   return q;
 }
-// seal = Farbe eines Siegels am rechten Rand (Freibrief)
-function tag(key, epoch, text, size, { cult = null, shares = null, bg = null, ink = null, gold = false, seal = null }) {
+// seal = Farbe eines Siegels am rechten Rand (Freibrief), sign = gestanztes Wahrzeichen vor dem Namen.
+// Das Zeichen teilt sich den Platz mit den Rändern, damit das Schild kaum breiter wird
+function tag(key, epoch, text, size, { cult = null, shares = null, bg = null, ink = null, gold = false, seal = null, sign = null }) {
   const hit = tags.get(key); if (hit) { tags.delete(key); tags.set(key, hit); return hit; }
   if (!asked) askFont();
   measure ??= makeCanvas(8, 8).getContext('2d'); measure.font = `700 ${size}px ${FONT}`;
-  const pal = PALETTES[epoch], tab = cult ? size + 5 : 0, w = Math.ceil(measure.measureText(text).width) + 16 + tab + (seal ? 15 : 0), h = Math.round(size * 1.45) + (shares ? 5 : 1);
+  const pal = PALETTES[epoch], tab = cult ? size + 5 : 0, mark = sign ? size * 0.92 : 0, left = tab + (sign ? (cult ? 3 : epoch === 'mittel' ? 5.6 : 4) + mark + 2.4 : 8), w = Math.ceil(left + measure.measureText(text).width + (sign ? 5.2 : 8)) + (seal ? 15 : 0), h = Math.round(size * 1.45) + (shares ? 5 : 1);
   const e = bake(w / 2 + PAD, h / 2 + PAD, 2, (g, S) => {
     g.translate(-w / 2, -h / 2);
     const st = strip(w, h, epoch, text.length * 7 + text.charCodeAt(0));
@@ -47,15 +50,16 @@ function tag(key, epoch, text, size, { cult = null, shares = null, bg = null, in
     g.restore();
     if (cult) { const L = cultLight(cult.color); shadow(g, S, 0, 0, 2.5, L.core, 0.9); g.fillStyle = L.core; g.fill(emblem(cult, tab / 2 + 1.5, h / 2)); noShadow(g); }
     if (seal) { const L = cultLight(seal), x = w - 13, y = (h - (shares ? 5 : 0)) / 2 + 0.6; piece(g, S, P((p) => { for (let k = 0; k <= 24; k++) { const a = (k / 24) * TAU, r = 5.8 + (k % 2) * 0.7; p.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } p.closePath(); }), L.deep, { lift: 1, shade: L.cut, light: L.warm }); g.fillStyle = L.core; g.beginPath(); g.arc(x, y, 2.1, 0, TAU); g.fill(); }
-    g.font = `700 ${size}px ${FONT}`; g.textBaseline = 'middle'; g.fillStyle = ink ?? pal.ink; g.fillText(text, tab + 8, (h - (shares ? 4 : 0)) / 2 + 0.8);
+    g.font = `700 ${size}px ${FONT}`; g.textBaseline = 'middle'; g.fillStyle = ink ?? pal.ink; g.fillText(text, left, (h - (shares ? 4 : 0)) / 2 + 0.8);
+    if (sign) drawSign(g, sign, left - 2.4 - mark / 2, (h - (shares ? 4.6 : 0)) / 2 + 0.2, mark / 12, tone(pal.ink, pal.paper, 0.14));
   });
   tags.set(key, e); if (tags.size > 140) tags.delete(tags.keys().next().value);
   return e;
 }
 function townTag(state, s, info, zoom) {
-  const near = zoom > 0.5, txt = near ? `${s.name}  ${Math.floor(s.f[0] || 0)}/${Math.floor(s.pop)}` : s.name, charter = s.lord?.charter ?? null, seal = near && charter !== null ? state.cults[charter]?.color : null;
+  const near = zoom > 0.5, txt = near ? `${s.name} \u2009${Math.floor(s.f[0] || 0)}/${Math.floor(s.pop)}` : s.name, sign = s.landmark ?? landmarkOf(state, s.id).id, charter = s.lord?.charter ?? null, seal = near && charter !== null ? state.cults[charter]?.color : null;
   const top = info.parts.reduce((a, b) => (!a || b.share > a.share ? b : a), null), shares = info.parts.map((p) => [Math.min(1, p.share), state.cults[p.cid].color]);
-  return tag(`${state.epoch}${txt}|${near}|${shares.join()}|${top?.cid}|${seal}`, state.epoch, txt, near ? 13 : 11.5, { cult: top ? state.cults[top.cid] : null, shares: shares.length ? shares : null, seal });
+  return tag(`${state.epoch}${txt}|${near}|${shares.join()}|${top?.cid}|${seal}|${sign}`, state.epoch, txt, near ? 13 : 11.5, { cult: top ? state.cults[top.cid] : null, shares: shares.length ? shares : null, seal, sign });
 }
 export function leaderTag(epoch, cult) {
   const L = cultLight(cult.color), me = cult.isPlayer, name = me ? 'Du' : cult.leaderName;

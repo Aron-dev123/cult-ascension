@@ -5,9 +5,9 @@ Wirkung: **A** = sofort spürbar, **B** = fällt beim Spielen auf, **C** = Freud
 Zoom: w = weit, m = mittel, n = nah.
 
 ## Orte (Datei `src/render/villages.js`)
-- [ ] O1 A Z m: Jeder Ort hat einen eigenen Grundriss (Ring, Straßendorf, Hang, Hafen, Kreuzung) passend zu Straßen und Ufer.
-- [ ] O2 A Z w/m: Jeder Ort hat ein eigenes Wahrzeichen (aus 10 je Epoche), das auch auf dem Ortsschild als kleines Zeichen steht.
-- [ ] O3 A Z m: Der Ort wächst sichtbar mit der Bevölkerung: mehr Häuser, zweiter Ring, Vorstadt.
+- [x] O1 A Z m: Jeder Ort hat einen eigenen Grundriss (Ring, Straßendorf, Hang, Hafen, Kreuzung) passend zu Straßen und Ufer.
+- [x] O2 A Z w/m: Jeder Ort hat ein eigenes Wahrzeichen (aus 10 je Epoche), das auch auf dem Ortsschild als kleines Zeichen steht.
+- [x] O3 A Z m: Der Ort wächst sichtbar mit der Bevölkerung: mehr Häuser, zweiter Ring, Vorstadt.
 - [ ] O4 B Z m: Felder oder Gärten am Rand, deren Reife der Tageszeit und den Opfergaben folgt; bei Dürre braun und eingerollt.
 - [ ] O5 B Z n: Vorratsstapel wachsen mit dem Einkommen des Orts, bei Wunder „Fülle" quellen sie über.
 - [ ] O6 A Z m: Seuche: grünliche Tücher vor den Türen, Rauchfähnchen, leere Plätze.

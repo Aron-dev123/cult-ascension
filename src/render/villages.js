@@ -1,12 +1,16 @@
-// Orte: Papierplatz mit eigener Schnittkante, gestanzter Anteilsring, Häuser, Mitte und Kleinteile.
-// Erweiterbar: PLANS (Grundrisse), LANDMARKS (Wahrzeichen), PROPS (Kleinteile) sind offene Listen.
+// Orte: Papierplatz mit eigener Schnittkante, Wege, Häuser, Wahrzeichen (landmarks.js), Mitte, Vorstadt und Kleinteile.
+// Den Anteilsring legt territory.js darum. Erweiterbar: PLANS (Grundrisse), HOUSES, CENTERS (Mitte), PROPS (Kleinteile).
 import { hash2 } from '../core/rng.js';
+import { elevation, roadPoint, WATER_LEVEL } from '../core/world.js';
+import { landmarkOf } from '../core/data/stories.js';
 import { PALETTES, cultLight, tone, rgba } from './palette.js';
-import { TAU, piece, P, poly } from './paper.js';
+import { TAU, piece, P, poly, shadow, noShadow, texture } from './paper.js';
 import { hole } from './patterns.js';
 import { sectorAt } from './territory.js';
 import { nightTone } from './figures.js';
-import { kit, arch, oval, rect, sheetPath } from './works.js';
+import { kit, arch, oval, rect, sheetPath, FOOTPRINT } from './works.js';
+import { MARKS, markBox } from './landmarks.js';
+import { fixedRoads } from './view.js';
 
 export const SETTLEMENT_RADIUS = [34, 46, 62];
 const GROUND = { stamm: '#efe4d1', mittel: '#f3ecdc', neu: '#dedfde' };
@@ -53,30 +57,133 @@ const houseOf = (ep) => (ctx, S, pal, h, L, night) => {
 };
 export const HOUSE = { stamm: houseOf('stamm'), mittel: houseOf('mittel'), neu: houseOf('neu') };
 
-// ---------- Grundrisse: (Ort, Radius) -> [{ x, y, r, v, k }] ----------
+// ---------- Lage: Straßen, Ufer und Hang bestimmen den Grundriss ----------
+// Einmal je Ort aus der Karte gelesen und gemerkt (sites). layoutOf(s) kommt danach ohne Spielstand aus.
+const RIM = 19.6, REACH = 104, MIDDLE = [0, 0];        // Außenkante des Anteilsrings über dem Radius, größter Halbmesser des Stempels
+const ROOM = [6, 10, 17], OUTSKIRTS = [4, 5, 7], GRAND = [1, 1.1, 1.22];   // je Größe: Häuser im Ort, in der Vorstadt, Maßstab des Wahrzeichens
+const sites = new Map(), layouts = new Map();
+const compass = (n, f) => Array.from({ length: n }, (_, k) => f(Math.cos((k / n) * TAU), Math.sin((k / n) * TAU)));
+const gapOf = (a, b) => Math.abs(((a - b + Math.PI * 3) % TAU) - Math.PI);
+export function siteOf(state, s) {
+  const key = `${state.epoch}|${state.seed}|${s.x}|${s.y}|${s.size}|${s.plan ?? ''}|${s.landmark ?? ''}`, old = sites.get(s.id); if (old?.key === key) return old;
+  const R = SETTLEMENT_RADIUS[s.size], high = (x, y) => elevation(state.seed, s.x + x, s.y + y), ways = [];
+  // Wege: Punkte vom Ortsplatz nach draußen, in Ortskoordinaten
+  for (const r of fixedRoads(state) ?? []) {
+    if (r.a !== s.id && r.b !== s.id) continue; const n = Math.max(4, Math.ceil(r.len / 4)), pts = [];
+    for (let k = 0; k <= n; k++) { const p = roadPoint(r, r.a === s.id ? k / n : 1 - k / n), x = p.x - s.x, y = p.y - s.y; pts.push([x, y]); if (Math.hypot(x, y) > REACH) break; }
+    const g = pts.find(([x, y]) => Math.hypot(x, y) >= R + 3) ?? pts.at(-1); ways.push({ pts, gate: g, a: Math.atan2(g[1], g[0]) });
+  }
+  ways.sort((a, b) => a.a - b.a);
+  // Ufer: Richtung und Abstand des nächsten Wassers
+  const shore = compass(24, (c, q) => { for (let d = 10; d <= R + 44; d += 4) if (high(c * d, q * d) < WATER_LEVEL + 0.003) return [c, q, d]; return null; }).filter(Boolean), port = shore.filter((q) => q[2] <= R + 22);
+  let wet = null; if (shore.length) { const l = port.length ? port : shore, near = l.reduce((a, b) => (b[2] < a[2] ? b : a)); let x = 0, y = 0; for (const q of l) { x += q[0]; y += q[1]; } if (Math.hypot(x, y) < 0.8) [x, y] = near; const m = Math.hypot(x, y); wet = { x: x / m, y: y / m, d: near[2], port: port.length > 1 }; }
+  // Hang: Richtung bergauf und Höhenunterschied quer über den Ort
+  let ux = 0, uy = 0, mid = 0; compass(12, (c, q) => { const e = high(c * R, q * R); ux += (c * e) / 6; uy += (q * e) / 6; mid += e / 12; }); const rise = Math.hypot(ux, uy) * 2 || 1e-6;
+  const open = ways.length > 1 ? Math.min(...ways.map((w, i) => gapOf(w.a, ways[(i + 1) % ways.length].a))) : 0;
+  let pair = null, best = 2.2; ways.forEach((a, i) => ways.forEach((b, j) => { const g = gapOf(a.a, b.a); if (j > i && g > best) { best = g; pair = [a, b]; } }));
+  const plan = PLANS[s.plan] ? s.plan : wet?.port ? 'hafen' : ways.length > 3 || (ways.length === 3 && s.size && open > 0.9) ? 'kreuzung' : rise > 0.082 || (mid > 0.62 && rise > 0.05) ? 'hang' : pair ? 'strasse' : 'ring';
+  const far = [...state.kraftorte.map((k) => [k.x - s.x, k.y - s.y, 62]), ...state.settlements.filter((o) => o !== s && Math.hypot(o.x - s.x, o.y - s.y) < 300).map((o) => [o.x - s.x, o.y - s.y, SETTLEMENT_RADIUS[o.size] + 34])];
+  const site = { key, id: s.id, x: s.x, y: s.y, R, size: s.size, ways, wet, pair, plan, up: { x: ux / rise * 2, y: uy / rise * 2 }, mark: s.landmark ?? landmarkOf(state, s.id).id, dry: (x, y) => high(x, y) > WATER_LEVEL + 0.012 && far.every((f) => Math.hypot(f[0] - x, f[1] - y) > f[2]) };
+  sites.set(s.id, site); return site;
+}
+// Ohne Karte (Musterbogen, erster Aufruf vor dem Zeichnen): Ring ohne Wege
+const bare = (s) => ({ key: '-', id: s.id, R: SETTLEMENT_RADIUS[s.size], size: s.size, ways: [], wet: null, pair: null, plan: PLANS[s.plan] ? s.plan : 'ring', up: { x: 0, y: -1 }, mark: s.landmark ?? null, dry: () => true });
+
+// ---------- Grundrisse ----------
+// (Lage) -> { platz, marks: [mögliche Stellen des Wahrzeichens], houses: [Bauplätze, wichtigste zuerst], streets: [Linien], paved: [x, y, rx, ry], … }
+const spread = (n) => Array.from({ length: n * 2 + 1 }, (_, k) => (k % 2 ? 1 : -1) * Math.ceil(k / 2));   // 0, 1, -1, 2, -2 …
+const alongWay = (pts, from, to, offs) => { const out = []; let run = 0; for (let k = 1; k < pts.length; k++) { const [a, b] = pts[k - 1], [x, y] = pts[k], l = Math.hypot(x - a, y - b) || 1, d = Math.hypot(x, y); run += l; if (d < from || d > to) continue; for (const o of offs) for (const e of [-1, 1]) out.push([x - ((y - b) / l) * o * e, y + ((x - a) / l) * o * e, run + o * 0.8]); } return out; };
+const ray = (a, r) => Array.from({ length: 15 }, (_, k) => [(Math.cos(a) * r * k) / 14, (Math.sin(a) * r * k) / 14]);
 export const PLANS = {
-  ring(s, R) {
-    const count = Math.max(4, Math.min([5, 8, 13][s.size], Math.round(s.pop / 8))), hs = [];
-    for (let k = 0; k < count; k++) { const a = k * 2.399 + hash2(s.id, k, 1) * 0.6, r = R * (0.42 + 0.5 * Math.sqrt((k + 1) / count)); hs.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, r: 9.6 + hash2(s.id, k, 3) * 2.6, rot: 0, v: hash2(s.id, k, 5), k }); }
-    for (let n = 0; n < 40; n++) for (const a of hs) {
-      for (const b of hs) { if (a === b) continue; const dx = a.x - b.x, dy = (a.y - b.y) * 0.86, d = Math.hypot(dx, dy) || 1, m = (a.r + b.r) * 1.2; if (d < m) { a.x += (dx / d) * (m - d) * 0.3; a.y += (dy / d) * (m - d) * 0.3; } }
-      const d = Math.hypot(a.x, a.y) || 1, lo = a.r + 12, hi = R - a.r * 0.45, f = d < lo ? lo / d : d > hi ? hi / d : 1; a.x *= f; a.y *= f;
-    }
-    return hs.sort((a, b) => a.y - b.y);
+  // Häuser im Kreis um einen runden Platz, das Wahrzeichen in der Mitte
+  ring(q) {
+    const houses = []; for (let r = 28; r <= q.R - 3; r += 15) { const n = Math.floor((TAU * r) / 21.5), a0 = hash2(q.id, r | 0, 1) * TAU; for (let k = 0; k < n; k++) { const a = a0 + (((k * 5) % n + (n % 5 ? 0 : Math.floor(k / (n / 5)))) / n) * TAU; houses.push([Math.cos(a) * r, Math.sin(a) * r]); } }
+    return { platz: [0, 11], marks: [[0, -2], [0, -5]], houses, streets: q.ways.map((w) => w.pts), paved: [0, 1, 19.5, 17.5] };
+  },
+  // Eine lange Straße quer durch, Häuser zu beiden Seiten
+  strasse(q) {
+    const [a, b] = q.pair ?? [q.ways[0], null], end = b?.pts ?? ray((a?.a ?? 0) + Math.PI, q.R), main = [a?.pts ?? ray(0, q.R), end];
+    const houses = main.flatMap((p) => [...alongWay(p, 6, q.R, [14, 17, 20]), ...alongWay(p, 6, q.R, [33, 37, 48]).map((h) => [h[0], h[1], h[2] + 60])]).sort((x, y) => x[2] - y[2]), dir = Math.atan2(end.at(-1)[1], end.at(-1)[0]), n = [-Math.sin(dir), Math.cos(dir)], up = n[1] > 0 ? -1 : 1;
+    return { platz: [0, 0], marks: [13, 18, 24, 30].flatMap((d) => [0, 10, -10, 20, -20].flatMap((t) => [up, -up].map((e) => [n[0] * d * e + Math.cos(dir) * t, n[1] * d * e + Math.sin(dir) * t]))), houses, streets: [...q.ways.map((w) => w.pts), end], paved: [0, 0, 12.5, 9.4] };
+  },
+  // Alle Wege treffen sich auf dem Markt, dazwischen Häuserzeilen
+  kreuzung(q) {
+    const houses = q.ways.flatMap((w) => [...alongWay(w.pts, 14, q.R, [14, 17, 20]), ...alongWay(w.pts, 24, q.R, [32, 36]).map((h) => [h[0], h[1], h[2] + 50])]).sort((a, b) => a[2] - b[2]);
+    return { platz: [0, 0], marks: [16, 21, 26, 32].flatMap((d) => compass(16, (c, s) => [c * d, s * d + 6]).sort((a, b) => a[1] - b[1])), houses, streets: q.ways.map((w) => w.pts), paved: [0, 0, 16, 12.4] };
+  },
+  // Terrassen quer zum Hang, das Wahrzeichen oben
+  hang(q) {
+    const { R, up } = q, v = [-up.y, up.x], n = q.size ? 3 : 2, edges = Array.from({ length: n }, (_, k) => R * (((k + 1) / (n + 1)) * 1.72 - 0.9)), rows = [...edges.map((e, k) => (e + (edges[k + 1] ?? R * 0.98)) / 2), (edges[0] - R) / 2], at = (d, t) => [up.x * d + v[0] * t, up.y * d + v[1] * t, Math.abs(t) + Math.abs(d) * 0.5];
+    const houses = rows.flatMap((d) => [0, 5, -5].flatMap((j, i) => spread(6).map((t) => { const p = at(d + j, t * 10.4 + 4); p[2] += i * 40; return p; }))).sort((a, b) => a[2] - b[2]);
+    return { platz: [0, 1], marks: [0.62, 0.5, 0.36, 0.2].flatMap((d) => [0, 12, -12, 22, -22].map((t) => at(d * R, t))), houses, streets: q.ways.map((w) => w.pts), paved: [0, 1, 12.4, 9.2], terraces: { up, v, edges } };
+  },
+  // Hafenbecken im Platz, Häuserzeilen am Kai
+  hafen(q) {
+    const { R } = q, w = q.wet ?? { x: 0, y: 1, d: R * 0.6 }, v = [-w.y, w.x], small = !q.size, c = small ? R * 0.6 : Math.max(R * 0.42, Math.min(R * 0.56, w.d)), at = (d, t) => [w.x * d + v[0] * t, w.y * d + v[1] * t, 0], houses = [];
+    for (const [i, d] of (small ? [9, 15, 24, 34, 44] : [18, 34, 50, 66, 82]).entries()) for (const j of [0, 4]) for (const t of spread(7)) { const p = at(c - d - j, t * 10.4 + (i % 2) * 5); p[2] = Math.abs(t) * 10 + i * 26 + j * 12; houses.push(p); } houses.sort((a, b) => a[2] - b[2]);
+    const quay = Array.from({ length: 15 }, (_, k) => at(c - 5, (k / 7 - 1) * R)), platz = at(c - (small ? 12 : 14), 0);
+    return { platz, marks: (small ? [20, 28, 36] : [12, 18, 24]).flatMap((d) => [0.52, -0.52, 0.36, -0.36, 0.66, -0.66, 0].map((t) => at(c - d, t * R))), houses, streets: [...q.ways.map((o) => o.pts), ...(small ? [] : [quay]), [MIDDLE, platz]], paved: [platz[0], platz[1], small ? 10 : 11.5, small ? 8 : 9], bay: { x: w.x, y: w.y, v, c } };
   },
 };
-const layouts = new Map();
-export function layoutOf(s) {
-  const key = `${s.id}|${s.size}|${s.plan ?? 'ring'}|${Math.max(4, Math.min([5, 8, 13][s.size], Math.round(s.pop / 8)))}`; let l = layouts.get(s.id); if (l?.key === key) return l;
-  const R = SETTLEMENT_RADIUS[s.size], houses = (PLANS[s.plan] ?? PLANS.ring)(s, R), spots = [];
-  // Freie Stellen für Menschen: Platz ohne Häuser, dazu ein Streifen vor dem Ort
-  for (let n = 0; n < 260 && spots.length < 60; n++) { const a = n * 2.39996 + s.id, d = 12 + (R + 20) * Math.sqrt((n % 87) / 87), x = Math.cos(a) * d, y = Math.sin(a) * d; if (d > R + 1 && (d < R + 23 || y < R * 0.3)) continue; if (houses.some((h) => Math.abs(x - h.x) < h.r * 1.08 + 3 && y - h.y > -h.r * 1.25 && y - h.y < h.r * 0.62 + 5)) continue; if (spots.some((q) => Math.hypot(q.x - x, q.y - y) < 7.5)) continue; spots.push({ x, y, a: Math.atan2(y, x) }); }
-  l = { key, houses, spots }; layouts.set(s.id, l); return l;
+
+// ---------- Bebauung ----------
+const hits = (pts, x0, y0, x1, y1) => pts.reduce((n, [x, y]) => n + (x > x0 && x < x1 && y > y0 && y < y1 ? 1 : 0), 0);
+const clash = (a, b, m = 1.1) => ((a.x - b.x) / ((a.r + b.r) * m)) ** 2 + ((a.y - b.y) / ((a.r + b.r) * m * 0.76)) ** 2 < 1;
+// Alle Bauplätze eines Orts in fester Reihenfolge: Wächst der Ort, kommen hinten welche dazu, keiner zieht um
+function plot(q) {
+  const { R, id } = q, d = PLANS[q.plan](q), box = markBox(q.mark), M = { w: box.w * GRAND[q.size], up: box.up * GRAND[q.size], dn: box.dn * GRAND[q.size] }, bay = d.bay, lines = d.streets.flat(), over = (x, y) => (bay ? x * bay.x + y * bay.y - bay.c : -99);
+  // Wahrzeichen: die Stelle mit den wenigsten Überschneidungen
+  let mark = null, least = 1e9; if (M.w) d.marks.forEach(([x, y], i) => {
+    const w = M.w - 1, top = y - M.up, bad = hits(lines, x - w - 2, y - Math.min(M.up, 14), x + w + 2, y + M.dn + 2) * (q.plan === 'ring' ? 0 : 3) + Math.max(0, Math.hypot(Math.abs(x) + w, y + M.dn * 0.6) - R - 1) * 1.4 + Math.max(0, Math.hypot(Math.abs(x) + w, y) - R - 1) * 1.4 + Math.max(0, -top - R - 7) * 2 + Math.max(0, over(x - w, y) + 4, over(x + w, y) + 4) * 2 + (q.plan === 'ring' ? 0 : Math.max(0, 1 - Math.hypot((x - d.platz[0]) / (w + 9), (y + M.dn * 0.5 - d.platz[1]) / (y < d.platz[1] ? M.dn + 9 : M.up * 0.7 + 6))) * 34) + i * 0.12;
+    if (bad < least) { least = bad; mark = { id: q.mark, x, y }; }
+  });
+  const platz = { x: d.platz[0], y: q.plan === 'ring' && mark ? Math.max(9, mark.y + M.dn + 7.4) : d.platz[1] };
+  const free = (h) => {
+    const { x, y, r } = h;
+    if (Math.hypot(Math.abs(x) + r * 0.95, y + r * 0.5) > R + 4.4 || Math.hypot(x, y - r * 1.35) > R + 7) return false;
+    if (over(x - r, y + r * 0.6) > -3 || over(x + r, y + r * 0.6) > -3 || over(x, y - r * 0.6) > -3) return false;
+    if (Math.abs(x - platz.x) < r + 7.6 && y - platz.y > -r * 0.55 - 5.4 && y - platz.y < r * 1.3 + 4.4) return false;
+    if (mark && Math.abs(x - mark.x) < M.w + r * 0.94 && y + r * 0.55 > mark.y - M.up * 0.66 && y - r * 1.4 < mark.y + M.dn - 2) return false;
+    if (q.plan === 'ring' && Math.hypot(x, (y - 1) * 1.04) < 18.4 + r * 0.7) return false;
+    return !hits(lines, x - r - 2.6, y - r * 0.8 - 1.4, x + r + 2.6, y + r * 0.55 + 3.6);
+  };
+  const slots = [], put = (list, room, ok, m, base) => { for (const [x, y] of list) { if (slots.length >= room) return; const k = slots.length, h = { x: x + (hash2(id, k, 7) - 0.5) * 1.6, y: y + (hash2(id, k, 8) - 0.5) * 1.6, r: base + hash2(id, k, 3) * 1.6, rot: 0, v: hash2(id, k, 5), k }; if (ok(h) && !slots.some((o) => clash(o, h, m))) slots.push(h); } };
+  put(d.houses, ROOM[q.size], free, 1.04, q.size ? 8.5 : 7.9);
+  // Lücken füllen: vom Platz nach außen
+  put(Array.from({ length: 220 }, (_, k) => { const r = 14 + (R - 16) * Math.sqrt((k + 1) / 220), a = k * 2.39996 + id; return [Math.cos(a) * r, Math.sin(a) * r]; }), ROOM[q.size], free, 1, q.size ? 8.1 : 7.5);
+  const inner = slots.length;
+  // Vorstadt: einzelne Häuser am Weg, außerhalb des Anteilsrings, auf eigenem kleinem Bogen; nie im Wasser oder hinter dem Ortsschild
+  const beyond = ({ x, y, r }) => { const w = r * 1.3, t = r * 1.5, b = r * 1.05, nx = Math.max(0, Math.abs(x) - w), ny = y > 0 ? Math.max(0, y - t) : Math.max(0, -y - b); return Math.hypot(nx, ny) >= R + RIM && Math.abs(x) + w < REACH - 2 && y - r * 1.9 > 2 - REACH && y + b < REACH - 3 && !(y < -R - 10 && Math.abs(x) < 46) && q.dry(x - w, y + b) && q.dry(x + w, y + b) && q.dry(x, y - r * 0.4) && !hits(lines, x - w - 4.4, y - r * 0.7 - 3, x + w + 4.4, y + b + 4.4); };
+  const stage = bay && [24, 30, 36].every((k) => !q.dry(bay.x * (k + R), bay.y * (k + R))) && !hits(lines, bay.x * (R + 28) - 15, bay.y * (R + 28) - 15, bay.x * (R + 28) + 15, bay.y * (R + 28) + 15) ? { x: bay.x, y: bay.y } : null; if (stage) for (let k = 0; k < 6; k++) lines.push([stage.x * (R + 18 + k * 4), stage.y * (R + 18 + k * 4)]);
+  put(q.ways.flatMap((w, i) => alongWay(w.pts, R + 20, REACH, [16, 19, 23, 28]).map((h, k) => [h[0], h[1], h[2] + (i % 2) * 6 + (k % 2) * 9])).sort((a, b) => a[2] - b[2]), inner + OUTSKIRTS[q.size], beyond, 1.4, 7.4); slots.forEach((h, k) => { h.sub = k >= inner; });
+  return { ...d, mark, box: M, platz, slots, inner, lines, over, stage };
 }
-export const clearLayouts = () => layouts.clear();
+export function layoutOf(s) {
+  const known = sites.get(s.id), q = known && known.x === s.x && known.y === s.y && known.size === s.size ? known : bare(s), n = Math.round(2.2 + Math.round(s.pop / 8) * 0.72), key = `${s.id}|${s.size}|${q.key}|${n}|${s.plan ?? ''}`; let l = layouts.get(s.id); if (l?.key === key) return l;
+  const { R } = q, p = l?.site === q || (l && q.key === '-' && l.site.key === '-' && l.site.R === R && l.site.plan === q.plan) ? l.town : plot(q), houses = p.slots.slice(0, Math.max(3, n)).sort((a, b) => a.y - b.y), spots = [], M = p.box, m = p.mark;
+  // Freie Stellen für Menschen: Platz und Straßen ohne Häuser, dazu ein Streifen vor dem Ort
+  for (let k = 0; k < 420 && spots.length < 60; k++) {
+    const a = k * 2.39996 + s.id, d = 8 + (R + 24) * Math.sqrt((k % 140) / 140), x = Math.cos(a) * d, y = Math.sin(a) * d; if (d > R + 1 && (d < R + 23 || y < R * 0.3 || !q.dry(x, y + 4))) continue;
+    if (p.over(x, y + 3) > -4 && d < R + 8) continue; if (Math.abs(x - p.platz.x) < 10 && y - p.platz.y > -9 && y - p.platz.y < 9.4) continue; if (m && Math.abs(x - m.x) < M.w + 2.4 && y > m.y - M.up * 0.8 && y < m.y + M.dn + 5) continue;
+    if (houses.some((h) => Math.abs(x - h.x) < h.r * 1.08 + 3 && y - h.y > -h.r * 1.25 && y - h.y < h.r * 0.62 + 5) || spots.some((o) => Math.hypot(o.x - x, o.y - y) < 7.5)) continue; spots.push({ x, y, a: Math.atan2(y, x) });
+  }
+  // Orte im Ort: Platz, Tore an den Wegen (a = Richtung nach draußen), eine Stelle am Wasser; Felder kommen mit O4
+  const { bay } = p, w = q.wet, shore = bay ? { x: bay.x * (bay.c - 6), y: bay.y * (bay.c - 6) } : w && w.d > R + 27 ? { x: w.x * (w.d - 7), y: w.y * (w.d - 7) } : null;
+  const places = { platz: { x: p.platz.x, y: p.platz.y + 10 }, tore: q.ways.map((o) => ({ x: o.gate[0], y: o.gate[1], a: o.a })), wasser: shore, felder: [] };
+  const reach = Math.min(REACH, Math.max(R + 26, p.stage ? R + 42 : 0, ...houses.map((h) => Math.max(Math.abs(h.x) + h.r * 1.4 + 4, Math.abs(h.y) + h.r * 1.9 + 3))));
+  l = { key, site: q, town: p, plan: q.plan, mark: m, houses, spots, places, reach }; layouts.set(s.id, l); return l;
+}
+export const clearLayouts = () => { layouts.clear(); sites.clear(); };
+// Lage lesen und Bebauung liefern: vor dem Zeichnen aufrufen. halfOf = halbe Kante des Ortsstempels
+export const settle = (state, s) => { siteOf(state, s); return layoutOf(s); };
+export const halfOf = (state, s) => settle(state, s).reach;
+// Vorstadthäuser aller Orte in Weltkoordinaten [{ x, y, r }], damit dort keine Bäume stehen (für terrain.avoid)
+export const outskirts = (state) => state.settlements.flatMap((s) => settle(state, s).houses.filter((h) => h.sub).map((h) => ({ x: s.x + h.x, y: s.y + h.y, r: h.r * 1.3 + 5 })));
+// Häuser, die einem Heiligtum im Weg stehen, werden nicht gezeichnet
+export const hiddenHouses = (state, s) => { const near = state.buildings.filter((b) => Math.hypot(b.x - s.x, b.y - s.y) < 170); return near.length ? settle(state, s).houses.filter((h) => near.some((b) => Math.hypot(b.x - s.x - h.x, (b.y - s.y - h.y) * 1.2) < (FOOTPRINT[b.type] ?? 30) * 0.86 + h.r)).map((h) => h.k) : []; };
 
 // ---------- Mitte und Kleinteile ----------
-export const LANDMARKS = {
+export const CENTERS = {
   stamm: { mitte(K, L) { for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU; if (Math.sin(a) < 0) K.rock(Math.cos(a) * 8.6, 1 + Math.sin(a) * 6.4, 4.4, 4, k); } bowl(K, L); for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU; if (Math.sin(a) >= 0) K.rock(Math.cos(a) * 8.6, 1 + Math.sin(a) * 6.4, 4.4, 4, k); } } },
   mittel: { mitte(K, L) { K.cyl(0, 3, 9, 3.4, K.M.stone, { ry: 6 }); bowl(K, L); } },
   neu: { mitte(K, L) { K.pc(sheetPath('neu', 0, 0, 10, 8.4), K.M.stone, { lift: 1.2 }); K.pc(sheetPath('neu', 0, -0.6, 8, 6.6), K.M.leaf2, { lift: 0.8 }); bowl(K, L); } },
@@ -88,23 +195,83 @@ export const PROPS = {
   neu: [(K) => { K.box(-1, 1, 5, 3.4, 3, { front: K.M.roof2, tex: 'wellpappe', cast: false }); K.box(2.4, 3, 4, 2.8, 2.6, { front: K.M.wall, cast: false }); }, (K) => K.bench(0, 0, 9), (K) => { K.line([[0, 2], [0, -9]], 0.9, K.M.dark); K.pc(oval(0.6, -9.6, 2, 1.4), K.M.sheet, { lift: 0.6 }); }],
 };
 
-// Zeichnet einen ganzen Ort um (0, 0). info = Anteile aus territory.look; seat = { holy, contested }
+// ---------- Boden: Wege, Terrassen, Hafenbecken ----------
+const LANE = { stamm: 4, mittel: 4.2, neu: 4.8 };
+const trace = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); };
+function streets(K, S, town, plan, R) {
+  const { g, pal, ep, N } = K, w = LANE[ep] * 2, neu = ep === 'neu', col = neu ? pal.road : tone(pal.roadMark, pal.road, ep === 'stamm' ? 0.36 : 0.24), edge = tone(pal.road, pal.edge, neu ? 0.55 : 0.74), [px, py, rx, ry] = town.paved, near = (l) => l.filter(([x, y]) => Math.hypot(x, y) < R + 9), lines = town.streets.map(near).filter((l) => l.length > 1);
+  g.save(); g.lineCap = 'butt'; g.lineJoin = 'round'; const square = sheetPath(ep, px, py, rx, ry, town.slots.length + 3);
+  for (const [c, d] of [[edge, 1.7], [col, 0]]) { g.strokeStyle = g.fillStyle = N(c); g.lineWidth = w + d; for (const l of lines) { trace(g, l); g.stroke(); } g.lineWidth = d; if (d) g.stroke(square); g.fill(square); }
+  if (S > 1) { g.strokeStyle = g.fillStyle = texture(g, neu ? 'zeitung' : K.M.tex, 0.4); g.lineWidth = w; for (const l of lines) { trace(g, l); g.stroke(); } g.fill(square);
+    g.strokeStyle = N(neu ? pal.roadMark : tone(pal.roadMark, pal.edge, 0.55)); g.lineWidth = neu ? 0.9 : 0.8; g.setLineDash({ stamm: [2, 5], mittel: [3.4, 3], neu: [5, 4.4] }[ep]); for (const l of lines) { trace(g, l.filter(([x, y]) => ((x - px) / (rx + 1)) ** 2 + ((y - py) / (ry + 1)) ** 2 > 1)); g.stroke(); } g.setLineDash([]); }
+  if (plan === 'kreuzung' || plan === 'ring') { g.strokeStyle = N(tone(col, neu ? '#ffffff' : pal.edge, 0.34)); g.lineWidth = 0.8; g.stroke(sheetPath(ep, px, py, rx - 2.6, ry - 2.6, 9)); }
+  g.restore();
+}
+// Terrassen: aufgelegte Bögen, bergauf immer einer mehr; zum Betrachter hin mit sichtbarer Stützmauer
+function terraces(K, S, t, R, seed) {
+  const { g, N, M, ep, pal } = K, { up, v, edges } = t, front = up.y < 0.3, stroke = (l, c, w) => { g.strokeStyle = N(c); g.lineWidth = w; trace(g, l); g.stroke(); };
+  g.fillStyle = N(tone(GROUND[ep], M.sheet2, 0.62)); g.fillRect(-R - 9, -R - 9, R * 2 + 18, R * 2 + 18);
+  edges.forEach((e, k) => {
+    const line = Array.from({ length: 17 }, (_, i) => { const u = (i / 8 - 1) * (R + 12), d = e + (ep === 'neu' ? 0 : ((u / R) ** 2) * R * 0.1 + (hash2(seed + k, i, 31) - 0.5) * (ep === 'stamm' ? 3 : 1)); return [up.x * d + v[0] * u, up.y * d + v[1] * u]; }), far = R * 2.4, low = line.map(([x, y]) => [x, y + 2.6]);
+    shadow(g, S, 2.2, 3.4, 5, pal.shade, 0.7); stroke(low, tone(M.stone, pal.shade, 0.42), 5.2); noShadow(g); if (front) { stroke(low, tone(M.stone, pal.shade, 0.12), 4); g.setLineDash([0.8, 4]); g.lineDashOffset = k * 2; stroke(low, tone(M.stone, pal.shade, 0.45), 4); g.setLineDash([]); }
+    g.fillStyle = N(tone(GROUND[ep], '#ffffff', 0.12 + k * 0.24)); g.fill(P((c) => poly(c, [...line, [line[16][0] + up.x * far, line[16][1] + up.y * far], [line[0][0] + up.x * far, line[0][1] + up.y * far]]))); stroke(line, '#ffffff', 1.1);
+  });
+  g.fillStyle = K.tex(0.34, ep === 'neu' ? 'raster' : M.tex); g.fillRect(-R - 9, -R - 9, R * 2 + 18, R * 2 + 18);
+}
+// Stufen, wo ein Weg die Terrassenkante kreuzt
+function stairs(K, t, lines, R) {
+  const f = ([x, y]) => x * t.up.x + y * t.up.y; for (const l of lines) for (const e of t.edges) for (let k = 1; k < l.length; k++) { const a = l[k - 1], b = l[k]; if (Math.hypot(...b) > R || (f(a) - e) * (f(b) - e) > 0) continue; const m = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, c = [(b[0] - a[0]) / m, (b[1] - a[1]) / m], w = LANE[K.ep] - 0.4; for (let q = -2; q < 3; q++) { const x = a[0] + c[0] * q * 1.9, y = a[1] + c[1] * q * 1.9 + (t.up.y < 0.3 ? 2 : 0); K.line([[x - c[1] * w, y + c[0] * w], [x + c[1] * w, y - c[0] * w]], 1, K.M.sheet); } break; }
+}
+const waterline = (bay, R, seed, d = 0) => Array.from({ length: 19 }, (_, i) => { const u = (i / 9 - 1) * (R + 10), k = bay.c + d + (hash2(seed, i, 41) - 0.5) * 2; return [bay.x * k + bay.v[0] * u, bay.y * k + bay.v[1] * u]; });
+function harbour(K, S, bay, R, seed) {
+  const { g, pal, N, M, ep } = K, far = R * 2, fill = (l) => P((p) => poly(p, [...l, [l[18][0] + bay.x * far, l[18][1] + bay.y * far], [l[0][0] + bay.x * far, l[0][1] + bay.y * far]])), quay = ep === 'neu' ? Array.from({ length: 2 }, (_, i) => { const u = (i * 2 - 1) * (R + 10); return [bay.x * bay.c + bay.v[0] * u, bay.y * bay.c + bay.v[1] * u]; }) : waterline(bay, R, seed), basin = ep === 'neu' ? P((p) => poly(p, [...quay, [quay[1][0] + bay.x * far, quay[1][1] + bay.y * far], [quay[0][0] + bay.x * far, quay[0][1] + bay.y * far]])) : fill(quay);
+  g.fillStyle = N(pal.water2); g.fill(basin); g.save(); g.clip(basin); g.fillStyle = N(pal.water1); g.fill(fill(waterline(bay, R, seed + 3, (R - bay.c) * 0.52))); g.fillStyle = texture(g, ep === 'neu' ? 'blaupause' : M.tex, 0.5); g.fill(basin);
+  // Wellen, dann der Schatten der Kaikante aufs Wasser
+  g.strokeStyle = rgba('#ffffff', K.night ? 0.2 : 0.5); g.lineWidth = 0.8; for (let k = 0; k < 6 + R / 6; k++) { const d = bay.c + 6 + hash2(seed, k, 43) * (R - bay.c), u = (hash2(seed, k, 44) - 0.5) * R * 1.7, x = bay.x * d + bay.v[0] * u, y = bay.y * d + bay.v[1] * u; g.beginPath(); g.moveTo(x - 3.4, y); g.quadraticCurveTo(x - 1.7, y - 1.6, x, y); g.quadraticCurveTo(x + 1.7, y + 1.6, x + 3.4, y); g.stroke(); }
+  shadow(g, S, 1.4, 2.4, 3, pal.shade, 0.75); g.strokeStyle = N(tone(M.stone, pal.shade, 0.3)); g.lineWidth = 5; trace(g, quay); g.stroke(); noShadow(g); g.restore();
+  K.line(quay, 2.8, ep === 'stamm' ? M.wood : M.stone); if (ep !== 'stamm') { g.strokeStyle = N(M.sheet); g.lineWidth = 0.8; g.setLineDash([3, 2.4]); trace(g, quay); g.stroke(); g.setLineDash([]); }
+}
+// Steg von (x, y) in Richtung (c, s); Boot mit Bug nach links oder rechts
+const jetty = (K, x, y, c, s, l) => { const w = 2.5, at = (u, d) => [x + c * u - s * d, y + s * u + c * d]; for (const u of [l * 0.45, l * 0.95]) for (const d of [-w, w]) { const [a, b] = at(u, d); K.line([[a, b + 3.2], [a, b - 1]], 1.2, K.M.wood); } K.pc(P((p) => poly(p, [at(-2, -w), at(l, -w), at(l, w), at(-2, w)])), K.ep === 'neu' ? K.M.stone : K.M.roof2, { lift: 1.6 }); K.g.strokeStyle = rgba(K.pal.shade, 0.4); K.g.lineWidth = 0.5; K.g.beginPath(); for (let u = 0; u < l; u += 2.2) { K.g.moveTo(...at(u, -w)); K.g.lineTo(...at(u, w)); } K.g.stroke(); };
+const boat = (K, x, y, d, k) => {
+  const { g, M, ep } = K; g.save(); g.translate(x, y); g.scale(d, 1); g.fillStyle = rgba('#ffffff', K.night ? 0.16 : 0.4); g.fill(oval(0, 1.6, 7.6, 1.8));
+  if (ep === 'stamm') { K.pc(P((p) => { p.moveTo(-7.6, -2.6); p.quadraticCurveTo(0, 0.2, 7.6, -2.6); p.quadraticCurveTo(5.6, 2.4, 0, 2.4); p.quadraticCurveTo(-5.6, 2.4, -7.6, -2.6); p.closePath(); }), M.wood, { lift: 1.2 }); K.line([[-3, 2.6], [3.4, -5]], 0.8, M.roof2); }
+  else { K.pc(P((p) => { p.moveTo(-7, -1.6); p.lineTo(7.4, -2.4); p.quadraticCurveTo(5.6, 2.4, 3.4, 2.4); p.lineTo(-5, 2.4); p.closePath(); }), ep === 'neu' ? M.sheet : M.wood, { lift: 1.2 }); if (ep === 'neu') { K.pc(rect(-4.4, -5, 5, 3.2), M.stone, { lift: 0.8 }); K.win(rect(-3.6, -4.2, 3.2, 1.3)); } else { K.line([[0, -1.6], [0, -13]], 0.9, M.wood); K.pc(P((p) => { p.moveTo(0.6, -12.6); p.quadraticCurveTo(7, -8, 6.2, -3.4); p.lineTo(0.6, -3); p.closePath(); }), k % 2 ? M.sheet2 : M.sheet, { lift: 1 }); } }
+  g.restore();
+};
+// Torpfosten rechts und links des Wegs
+const post = { stamm: (K, big) => { K.line([[0, 1.6], [0, big ? -11 : -8]], 1.7, K.M.wood); K.leaf(0, big ? -10 : -7, 5, -0.6, K.M.leaf2, 0.34); }, mittel: (K, big) => { K.wall(0, 1.6, 3.8, big ? 9.4 : 7, K.M.stone); K.cone(0, big ? -7.4 : -5, 2.9, 3.2, K.M.roof, { n: 2 }); }, neu: (K, big) => { K.line([[0, 1.6], [0, big ? -12 : -9]], 1.1, K.M.dark); K.pc(oval(0, big ? -13 : -10, 2.1, 1.7), K.M.sheet, { lift: 0.6 }); K.win(oval(0, big ? -12.6 : -9.6, 1.2, 0.9)); } };
+
+// Zeichnet einen ganzen Ort um (0, 0). info = Anteile aus territory.look; detail 0 weit, 1 mittel, 2 nah
 export function drawVillage(ctx, S, state, s, info, night, detail = 2) {
   const ep = state.epoch, pal = PALETTES[ep], R = SETTLEMENT_RADIUS[s.size], light = (p) => cultLight(state.cults[p.cid].color), main = info.parts[0], own = main ? light(main) : cultLight('#ffcf4a');
+  const { town, plan, houses, spots, mark, places } = settle(state, s), hidden = hiddenHouses(state, s);
   // Nachts wärmt das Licht der Gläubigen den Platz, je mehr glauben, desto stärker
   const warm = main ? 0.12 + 0.24 * Math.min(1, info.sum) : 0, N = night ? (c, k = 0.68) => tone(nightTone(pal, c, k), own.paper, warm) : (c) => c, K = kit(ctx, S, ep, own, { night, lit: !!main, dim: 0.55, warm });
   const holy = s.holy != null && state.cults[s.holy] ? cultLight(state.cults[s.holy].color) : null;
-  // Platz: heller Bogen mit eigener Schnittkante; geweiht = Goldkante mit feinem Lochkranz. Den Anteilsring legt territory.js darum
+  // Platz: heller Bogen mit eigener Schnittkante; geweiht = Goldkante mit feinem Lochkranz
   const rim = sheetPath(ep, 0, 0, R + 7.6, R + 7.6, s.id + 1); piece(ctx, S, rim, N(ep === 'neu' ? '#f6f5f0' : '#fffaf0'), { lift: 2, shade: pal.shade, edge: 0.7, light: N('#ffffff', 0.5), dark: holy ? N('#8d6420', 0.4) : null, tex: K.tex(0.3, ep === 'neu' ? 'raster' : K.M.tex) });
   if (holy) { ctx.lineWidth = 1.8; ctx.strokeStyle = N('#dba63a', 0.25); ctx.stroke(sheetPath(ep, 0, 0, R + 6.8, R + 6.8, s.id + 1)); const q = new Path2D(), n = Math.round(R * 1.5); for (let k = 0; k < n; k++) hole(q, 'punkt', Math.cos((k / n) * TAU) * (R + 4), Math.sin((k / n) * TAU) * (R + 4), 0.75, 0); ctx.fillStyle = night ? holy.core : holy.deep; ctx.fill(q); }
   const floor = sheetPath(ep, 0, 0, R + 1.6, R + 1.6, s.id + 5); piece(ctx, S, floor, N(GROUND[ep]), { lift: 1, shade: pal.shade, edge: 0.6, light: N('#ffffff', 0.55), tex: K.tex(0.34, ep === 'neu' ? 'raster' : K.M.tex) });
+  ctx.save(); ctx.clip(floor); if (town.terraces) terraces(K, S, town.terraces, R, s.id); ctx.restore();
+  // Wege laufen unter dem Ring hindurch bis über den hellen Rand; im Hafen liegt das Becken darüber
+  ctx.save(); ctx.clip(rim); streets(K, S, town, plan, R); if (town.terraces) stairs(K, town.terraces, town.streets, R); ctx.restore();
+  ctx.save(); ctx.clip(floor); if (town.bay) harbour(K, S, town.bay, R, s.id);
   // Umkämpft: gerissene Fuge quer über den Platz
-  if (info.parts.length > 1) { ctx.save(); ctx.clip(floor); for (const p of info.parts) { const c = Math.cos(p.a0), n = Math.sin(p.a0), side = (d) => Array.from({ length: 13 }, (_, k) => { const u = 9 + (k / 12) * (R - 6), z = d * (0.5 + hash2(s.id + p.cid, k, 21) * 1) + Math.sin(k * 1.9 + s.id) * 1.1; return [c * u - n * z, n * u + c * z]; }), t = P((q) => poly(q, [...side(-1), ...side(1).reverse()])); ctx.save(); ctx.translate(0.7, 0.9); ctx.fillStyle = N('#ffffff', 0.5); ctx.fill(t); ctx.restore(); ctx.fillStyle = N(tone(GROUND[ep], pal.shade, 0.55)); ctx.fill(t); } ctx.restore(); }
-  const { houses, spots } = layoutOf(s), set = LANDMARKS[ep]; ctx.save(); (set[s.landmark] ?? set.mitte)(K, main ? light(main) : null); ctx.restore();
+  if (info.parts.length > 1) for (const p of info.parts) { const c = Math.cos(p.a0), n = Math.sin(p.a0), side = (d) => Array.from({ length: 13 }, (_, k) => { const u = 9 + (k / 12) * (R - 6), z = d * (0.5 + hash2(s.id + p.cid, k, 21) * 1) + Math.sin(k * 1.9 + s.id) * 1.1; return [c * u - n * z, n * u + c * z]; }), t = P((q) => poly(q, [...side(-1), ...side(1).reverse()])); ctx.save(); ctx.translate(0.7, 0.9); ctx.fillStyle = N('#ffffff', 0.5); ctx.fill(t); ctx.restore(); ctx.fillStyle = N(tone(GROUND[ep], pal.shade, 0.55)); ctx.fill(t); }
+  ctx.restore();
   // Anteil der Gläubigen = Anteil leuchtender Häuser
-  const at = (h) => (info.parts.length ? sectorAt(info.parts, Math.atan2(h.y, h.x)) : null), first = new Set(info.parts.map((p) => houses.find((h) => at(h) === p)));
-  const items = houses.map((h) => ({ y: h.y + h.r * 0.55, go() { const p = at(h), on = p && (hash2(s.id, h.k, 12) < info.sum * 1.05 || first.has(h)); HOUSE[ep](ctx, S, pal, h, on ? light(p) : null, night); } }));
-  if (detail > 0) for (let k = 0; k < 2 + s.size; k++) { const q = spots[(k * 7 + s.id * 3 + 4) % Math.max(1, spots.length)]; if (q && Math.hypot(q.x, q.y) < R - 6 && Math.hypot(q.x, q.y) > 15) items.push({ y: q.y, go() { ctx.save(); ctx.translate(q.x, q.y); PROPS[ep][(k + s.id) % PROPS[ep].length](K); ctx.restore(); } }); }
+  const at = (h) => (info.parts.length ? sectorAt(info.parts, Math.atan2(h.y, h.x)) : null), first = new Set(info.parts.map((p) => houses.find((h) => at(h) === p))), items = [], put = (x, y, go) => items.push({ y, go() { ctx.save(); ctx.translate(x, y); go(); ctx.restore(); } });
+  for (const h of houses) { if (hidden.includes(h.k) || (h.sub && !detail)) continue; const y = h.y + h.r * 0.55; items.push({ y, go() { const p = at(h), on = p && (hash2(s.id, h.k, 12) < info.sum * 1.05 || first.has(h)); if (h.sub) { const w = h.r * 1.3; K.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w + 1.4, h.r * 0.86 + 1.4, h.k), ep === 'neu' ? '#f6f5f0' : '#fffaf0', { lift: 1.8 }); K.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w, h.r * 0.86, h.k + 3), GROUND[ep], { lift: 0, tex: K.tex(0.34) }); } HOUSE[ep](ctx, S, pal, h, on ? light(p) : null, night); } }); }
+  put(town.platz.x, town.platz.y, () => CENTERS[ep].mitte(K, main ? light(main) : null));
+  if (mark) put(mark.x, mark.y, () => { const k = GRAND[s.size] * (detail ? 1 : 1.3); ctx.scale(k, k); MARKS[mark.id].art(K); });
+  if (detail) {
+    for (let k = 0; k < 2 + s.size; k++) { const q = spots[(k * 7 + s.id * 3 + 4) % Math.max(1, spots.length)]; if (q && Math.hypot(q.x, q.y) < R - 6) put(q.x, q.y, () => PROPS[ep][(k + s.id) % PROPS[ep].length](K)); }
+    for (const t of places.tore) for (const d of [-1, 1]) put(t.x - Math.sin(t.a) * d * (LANE[ep] + 3), t.y + Math.cos(t.a) * d * (LANE[ep] + 3), () => post[ep](K, s.size));
+    const { bay, stage } = town; if (bay) { const l = R - bay.c; for (const [k, t] of (s.size ? [-0.42, 0.4] : [0.12]).entries()) { const x = bay.x * bay.c + bay.v[0] * t * R, y = bay.y * bay.c + bay.v[1] * t * R, m = l * 0.7; items.push({ y: y + Math.max(0, bay.y * m) - 2, go() { jetty(K, x, y, bay.x, bay.y, m); } }); for (const e of s.size > 1 ? [-1, 1] : [k ? -1 : 1]) { const u = m * 0.7 + 1.5, z = e * 10.4; put(x + bay.x * u + bay.v[0] * z, y + bay.y * u + bay.v[1] * z, () => boat(K, 0, 0, e, k + e)); } } }
+    // Landungssteg jenseits des Rings im echten Wasser
+    if (stage) { const d = R + (main ? 20 : 7), x = stage.x * d, y = stage.y * d, b = R + 33; items.push({ y, go() { jetty(K, x, y, stage.x, stage.y, R + 38 - d); boat(K, stage.x * b - stage.y * 9, stage.y * b + stage.x * 9, stage.x < 0 ? -1 : 1, s.id); } }); }
+  }
   if (holy) for (const [dx, dy] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) items.push({ y: dy * R * 0.76, go() { ctx.save(); ctx.translate(dx * (R + 4) * 0.71, dy * (R + 4) * 0.71); K.line([[0, 2], [0, -7]], 1, K.M.wood); K.pc(P((p) => poly(p, [[-2.8, -6], [-2.2, -11], [0, -13], [2.2, -11], [2.8, -6]])), K.M.sheet, { lift: 1, gilt: true }); K.win(oval(0, -8.6, 1.4, 1.8), 0.6); ctx.restore(); } });
   items.sort((a, b) => a.y - b.y).forEach((i) => i.go());
 }

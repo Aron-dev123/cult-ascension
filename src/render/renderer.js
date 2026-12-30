@@ -23,6 +23,7 @@ import { visibleRect } from './camera.js';
 import { Particles, MIRACLES } from './particles.js';
 import { FX } from './effects.js';
 import { drawMarks, drawSpot } from './marks.js';
+import { outskirts } from './villages.js';
 import { Labels } from './labels.js';
 import { LEADER, POWERS } from '../core/config.js';
 import { drawSettlement, drawPeople, drawKraftort, shineKraftort, drawLeader, drawDisciple, drawWanderer, clearLayoutCache, resetBakes, SETTLEMENT_RADIUS } from './sprites.js';
@@ -261,7 +262,8 @@ export class Renderer {
   // Was sich an Orten, Bauwerken, Straßen, Spuren geändert hat, wird als Rechteck neu gemalt
   watch(state, seen, zoom, t) {
     const mark = (r) => { for (const F of [this.front, this.back]) if (F) F.touch([Math.floor(r.x * F.k) - 1, Math.floor(r.y * F.k) - 1, Math.ceil((r.x + r.w) * F.k) + 1, Math.ceil((r.y + r.h) * F.k) + 1]); };
-    for (const s of seen.towns) { const sig = this.territory.look(state, s, t).sig + Math.round(s.pop / 8) + this.territory.ringSig(state, s); if (this.sigs.get(s.id) !== sig) { this.sigs.set(s.id, sig); this.changed.push({ x: s.x - 105, y: s.y - 105, w: 210, h: 210 }); } }
+    let grown = false;   // ein Ort ist gewachsen: Vorstadthäuser verdrängen Bäume
+    for (const s of seen.towns) { const sig = this.territory.look(state, s, t).sig + Math.round(s.pop / 8) + this.territory.ringSig(state, s); if (this.sigs.get(s.id) !== sig) { this.sigs.set(s.id, sig); grown = true; this.changed.push({ x: s.x - 105, y: s.y - 105, w: 210, h: 210 }); } }
     const now = new Map(state.buildings.map((b) => [b.id, { sig: buildingSig(state, b), box: this.boxOf(b) }]));
     let moved = now.size !== this.built.size;
     for (const m of [now, this.built]) for (const [id, v] of m) if (now.get(id)?.sig !== this.built.get(id)?.sig) { this.invalidate(...v.box); moved = true; }
@@ -270,7 +272,7 @@ export class Renderer {
     for (const m of [cuts, this.lastCut]) for (const [id] of m) if (cuts.get(id) !== this.lastCut.get(id)) { const b = this.terrain.roads.box(id, zoom); if (b) this.changed.push(b); }
     this.lastCut = cuts;
     const worn = this.scars.watch(state); this.changed.push(...worn, ...this.rise.watch(state));
-    if (moved || worn.length) this.terrain.avoid = [...state.buildings.map((b) => ({ x: b.x, y: b.y, r: (FOOTPRINT[b.type] ?? 30) + 13 })), ...this.scars.all(state).map((o) => ({ x: o.x, y: o.y, r: this.scars.room(o) }))];
+    if (moved || worn.length || grown) this.terrain.avoid = [...outskirts(state), ...state.buildings.map((b) => ({ x: b.x, y: b.y, r: (FOOTPRINT[b.type] ?? 30) + 13 })), ...this.scars.all(state).map((o) => ({ x: o.x, y: o.y, r: this.scars.room(o) }))];
     for (const list of [this.terrain.dirty, this.territory.dirty, this.changed]) for (const r of list.splice(0)) mark(r);
   }
 
@@ -326,7 +328,7 @@ export class Renderer {
     if (selB) this.drawRadius(ctx, state, selB, z, t, true);
     for (const b of seen.buildings) drawBuildingLive(ctx, state, b, t, night);
     if (level !== 'weit') for (const s of seen.towns) drawPeople(ctx, state, s, this.territory.look(state, s, t), t, night, info);
-    if (level !== 'weit') for (const w of state.wanderers) if (inView(w)) drawWanderer(ctx, w, state, pal, t, night);
+    if (level !== 'weit') for (const w of state.wanderers) if (inView(w)) drawWanderer(ctx, w, state, pal, t, night, info);
     drawMarks(ctx, state, seen.towns, (s) => this.territory.look(state, s, t), pal, night, t, z);
     if (level !== 'weit') this.drawDisciples(ctx, state, inView, t, z, night);
     for (const c of state.cults) {

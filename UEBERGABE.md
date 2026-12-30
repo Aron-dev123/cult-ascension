@@ -61,7 +61,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - ✅ **11** Ortsgeschichte (`townStory`) in der Ortskarte, Legende (`legendLines`) bei Sieg und Niederlage, Überraschungen mit `wunderlinge` prüfen (S1, S5, S6).
 
 **D · Orte** (`src/render/villages.js`, `marks.js`), jeder Schritt in allen drei Epochen.
-- 🔨 **12** Grundriss, Wahrzeichen (`landmarkOf` und `LANDMARKS` verbinden, auch auf dem Ortsschild), Wachstum (O1, O2, O3).
+- ✅ **12** Grundriss, Wahrzeichen (`landmarkOf` und `LANDMARKS` verbinden, auch auf dem Ortsschild), Wachstum (O1, O2, O3).
 - ⬜ **13** Felder, Vorräte, Kleinkram (O4, O5, O12).
 - ⬜ **14** Seuche, Fest, wenig Glaube, Aufstand (O6, O7, O10, O11).
 - ⬜ **15** Kultzeichen, umkämpft, Fenster, Sitz der Herrin, Herzort (O8, O9, O13, O14, O15).
