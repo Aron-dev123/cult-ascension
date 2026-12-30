@@ -36,7 +36,9 @@ Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen*
 
 ## 1. Wo wir stehen
 - **30.12.2026 · Branch `grosser-umbau` · Phase 4 von 6**, dazu vorgezogene Teile aus Phase 5 (Schritte 22 bis 28).
-- **Es läuft weiter seit 30.12.2026, 15 Uhr**, mit 5 bis 6 Subagents gleichzeitig. Regeln für sie: [docs/SUBAGENTS.md](docs/SUBAGENTS.md).
+- **Stand 30.12.2026, abends: Limit fast erreicht.** Fertig, geprüft und gepusht: 21a, 30a, 36b, 48A1, 48A2, 48B1, 48B2, 48C1, 48D (ganz), 48E1, 48G1, 48H1.
+  Halb fertig, Zwischenstand als Patch in `docs/wip/`: **48E2, 48G2, 48H2** (ungeprüft, die Berichte der Subagents fehlen). Danach offen: 48A3, 48A4, 48B3, 48C2, 48C3, 48G3, 48G4, 48H3, dann Gesamtlauf und Welle 2.
+- **Arbeitsweise:** 5 bis 6 Subagents gleichzeitig, je Bereich einer, Regeln für sie: [docs/SUBAGENTS.md](docs/SUBAGENTS.md). Für jedes Paket besser einen frischen nehmen, das spart Limit.
 - **So steigst du ein:** Abschnitt L der Schrittliste, jedes Paket hat eine Zeile. Bei 🔨 zuerst `git log --grep "48A3"` und `docs/wip/<Paket>.patch` ansehen. Liegt dort ein Patch:
   `git apply --3way`, durchlesen, Szenarien des Bereichs, Bilder ansehen, übernehmen, Patch löschen. Fehlt etwas aus der Paketzeile, den Rest neu vergeben.
   Aufträge an Subagents: Pfad der Arbeitskopie, Paketzeile, Funde in `docs/funde/`, erlaubte Dateien des Bereichs, [docs/SUBAGENTS.md](docs/SUBAGENTS.md) als Regeln.
