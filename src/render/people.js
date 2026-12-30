@@ -1,32 +1,330 @@
-// Menschen auf der Karte: wer in welchem Ort was tut, und die Wanderer dazwischen. Die Figuren selbst zeichnet figures.js.
+// Menschen auf der Karte: Alltag in den Orten und die Wanderer dazwischen. Die Figuren selbst zeichnet figures.js.
+// Reine Darstellung, nichts davon steht im Spielstand. Jeder Ort im Bild führt eine kleine Schar (Crowd):
+//   Ground    begehbarer Grund: Häuser, Wasser, Bauwerke und Bäume sperren, Wege werden darum herum gesucht
+//   Stellen   wo man etwas tun kann: haus, platz, frei, wiese, tor, feld, wasser und die Werkstücke des Orts
+//   ALLTAG    je Epoche Abläufe aus Schritten [wohin, Haltung unterwegs, Haltung dort, Sekunden]; 'drin' = im Haus
+//   ANLAESSE  was den Alltag unterbricht (heute: Kinder laufen dem Anführer nach). Neue Anlässe nur dort eintragen.
+// Anhänger suchen Stellen im Sektor ihres Kults; zu Platz, Tor, Feld und Wasser gehen sie und kommen zurück.
 import { hash2 } from '../core/rng.js';
 import { unaffiliated } from '../core/state.js';
 import { sectorAt } from './territory.js';
-import { figureSprite, folkFrame, variantOf } from './figures.js';
-import { layoutOf } from './villages.js';
+import { figureSprite, folkFrame, variantOf, workpiece, kiteSprite, STEPS, WORK_FRAMES } from './figures.js';
+import * as villages from './villages.js';
+import { land } from './scenery.js';
+import { glow } from './light.js';
+import { LIGHT, rgba } from './palette.js';
 
 export const figure = (epoch, color, night) => figureSprite(epoch, 0, 'raise', 0, color, night, 5);
-const DOING = ['stand', 'stand', 'wave', 'sit', 'raise', 'carry', 'hammer', 'bow', 'hoe', 'point'], FREE = ['stand', 'sit', 'stand', 'hammer', 'carry', 'hoe', 'stand', 'sleep'];
-export function drawPeople(ctx, state, s, info, t, night) {
-  const { spots } = layoutOf(s), used = new Set(), list = [], res = ctx.getTransform().a > 2.4 ? 3.6 : 2.6, dark = night > 0.5;
-  const crowd = (cid, n, mine, color) => {
-    for (let q = 0, i = 0; q < spots.length && i < n; q++) {
-      if (used.has(q) || !mine(spots[q])) continue;
-      used.add(q); const seed = s.id * 53 + q * 7 + (cid ?? 9) * 3, h = hash2(seed, 2, 8); let { x, y } = spots[q], pose = (color ? DOING : FREE)[Math.floor(h * (color ? 10 : 8))], flip = hash2(seed, 3, 8) < 0.5;
-      if (h > 0.62 || pose === 'carry') { // geht zwischen zwei freien Stellen hin und her
-        const to = spots.find((o, j) => !used.has(j) && Math.hypot(o.x - x, o.y - y) < 24 && mine(o));
-        if (to) { used.add(spots.indexOf(to)); const u = (t * 0.045 + hash2(seed, 4, 8)) % 1, v = u < 0.42 ? u / 0.42 : u < 0.5 ? 1 : u < 0.92 ? 1 - (u - 0.5) / 0.42 : 0, go = v > 0 && v < 1, back = u >= 0.5; flip = (to.x < x) !== back; x += (to.x - x) * v; y += (to.y - y) * v; pose = go ? (pose === 'carry' && !back ? 'carry' : 'walk') : 'stand'; } else if (pose === 'carry') pose = 'stand';
-      }
-      list.push([s.x + x, s.y + y - 5, color, variantOf(seed), pose, folkFrame(pose, t, seed), flip]); i++;
+const MOST = 90;                                          // Menschen je Bild
+const PACE = { walk: 12, carry: 10, haul: 10.5, push: 9, roll: 11, run: 27, flee: 30 };   // Einheiten je Sekunde
+const STRIDE = { walk: 1.85, carry: 1.7, haul: 1.8, push: 1.8, roll: 1.85, run: 2.7, flee: 3 };   // Weg je Einzelbild: Füße rutschen nicht
+const { SETTLEMENT_RADIUS } = villages, planOf = (state, s) => (villages.settle ? villages.settle(state, s) : villages.layoutOf(s));   // settle liest zuvor die Lage am Weg und am Wasser
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+// ---------- Alltag ----------
+const PLAUSCH = ['stand', 'wave', 'stand', 'point', 'stand'];
+// w = wie beliebt, max = höchstens so viele zugleich, los = Schritte
+export const ALLTAG = {
+  stamm: [
+    { id: 'hacken', w: 3, max: 3, los: [['feld', 'walk', 'hoe', 10], ['haus', 'carry', 'drin', 2.4]] },
+    { id: 'fischen', w: 4, max: 2, los: [['wasser', 'walk', 'fish', 16], ['haus', 'carry', 'drin', 2.4]] },
+    { id: 'feuer', w: 4, max: 1, los: [['feuer', 'walk', 'stoke', 11]] },
+    { id: 'holz', w: 3, max: 1, los: [['holz', 'walk', 'chop', 10], ['haus', 'carry', 'drin', 2]] },
+    { id: 'trommel', w: 3, max: 1, los: [['trommel', 'walk', 'drum', 13]] },
+    { id: 'wasser', w: 2, max: 2, los: [['haus', 'walk', 'drin', 1.4], ['platz', 'haul', 'stand', 2], ['haus', 'haul', 'drin', 2]] },
+    { id: 'tragen', w: 2, max: 2, los: [['tor', 'walk', 'stand', 1.5], ['haus', 'carry', 'drin', 2.4]] },
+    { id: 'plausch', w: 3, max: 4, los: [['platz', 'walk', PLAUSCH, 9]] },
+    { id: 'rast', w: 1.5, max: 2, los: [['frei', 'walk', 'sit', 9]] },
+  ],
+  mittel: [
+    { id: 'haemmern', w: 4, max: 1, los: [['amboss', 'walk', 'hammer', 11]] },
+    { id: 'fegen', w: 3, max: 2, los: [['frei', 'walk', 'sweep', 9]] },
+    { id: 'karre', w: 4, max: 1, los: [['haus', 'walk', 'drin', 1.6], ['tor', 'push', 'push', 2.5], ['haus', 'push', 'drin', 2]] },
+    { id: 'korn', w: 4, max: 3, los: [['feld', 'walk', 'reap', 11], ['haus', 'carry', 'drin', 2.4]] },
+    { id: 'korb', w: 3, max: 2, los: [['haus', 'walk', 'drin', 1.4], ['platz', 'carry', 'carry', 2.5], ['haus', 'carry', 'drin', 2]] },
+    { id: 'brunnen', w: 2, max: 1, los: [['platz', 'walk', 'bow', 3], ['haus', 'haul', 'drin', 2]] },
+    { id: 'fischen', w: 3, max: 2, los: [['wasser', 'walk', 'fish', 16], ['haus', 'walk', 'drin', 2]] },
+    { id: 'holz', w: 2, max: 1, los: [['holz', 'walk', 'chop', 9]] },
+    { id: 'fass', w: 2, max: 1, los: [['trommel', 'walk', 'drum', 11]] },
+    { id: 'plausch', w: 2.5, max: 4, los: [['platz', 'walk', PLAUSCH, 9]] },
+  ],
+  neu: [
+    { id: 'telefon', w: 4, max: 2, los: [['frei', 'walk', 'phone', 9]] },
+    { id: 'koffer', w: 3.5, max: 2, los: [['haus', 'walk', 'drin', 1.6], ['tor', 'roll', 'stand', 0.4], ['haus', 'roll', 'drin', 2]] },
+    { id: 'fegen', w: 3, max: 1, los: [['frei', 'walk', 'sweep', 9]] },
+    { id: 'liefern', w: 4, max: 2, los: [['tor', 'walk', 'stand', 0.6], ['haus', 'carry', 'drin', 1.4]] },
+    { id: 'sackkarre', w: 2.5, max: 1, los: [['haus', 'walk', 'drin', 1.6], ['tor', 'push', 'push', 1.6], ['haus', 'push', 'drin', 2]] },
+    { id: 'werkzeug', w: 4, max: 1, los: [['haus', 'walk', 'drin', 1.4], ['kasten', 'haul', 'repair', 12], ['haus', 'haul', 'drin', 2]] },
+    { id: 'werkbank', w: 2.5, max: 1, los: [['holz', 'walk', 'hammer', 9]] },
+    { id: 'garten', w: 2, max: 2, los: [['feld', 'walk', 'hoe', 8]] },
+    { id: 'eimertrommel', w: 2, max: 1, los: [['trommel', 'walk', 'drum', 12]] },
+    { id: 'fischen', w: 2, max: 1, los: [['wasser', 'walk', 'fish', 16]] },
+    { id: 'plausch', w: 2.5, max: 4, los: [['platz', 'walk', PLAUSCH, 8]] },
+  ],
+};
+export const SPIEL = [
+  { id: 'drachen', w: 4, max: 1, los: [['wiese', 'run', 'kite', 20]] },
+  { id: 'toben', w: 3, max: 9, los: [['frei', 'run', 'stand', 0.5], ['frei', 'run', 'wave', 0.9], ['frei', 'run', 'stand', 0.4], ['frei', 'run', 'raise', 1.2]] },
+  { id: 'hocken', w: 0.8, max: 1, los: [['frei', 'run', 'sit', 5]] },
+];
+// Werkstücke, die fest im Ort stehen. dx, dy: wo der Mensch daneben steht
+const PIECES = { stamm: ['feuer', 'trommel', 'holz'], mittel: ['amboss', 'trommel', 'holz'], neu: ['kasten', 'holz', 'trommel'] };
+const BESIDE = { feuer: [12, 0.4], holz: [11.5, 0.6], amboss: [10.5, 0.4], kasten: [12.5, 1], trommel: [0, -1.8] };
+
+// ---------- Anlässe: gehen dem Alltag vor, der erste passende gilt ----------
+//   da(town, state)      Angaben zum Anlass oder null; dreimal je Sekunde gefragt
+//   wer(p, o)            betrifft es diesen Menschen? p.cid = Kult oder null, p.kind = Kind
+//   wohin(p, o, town)    Ziel in Ortskoordinaten { x, y } oder null (bleiben, wo man ist)
+//   mit, tut(p, o, t)    Haltung unterwegs und am Ziel;  blick(p, o) = x-Wert, zu dem man schaut
+//   eile                 Faktor auf das Tempo;  ab(p) = Verzögerung in Sekunden, damit nicht alle zugleich losgehen
+const SIDES = [0.05, 3.09, 0.5, 2.64, -0.42, 3.56];         // neben dem Anführer: nicht hinter seinem Schein, nicht auf seinem Namen
+export const ANLAESSE = [
+  {
+    id: 'anfuehrer', mit: 'run', eile: 1.25,
+    da(town, state) { const { s, ground } = town, list = state.cults.filter((c) => c.alive && c.leader.dead <= 0 && dist(c.leader, s) < ground.R + 78); return list.length ? { list, s } : null; },
+    leader: (p, o) => (p.cid === null ? o.list[0] : o.list.find((c) => c.id === p.cid)),
+    wer(p, o) { return p.kind && !!this.leader(p, o); },
+    wohin(p, o, town) { const L = this.leader(p, o).leader, lx = L.x - o.s.x, ly = L.y - o.s.y; for (let k = 0; k < 6; k++) { const a = SIDES[(p.nr + k) % 6], r = 43 + (p.nr % 3) * 6, q = { x: lx + Math.cos(a) * r, y: ly + 4 + Math.sin(a) * r }; if (town.ground.open(q.x, q.y)) return q; } const g = town.ground, k = g.nearest(lx, ly, (i) => g.reach[i] === 1 && g.cost[i] < 3 && Math.hypot(g.at(i).x - lx, g.at(i).y - ly) > 40 + (p.nr % 3) * 6); return k < 0 ? null : g.at(k); },
+    tut: (p, o, t) => ['wave', 'raise', 'wave', 'stand'][Math.floor(t * 0.5 + p.seed) & 3],
+    blick(p, o) { return this.leader(p, o).leader.x - o.s.x; },
+    ab: (p) => 0.2 + hash2(p.seed, 3, 41) * 0.7,
+  },
+];
+
+// ---------- Begehbarer Grund ----------
+const CELL = 7, WALL = 9;                                // Kosten je Feld: 1 frei, 2 abseits, 5 eng (Dachkante, Baum, fern jeder freien Stelle), 9 gesperrt
+const G = new Float32Array(3600), FROM = new Int16Array(3600), DONE = new Uint8Array(3600);
+class Ground {
+  constructor(state, s, lay, T) {
+    const R = this.R = SETTLEMENT_RADIUS[s.size], pl = lay.places ?? {}, far = [...(pl.felder ?? []), ...(pl.tore ?? []), pl.wasser].filter(Boolean);
+    const H = this.H = Math.min(200, Math.max(R + 58, ...far.map((q) => Math.max(Math.abs(q.x), Math.abs(q.y)) + 26))), n = this.n = Math.ceil((2 * H) / CELL), cost = this.cost = new Uint8Array(n * n);
+    this.T = T; this.s = s; this.lay = lay; this.town = pl.platz ?? { x: 0, y: 0 };
+    const w = pl.wasser, l = w ? Math.hypot(w.x, w.y) : 0; this.bay = l && l < R + 10 ? { x: w.x / l, y: w.y / l, c: l + 3 } : null;   // Hafen: hinter der Uferstelle ist Wasser, auch auf dem Ortsbogen
+    const solid = [...state.buildings.map((b) => ({ x: b.x - s.x, y: b.y - s.y, r: b.type === 'thron' ? 62 : b.type === 'tempel' ? 36 : 24 })), ...state.kraftorte.map((k) => ({ x: k.x - s.x, y: k.y - s.y, r: 44 }))].filter((b) => Math.hypot(b.x, b.y) < H * 1.5);
+    const trees = this.trees(H), rs = T.roads.near(s.x - H, s.y - H, s.x + H, s.y + H), spots = lay.spots, N = n + 1, wet = new Uint8Array(N * N), near = R < 50 ? 85 : 110;
+    const m = lay.mark, box = lay.town?.box, mark = m && box ? { x: m.x, y: m.y, w: box.w - 1, up: box.up, dn: box.dn } : null; this.mark = mark;   // Wahrzeichen sperrt, falls der Grundriss es verrät
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i * CELL - H, y = j * CELL - H; wet[j * N + i] = this.wet(x, y) ? 1 : 0; }   // Ecken: Ufer wird nirgends angeschnitten
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const x = (i + 0.5) * CELL - H, y = (j + 0.5) * CELL - H, d = Math.hypot(x, y); let c = 1;
+      if (wet[j * N + i] || wet[j * N + i + 1] || wet[j * N + N + i] || wet[j * N + N + i + 1]) c = WALL;
+      else if (d > R + 6) {
+        if (solid.some((b) => (b.x - x) ** 2 + (b.y - y) ** 2 < b.r * b.r)) c = WALL;
+        else if (d > R + 24) { c = T.roads.dist(s.x + x, s.y + y, rs) < 12 ? 1 : 2; if (trees.some((q) => Math.abs(q.x - x) < q.r + 3 && y - q.y > -q.r * 2.2 && y < q.y + 3)) c = 5; }
+      } else if (!spots.some((q) => (q.x - x) ** 2 + (q.y - y) ** 2 < near)) c = 5;
+      if (mark && Math.abs(x - mark.x) < mark.w && y > mark.y - mark.up - 1 && y < mark.y + mark.dn) c = WALL;
+      for (const h of lay.houses) { const dx = Math.abs(x - h.x), dy = y - h.y; if (dx < h.r * 0.82 + 1.5 && dy > -h.r * 1.15 && dy < h.r * 0.4 + 2) { c = WALL; break; } if (dx < h.r * 1.08 + 3 && dy > -h.r * 1.8 && dy < h.r * 0.62 + 4) c = Math.max(c, 5); }
+      cost[j * n + i] = c;
     }
-  };
-  for (const p of info.parts) crowd(p.cid, Math.min(12, Math.ceil(s.f[p.cid] / 5)), (q) => sectorAt(info.parts, q.a) === p, state.cults[p.cid].color);
-  crowd(null, Math.min(5, Math.ceil(unaffiliated(s) / 10)), () => true, null);
-  list.sort((a, b) => a[1] - b[1]);
-  for (const [x, y, c, v, pose, f, flip] of list) figureSprite(state.epoch, v, pose, f, c, dark, res).put(ctx, x, y, 0.9, flip);
+    // Nur was vom Platz aus zu Fuß erreichbar ist, zählt
+    const reach = this.reach = new Uint8Array(n * n), first = this.nearest(this.town.x, this.town.y, (k) => cost[k] < 4), list = first < 0 ? [] : [first]; if (first >= 0) reach[first] = 1;
+    while (list.length) { const k = list.pop(), i = k % n; for (const [d, ok] of [[-1, i > 0], [1, i < n - 1], [-n, k >= n], [n, k < n * n - n]]) if (ok && !reach[k + d] && cost[k + d] < WALL) { reach[k + d] = 1; list.push(k + d); } }
+  }
+  wet(x, y) { const d = Math.hypot(x, y), b = this.bay; return b && d < this.R + 1 ? x * b.x + y * b.y > b.c : d > this.R + 3 && this.T.sheetAt(this.s.x + x, this.s.y + y) < 2; }
+  trees(H) { const { T, s } = this, out = []; for (let bj = Math.floor((s.y - H) / 300); bj <= Math.floor((s.y + H) / 300); bj++) for (let bi = Math.floor((s.x - H) / 300); bi <= Math.floor((s.x + H) / 300); bi++) if (bi >= 0 && bj >= 0) for (const [x, y, size, set] of T.block(bi, bj)) if ((set === 'tree' || set === 'rock') && Math.abs(x - s.x) < H && Math.abs(y - s.y) < H) out.push({ x: x - s.x, y: y - s.y, r: (set === 'tree' ? 9 : 6) * size }); return out; }
+  cell(x, y) { const i = Math.floor((x + this.H) / CELL), j = Math.floor((y + this.H) / CELL); return i < 0 || j < 0 || i >= this.n || j >= this.n ? -1 : j * this.n + i; }
+  open(x, y, most = 4) { const k = this.cell(x, y); return k >= 0 && this.reach[k] === 1 && this.cost[k] < most; }
+  at(k) { return { x: ((k % this.n) + 0.5) * CELL - this.H, y: (Math.floor(k / this.n) + 0.5) * CELL - this.H }; }
+  nearest(x, y, ok) { let best = -1, d0 = 1e9; for (let k = 0; k < this.cost.length; k++) { if (!ok(k)) continue; const q = this.at(k), d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d < d0) { d0 = d; best = k; } } return best; }
+  clear(a, b) { const l = dist(a, b), n = Math.ceil(l / 3); for (let k = 1; k < n; k++) { const c = this.cell(a.x + ((b.x - a.x) * k) / n, a.y + ((b.y - a.y) * k) / n); if (c < 0 || this.cost[c] > 2) return false; } return true; }
+  // Wegpunkte von a nach b (ohne a): gerade, wenn frei, sonst um die Häuser herum
+  route(a, b) {
+    if (this.clear(a, b)) return [{ x: b.x, y: b.y }];
+    const { n, cost, reach } = this, ok = (k) => reach[k] === 1, snap = (q) => { const k = this.cell(q.x, q.y); return k >= 0 && ok(k) ? k : this.nearest(q.x, q.y, ok); }, from = snap(a), to = snap(b), N = n * n; if (from < 0 || to < 0) return [{ x: b.x, y: b.y }];
+    G.fill(1e9, 0, N); DONE.fill(0, 0, N); G[from] = 0; FROM[from] = -1; const heap = [from], tx = to % n, ty = Math.floor(to / n), est = (k) => Math.hypot((k % n) - tx, Math.floor(k / n) - ty);
+    while (heap.length) {
+      let m = 0, f0 = 1e9; for (let q = 0; q < heap.length; q++) { const f = G[heap[q]] + est(heap[q]); if (f < f0) { f0 = f; m = q; } }
+      const k = heap[m]; heap[m] = heap[heap.length - 1]; heap.pop(); if (k === to) break; if (DONE[k]) continue; DONE[k] = 1;
+      const i = k % n, j = Math.floor(k / n);
+      for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { if (!(u || v) || i + u < 0 || j + v < 0 || i + u >= n || j + v >= n) continue; const e = k + v * n + u; if (DONE[e] || !reach[e] || (u && v && (cost[k + u] === WALL || cost[k + v * n] === WALL))) continue; const g = G[k] + (u && v ? 1.41 : 1) * cost[e]; if (g < G[e]) { G[e] = g; FROM[e] = k; heap.push(e); } }
+    }
+    const raw = []; for (let k = to; k >= 0 && k !== from; k = FROM[k]) raw.unshift(this.at(k)); raw.push({ x: b.x, y: b.y });
+    // Überflüssige Knicke auslassen
+    const out = []; let here = a; for (let i = 0; i < raw.length;) { let j = Math.min(raw.length - 1, i + 14); while (j > i && !this.clear(here, raw[j])) j--; here = raw[j]; out.push(here); i = j + 1; }
+    return out;
+  }
 }
 
-export function drawWanderer(ctx, w, state, pal, t, night) {
+// ---------- Schar eines Orts ----------
+export class Crowd {
+  constructor(s) { this.s = s; this.folk = []; this.count = {}; this.drawn = []; this.next = 0; this.last = -9; this.calls = []; }
+  // Grundriss oder Bauwerke haben sich geändert: Grund und Stellen neu bestimmen, wer unterwegs ist, sucht neu
+  settle(state, T, lay) {
+    const { s } = this, g = this.ground = new Ground(state, s, lay, T), R = g.R, pl = lay.places ?? {}, ep = state.epoch, list = this.stations = [];
+    const add = (art, x, y, o) => { if (g.open(x, y, WALL)) list.push({ art, x, y, a: Math.atan2(y, x), by: null, dir: 0, ...o }); };
+    for (const h of lay.houses) add('haus', h.x + h.r * 0.12, h.y + h.r * 0.62 + 5, { door: { x: h.x + h.r * 0.12, y: h.y + h.r * 0.45 } });
+    const c = g.town, cr = pl.platz ? 13 : 18; for (let k = 0; k < 12; k++) { const a = (k / 12) * 6.283, x = c.x + Math.cos(a) * cr, y = c.y + Math.sin(a) * cr * 0.84; if (g.open(x, y)) add('platz', x, y, { dir: Math.cos(a) > 0 ? -1 : 1 }); }
+    for (const q of lay.spots) { const d = Math.hypot(q.x, q.y); if (d < R + 1 && g.open(q.x, q.y, 3)) add('frei', q.x, q.y); }
+    const tore = pl.tore?.length ? pl.tore : this.gates(state, R), felder = pl.felder?.length ? pl.felder : this.meadows(tore, R);
+    // Wiese am Ortsrand, seitlich und oben: Dort stört ein Drachen weder Häuser noch Ortsschild
+    for (let k = 0; k < 14; k++) { const a = Math.PI - 0.2 + (k / 13) * (Math.PI + 0.4), x = Math.cos(a) * (R + 30), y = Math.sin(a) * (R + 26); if (Math.abs(x) > 34 && g.open(x, y, 3) && !felder.some((q) => dist(q, { x, y }) < 21) && !lay.houses.some((h) => dist(h, { x, y }) < h.r + 13)) add('wiese', x, y); }
+    for (const q of tore) for (const [dx, dy] of [[0, 0], [-8, 5], [9, 3]]) if (g.open(q.x + dx, q.y + dy)) add('tor', q.x + dx, q.y + dy);
+    for (const q of felder) for (const [dx, dy] of [[-12, 1.5], [12, 2.5], [-3, 5]]) if (g.open(q.x + dx, q.y + dy, WALL)) add('feld', q.x + dx, q.y + dy, { dir: dx > 0 ? -1 : 1 });
+    if (pl.wasser !== null) this.shore(g, R, pl.wasser);
+    this.pieces = this.furnish(ep, g, R, lay); if (!pl.felder?.length) this.beds = felder.map((q, k) => ({ stueck: 'beet', x: q.x, y: q.y, dir: k % 2 ? -1 : 1 })); else this.beds = []; for (const q of this.pieces) { const [dx, dy] = BESIDE[q.stueck]; add(q.stueck, q.x - dx * q.dir, q.y + dy, { dir: q.dir }); }
+    for (const p of this.folk) { this.leave(p); if (p.zu <= 0) { if (!g.open(p.x, p.y, WALL)) { const k = g.nearest(p.x, p.y, (i) => g.reach[i] === 1); if (k >= 0) Object.assign(p, g.at(k)); } p.st = 'tut'; p.pose = 'stand'; p.until = this.last + hash2(p.seed, p.turn, 67) * 2; } else p.st = 'drin'; }
+    this.lay = lay; this.sig = this.solid(state);
+  }
+  solid(state) { const { s } = this; let n = 0; for (const b of state.buildings) if (Math.abs(b.x - s.x) < 170 && Math.abs(b.y - s.y) < 170) n = (n * 31 + b.id + 1) | 0; return n; }
+  // Wo Straßen den Ort verlassen
+  gates(state, R) { const { s } = this, out = []; for (const r of state.roads ?? []) { if (r.a !== s.id && r.b !== s.id) continue; const dx = r.cx - s.x, dy = r.cy - s.y, l = Math.hypot(dx, dy) || 1; out.push({ x: (dx / l) * (R + 16), y: (dy / l) * (R + 16) }); } return out; }
+  // Eigene Beete, solange der Grundriss keine Felder nennt; nicht unter dem Ortsschild
+  meadows(tore, R) { const out = []; for (let k = 0; k < 9 && out.length < 2; k++) { const a = this.s.id * 1.7 + k * 2.1, q = { x: Math.cos(a) * (R + 32), y: Math.sin(a) * (R + 30) }; if (q.y > -R * 0.35 && this.ground.open(q.x, q.y, 3) && tore.every((o) => dist(o, q) > 26)) out.push(q); } return out; }
+  // Ufer: Hier steht man trocken, und die Angel reicht nach links oder rechts ins Wasser
+  shore(g, R, near) {
+    const c = near ?? { x: 0, y: 0 }, found = [];
+    for (let k = 0; k < g.cost.length; k++) { if (!g.reach[k] || g.cost[k] > 5) continue; const q = g.at(k); if (!g.bay && Math.hypot(q.x, q.y) < R - 4) continue; for (const d of [-1, 1]) { let x = q.x; for (let i = 0; i < 6 && !g.wet(x + d * 3, q.y); i++) x += d * 1.5; if (g.wet(x + d * 15, q.y) && g.wet(x + d * 18, q.y + 2) && Math.abs(x - q.x) < 8) found.push({ x, y: q.y, dir: d, l: dist(q, c) + Math.abs(q.y - c.y) * 0.3 }); } }
+    // Hafen: Stellen entlang der Kaikante
+    const b = g.bay; if (b) for (let t = -R; t <= R; t += 7) { const x = b.x * (b.c - 3.5) - b.y * t, y = b.y * (b.c - 3.5) + b.x * t; if (Math.hypot(x, y) > R - 5 || !g.open(x, y, WALL)) continue; for (const d of [-1, 1]) if (g.wet(x + d * 15, y + 2) && Math.hypot(x + d * 15, y + 2) < R) found.push({ x, y, dir: d, l: Math.abs(t) * 0.5 - 20 }); }
+    found.sort((a, b) => a.l - b.l); const out = []; for (const q of found) if (out.length < 4 && out.every((o) => dist(o, q) > 15)) { out.push(q); this.stations.push({ art: 'wasser', x: q.x, y: q.y, a: Math.atan2(q.y, q.x), by: null, dir: q.dir, wurf: Math.hypot(q.x + q.dir * 16, q.y + 3) }); }
+  }
+  // Werkstücke auf freie Stellen verteilen, möglichst weit auseinander
+  furnish(ep, g, R, lay) {
+    const out = [], doors = this.stations.filter((q) => q.art === 'haus'), kinds = PIECES[ep], n = this.s.size ? 3 : 2;
+    for (let k = 0; k < n; k++) {
+      const kind = kinds[this.s.size ? k : (k + (k ? this.s.id % 2 : 0)) % 3], [dx] = BESIDE[kind]; let best = null, most = 5;
+      for (const q of lay.spots) { const d = Math.hypot(q.x, q.y); if (d > R - 5 || dist(q, g.town) < 21 || (g.mark && Math.abs(q.x - g.mark.x) < g.mark.w + 9 && q.y > g.mark.y - g.mark.up - 5 && q.y < g.mark.y + g.mark.dn + 8)) continue; for (const dir of [1, -1]) { if (!g.open(q.x, q.y, 3) || !g.open(q.x - dx * dir, q.y) || !g.open(q.x - dx * dir * 0.5, q.y)) continue; const room = Math.min(26, ...out.map((o) => dist(o, q)), ...doors.map((o) => dist(o, q) * 1.6)) + hash2(this.s.id, q.x * 7 | 0, k) * 6; if (room > most) { most = room; best = { stueck: kind, x: q.x, y: q.y, dir }; } } }
+      if (best) { out.push(best); const c = g.cell(best.x, best.y); g.cost[c] = Math.max(g.cost[c], 4); }
+    }
+    return out;
+  }
+
+  // ---------- Wer lebt hier? ----------
+  // Zahlen je Gruppe nachführen: Übertritte wechseln nur die Farbe, wer dazukommt, tritt aus einem Haus
+  census(info, now, fresh) {
+    const { s, folk } = this, want = new Map(); for (const p of info.parts) want.set(p.cid, Math.min(12, Math.ceil(s.f[p.cid] / 5))); want.set(null, Math.min(6, Math.ceil(unaffiliated(s) / 9)));
+    const have = new Map(); for (const p of folk) if (!p.weg) have.set(p.cid, (have.get(p.cid) ?? 0) + 1);
+    for (const [cid, n] of have) for (let over = n - (want.get(cid) ?? 0); over > 0; over--) {
+      const p = folk.findLast((o) => !o.weg && o.cid === cid), to = [...want].find(([c, w]) => c !== cid && w > (have.get(c) ?? 0)); have.set(cid, have.get(cid) - 1);
+      if (to) { p.von = cid; p.wende = now; p.cid = to[0]; have.set(to[0], (have.get(to[0]) ?? 0) + 1); } else p.weg = now;
+    }
+    for (const [cid, n] of want) for (let i = have.get(cid) ?? 0; i < n; i++) this.join(cid, i, now, fresh);
+    const rank = new Map(); for (const p of folk) { const i = rank.get(p.cid) ?? 0; p.rang = i; p.schar = want.get(p.cid) ?? 1; rank.set(p.cid, i + 1); }
+  }
+  join(cid, i, now, fresh) {
+    const seed = this.s.id * 53 + i * 7 + (cid ?? 9) * 3 + (fresh ? 0 : Math.floor(now) * 11), v = variantOf(seed), kind = this.folk.filter((o) => o.cid === cid && o.kind && !o.weg).length < Math.floor((i + 3) / 5);
+    const p = { seed, nr: this.folk.length, cid, kind, v: kind ? v - (v % 5) + 2 : v % 5 === 2 ? v - 2 : v, x: 0, y: 0, st: 'tut', pose: 'stand', act: null, k: 0, turn: 0, ziel: null, path: null, go: hash2(seed, 1, 9) * 20, flip: hash2(seed, 3, 8) < 0.5, tempo: (0.86 + hash2(seed, 7, 8) * 0.28) * (v % 5 === 3 && !kind ? 0.72 : 1), until: 0, a: fresh ? 1 : 0, zu: 0, klapp: -9, ruf: null };
+    const door = this.pick(p, 'haus') ?? this.stations[0]; if (door) { p.x = door.x; p.y = door.y; } this.folk.push(p);
+    p.tuer = door?.door ?? null; if (!fresh) { p.st = 'drin'; p.zu = 1; p.until = now + hash2(seed, 5, 5) * 2; return; }
+    // Erster Blick auf den Ort: Alle sind schon mitten in etwas
+    this.choose(p, now); if (!p.act) return; p.k = Math.floor(hash2(seed, 8, 3) * p.act.los.length); const at = this.pick(p, p.act.los[p.k][0]); if (!at) return;
+    this.take(p, at); p.x = at.x; p.y = at.y; this.arrive(p, now); p.until = now + hash2(seed, 9, 3) * p.act.los[p.k][3];
+    if (p.st === 'rein') { p.st = 'drin'; p.zu = 1; } else if (hash2(seed, 10, 3) < 0.5 && !land.calm) { this.advance(p, now); if (p.st === 'geht') this.walk(p, hash2(seed, 11, 3) * 5, now); if (p.st === 'rein') { p.st = 'drin'; p.zu = 1; } }
+  }
+
+  // ---------- Entscheiden ----------
+  mine(p, q) { const { parts } = this.info; return p.cid === null || !parts.length || sectorAt(parts, q.a).cid === p.cid; }
+  // Gerade benutzbar? Das Papier eines Kultgebiets deckt Wasser zu, und ein Drachen steht mit dem Wind vom Ort weg
+  fit(p, q) { return (!q.by || q.by === p) && (q.art !== 'wiese' || q.x * land.dir > 0) && (!q.wurf || q.wurf < this.ground.R + 1 || q.wurf > this.info.r + 6); }
+  // Freie Stelle einer Art: im eigenen Sektor, sonst (nur bei gemeinsamen Orten) die nächste zum Sektor
+  pick(p, art) {
+    const own = [], all = []; for (const q of this.stations) if (q.art === art && q !== p.ziel && this.fit(p, q)) { all.push(q); if (this.mine(p, q)) own.push(q); }
+    if (own.length) { const lone = own.filter((q) => !this.folk.some((o) => o !== p && o.ziel && dist(o.ziel, q) < 11)), l = lone.length ? lone : own; return l[Math.floor(hash2(p.seed, p.turn * 8 + p.k, 61) * l.length)]; }
+    if (!all.length || art === 'frei' || art in BESIDE) return null; const part = this.info.parts.find((o) => o.cid === p.cid), m = part ? (part.a0 + part.a1) / 2 : 0; return all.reduce((a, b) => (Math.cos(b.a - m) > Math.cos(a.a - m) ? b : a));
+  }
+  take(p, q) { this.free(p); p.ziel = q; if (q.art && q.art !== 'haus') q.by = p; }
+  free(p) { if (p.ziel?.by === p) p.ziel.by = null; p.ziel = null; }
+  leave(p) { this.free(p); if (p.act) { this.count[p.act.id]--; p.act = null; } p.path = null; }
+  // Nächste Beschäftigung: was beliebt ist und gerade zu selten vorkommt
+  choose(p, now) {
+    const was = p.act; this.leave(p); p.turn++; let best = null, low = 1e9; const list = p.kind ? SPIEL : ALLTAG[this.ep];
+    for (let k = 0; k < list.length; k++) { const o = list[k], n = this.count[o.id] ?? 0; if (n >= o.max || (o.id === 'drachen' && (land.storm > 0.4 || land.rain > 0.5 || hash2(p.seed, p.turn, 66) > 0.4))) continue; const u = (n + 0.15 + hash2(p.seed + p.turn * 31, k, 62) + (o === was ? 0.8 : 0)) / o.w; if (u < low && this.stations.some((q) => q.art === (o.los[0][0] === 'haus' ? o.los[1][0] : o.los[0][0]) && this.fit(p, q) && (this.mine(p, q) || !(q.art === 'frei' || q.art in BESIDE)))) { low = u; best = o; } }
+    p.act = best; p.k = 0; if (best) this.count[best.id] = (this.count[best.id] ?? 0) + 1; else p.until = now + 2;
+  }
+  // Nächster Schritt des Ablaufs. Wege zu suchen kostet, deshalb nur wenige je Bild
+  advance(p, now) {
+    if (paths.left <= 0) { p.until = now + 0.05; return; } paths.left--;
+    if (p.act && p.k + 1 < p.act.los.length) p.k++; else this.choose(p, now); if (!p.act) { p.pose = 'stand'; return; }
+    const to = this.pick(p, p.act.los[p.k][0]); if (!to) { this.leave(p); p.until = now + 1 + hash2(p.seed, p.turn, 63); p.turn++; p.pose = 'stand'; return; }
+    this.take(p, to); this.start(p, to, p.act.los[p.k][1], now);
+  }
+  start(p, to, mit, now) { if (p.st !== 'geht' || p.mit !== mit) p.klapp = now; p.path = this.ground.route(p, to); p.i = 0; p.st = 'geht'; p.mit = mit; }
+  arrive(p, now) {
+    const step = p.act?.los[p.k], q = p.ziel; p.path = null; p.klapp = now; if (!step) { p.st = 'tut'; p.pose = 'stand'; p.until = now; return; }
+    p.until = now + step[3] * (0.75 + hash2(p.seed, p.turn, 64) * 0.5);
+    if (step[2] === 'drin') { p.st = 'rein'; p.tuer = q.door ?? null; } else { p.st = 'tut'; p.pose = step[2]; if (q.dir) p.flip = q.dir < 0; }
+  }
+
+  // ---------- Bewegen ----------
+  walk(p, sec, now) {
+    let left = sec * (PACE[p.mit] ?? 12) * p.tempo * (p.ruf?.def.eile ?? 1);
+    while (left > 0 && p.path) { const q = p.path[p.i], dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy); if (Math.abs(dx) > d * 0.25 && d > 0.4) p.flip = dx < 0; if (d > left) { p.x += (dx / d) * left; p.y += (dy / d) * left; p.go += left; return; } p.x = q.x; p.y = q.y; p.go += d; left -= d; if (++p.i >= p.path.length) { if (p.ruf) { p.path = null; p.st = 'tut'; p.klapp = now; } else this.arrive(p, now); } }
+  }
+  jump(p, q, now) { p.x = q.x; p.y = q.y; p.a = 0; p.path = null; p.klapp = now - 9; }   // ohne Bewegung: woanders neu einblenden
+  // Anlass verfolgen: Ziel ab und zu neu bestimmen, wenn es sich bewegt
+  heed(p, now, t) {
+    const { def, o } = p.ruf; if (now < p.ab) return; if (now > p.neu) {
+      p.neu = now + 0.4; const q = def.wohin(p, o, this);
+      if (q && dist(q, p.path ? p.path[p.path.length - 1] : p) > (p.path ? 9 : 14)) { if (land.calm) this.jump(p, q, now); else if (paths.left > 0) { paths.left--; this.start(p, q, def.mit, now); } }
+    }
+    if (p.st !== 'geht') { p.pose = def.tut(p, o, t); const x = def.blick?.(p, o); if (x !== undefined) p.flip = x < p.x; }
+  }
+  listen(state, now) {
+    this.calls = []; for (const def of ANLAESSE) { const o = def.da(this, state); if (o) this.calls.push({ def, o }); }
+    for (const p of this.folk) {
+      const c = this.calls.find((q) => q.def.wer(p, q.o)) ?? null; if (c && p.ruf?.def === c.def) { p.ruf.o = c.o; continue; } if (!c && !p.ruf) continue;
+      this.leave(p); p.ruf = c ? { ...c } : null; if (p.st === 'geht') { p.st = 'tut'; p.pose = 'stand'; } if (c) { p.ab = now + (c.def.ab?.(p) ?? 0); p.neu = 0; p.until = Math.min(p.until, p.ab); } else p.until = now + 0.3 + hash2(p.seed, p.turn, 65) * 1.2;
+    }
+  }
+  update(state, info, now, renderer) {
+    const { s } = this, away = now - this.last > 3; let fresh = this.last < 0 || now < this.last; const dt = fresh ? 0 : Math.min(0.1, now - this.last), lay = planOf(state, s); this.last = now; this.ep = state.epoch; this.info = info;
+    if (this.lay !== lay || this.T !== renderer.terrain || (now > this.next && this.sig !== this.solid(state))) {
+      if (away) { this.folk.length = 0; this.count = {}; fresh = true; paths.left = 40; }   // lange nicht gesehen und umgebaut: alle sind wieder mitten in etwas
+      this.T = renderer.terrain; this.settle(state, this.T, lay);
+    }
+    if (now > this.next || fresh) { this.next = now + 0.33; this.census(info, now, fresh || !this.folk.length); this.listen(state, now); }
+    for (let i = this.folk.length - 1; i >= 0; i--) {
+      const p = this.folk[i], calm = land.calm; if (p.weg) { p.a -= dt * 2.2; if (p.a <= 0) { this.leave(p); this.folk.splice(i, 1); } continue; }
+      // Haus: hineinklappen, drinnen warten, mit dem nächsten Weg in der Hand herausklappen
+      if (calm && p.zu > 0) { p.zu = 0; p.st = 'tut'; p.pose = 'stand'; }
+      if (p.st === 'rein') { p.zu = clamp01(p.zu + dt * 3); if (p.zu >= 1) p.st = 'drin'; continue; }
+      if (p.st === 'drin') { if (now < p.until) continue; if (p.ruf) { p.st = 'raus'; p.mit = 'walk'; } else { this.advance(p, now); if (p.st === 'geht') p.st = 'raus'; } continue; }
+      if (p.st === 'raus') { p.zu = clamp01(p.zu - dt * 3); if (p.zu <= 0) { p.st = p.path ? 'geht' : 'tut'; p.klapp = now - 9; } continue; }
+      if (p.ruf) this.heed(p, now, now); else if (calm) { if (p.st === 'geht') { this.jump(p, p.path[p.path.length - 1], now); this.arrive(p, now); if (p.st === 'rein') { p.st = 'tut'; p.pose = 'stand'; } } continue; }
+      if (p.st === 'geht') { if (!p.wartet) this.walk(p, dt, now); } else if (!p.ruf && now >= p.until) this.advance(p, now);
+    }
+    return dt;
+  }
+}
+
+const crowds = new WeakMap();                              // Scharen hängen an den Orten des Spielstands und verschwinden mit ihnen
+export const paths = { left: 0 };                        // so viele Wege darf das laufende Bild noch suchen
+export const crowdOf = (s) => crowds.get(s) ?? null;
+const sizeAt = (z) => 0.92 - 0.14 * clamp01((z - 0.9) / 0.8);   // nah etwas kleiner, damit Häuser größer wirken als Leute
+let frameAt = -1, shown = 0, opened = 0;
+export function drawPeople(ctx, state, s, look, t, night, info) {
+  if (frameAt !== t) { frameAt = t; shown = opened = 0; paths.left = 3; }
+  let c = crowds.get(s); if (!c) crowds.set(s, (c = new Crowd(s))); const first = c.last < 0; if (first) { if (opened++) return; if (!c.lay) { c.T = info.renderer.terrain; c.settle(state, c.T, planOf(state, s)); return; } paths.left = 40; }   // je Bild höchstens ein neuer Ort: erst der Grund, dann die Leute
+  const dt = c.update(state, look, t, info.renderer); if (first) paths.left = 0;
+  // Von weiter weg weniger Leute: Gesten sollen einzeln lesbar bleiben
+  const z = info.zoom, share = (0.45 + 0.55 * clamp01((z - 0.5) / 0.7)) * (info.lowFx ? 0.6 : 1), size = sizeAt(z), dark = night > 0.5, ep = state.epoch, res = info.k > 2.4 ? 3.6 : 2.6, list = c.drawn; list.length = 0;
+  for (const p of c.folk) { const on = p.weg || p.rang < Math.max(1, Math.ceil(p.schar * share)) || (p.act?.id === 'drachen' && !info.lowFx); if (!p.weg) p.a = clamp01(p.a + (on ? dt : -dt) * 3); if (p.a > 0.02 && p.zu < 1 && shown < MOST) { shown++; list.push(p); } }
+  for (const q of c.pieces) list.push(q);
+  list.sort((a, b) => a.y - b.y); for (const q of c.beds) workpiece(ep, 'beet', 0, dark, res).put(ctx, s.x + q.x, s.y + q.y, 1, q.dir < 0);
+  let kites = null;
+  for (const p of list) {
+    if (p.stueck) {
+      const still = land.calm || p.stueck !== 'feuer'; workpiece(ep, p.stueck, still ? 0 : Math.floor(t * 6 + p.x) % WORK_FRAMES.feuer, dark, res).put(ctx, s.x + p.x, s.y + p.y, size, p.dir < 0);
+      if (p.stueck === 'feuer') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, s.x + p.x, s.y + p.y - 5, still ? 17 : 17 + Math.sin(t * 9 + p.x) * 1.6, LIGHT.ember, 0.3 + night * 0.45); ctx.globalCompositeOperation = 'source-over'; } continue;
+    }
+    const go = p.st === 'geht' || p.st === 'raus', pose = go ? p.mit : Array.isArray(p.pose) ? p.pose[Math.floor(t * 0.45 + p.seed * 0.37) % p.pose.length] : p.pose, steps = STEPS.has(pose);
+    const f = land.calm ? 0 : steps ? (p.st === 'geht' ? Math.floor(p.go / STRIDE[pose]) & 3 : 0) : folkFrame(pose, t, p.seed), e = figureSprite(ep, p.v, pose, f, p.cid === null ? null : state.cults[p.cid].color, dark, res); p.wartet = go && !STEPS.has(e.pose);
+    // Papier klappt: durch die Tür schmal werden, bei jeder neuen Haltung kurz wenden
+    const u = p.zu, q = 1 - 0.55 * clamp01(1 - (t - p.klapp) / 0.16), w = (1 - u) * q; let x = s.x + p.x, y = s.y + p.y - 5.6 * size; if (u > 0 && p.tuer) { x += (p.tuer.x - p.x) * u; y += (p.tuer.y - p.y) * u; }
+    if (p.a < 1) ctx.globalAlpha = p.a; if (w < 1) { ctx.transform(w, 0, 0, 1, x * (1 - w), 0); e.put(ctx, x, y, size, p.flip); ctx.transform(1 / w, 0, 0, 1, x * (1 - 1 / w), 0); } else e.put(ctx, x, y, size, p.flip); ctx.globalAlpha = 1;
+    if (pose === 'kite' && !info.lowFx) (kites ??= []).push(p);
+  }
+  if (kites) for (const p of kites) drawKite(ctx, state, s, p, t, dark, info, res, size);
+}
+
+// Der Drachen steigt beim Ankommen auf und sinkt, bevor das Kind weiterläuft; er steht im Wind der Wetterlage
+function drawKite(ctx, state, s, p, t, dark, info, res, size) {
+  const up = clamp01((t - p.klapp) / 2.2) * clamp01((p.until - t) / 1.4), k = up * up * (3 - 2 * up), d = land.dir >= 0 ? 1 : -1, calm = land.calm, w = 0.4 + land.wind; if (k < 0.03) return;
+  const hx = s.x + p.x + (p.flip ? -3.7 : 3.7) * size, hy = s.y + p.y - 11.8 * size, sway = calm ? 0 : Math.sin(t * 1.3 + p.seed) * 5 * w, x = hx + d * (6 + 20 * k) + sway, y = hy - 6 - 36 * k + (calm ? 0 : Math.sin(t * 2.1 + p.seed * 2) * 2.6 * w);
+  ctx.strokeStyle = rgba(dark ? info.pal.paper : info.pal.shade, 0.6); ctx.lineWidth = 0.55; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.quadraticCurveTo((hx + x) / 2 + d * 3, (hy + y) / 2 + 8 * k, x, y); ctx.stroke();
+  const q = k * 0.4 + 0.6; ctx.save(); ctx.globalAlpha = p.a; ctx.translate(x, y); ctx.rotate(calm ? 0 : Math.sin(t * 1.7 + p.seed) * 0.22); ctx.scale(q * d, q); kiteSprite(state.epoch, p.seed, dark, res).put(ctx, 0, 0); ctx.restore();
+}
+
+export function drawWanderer(ctx, w, state, pal, t, night, info) {
   const c = w.cid === null ? null : state.cults[w.cid].color, pose = w.kind === 'fluechtling' ? 'carry' : 'walk';
-  figureSprite(state.epoch, variantOf(w.id * 13), pose, folkFrame(pose, t, w.id), c, night > 0.5, ctx.getTransform().a > 2.4 ? 3.6 : 2.6).put(ctx, w.x, w.y, 1.1, w.face < 0);
+  figureSprite(state.epoch, variantOf(w.id * 13), pose, folkFrame(pose, t, w.id), c, night > 0.5, info.k > 2.4 ? 3.6 : 2.6).put(ctx, w.x, w.y, sizeAt(info.zoom) * 1.15, w.face < 0);
 }
