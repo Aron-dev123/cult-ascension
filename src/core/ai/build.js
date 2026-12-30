@@ -1,7 +1,7 @@
 // Bauen: welcher Typ fehlt, wo bringt er am meisten, wann lohnt der Ausbau?
 import { BUILD } from '../config.js';
 import { unaffiliated, dist } from '../state.js';
-import { BUILDING_TYPES, build, canBuild, buildCost, upgrade, upgradeCost, isDone, isUnlocked, buildingStats } from '../buildings.js';
+import { BUILDING_TYPES, build, canBuild, buildCost, countOf, upgrade, upgradeCost, isDone, isUnlocked, buildingStats } from '../buildings.js';
 import { like, keepOfferings } from './mind.js';
 
 // Wie viele Gebäude je Typ zu dieser Größe passen (vor der Vorliebe)
@@ -61,9 +61,8 @@ export function bestSite(state, c, type, V) {
 
 // Der Spiegel baut, was der führende Kult hat.
 function wanted(state, c, P, V, type) {
-  const count = (cid) => state.buildings.reduce((n, b) => n + (b.cid === cid && b.type === type ? 1 : 0), 0);
-  const have = count(c.id);
-  if (P.copy && V.top) return Math.min(count(V.top.id) + 0.4, NEED[type](c, V) * 1.6 + 0.6) - have;
+  const have = countOf(state, c.id, type);
+  if (P.copy && V.top) return Math.min(countOf(state, V.top.id, type) + 0.4, NEED[type](c, V) * 1.6 + 0.6) - have;
   return NEED[type](c, V) * like(P.buildings, type) * P.build - have;
 }
 

@@ -6,12 +6,14 @@
 // state.rumors: die letzten zwölf Gerüchte { t, text, cid, sid }, neueste hinten.
 import { EVENTS } from './config.js';
 import { rand, range, pick } from './rng.js';
-import { dist, nearestSettlement } from './state.js';
-import { isDone } from './buildings.js';
+import { dist, nearest } from './state.js';
+import { hasDone, isDone } from './buildings.js';
+import { throneOf } from './rise.js';
+import { targets } from './ai/mind.js';
 import { EVENT_TEXT } from './data/events.js';
 import { VARIANTS, SAY, fill } from './data/stories.js';
-import { RUMOR_LIST, OPENINGS, SITUATIONS } from './data/rumors.js';
-import { TALE, DEEDS, taleOf, noteDeed, noteChoice, deedVals, fits, prune, pickFresh, tickEpithets } from './legend.js';
+import { RUMOR_LIST, OPENINGS } from './data/rumors.js';
+import { TALE, DEEDS, taleOf, noteDeed, noteChoice, deedVals, fits, prune, pickFresh, storyWeight, tickEpithets } from './legend.js';
 import { tickWonder } from './surprises.js';
 
 export { noteDeed, noteChoice };
@@ -30,7 +32,6 @@ export function tickTales(state, dt) {
 // ---------- Taten erkennen ----------
 
 const power = (c, id) => c.stats.powers[id] || 0;
-const hasTemple = (state, cid) => state.buildings.some((b) => b.cid === cid && b.type === 'tempel' && isDone(state, b));
 
 // Alles, was sich im nächsten Takt vergleichen lässt
 function snapshot(state) {
@@ -42,8 +43,8 @@ function snapshot(state) {
       alive: c.alive, peak: c.stats.peak, tier: c.tier, deaths: c.stats.deaths, broken: c.stats.broken, pacts: c.stats.pacts, feasts: c.stats.feasts,
       zorn: power(c, 'zorn'), zeichen: power(c, 'zeichen'), stolen: Math.floor((c.stats.stolen || 0) / 60),
       rise: !!c.rise, ready: c.duelReady, betray: c.ai?.betray?.target ?? null, with: { ...c.pacts }, aides: c.disciples.map((d) => d.id),
-      temple: old?.cults[i]?.temple || hasTemple(state, c.id),
-      throne: state.buildings.find((b) => b.type === 'thron' && b.cid === c.id)?.id ?? null,
+      temple: old?.cults[i]?.temple || hasDone(state, c.id, 'tempel'),
+      throne: throneOf(state, c.id)?.id ?? null,
     })),
     places: state.settlements.map((s) => ({ plague: s.plague, riot: s.riot, riotCid: s.riotCid, holy: s.holy, feast: s.feast, charter: s.lord?.charter ?? null })),
     cuts: Object.fromEntries(state.roads.filter((r) => r.cut > state.time).map((r) => [r.id, r.cut])),
@@ -53,7 +54,7 @@ function snapshot(state) {
 }
 
 function watch(state, seen) {
-  const now = state.time, sidAt = (p) => nearestSettlement(state, p.x, p.y)?.id ?? null;
+  const now = state.time, sidAt = (p) => nearest(state.settlements, p)?.id ?? null;
   const scars = state.scars.filter((r) => r.t >= seen.t).slice(seen.scars);
   const alive = (cid) => !!state.cults[cid]?.alive;
   const note = (what, who, more) => noteDeed(state, { what, who, ...more });
@@ -87,8 +88,8 @@ function watch(state, seen) {
       if (s) note('fest', c.id, { sid: s.id });
     }
     if (Math.floor((c.stats.stolen || 0) / 60) > o.stolen) note('abwerbung', c.id, { sid: at });
-    if (!o.temple && hasTemple(state, c.id)) note('tempel', c.id, { sid: sidAt(state.buildings.find((b) => b.cid === c.id && b.type === 'tempel' && isDone(state, b))) });
-    const throne = state.buildings.find((b) => b.type === 'thron' && b.cid === c.id);
+    if (!o.temple && hasDone(state, c.id, 'tempel')) note('tempel', c.id, { sid: sidAt(state.buildings.find((b) => b.cid === c.id && b.type === 'tempel' && isDone(state, b))) });
+    const throne = throneOf(state, c.id);
     if (throne && throne.id !== o.throne) note('thron', c.id, { sid: sidAt(throne) });
     for (const id of o.aides) {
       if (c.disciples.some((d) => d.id === id)) continue;
@@ -249,20 +250,18 @@ export function reaction(state, d, tale = taleOf(state)) {
   return SUCCESS.includes(d.what) || d.what === 'thron' ? say(d.who, 'triumph') : null;
 }
 
-const HOSTILE = ['abwerben', 'stoeren', 'duell', 'angriff'];
-
 function tickSay(state, tale) {
   // Das Gewichtigste der neuen Taten wartet auf seinen Auftritt
   for (const d of state.deeds) {
     if (d.id <= tale.heard) continue;
-    const r = reaction(state, d, tale), w = DEEDS[d.what] * (d.who === 0 || d.wen === 0 ? 2 : 1);
+    const r = reaction(state, d, tale), w = storyWeight(d);
     if (r && (!tale.speak || w >= tale.speak.w)) tale.speak = { ...r, w, until: state.time + TALE.sayKeep };
   }
   tale.heard = tale.n;
   if (tale.speak && state.time > tale.speak.until) tale.speak = null;
   if (state.time < tale.sayAt) return;
   if (!tale.speak && state.time - tale.spoke > TALE.sayIdle) {
-    const c = state.cults.find((o) => o.alive && o.ai && o.leader.dead <= 0 && o.ai.intent?.cid === 0 && HOSTILE.includes(o.ai.intent.kind));
+    const c = state.cults.find((o) => o.alive && o.leader.dead <= 0 && targets(o, 0));
     if (c) tale.speak = { cid: c.id, group: 'drohung', w: 0, until: state.time };
   }
   if (!tale.speak) return;

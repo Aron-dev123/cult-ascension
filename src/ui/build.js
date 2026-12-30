@@ -1,8 +1,8 @@
 // Bauen: Auswahl, Bauplatz, Karte eines Gebäudes, Thron mit Anspruch.
 import { BUILD, RISE } from '../core/config.js';
 import { EPOCHS } from '../core/data/epochs.js';
-import { riseClaim, riseStatus } from '../core/info.js';
-import { BUILDING_TYPES, isUnlocked, unlockLevel, buildCost, dealFor, canBuild, siteInfo, reach, buildingStats, canUpgrade, upgradeCost, isDone } from '../core/buildings.js';
+import { atThrone, nextUnlock, riseClaim, riseStatus } from '../core/info.js';
+import { BUILDING_TYPES, isUnlocked, buildCost, dealFor, canBuild, siteInfo, reach, buildingStats, canUpgrade, upgradeCost, isDone } from '../core/buildings.js';
 import { canStartRise } from '../core/rise.js';
 import { canUse, powerCost } from '../core/powers.js';
 import { hasPact } from '../core/diplomacy.js';
@@ -32,7 +32,8 @@ export function effect(state, type, m = 1) {
 export function row({ art, name, text, more, open, id, right, cls = '', fresh = false }) {
   return `<article class="item ${cls}${open ? ' open' : ''}" data-k="${id}">${art}<button class="body" data-act="toggle" data-id="${id}" aria-expanded="${open}"><b>${name}${fresh ? '<em class="new">neu</em>' : ''}</b><span>${text}</span>${open ? `<span class="more">${more}</span>` : ''}</button>${right}</article>`;
 }
-export const teaser = (ic, name, at, left) => `<div class="teaser">${win(ic, 'dim')}<p>Als Nächstes: <b>${name}</b> ab ${at} Anhängern, noch ${Math.max(1, Math.ceil(left))}.</p></div>`;
+// next kommt aus nextUnlock, null = alles ist frei
+export const teaser = (next) => (next ? `<div class="teaser">${win(next.id, 'dim')}<p>Als Nächstes: <b>${next.name}</b> ab ${next.at} Anhängern, noch ${Math.max(1, next.left)}.</p></div>` : '');
 
 export function claimList(claim) {
   return `<ul class="claim">${claim.items.map((i) => `<li class="${i.ok ? 'ok' : ''}">${icon(i.ok ? 'haken' : i.id === 'net' ? 'netz' : i.id === 'followers' ? 'anhaenger' : 'ich', 'ink')}<span>${i.label}</span><b>${i.id === 'tier' ? (i.ok ? 'erreicht' : 'fehlt') : `${i.have} / ${i.need}`}</b>${i.id === 'tier' ? '' : `<span class="perf" style="--p:${Math.min(1, i.have / i.need).toFixed(2)}"></span>`}</li>`).join('')}</ul>`;
@@ -46,7 +47,6 @@ export function buildSheet(state, ui) {
       more: `${names[type].desc} Reichweite ${BUILD[type].radius}, Bauzeit ${BUILD[type].time} s.${type === 'altar' || type === 'tempel' ? ` Mehrere Heiligtümer geben zusammen höchstens +${BUILD.faithBonusMax} Glaube.` : ''}`,
       right: btn('build-pick', n ? cost(deal && !poor ? deal.cost : n) : 'gratis', { cls: 'price primary', type, why: poor ? `Dir fehlen ${Math.ceil((deal?.cost ?? n) - me.offerings)} Opfergaben` : null }) });
   });
-  const next = BUILDING_TYPES.filter((t) => !isUnlocked(me, 'buildings', t)).sort((a, b) => BUILD[a].at - BUILD[b].at)[0];
   const claim = riseClaim(state, 0);
   let throne = '';
   if (me.tier >= 2 && !me.rise && !state.won) {
@@ -54,7 +54,7 @@ export function buildSheet(state, ui) {
     throne = `<article class="item throne" data-k="thron">${win('thron', 'gold')}<div class="body"><b>${names.thron.name}</b><span>${have ? 'Dein Thron steht. Tippe ihn auf der Karte an.' : claim.ok ? 'Nur auf einem Kraftort. Danach beginnst du die Erhebung.' : 'Dein Weg zum Gott. Dafür brauchst du:'}</span>${claim.ok ? '' : claimList(claim)}</div>
       ${claim.ok ? btn('build-pick', have ? 'Neu' : `${cost(buildCost(state, 0, 'thron'))}${cost(BUILD.thron.costInfluence, 'einfluss')}`, { cls: 'price primary', type: 'thron' }) : ''}</article>`;
   }
-  return `${head('Bauen', 'Gebäude wirken auf alle Orte in ihrer Reichweite.', win('bauen'))}<div class="scroll">${throne}${rows.join('')}${next ? teaser(next, names[next].name, BUILD[next].at, BUILD[next].at - unlockLevel(me)) : ''}</div>`;
+  return `${head('Bauen', 'Gebäude wirken auf alle Orte in ihrer Reichweite.', win('bauen'))}<div class="scroll">${throne}${rows.join('')}${teaser(nextUnlock(state, 0, 'buildings'))}</div>`;
 }
 
 // Schmaler Streifen beim Aussuchen des Bauplatzes
@@ -92,7 +92,7 @@ function wrath(state, b) {
 
 export const ACTS = ['Der Ruf', 'Die Zeichen', 'Die lange Nacht'];
 function throneCard(state, b, top) {
-  const mine = b.cid === 0, own = state.cults[b.cid], r = riseStatus(state, b.cid), L = state.cults[0].leader, here = L.dead <= 0 && Math.hypot(L.x - b.x, L.y - b.y) <= RISE.range;
+  const mine = b.cid === 0, own = state.cults[b.cid], r = riseStatus(state, b.cid), here = atThrone(state.cults[0], b);
   if (r) {
     return `${top}<div class="scroll"><p>${mine ? 'Bleib in seinem Lichtkreis, bis die Erhebung vollendet ist.' : `${esc(own.leaderName)} erhebt sich hier. Wer im Lichtkreis steht, bremst um ${pct(RISE.disturb)}.`}</p>
       <div class="tags">${tag('thron', `${Math.floor(r.p)} von 100`, 'gold')}${tag('uhr', ACTS[r.act])}${r.held ? tag('haken', r.held === 'leader' ? 'gehalten' : 'ein Jünger hält ihn') : tag('zu', 'unbewacht', 'bad')}${r.disturb ? tag('zorn', `${r.disturb} Störer`, 'bad') : ''}</div>
@@ -101,7 +101,7 @@ function throneCard(state, b, top) {
   if (!mine) return `${top}<div class="scroll"><p>Hier will ${esc(own.leaderName)} zum Gott aufsteigen. Noch schweigt der Thron.</p>${wrath(state, b)}</div>`;
   const c = canStartRise(state, 0), claim = riseClaim(state, 0), left = b.done - state.time;
   return `${top}<div class="scroll"><p>${left > 0 ? `Der Thron wächst, noch ${Math.ceil(left)} s.` : `Halte ihn etwa ${Math.round(RISE.time / 60)} Minuten. Alle Rivalen werden kommen.`}</p>${claim.ok ? '' : claimList(claim)}
-    <div class="row">${/Geh zu/.test(c.reason || '') ? btn('go-throne', 'Zum Thron gehen', { ic: 'gehen', cls: 'primary', id: b.id }) : btn('rise', 'Erhebung beginnen', { ic: 'thron', cls: 'primary', why: c.ok ? null : c.reason, key: 'E' })}</div>${guardRow(state, b)}</div>`;
+    <div class="row">${c.away ? btn('go-throne', 'Zum Thron gehen', { ic: 'gehen', cls: 'primary', id: b.id }) : btn('rise', 'Erhebung beginnen', { ic: 'thron', cls: 'primary', why: c.ok ? null : c.reason, key: 'E' })}</div>${guardRow(state, b)}</div>`;
 }
 function guardRow(state, b) {
   const me = state.cults[0], g = me.disciples.filter((d) => d.bid === b.id), free = me.disciples.filter((d) => d.bid !== b.id);

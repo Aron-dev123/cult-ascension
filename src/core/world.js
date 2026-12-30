@@ -35,7 +35,7 @@ export const moisture = (seed, x, y) => fbm(seed + 777, x / 520, y / 520, 3);
 
 export const T = { WATER: 0, SAND: 1, GRASS: 2, FOREST: 3, HILL: 4 };
 export const WATER_LEVEL = 0.42;
-export const HILL_LEVEL = 0.66;
+const HILL_LEVEL = 0.66;
 
 export function terrainAt(seed, x, y) {
   const e = elevation(seed, x, y);
@@ -100,9 +100,10 @@ export function roadPoint(r, t) {
   return { x: u * u * r.ax + 2 * u * t * r.cx + t * t * r.bx, y: u * u * r.ay + 2 * u * t * r.cy + t * t * r.by };
 }
 
-function makeRoad(seed, a, b) {
+// salt, curve: eigene Krümmung für Wege, die erst im Spiel entstehen (surprises.js)
+export function makeRoad(seed, a, b, salt = 21, curve = ROADS.bend) {
   const len = Math.hypot(b.x - a.x, b.y - a.y);
-  const bend = (hash2(seed + 21, a.id, b.id) - 0.5) * ROADS.bend * len;
+  const bend = (hash2(seed + salt, a.id, b.id) - 0.5) * curve * len;
   const r = {
     id: 0, a: a.id, b: b.id, ax: a.x, ay: a.y,
     cx: (a.x + b.x) / 2 - ((b.y - a.y) / len) * bend, cy: (a.y + b.y) / 2 + ((b.x - a.x) / len) * bend,

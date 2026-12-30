@@ -1,14 +1,12 @@
 // Wohin geht der Anführer? Jedes Ziel gibt true zurück, wenn es übernimmt, und setzt die Absicht.
-import { AI, DUEL, EVENTS, EPOCH_RULES, HOLY, POWERS, RISE } from '../config.js';
+import { AI, DUEL, EPOCH_RULES, HOLY, POWERS, RISE } from '../config.js';
 import { DIFFICULTY } from '../data/personalities.js';
 import { chance } from '../rng.js';
 import { dist } from '../state.js';
 import { commandPreach, commandMove, canPreachAt, preachPlan } from '../actions.js';
 import { canChallenge, power, winChance, autoDuel } from '../duel.js';
 import { canGiveGift, giveGift } from '../epochrules.js';
-import { hasPact } from '../diplomacy.js';
 import { canUse } from '../powers.js';
-import { mult } from '../doctrine.js';
 import { throneOf, canBuildThrone, buildThrone, startRise } from '../rise.js';
 import { intend, goTo, speedOf, netLoss, warnPlayer, keepOfferings } from './mind.js';
 
@@ -158,7 +156,7 @@ export function raceSpot(state, c) {
 }
 
 // Mittelalter: Welcher Herr lohnt ein Geschenk? { s, n } oder null
-export function lordToCourt(state, c, P, V) {
+function lordToCourt(state, c, P, V) {
   if (state.epoch !== 'mittel') return null;
   const purse = c.offerings - keepOfferings(V), G = EPOCH_RULES;
   let best = null, bv = 0.35;

@@ -104,9 +104,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - ⬜ **29** Gezählt: in DETAILS.md sind 95 Details abgehakt, mehr als die Hälfte mit „Z". Offen: alle Epochen und Zoomstufen bei 375 px auf Lesbarkeit ansehen.
 
 **H · Abschluss Phase 5**
-- 🔨 **30a** Aufräumen wie im Skill `simplify` über `src/core`, `src/game`, `src/ui`, `src/main.js`, danach alles grün.
-  Fast fertig: `docs/wip/30a.patch` (35 Dateien, Stand 9234cd2). Laut Subagent ist das Verhalten gleich geblieben (Fingerabdrücke). Es fehlen: Durchsicht, `npm test`, Szenarien der Oberfläche.
-  Der Patch fing gerade an, den Zettel zu berichtigen, der nicht von selbst verschwindet (`hud.js`), das bitte nachprüfen.
+- ✅ **30a** Aufräumen wie im Skill `simplify` über `src/core`, `src/game`, `src/ui`, `src/main.js`. Verhalten bitgenau gleich (docs/funde/30a.md).
 - 🔨 **30b** (in 48A bis 48E, nach den Fehlern) Dasselbe über `src/render` nach den Listen „Vereinfachen" aus 20b1 bis 20b3, zusammen mit Schritt 21.
 - ⬜ **31** Skill `code-review` (high), Funde in `docs/FUNDE.md`.
 - ⬜ **32** Funde beheben. Danach alles grün.

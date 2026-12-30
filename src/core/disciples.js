@@ -12,6 +12,7 @@ import { ask, waiting, OUTCOMES } from './decisions.js';
 import { doPreach, canPreachAt } from './actions.js';
 import { isDone, buildingStats } from './buildings.js';
 import { traderIncome, seduction } from './economy.js';
+import { throneOf } from './rise.js';
 import { moveToward } from './movement.js';
 
 export function discipleSlots(state, cult) {
@@ -44,9 +45,7 @@ function recruit(state, cult) {
   const has = cult.disciples.map((d) => d.trait);
   const traits = shuffle(state, TRAIT_IDS.filter((t) => !has.includes(t))).slice(0, DISCIPLE.candidates);
   if (!cult.isPlayer) {
-    const likes = PERSONALITIES[cult.personality].traits;
-    const rank = (t) => (likes.includes(t) ? likes.indexOf(t) : 99);
-    addDisciple(state, cult, traits.sort((a, b) => rank(a) - rank(b))[0]);
+    addDisciple(state, cult, PERSONALITIES[cult.personality].traits.find((t) => traits.includes(t)) ?? traits[0]);
     return;
   }
   const names = freeNames(state, traits.length);
@@ -68,30 +67,20 @@ OUTCOMES.juenger = (state, cid, d, trait) => {
 // ---------- Entsendung ----------
 
 // target: Ortsnummer (sid) oder Kennung des eigenen Throns (bid); null ruft den Jünger zu dir zurück.
-export function canSendDisciple(state, cid, did, target) {
+export function sendDisciple(state, cid, did, target) {
   const d = state.cults[cid].disciples.find((o) => o.id === did);
   if (!d) return { ok: false, reason: 'Diesen Jünger hast du nicht' };
-  if (target === null) return { ok: true };
-  if (state.settlements[target]) return { ok: true };
-  const b = state.buildings.find((o) => o.id === target);
-  if (!b || b.type !== 'thron' || b.cid !== cid) return { ok: false, reason: 'Jünger dienen an Orten oder an deinem Thron' };
-  return { ok: true };
-}
-
-export function sendDisciple(state, cid, did, target) {
-  const check = canSendDisciple(state, cid, did, target);
-  if (!check.ok) return check;
-  const d = state.cults[cid].disciples.find((o) => o.id === did);
-  const atThrone = target !== null && !state.settlements[target];
-  d.sid = target === null || atThrone ? null : target;
-  d.bid = atThrone ? target : null;
+  const toPlace = target !== null && !!state.settlements[target], toThrone = target !== null && !toPlace;
+  if (toThrone && throneOf(state, cid)?.id !== target) return { ok: false, reason: 'Jünger dienen an Orten oder an deinem Thron' };
+  d.sid = toPlace ? target : null;
+  d.bid = toThrone ? target : null;
   d.moving = target !== null;
   d.doubt = 0; d.t = 0;
   state.fx.push({ type: 'disciple', kind: 'los', cid, did, x: d.x, y: d.y });
   return { ok: true };
 }
 
-const goalOf = (state, cult, d) => {
+const goalOf = (state, d) => {
   if (d.sid !== null) { const s = state.settlements[d.sid]; return { x: s.x + 34, y: s.y + 26 }; }
   const b = d.bid !== null && state.buildings.find((o) => o.id === d.bid);
   return b ? { x: b.x + 34, y: b.y + 26 } : null;
@@ -101,7 +90,7 @@ const goalOf = (state, cult, d) => {
 export function moveDisciples(state, cult, dt) {
   for (const d of cult.disciples) {
     if (d.moving) {
-      const g = goalOf(state, cult, d);
+      const g = goalOf(state, d);
       if (!g) { d.moving = false; d.bid = null; continue; }
       if (moveToward(state, d, g.x, g.y, DISCIPLE.speed, dt)) {
         d.moving = false;
@@ -109,7 +98,7 @@ export function moveDisciples(state, cult, dt) {
       }
     } else if (d.sid === null && d.bid === null && cult.leader.dead <= 0) {
       const L = cult.leader;
-      if (Math.hypot(d.x - L.x, d.y - L.y) > 45) moveToward(state, d, L.x, L.y, DISCIPLE.speed * 1.4, dt);
+      if (dist(d, L) > 45) moveToward(state, d, L.x, L.y, DISCIPLE.speed * 1.4, dt);
     }
   }
 }

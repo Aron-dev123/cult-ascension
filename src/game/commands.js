@@ -1,7 +1,7 @@
 // Was Knöpfe und Tasten auslösen. Jeder Eintrag: (g, data) => void. g ist das Spiel aus main.js.
 import { DIPLO, POWERS, META } from '../core/config.js';
 import { EPOCHS } from '../core/data/epochs.js';
-import { nearestSettlement, PLAYER } from '../core/state.js';
+import { nearest, PLAYER } from '../core/state.js';
 import { commandMove, commandPreach, canPreach } from '../core/actions.js';
 import { build, upgrade, canBuild, buildCost, dealFor, siteInfo, reach, isUnlocked } from '../core/buildings.js';
 import { usePower, canUse, aim, POWER_IDS } from '../core/powers.js';
@@ -39,7 +39,7 @@ function goodSpot(g, type) {
     const k = [...state.kraftorte].sort((a, b) => Math.hypot(a.x - L.x, a.y - L.y) - Math.hypot(b.x - L.x, b.y - L.y));
     return k.find((o) => canBuild(state, PLAYER, 'thron', o.x, o.y).ok) || k[0];
   }
-  const s = ui.selected !== null ? state.settlements[ui.selected] : nearestSettlement(state, L.x, L.y, (o) => (o.f[0] || 0) >= 1);
+  const s = ui.selected !== null ? state.settlements[ui.selected] : nearest(state.settlements.filter((o) => (o.f[0] || 0) >= 1), L);
   if (!s) return L;
   // Reicht es nur mit Nachlass (eigene Ruine, Baumeister), dann gleich dorthin
   const deal = dealFor(state, PLAYER, type); if (deal && state.cults[PLAYER].offerings < buildCost(state, PLAYER, type) && canBuild(state, PLAYER, type, deal.x, deal.y).ok) return { x: deal.x, y: deal.y };
@@ -86,7 +86,7 @@ export const COMMANDS = {
   me: (g) => { openSheet(g, 'me'); if (g.ui.sheet) { g.cam.follow = true; g.ui.fresh.me.clear(); } },
   center: (g) => { g.cam.follow = true; g.glide = null; },
   preach: (g) => {
-    const L = g.state.cults[PLAYER].leader, s = g.ui.selected !== null ? g.state.settlements[g.ui.selected] : nearestSettlement(g.state, L.x, L.y);
+    const L = g.state.cults[PLAYER].leader, s = g.ui.selected !== null ? g.state.settlements[g.ui.selected] : nearest(g.state.settlements, L);
     clearSelection(g.ui); g.ui.selected = s.id; preachAt(g, s.id);
   },
   build: (g) => openSheet(g, 'build'),

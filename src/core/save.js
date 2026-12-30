@@ -3,7 +3,6 @@ import { EPOCHS } from './data/epochs.js';
 import { STATE_VERSION } from './state.js';
 import { relicsFor, saveMeta } from './meta.js';
 
-export const SAVE_VERSION = STATE_VERSION;
 const KEY = 'cult-ascension-save';
 
 export function serialize(state) {
@@ -18,7 +17,7 @@ export function deserialize(text) {
   const s = JSON.parse(text);
   if (!usable(s)) return null;
   if (s.version === 1) return { legacy: true, relics: legacyRelics(s) };
-  if (s.version !== SAVE_VERSION || !Array.isArray(s.roads) || !Array.isArray(s.queue) || !Array.isArray(s.omens)) return null;
+  if (s.version !== STATE_VERSION || !Array.isArray(s.roads) || !Array.isArray(s.queue) || !Array.isArray(s.omens)) return null;
   s.fx = [];
   return s;
 }

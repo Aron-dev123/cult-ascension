@@ -8,7 +8,7 @@ import { EPOCHS } from './data/epochs.js';
 import { PERSONALITIES } from './data/personalities.js';
 import { terrainAt, T } from './world.js';
 import { pick } from './rng.js';
-import { logMsg, unaffiliated, dist } from './state.js';
+import { logMsg, unaffiliated, dist, nearest, addWanderer, addScar } from './state.js';
 import { mult } from './doctrine.js';
 import { throneGuard } from './disciples.js';
 import { addBuilding, buildCost, isDone, leaveRuin } from './buildings.js';
@@ -41,8 +41,8 @@ export function riseClaim(state, cid) {
 
 // Freier Fleck auf dem Kraftort, der (x, y) am nächsten liegt
 function throneSpot(state, x, y) {
-  const k = [...state.kraftorte].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
-  if (!k || Math.hypot(k.x - x, k.y - y) > BUILD.kraftortRange * 2) return { reason: 'Ein Thron steht nur auf einem Kraftort' };
+  const k = nearest(state.kraftorte, { x, y });
+  if (!k || dist(k, { x, y }) > BUILD.kraftortRange * 2) return { reason: 'Ein Thron steht nur auf einem Kraftort' };
   if (state.buildings.some((b) => b.type === 'thron' && dist(b, k) <= BUILD.kraftortRange)) return { reason: 'Auf diesem Kraftort steht schon ein Thron' };
   for (let i = 0; i < 13; i++) {
     const r = i === 0 ? 0 : 50, a = i * 0.5236;
@@ -91,7 +91,9 @@ export function removeThrone(state, cid) {
 
 // ---------- Beginn ----------
 
-const leaderHolds = (c, b) => c.leader.dead <= 0 && dist(c.leader, b) <= RISE.range;
+// Steht dieser Anführer lebend im Lichtkreis des Throns b?
+export const atThrone = (c, b) => c.leader.dead <= 0 && dist(c.leader, b) <= RISE.range;
+const seatOf = (state, r) => state.buildings.find((b) => b.id === r.bid);
 
 export function canStartRise(state, cid) {
   const c = state.cults[cid], b = throneOf(state, cid);
@@ -101,7 +103,7 @@ export function canStartRise(state, cid) {
   if (!isDone(state, b)) return { ok: false, reason: `Der Thron ist noch nicht bereit (${Math.ceil(b.done - state.time)} s)` };
   const claim = riseClaim(state, cid);
   if (!claim.ok) return { ok: false, reason: claim.reason };
-  if (!leaderHolds(c, b) && !throneGuard(c, b.id)) return { ok: false, reason: 'Geh zu deinem Thron' };
+  if (!atThrone(c, b) && !throneGuard(c, b.id)) return { ok: false, reason: 'Geh zu deinem Thron', away: true };
   return { ok: true };
 }
 
@@ -132,10 +134,10 @@ export function devotion(state, c) {
 export function riseStatus(state, cid) {
   const c = state.cults[cid], r = c.rise;
   if (!r) return null;
-  const b = state.buildings.find((o) => o.id === r.bid);
+  const b = seatOf(state, r);
   const guard = throneGuard(c, r.bid);
-  const held = leaderHolds(c, b) ? 'leader' : guard > 0 ? 'disciple' : null;
-  const disturb = state.cults.filter((o) => o.alive && o !== c && o.leader.dead <= 0 && !hasPact(state, cid, o.id) && dist(o.leader, b) <= RISE.range).length;
+  const held = atThrone(c, b) ? 'leader' : guard > 0 ? 'disciple' : null;
+  const disturb = state.cults.filter((o) => o.alive && o !== c && !hasPact(state, cid, o.id) && atThrone(o, b)).length;
   const stalled = c.followers < claimNeed(c, state) * RISE.stallShare;
   const dev = devotion(state, c);
   let rate = -RISE.sink;
@@ -164,7 +166,7 @@ export function tickRise(state, dt) {
 
 // Der Ruf: Wanderer in der Nähe zieht es zum Thron, und aus den Orten brechen neue auf.
 function callWanderers(state, c, dt) {
-  const r = c.rise, b = state.buildings.find((o) => o.id === r.bid);
+  const r = c.rise, b = seatOf(state, r);
   for (const w of state.wanderers) if (w.cid === null && w.inn === null && dist(w, b) <= RISE.callRange) w.inn = b.id;
   r.callT += dt;
   if (r.callT < RISE.callEvery) return;
@@ -172,7 +174,7 @@ function callWanderers(state, c, dt) {
   const from = pick(state, state.settlements);
   if (unaffiliated(from) < 6 || state.wanderers.length > 60) return;
   from.pop -= 1;
-  state.wanderers.push({ id: state.nextId++, x: from.x, y: from.y, cid: null, target: from.id, face: 1, kind: 'pilger', n: 1, inn: b.id });
+  addWanderer(state, from.x, from.y, from.id, 'pilger', { inn: b.id });
 }
 
 const ACT = [
@@ -239,7 +241,7 @@ export function riseSetback(state, c, loss, by = null) {
   const r = c.rise;
   if (!r) return;
   r.p = Math.max(0, r.p - loss);
-  const b = state.buildings.find((o) => o.id === r.bid);
+  const b = seatOf(state, r);
   state.fx.push({ type: 'riseHit', cid: c.id, x: b.x, y: b.y, loss, by });
   noteRepelled(state, c);
 }
@@ -249,7 +251,7 @@ export const throneShaken = (state, b) => b.type === 'thron' && (state.cults[b.c
 
 export function hitThrone(state, b, byCid) {
   const c = state.cults[b.cid];
-  state.scars.push({ kind: 'zorn', x: b.x, y: b.y, cid: byCid, t: state.time, until: state.time + BUILD.ruinTime });
+  addScar(state, 'zorn', b, byCid, BUILD.ruinTime);
   if (c.rise?.bid === b.id) {
     // Jeder Treffer härtet den Thron ein wenig: Belagerungen enden irgendwann
     c.rise.hits = (c.rise.hits || 0) + 1;
@@ -329,7 +331,7 @@ export const isStand = (state, a, b) => [[a, b], [b, a]].some(([x, y]) => state.
 // ---------- Ende ----------
 
 function complete(state, c) {
-  const L = c.leader, b = state.buildings.find((o) => o.id === c.rise.bid);
+  const L = c.leader, b = seatOf(state, c.rise);
   c.tier = TIERS.length - 1;
   c.rise = null;
   state.fx.push({ type: 'ascend', cid: c.id, tier: c.tier }, { type: 'riseEnd', cid: c.id, won: true, reason: 'vollendet', x: b.x, y: b.y });
@@ -345,12 +347,24 @@ function complete(state, c) {
   }
 }
 
+// Ein Kult ist am Ende: Erhebung, Weihen, Jünger, Pakte, Groll gegen ihn und seine Forderung enden.
+// Was aus Anhängern und Gebäuden wird, regelt der Aufrufer.
+export function endCult(state, c, reason) {
+  endRise(state, c, reason);
+  c.alive = false;
+  c.disciples = [];
+  c.net = [];
+  for (const s of state.settlements) if (s.holy === c.id) s.holy = null;
+  for (const o of state.cults) { delete o.pacts[c.id]; if (o.ai?.grudge === c.id) o.ai.grudge = null; }
+  if (state.challenge?.from === c.id) state.challenge = null;
+}
+
 // reason: 'verlassen' | 'gefallen' | 'erloschen' | 'zu spät'
 export function endRise(state, c, reason) {
   const r = c.rise;
   if (!r) return;
   noteRepelled(state, c, true);
-  const b = state.buildings.find((o) => o.id === r.bid);
+  const b = seatOf(state, r);
   c.rise = null;
   if (c.ai) c.ai.riseRest = state.time + RISE.rest;
   dropDecisions(state, (d) => (d.kind === 'bund' || d.kind === 'aufbegehren') && d.data.cid === c.id);

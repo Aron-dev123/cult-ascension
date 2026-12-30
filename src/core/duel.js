@@ -6,12 +6,12 @@ import { DUEL, TIERS, DISCIPLE, RISE, BUILD } from './config.js';
 import { PERSONALITIES } from './data/personalities.js';
 import { DOCTRINES } from './data/doctrines.js';
 import { rand, pick } from './rng.js';
-import { addFollowers, addFaith, addFaithEverywhere, logMsg, followersOf } from './state.js';
+import { addFollowers, addFaith, addFaithEverywhere, addScar, dist, logMsg, followersOf } from './state.js';
 import { hasPact } from './diplomacy.js';
 import { mult } from './doctrine.js';
 import { hasBlessing } from './meta.js';
 import { hasAide } from './disciples.js';
-import { isStand, riseSetback, endRise, removeThrone } from './rise.js';
+import { isStand, riseSetback, endCult, removeThrone } from './rise.js';
 
 export const MOVES = ['schlag', 'schild', 'zeichen'];
 // Schlag schlägt Zeichen, Zeichen schlägt Schild, Schild schlägt Schlag
@@ -39,7 +39,7 @@ export function canChallenge(state, a, b) {
   if (A.duelReady > state.time) return { ok: false, reason: `Noch erschöpft vom letzten Duell (${Math.ceil(A.duelReady - state.time)} s)` };
   if (B.duelReady > state.time) return { ok: false, reason: 'Der Gegner erholt sich noch von einem Duell' };
   if (hasPact(state, a, b)) return { ok: false, reason: 'Ihr habt einen Pakt' };
-  if (Math.hypot(A.leader.x - B.leader.x, A.leader.y - B.leader.y) > DUEL.range) return { ok: false, reason: 'Zu weit entfernt' };
+  if (dist(A.leader, B.leader) > DUEL.range) return { ok: false, reason: 'Zu weit entfernt' };
   return { ok: true };
 }
 
@@ -68,7 +68,7 @@ export function winChance(pa, pb, runs = 300) {
 }
 
 // KI-Zug: Vorliebe der Persönlichkeit, Anpassung an deine Gewohnheiten, angedeutete Haltung.
-export function aiMove(state, cult, history) {
+function aiMove(state, cult, history) {
   const style = PERSONALITIES[cult.personality].duelStyle;
   if (history.length >= 2 && rand(state) < 0.4) {
     const counts = { schlag: 0, schild: 0, zeichen: 0 };
@@ -140,6 +140,8 @@ export function fightRound(d, pa, pb, A, B) {
   return [da, db, result];
 }
 
+const winnerOf = ({ a, b, hp }) => (hp[a] <= 0 && hp[b] > 0 ? b : hp[b] <= 0 && hp[a] > 0 ? a : null);
+
 export const canDivine = (state) => !!state.duel && !state.duel.over && !state.duel.divine[state.duel.a];
 
 // Spieler (a) wählt 'schlag' | 'schild' | 'zeichen' | 'goettlich'; KI (b) spielt ihren geplanten Zug.
@@ -170,7 +172,7 @@ export function playRound(state, move) {
   d.last = { move: mine, other, result, da, db, divine, otherDivine: tell.divine };
   if (d.hp[d.a] <= 0 || d.hp[d.b] <= 0 || d.round >= DUEL.maxRounds) {
     d.over = true;
-    d.winner = d.hp[d.a] <= 0 && d.hp[d.b] > 0 ? d.b : d.hp[d.b] <= 0 && d.hp[d.a] > 0 ? d.a : null;
+    d.winner = winnerOf(d);
   } else {
     d.tell = makeTell(state, d.b, divine === 'ausweichen');
   }
@@ -189,7 +191,7 @@ export function duelMove(state, move) {
 export function finishDuel(state) {
   const d = state.duel;
   state.duel = null;
-  if (!d || d.winner === null || d.winner === undefined) {
+  if (d?.winner == null) {
     if (d) logMsg(state, 'Das Duell endet ohne Sieger. Beide ziehen sich zurück.', 'info');
     return null;
   }
@@ -220,7 +222,7 @@ export function autoDuel(state, a, b, stand = false) {
     return { move: pick(state, MOVES), divine: divine === 'trugbild' ? 'rausch' : divine };   // blind getroffen: sicherer Treffer
   };
   for (; d.round < DUEL.maxRounds && d.hp[a] > 0 && d.hp[b] > 0; d.round++) fightRound(d, pa, pb, turn(A), turn(B));
-  const winner = d.hp[b] <= 0 && d.hp[a] > 0 ? a : d.hp[a] <= 0 && d.hp[b] > 0 ? b : null;
+  const winner = winnerOf(d);
   if (winner === null) return null;
   killGod(state, winner, winner === a ? b : a);
   return winner;
@@ -229,7 +231,7 @@ export function autoDuel(state, a, b, stand = false) {
 export function killGod(state, winnerId, loserId) {
   const W = state.cults[winnerId], L = state.cults[loserId];
   state.fx.push({ type: 'death', cid: loserId, by: winnerId, x: L.leader.x, y: L.leader.y });
-  state.scars.push({ kind: 'duel', x: L.leader.x, y: L.leader.y, cid: winnerId, t: state.time, until: state.time + BUILD.ruinTime });
+  addScar(state, 'duel', L.leader, winnerId, BUILD.ruinTime);
   W.stats.duels++;
   L.stats.deaths++;
   if (L.rise) riseSetback(state, L, RISE.duel, winnerId);
@@ -247,18 +249,12 @@ export function killGod(state, winnerId, loserId) {
     taken += move;   // der Rest wird ungebunden
     delete s.f[loserId]; delete s.faith[loserId];
   }
-  endRise(state, L, 'gefallen');
+  endCult(state, L, 'gefallen');
   removeThrone(state, loserId);
-  L.disciples = [];
-  L.net = [];
-  for (const s of state.settlements) if (s.holy === loserId) s.holy = null;
   for (const b of state.buildings) if (b.cid === loserId) { b.was = loserId; b.cid = winnerId; b.level = Math.max(0, b.level - 1); }
   for (const r of state.scars) if (r.kind === 'ruin' && r.cid === loserId) r.cid = winnerId;
-  L.alive = false;
   L.followers = 0;
-  for (const c of state.cults) { delete c.pacts[loserId]; if (c.ai?.grudge === loserId) c.ai.grudge = null; }
   if (state.pactOffer?.from === loserId) state.pactOffer = null;
-  if (state.challenge?.from === loserId) state.challenge = null;
   W.followers = followersOf(state, winnerId);
   logMsg(state, W.isPlayer
     ? `${L.leaderName} ist tot! Du übernimmst ${Math.round(taken)} Anhänger.`

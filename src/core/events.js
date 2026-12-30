@@ -7,8 +7,8 @@ import { EVENT_NAME, DECISION_TEXT } from './data/events.js';
 import { PERSONALITIES } from './data/personalities.js';
 import { terrainAt, T } from './world.js';
 import { rand, range, pick } from './rng.js';
-import { logMsg, addFollowers, addFaith, addFaithEverywhere, unaffiliated, dominantCult } from './state.js';
-import { ask, OUTCOMES } from './decisions.js';
+import { logMsg, addFollowers, addFaith, addFaithEverywhere, unaffiliated, dominantCult, addWanderer, dist, shrink } from './state.js';
+import { ask, canPay, OUTCOMES } from './decisions.js';
 import { hasBlessing } from './meta.js';
 import { hasCommandment, stealFactor } from './doctrine.js';
 import { hasAide, aidePower } from './disciples.js';
@@ -35,7 +35,7 @@ function drawKind(state) {
   return group === 'wahl' ? pick(state, scenesOf(state.epoch)) : group;
 }
 
-export function scheduleNext(state) {
+function scheduleNext(state) {
   const gap = range(state, EVENTS.minGap, EVENTS.maxGap) * (state.omens.includes('unruhe') ? EVENTS.unrest : 1);
   const at = state.next ? state.time + gap : Math.max(EVENTS.first, gap);
   let kind = drawKind(state);
@@ -168,12 +168,12 @@ export function fire(state, kind, n = null) {
   else if (SCENES[kind]) fireScene(state, kind);
 }
 
-function newWanderer(state, from, to, cid, kind, n = 1) {
-  state.wanderers.push({ id: state.nextId++, x: from.x + range(state, -40, 40), y: from.y + range(state, -40, 40), cid, target: to.id, face: 1, kind, n, inn: null });
+function newWanderer(state, from, to, cid, kind) {
+  addWanderer(state, from.x + range(state, -40, 40), from.y + range(state, -40, 40), to.id, kind, { cid });
 }
 
 // Heilhaus in Reichweite oder ein Heiler am Ort halten Seuchen fern
-export function plagueProof(state, s) {
+function plagueProof(state, s) {
   const cov = coverage(state, s)[s.id];
   return Object.values(cov).some((c) => c.heilhaus > 0) || state.cults.some((c) => c.alive && aidePower(state, c, s.id, 'heiler') > 0);
 }
@@ -183,13 +183,9 @@ function tickPlague(state, s, dt) {
   const top = dominantCult(s);
   const healer = top !== null && hasCommandment(state.cults[top], 'heilen');
   s.plague = Math.max(0, s.plague - dt * (healer ? COMMANDMENT.healTime : 1));
-  // Verlust trifft alle Gruppen anteilig
-  const k = EVENTS.plagueLoss * dt;
-  for (const c in s.f) s.f[c] *= 1 - k;
-  s.pop *= 1 - k;
+  shrink(s, EVENTS.plagueLoss * dt);
   for (const c in s.faith) addFaith(s, c, -EVENTS.plagueFaith * dt);
-  if (s.plague > 0) return;
-  if (healer) s.pop *= 1 + COMMANDMENT.healPop;
+  if (s.plague <= 0 && healer) s.pop *= 1 + COMMANDMENT.healPop;
 }
 
 // Aufstand: Kommt der Anführer der stärksten Gemeinde rechtzeitig, beruhigt sich alles.
@@ -214,7 +210,7 @@ export function tickSpot(state) {
   const p = state.spot;
   if (!p) return;
   for (const c of state.cults) {
-    if (!c.alive || c.leader.dead > 0 || Math.hypot(c.leader.x - p.x, c.leader.y - p.y) > EVENTS.spotRange) continue;
+    if (!c.alive || c.leader.dead > 0 || dist(c.leader, p) > EVENTS.spotRange) continue;
     const n = p.kind === 'gaben' ? EVENTS.spotOfferings : EVENTS.spotInfluence;
     if (p.kind === 'gaben') c.offerings += n; else c.influence += n;
     state.spot = null;
@@ -304,8 +300,6 @@ const SCENES = {
 };
 
 const CAUTIOUS = { findelkind: 'weitergeben', streit: 'urteilen', falscher: 'dulden', fluechtlinge: 'abweisen', ueberlaeufer: 'heimschicken', traum: 'trost', stammesrat: 'schweigen', ratsherr: 'ablehnen', talkshow: 'absagen' };
-
-const canPay = (c, cost) => (c.offerings >= (cost?.offerings || 0)) && (c.influence >= (cost?.influence || 0));
 
 // Szene für einen Kult aufstellen: Ort und Gegenüber auslosen. null = passt gerade nicht.
 function stage(state, c, kind) {

@@ -29,14 +29,14 @@ function hallow(state, s, cid) {
   if (cid === 0) logMsg(state, variants('geweiht', state, { s: s.name }), 'good');
 }
 
-export function unhallow(state, s) {
+function unhallow(state, s) {
   const cid = s.holy;
   s.holy = null;
   state.fx.push({ type: 'unholy', cid, sid: s.id, x: s.x, y: s.y });
   if (cid === 0) logMsg(state, variants('entweiht', state, { s: s.name }), 'bad');
 }
 
-export const holyPlaces = (state, cid) => state.settlements.filter((s) => s.holy === cid);
+const holyPlaces = (state, cid) => state.settlements.filter((s) => s.holy === cid);
 
 // Was fehlt diesem Ort noch zur Weihe? { holy, share, faith, progress 0..1, ok: läuft die Zeit? }
 export function holyStatus(state, s, cid) {
@@ -75,7 +75,7 @@ function aiHeart(state, c) {
 
 // ---------- Pilgernetz ----------
 
-export const isCut = (state, r) => r.cut > state.time;
+const isCut = (state, r) => r.cut > state.time;
 
 // Breitensuche vom Herzort über unbeschädigte Straßen und eigene geweihte Orte.
 // Die Lehre des Weges darf dabei je einen Ort überspringen, der niemandem geweiht ist.

@@ -5,7 +5,7 @@ import { BUILD, HOLY, RISE, EPOCH_RULES } from '../core/config.js';
 import { EPOCHS } from '../core/data/epochs.js';
 import { TRAITS } from '../core/data/traits.js';
 import { riseClaim, throneOf } from '../core/info.js';
-import { nearestSettlement } from '../core/state.js';
+import { nearest } from '../core/state.js';
 import { isDone, isUnlocked } from '../core/buildings.js';
 import { isDark, inBroadcastArea } from '../core/epochrules.js';
 import { esc, pct } from './dom.js';
@@ -15,7 +15,7 @@ const L = (st) => st.cults[0].leader;
 const home = (st) => st.settlements[st.startSettlement];
 const rising = (st) => st.cults.find((c) => !c.isPlayer && c.alive && c.rise);
 const foe = (st) => st.cults.filter((c) => !c.isPlayer && c.alive && c.leader.dead <= 0).sort((a, b) => Math.hypot(a.leader.x - L(st).x, a.leader.y - L(st).y) - Math.hypot(b.leader.x - L(st).x, b.leader.y - L(st).y))[0];
-const next = (st) => nearestSettlement(st, home(st).x, home(st).y, (s) => !((s.f[0] || 0) >= 1));
+const next = (st) => nearest(st.settlements.filter((s) => !((s.f[0] || 0) >= 1)), home(st));
 const FIRST = 6;   // so viele Anhänger, dann ist Predigen gelernt
 const tower = (st) => st.buildings.some((b) => b.cid === 0 && (b.type === 'statue' || b.type === 'warte') && isDone(st, b));
 

@@ -37,7 +37,7 @@ export const SIM = {
 // Uhr: Phase 0 = Morgen, 0.25 Mittag, 0.5 Abend, 0.75 Mitternacht
 export const CLOCK = {
   dayLength: 360,       // Spielsekunden je Tag
-  nightFrom: 0.5, nightTo: 1,
+  nightFrom: 0.5,        // bis 1
   omenNight: 0.5,       // Omen „naechte": die Uhr läuft nachts halb so schnell
   winterNight: 0.6,     // Wolfswinter: nachts 60 % Tempo
   fade: 5,              // Sekunden, in denen Finsternis und lange Nacht heraufziehen
@@ -134,17 +134,17 @@ export const BUILD = {
 };
 
 // ---------- Wunder ----------
-// at = Anhänger-Schwelle; tier = Stufe, in der diese Schwelle liegt (nur für die Anzeige)
+// at = Anhänger-Schwelle
 
 export const POWERS = {
-  vision: { at: 40, tier: 1, cost: 30, cd: 30, radius: 240, faith: 25, convert: 0.06 },
-  fuelle: { at: 90, tier: 1, cost: 45, cd: 60, range: 600, radius: 110, time: 60, offerings: 3, pop: 0.08, popMax: 1.35 },
-  schleier: { at: 150, tier: 1, cost: 50, cd: 75, range: 700, radius: 110, time: 60 },
-  zeichen: { at: 260, tier: 2, cost: 80, cd: 45, range: 450, radius: 200, convert: 0.1, steal: 0.05, faith: 15 },
-  zorn: { at: 260, tier: 2, cost: 180, cd: 60, range: 600, radius: 110, steal: 0.25 },
-  ruf: { at: 330, tier: 2, cost: 70, cd: 90, range: 700, radius: 110, area: 700, move: 0.1 },
-  zwietracht: { at: 390, tier: 2, cost: 120, cd: 75, range: 600, radius: 110, faith: 35, heresyFrom: 60 },
-  wegbruch: { at: 450, tier: 2, cost: 100, cd: 75, range: 800, radius: 130, time: 90, slow: 0.45, slowRange: 160 },
+  vision: { at: 40, cost: 30, cd: 30, radius: 240, faith: 25, convert: 0.06 },
+  fuelle: { at: 90, cost: 45, cd: 60, range: 600, radius: 110, time: 60, offerings: 3, pop: 0.08, popMax: 1.35 },
+  schleier: { at: 150, cost: 50, cd: 75, range: 700, radius: 110, time: 60 },
+  zeichen: { at: 260, cost: 80, cd: 45, range: 450, radius: 200, convert: 0.1, steal: 0.05, faith: 15 },
+  zorn: { at: 260, cost: 180, cd: 60, range: 600, radius: 110, steal: 0.25 },
+  ruf: { at: 330, cost: 70, cd: 90, range: 700, radius: 110, area: 700, move: 0.1 },
+  zwietracht: { at: 390, cost: 120, cd: 75, range: 600, radius: 110, faith: 35, heresyFrom: 60 },
+  wegbruch: { at: 450, cost: 100, cd: 75, range: 800, radius: 130, time: 90, slow: 0.45, slowRange: 160 },
   spectatorRange: 320,
   spectatorMin: 10,     // so viele eigene Anhänger müssen zuschauen …
   spectatorMult: 1.5,   // … dann wirkt das Wunder stärker

@@ -29,11 +29,12 @@ export function goTo(state, c, p, near) {
 
 // ---------- Wen darf man angreifen? ----------
 
+// Hat es dieser KI-Kult gerade auf Kult cid abgesehen?
 const HOSTILE = ['abwerben', 'stoeren', 'duell', 'angriff'];
-const targets = (c, cid) => !!c.ai && HOSTILE.includes(c.ai.intent?.kind) && c.ai.intent.cid === cid;
+export const targets = (c, cid) => !!c.ai && HOSTILE.includes(c.ai.intent?.kind) && c.ai.intent.cid === cid;
 
 // Dich lässt die KI in den ersten Minuten in Ruhe, danach fallen nie alle zugleich über dich her.
-export function mayAttack(state, c, cid) {
+function mayAttack(state, c, cid) {
   const o = state.cults[cid];
   if (cid === c.id || !o.alive || hasPact(state, c.id, cid) || isShy(state, cid)) return false;
   if (!o.isPlayer) return true;

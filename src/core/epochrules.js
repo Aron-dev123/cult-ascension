@@ -2,7 +2,7 @@
 import { EPOCH_RULES as R, LEADER, EVENTS, BUILD } from './config.js';
 import { EPOCHS } from './data/epochs.js';
 import { shuffle, rand } from './rng.js';
-import { addFaithEverywhere, logMsg } from './state.js';
+import { addFaithEverywhere, addScar, dist, logMsg, shrink } from './state.js';
 import { isNight, untilMorning } from './clock.js';
 import { isDone, buildingStats } from './buildings.js';
 import { doPreach, canPreach } from './actions.js';
@@ -25,7 +25,7 @@ export function tickEpoch(state, dt) {
 // Hell ist ein Ort im Umkreis einer eigenen Feuerstelle. Ein Nachtfeuer leuchtet für alle.
 export function isLit(state, s, cid) {
   if (s.lit > state.time) return true;
-  return state.buildings.some((b) => b.type === 'altar' && b.cid === cid && isDone(state, b) && Math.hypot(b.x - s.x, b.y - s.y) < buildingStats(b).radius);
+  return state.buildings.some((b) => b.type === 'altar' && b.cid === cid && isDone(state, b) && dist(b, s) < buildingStats(b).radius);
 }
 
 // Liegt der Ort für diesen Kult gerade im Dunkeln? (nur Stammeszeit, nur nachts)
@@ -59,7 +59,7 @@ export function canGiveGift(state, cid, sid) {
   if (state.epoch !== 'mittel') return { ok: false, reason: 'Geschenke an Herren gibt es nur im Mittelalter' };
   if (!s?.lord) return { ok: false, reason: 'Hier regiert niemand, der sich beschenken ließe' };
   if (c.leader.dead > 0) return { ok: false, reason: 'Du bist tot' };
-  if (Math.hypot(c.leader.x - s.x, c.leader.y - s.y) > LEADER.preachRange * 1.2) return { ok: false, reason: 'Geschenke überreicht man persönlich: Geh hin' };
+  if (dist(c.leader, s) > LEADER.preachRange * 1.2) return { ok: false, reason: 'Geschenke überreicht man persönlich: Geh hin' };
   if ((s.lord.favour[cid] || 0) >= 100) return { ok: false, reason: `${s.lord.name} liebt dich schon über alles` };
   if (c.offerings < R.giftCost) return { ok: false, reason: 'Zu wenig Opfergaben' };
   return { ok: true, cost: R.giftCost };
@@ -124,7 +124,7 @@ export function tournament(state) {
 // Sendegebiet: Umkreis eigener Leuchtsäulen (statue) und Sendemasten (warte)
 export function inBroadcastArea(state, cid, s) {
   return state.buildings.some((b) => b.cid === cid && (b.type === 'statue' || b.type === 'warte') && isDone(state, b)
-    && Math.hypot(b.x - s.x, b.y - s.y) <= buildingStats(b).radius);
+    && dist(b, s) <= buildingStats(b).radius);
 }
 
 export function canBroadcast(state, cid, sid) {
@@ -170,7 +170,7 @@ function expose(state, c) {
   addFaithEverywhere(state, c.id, -R.exposeFaith);
   for (const s of state.settlements) if (s.f[c.id]) s.f[c.id] *= 1 - R.exposeLoss;
   const L = c.leader;
-  state.scars.push({ kind: 'enthuellung', x: L.x, y: L.y, cid: c.id, t: state.time, until: state.time + BUILD.ruinTime });
+  addScar(state, 'enthuellung', L, c.id, BUILD.ruinTime);
   state.fx.push({ type: 'scandal', cid: c.id, x: L.x, y: L.y });
   logMsg(state, c.isPlayer
     ? `Enthüllung! Alles kommt heraus, sogar das mit dem Whirlpool. Glaube −${R.exposeFaith}, und ${Math.round(R.exposeLoss * 100)} % deiner Anhänger gehen.`
@@ -182,8 +182,6 @@ function expose(state, c) {
 export function winterNight(state, s, dt) {
   if (!(state.winter > state.time) || !isNight(state)) return;
   if (state.cults.some((c) => c.alive && isLit(state, s, c.id))) return;
-  const k = EVENTS.winterLoss * dt;
-  for (const c in s.f) s.f[c] *= 1 - k;
-  s.pop *= 1 - k;
+  shrink(s, EVENTS.winterLoss * dt);
 }
 

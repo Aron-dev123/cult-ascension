@@ -8,9 +8,9 @@
 // Abkürzung des Kindes: gewöhnliche Straße in state.roads mit { cutout: true, until }.
 // Effekte: wonder / wonderEnd {kind, x, y, text, good} · path {rid, x, y, sid, sid2, until} · pathEnd {rid, x, y}
 import { WORLD, ROADS, LEADER, SIM } from './config.js';
-import { terrainAt, isWater, roadPoint, T } from './world.js';
-import { rand, range, pick, shuffle, hash2 } from './rng.js';
-import { logMsg, addFaith, addFollowers, unaffiliated, dist, nearestSettlement } from './state.js';
+import { terrainAt, isWater, makeRoad, roadPoint, T } from './world.js';
+import { rand, range, pick, shuffle } from './rng.js';
+import { logMsg, addFaith, addFollowers, unaffiliated, dist, nearest } from './state.js';
 import { EVENT_NAME } from './data/events.js';
 import { fill } from './data/stories.js';
 import { taleOf, noteDeed } from './legend.js';
@@ -112,7 +112,7 @@ const KINDS = {
   schildkroete: {
     // Von einem Ort in deiner Nähe quer durchs Land zu einem fernen
     start(state, tale, me, q) {
-      const a = nearestSettlement(state, me.leader.x, me.leader.y);
+      const a = nearest(state.settlements, me.leader);
       const far = state.settlements.filter((s) => dist(s, a) > 800 && dist(s, a) < 1900);
       if (!far.length) return null;
       const b = pick(tale, far), v = flow(a, b, q.speed);
@@ -319,16 +319,7 @@ const KINDS = {
 };
 
 // Straße, wie sie das Kind schneidet: fast gerade. bridge = führt über Wasser
-function shortcut(state, a, b) {
-  const len = dist(a, b), bend = (hash2(state.seed + 33, a.id, b.id) - 0.5) * ROADS.bend * 0.5 * len;
-  const r = {
-    id: 0, a: a.id, b: b.id, ax: a.x, ay: a.y,
-    cx: (a.x + b.x) / 2 - ((b.y - a.y) / len) * bend, cy: (a.y + b.y) / 2 + ((b.x - a.x) / len) * bend,
-    bx: b.x, by: b.y, len, bridge: false, cut: 0,
-  };
-  for (let t = 0.1; t < 0.95; t += 0.05) { const p = roadPoint(r, t); if (isWater(state.seed, p.x, p.y)) r.bridge = true; }
-  return r;
-}
+const shortcut = (state, a, b) => makeRoad(state.seed, a, b, 33, ROADS.bend / 2).r;
 
 // ---------- Ablauf ----------
 

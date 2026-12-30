@@ -8,9 +8,8 @@ const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 // Phase 0 = Morgen, 0.25 Mittag, 0.5 Abend, 0.75 Mitternacht
 export const dayPhase = (state) => state.phase;
 
-// Tempo der Uhr: Nachts bremsen das Omen „naechte" und der Wolfswinter.
-function clockRate(state) {
-  if (state.phase < CLOCK.nightFrom) return 1;
+// Tempo der Uhr bei Nacht: Das Omen „naechte" und der Wolfswinter bremsen sie.
+function nightRate(state) {
   let r = 1;
   if (state.omens.includes('naechte')) r *= CLOCK.omenNight;
   if (state.winter > state.time) r *= CLOCK.winterNight;
@@ -18,7 +17,7 @@ function clockRate(state) {
 }
 
 export function tickClock(state, dt) {
-  state.phase = (state.phase + (dt * clockRate(state)) / DAY_LENGTH) % 1;
+  state.phase = (state.phase + (dt * (state.phase < CLOCK.nightFrom ? 1 : nightRate(state))) / DAY_LENGTH) % 1;
   // Die lange Nacht zieht langsam herauf und weicht langsam
   const want = longNight(state) ? 1 : 0;
   if (state.dark !== want) state.dark = clamp01(state.dark + Math.sign(want - state.dark) * dt / CLOCK.fade);
@@ -49,8 +48,5 @@ export const darkHours = (state) => isEclipse(state) || longNight(state);
 export function untilMorning(state) {
   const day = Math.max(0, CLOCK.nightFrom - state.phase);
   const night = 1 - Math.max(state.phase, CLOCK.nightFrom);
-  let rate = 1;
-  if (state.omens.includes('naechte')) rate *= CLOCK.omenNight;
-  if (state.winter > state.time) rate *= CLOCK.winterNight;
-  return (day + night / rate) * DAY_LENGTH;
+  return (day + night / nightRate(state)) * DAY_LENGTH;
 }

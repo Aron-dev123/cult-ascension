@@ -26,6 +26,9 @@ export const DEEDS = {
   fest: 3, pakt: 3, freibrief: 3, abwerbung: 3, ueberlaufen: 3, abgewehrt: 2, weihe: 2, fund: 1,
 };
 
+// Was du tust oder erleidest, zählt doppelt
+export const storyWeight = (d) => DEEDS[d.what] * (d.who === 0 || d.wen === 0 ? 2 : 1);
+
 // Entscheidungen, die als Tat zählen: `${kind}.${option}` → Tat
 const CHOICES = {
   'findelkind.aufnehmen': 'findelkind', 'findelkind.dorf': 'findelkind', 'fluechtlinge.aufnehmen': 'fluechtlinge', 'fluechtlinge.verteilen': 'fluechtlinge',
@@ -56,7 +59,7 @@ export function noteDeed(state, { what, who = null, wen = null, sid = null, sid2
     // Vergessen wird das Unwichtigste, bei Gleichstand das Älteste; Taten des Spielers zählen doppelt
     let k = 0, low = Infinity;
     for (let i = 0; i < state.deeds.length - TALE.recent; i++) {
-      const o = state.deeds[i], v = DEEDS[o.what] * (o.who === 0 || o.wen === 0 ? 2 : 1);
+      const v = storyWeight(state.deeds[i]);
       if (v < low) { low = v; k = i; }
     }
     state.deeds.splice(k, 1);
@@ -67,11 +70,11 @@ export function noteDeed(state, { what, who = null, wen = null, sid = null, sid2
 // Haken für events.js: Eine Entscheidung ist gefallen.
 export const noteChoice = (state, cid, kind, option, sid = null) => noteDeed(state, { what: CHOICES[`${kind}.${option}`], who: cid, sid });
 
-const placeName = (state, sid) => (sid === null || sid === undefined ? null : state.settlements[sid]?.name ?? null);
+const placeName = (state, sid) => state.settlements[sid]?.name ?? null;
 
 // Platzhalter einer Tat; was unbekannt ist, bleibt null.
 export function deedVals(state, d) {
-  const name = (cid) => (cid === null || cid === undefined ? null : state.cults[cid]?.leaderName ?? null);
+  const name = (cid) => state.cults[cid]?.leaderName ?? null;
   return {
     ort: placeName(state, d.sid), ort2: placeName(state, d.sid2), wer: name(d.who),
     wen: d.wen === 0 ? 'dich' : name(d.wen), wem: d.wen === 0 ? 'dir' : name(d.wen),
@@ -117,8 +120,6 @@ export function legendLines(state) {
 }
 
 export const legend = (state) => legendLines(state).join(' ');
-
-const storyWeight = (d) => DEEDS[d.what] * (d.who === 0 || d.wen === 0 ? 2 : 1);
 
 function sentence(state, d) {
   const mine = d.who === 0, vals = deedVals(state, d);

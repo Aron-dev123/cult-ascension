@@ -2,7 +2,8 @@
 import { POWERS } from '../core/config.js';
 import { EPOCHS } from '../core/data/epochs.js';
 import { POWER_IDS, canUse, cooldownLeft, powerCost, aim } from '../core/powers.js';
-import { isUnlocked, unlockLevel } from '../core/buildings.js';
+import { isUnlocked } from '../core/buildings.js';
+import { nextUnlock } from '../core/info.js';
 import { darkHours } from '../core/clock.js';
 import { esc, head, btn, cost, pct } from './dom.js';
 import { win } from './icons.js';
@@ -30,9 +31,8 @@ export function wonderSheet(state, ui) {
       more: `${names[id].desc} ${id === 'vision' ? 'Wirkt dort, wo du stehst.' : `Reichweite ${POWERS[id].range}.`} Lädt ${POWERS[id].cd} s.`,
       right: btn('power', cd > 0 ? `${Math.ceil(cd)} s` : cost(n, 'einfluss'), { cls: 'price primary', id, key: k < 8 ? k + 1 : '', why: u.ok ? null : cd > 0 ? `Lädt noch ${Math.ceil(cd)} s` : u.reason === 'Zu wenig Einfluss' ? `Dir fehlen ${Math.ceil(n - me.influence)} Einfluss` : u.reason }) });
   });
-  const next = POWER_IDS.filter((id) => !open.includes(id)).sort((a, b) => POWERS[a].at - POWERS[b].at)[0];
   const sub = darkHours(state) ? 'Es ist dunkel: Alle Wunder kosten die Hälfte.' : `Mit ${POWERS.spectatorMin} eigenen Zuschauern wirken sie ×1,5.`;
-  return `${head('Wunder', sub, win('wunder'))}<div class="scroll">${rows.join('') || '<p>Noch hört dir der Himmel nicht zu. Gewinne Anhänger, dann ändert sich das.</p>'}${next ? teaser(next, names[next].name, POWERS[next].at, POWERS[next].at - unlockLevel(me)) : ''}</div>`;
+  return `${head('Wunder', sub, win('wunder'))}<div class="scroll">${rows.join('') || '<p>Noch hört dir der Himmel nicht zu. Gewinne Anhänger, dann ändert sich das.</p>'}${teaser(nextUnlock(state, 0, 'powers'))}</div>`;
 }
 
 export function targetStrip(state, tg) {

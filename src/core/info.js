@@ -7,19 +7,19 @@ import { POWER_IDS } from './powers.js';
 import { hasBlessing } from './meta.js';
 
 export { faithTarget } from './faith.js';
-export { riseClaim, riseStatus, throneOf } from './rise.js';
+export { atThrone, riseClaim, riseStatus, throneOf } from './rise.js';
 export { holyStatus, netRoads } from './network.js';
 export { knowsNumbers } from './doctrine.js';
 export { incomeOf } from './economy.js';
 
-// Was wird als Nächstes frei? { kind: 'buildings'|'powers', id, name, at, left } oder null
-export function nextUnlock(state, cid) {
+// Was wird als Nächstes frei? { kind: 'buildings'|'powers', id, name, at, left } oder null. only: nur diese Art
+export function nextUnlock(state, cid, only = null) {
   const c = state.cults[cid], ep = EPOCHS[state.epoch];
-  const open = [
+  const next = [
     ...BUILDING_TYPES.map((id) => ({ kind: 'buildings', id, name: ep.buildings[id].name, at: BUILD[id].at })),
     ...POWER_IDS.map((id) => ({ kind: 'powers', id, name: ep.powers[id].name, at: POWERS[id].at })),
-  ].filter((o) => !isUnlocked(c, o.kind, o.id)).sort((a, b) => a.at - b.at);
-  return open.length ? { ...open[0], left: Math.ceil(open[0].at - unlockLevel(c)) } : null;
+  ].filter((o) => (!only || o.kind === only) && !isUnlocked(c, o.kind, o.id)).sort((a, b) => a.at - b.at)[0];
+  return next ? { ...next, left: Math.ceil(next.at - unlockLevel(c)) } : null;
 }
 
 // Sieht viewer die Absicht von target? Warte (1000 Umkreis), Späher (700) oder ein Spitzel.

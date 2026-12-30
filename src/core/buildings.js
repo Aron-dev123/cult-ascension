@@ -1,7 +1,7 @@
 // Gebäude: Freischaltung, Platzierung, Bauzeit, Ausstattung, Wirkung auf Siedlungen, Ruinen.
 import { BUILD, POWERS, TIERS, DISCIPLE, COMMANDMENT } from './config.js';
 import { terrainAt, T } from './world.js';
-import { logMsg, dist } from './state.js';
+import { logMsg, dist, nearest } from './state.js';
 import { mult, hasCommandment, buildingName } from './doctrine.js';
 import { hasBlessing } from './meta.js';
 import { builderPower } from './disciples.js';
@@ -48,20 +48,22 @@ export function buildingStats(b, state = null) {
 
 // Was ein Bauplatz brächte und ob er erlaubt ist (auch für die Vorschau).
 export function siteInfo(state, x, y, cid = 0) {
-  const t = terrainAt(state.seed, x, y);
-  const kraft = state.kraftorte.some((k) => Math.hypot(k.x - x, k.y - y) <= BUILD.kraftortRange);
+  const t = terrainAt(state.seed, x, y), p = { x, y };
+  const kraft = state.kraftorte.some((k) => dist(k, p) <= BUILD.kraftortRange);
   let reason = null;
   if (t === T.WATER) reason = 'Nicht auf Wasser';
-  else if (state.buildings.some((b) => Math.hypot(b.x - x, b.y - y) < BUILD.minDist)) reason = 'Zu nah an einem Gebäude';
-  else if (state.settlements.some((s) => Math.hypot(s.x - x, s.y - y) < 45)) reason = 'Mitten im Ort';
-  else if (!state.settlements.some((s) => (s.f[cid] || 0) >= 1 && Math.hypot(s.x - x, s.y - y) <= BUILD.supportRange)) {
+  else if (state.buildings.some((b) => dist(b, p) < BUILD.minDist)) reason = 'Zu nah an einem Gebäude';
+  else if (state.settlements.some((s) => dist(s, p) < 45)) reason = 'Mitten im Ort';
+  else if (!state.settlements.some((s) => (s.f[cid] || 0) >= 1 && dist(s, p) <= BUILD.supportRange)) {
     reason = 'Keine eigenen Anhänger in der Nähe';
   }
   return { ok: !reason, reason, kraft, hill: t === T.HILL };
 }
 
-const ownRuin = (state, cid, type, x, y) => state.scars.find((r) => r.kind === 'ruin' && r.cid === cid && r.type === type
-  && r.until > state.time && Math.hypot(r.x - x, r.y - y) <= BUILD.rebuildRange);
+const ownRuins = (state, cid, type) => state.scars.filter((r) => r.kind === 'ruin' && r.cid === cid && r.type === type && r.until > state.time);
+const ownRuin = (state, cid, type, x, y) => ownRuins(state, cid, type).find((r) => dist(r, { x, y }) <= BUILD.rebuildRange);
+
+export const countOf = (state, cid, type) => state.buildings.filter((b) => b.cid === cid && b.type === type).length;
 
 const builderDiscount = (state, cid, x, y) => 1 - DISCIPLE.baumeister.cost * builderPower(state, cid, x, y);
 
@@ -69,8 +71,7 @@ const builderDiscount = (state, cid, x, y) => 1 - DISCIPLE.baumeister.cost * bui
 export function buildCost(state, cid, type, x = null, y = null) {
   const cult = state.cults[cid];
   if (type === 'tempel' && hasBlessing(cult, 'grundstein') && !cult.freeTempleUsed) return 0;
-  const have = state.buildings.reduce((n, b) => n + (b.cid === cid && b.type === type ? 1 : 0), 0);
-  let cost = BUILD[type].cost * mult(cult, 'buildCost') * (1 + BUILD.costGrowth * have);
+  let cost = BUILD[type].cost * mult(cult, 'buildCost') * (1 + BUILD.costGrowth * countOf(state, cid, type));
   if (x !== null) {
     cost *= builderDiscount(state, cid, x, y);
     if (hasBlessing(cult, 'narben') && ownRuin(state, cid, type, x, y)) cost *= BUILD.rebuildCost;
@@ -80,11 +81,16 @@ export function buildCost(state, cid, type, x = null, y = null) {
 
 // Günstigster Platz mit Nachlass: { x, y, cost } oder null. Ohne Nachlass gilt überall der Listenpreis.
 export function dealFor(state, cid, type) {
-  const list = buildCost(state, cid, type), cult = state.cults[cid];
-  const spots = [...state.scars.filter((r) => r.kind === 'ruin' && r.cid === cid && r.type === type && r.until > state.time)];
-  for (const d of cult.disciples) if (d.trait === 'baumeister' && d.sid !== null && !d.moving) for (let a = 0; a < 6.2; a += 0.52) for (const r of [84, 130, 190]) spots.push({ x: d.x + Math.cos(a) * r, y: d.y + Math.sin(a) * r });
-  let best = null;
-  for (const p of spots) { const cost = buildCost(state, cid, type, p.x, p.y); if (cost < list && (!best || cost < best.cost) && siteInfo(state, p.x, p.y, cid).ok) best = { x: p.x, y: p.y, cost }; }
+  const spots = ownRuins(state, cid, type);
+  for (const d of state.cults[cid].disciples) {
+    if (d.trait !== 'baumeister' || d.sid === null || d.moving) continue;
+    for (let a = 0; a < 6.2; a += 0.52) for (const r of [84, 130, 190]) spots.push({ x: d.x + Math.cos(a) * r, y: d.y + Math.sin(a) * r });
+  }
+  let best = null, low = buildCost(state, cid, type);
+  for (const { x, y } of spots) {
+    const cost = buildCost(state, cid, type, x, y);
+    if (cost < low && siteInfo(state, x, y, cid).ok) { low = cost; best = { x, y, cost }; }
+  }
   return best;
 }
 
@@ -163,8 +169,7 @@ export function destroyBuilding(state, b, byCid) {
 // Gebot „wachen": Steht das Gebäude an einem gläubigen Ort, übersteht es den ersten Zorn.
 export function wardedByFaith(state, b) {
   if (b.warded || !hasCommandment(state.cults[b.cid], 'wachen')) return false;
-  let near = null;
-  for (const s of state.settlements) if ((s.f[b.cid] || 0) >= 1 && dist(s, b) <= BUILD.supportRange && (!near || dist(s, b) < dist(near, b))) near = s;
+  const near = nearest(state.settlements.filter((s) => (s.f[b.cid] || 0) >= 1 && dist(s, b) <= BUILD.supportRange), b);
   return !!near && near.faith[b.cid] >= COMMANDMENT.guardFaith;
 }
 
@@ -172,7 +177,7 @@ export function wardedByFaith(state, b) {
 // ihres Kults trifft. Rückgabe: die Warte, die ihn abgefangen hat, sonst null.
 export function intercept(state, victims, x, y) {
   const w = state.buildings.find((b) => b.type === 'warte' && victims.includes(b.cid) && isDone(state, b) && b.guard <= state.time
-    && Math.hypot(b.x - x, b.y - y) <= buildingStats(b).radius);
+    && dist(b, { x, y }) <= buildingStats(b).radius);
   if (!w) return null;
   w.guard = state.time + BUILD.warte.cooldown / buildingStats(w, state).mult;
   state.fx.push({ type: 'guard', x: w.x, y: w.y, cid: w.cid });
@@ -187,7 +192,7 @@ export function reach(state, b) {
   const { radius, mult: m } = buildingStats(b);
   const out = [];
   for (const s of state.settlements) {
-    const d = Math.hypot(s.x - b.x, s.y - b.y);
+    const d = dist(s, b);
     if (d < radius) out.push({ s, w: (1 - d / radius) * m });
   }
   return out.sort((a, b2) => b2.w - a.w);
@@ -198,7 +203,7 @@ export const noCover = () => ({ ...NOTHING });
 
 function cover(cov, settlements, b, m, radius) {
   for (const s of settlements) {
-    const d = Math.hypot(s.x - b.x, s.y - b.y);
+    const d = dist(s, b);
     if (d >= radius) continue;
     (cov[s.id][b.cid] ||= noCover())[b.type] += (1 - d / radius) * m;
   }

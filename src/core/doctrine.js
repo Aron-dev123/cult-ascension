@@ -7,6 +7,7 @@ import { shuffle } from './rng.js';
 import { addFaith, logMsg } from './state.js';
 import { ask, OUTCOMES } from './decisions.js';
 import { hasBlessing } from './meta.js';
+import { hasPact } from './diplomacy.js';
 import { aidePower } from './disciples.js';
 
 // Produkt aller Faktoren aus Lehre und Geboten, z. B. mult(cult, 'wordOfMouth')
@@ -26,7 +27,7 @@ export const knowsNumbers = (state, viewer, target) => viewer === target || stat
 // ein Pakt oder der Schleier über dem Ort auf (siehe powers.js).
 export function stealFactor(state, s, victim, thief) {
   const v = state.cults[victim];
-  if ((state.cults[thief].pacts[victim] || 0) > state.time) return 0;
+  if (hasPact(state, thief, victim)) return 0;
   if (veiledFor(state, s, victim)) return 0;
   if (v.doctrine === 'schleier' && (s.faith[victim] ?? 0) >= DOCTRINE.veilFaith) return 0;
   let k = 1;
@@ -46,9 +47,7 @@ export function offerCommandments(state, cult) {
   const n = COMMANDMENT.choices + (hasBlessing(cult, 'viertes') ? 1 : 0);
   const ids = shuffle(state, COMMANDMENT_IDS.filter((id) => !hasCommandment(cult, id))).slice(0, n);
   if (!cult.isPlayer) {
-    const likes = PERSONALITIES[cult.personality].commandments;
-    const rank = (id) => (likes.includes(id) ? likes.indexOf(id) : 99);
-    addCommandment(state, cult, ids.sort((a, b) => rank(a) - rank(b))[0]);
+    addCommandment(state, cult, PERSONALITIES[cult.personality].commandments.find((id) => ids.includes(id)) ?? ids[0]);
     return;
   }
   ask(state, {
@@ -94,6 +93,5 @@ export function holdFeast(state, cid, sid) {
   return { ok: true };
 }
 
-// Namen der Epoche für Texte
-export const powerName = (state, id) => EPOCHS[state.epoch].powers[id].name;
+// Name der Epoche für Texte
 export const buildingName = (state, type) => EPOCHS[state.epoch].buildings[type].name;

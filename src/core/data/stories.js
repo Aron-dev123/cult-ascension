@@ -141,7 +141,7 @@ export const LANDMARKS = {
 
 // ---------- Lage der Orte: erster Satz ----------
 
-export const PLACE_WORDS = {
+const PLACE_WORDS = {
   stamm: ['ein Rastplatz', 'ein Lager', 'ein Großlager'],
   mittel: ['ein Weiler', 'ein Dorf', 'eine Stadt'],
   neu: ['eine Siedlung', 'ein Stadtteil', 'eine Großstadt'],

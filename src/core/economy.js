@@ -69,15 +69,14 @@ export const seduction = (state, cult, d, s, victim) => s.f[victim] * DISCIPLE.v
 export function incomeOf(state, cid) {
   const cult = state.cults[cid];
   if (!cult?.alive) return { offerings: 0, influence: 0, followers: 0 };
-  const cov = coverage(state), built = buildingIncome(state)[cid];
-  const base = { off: built?.off ?? 0, inf: built?.inf ?? 0 };
+  const cov = coverage(state), base = { off: 0, inf: 0, ...buildingIncome(state)[cid] };
   let followers = 0;
   for (const s of state.settlements) {
-    const n = s.f[cid] || 0, c = cov[s.id];
+    const n = s.f[cid] || 0, c = cov[s.id][cid] || noCover();
     if (n <= 0.001) continue;
-    const inc = placeIncome(state, s, cid, c[cid] || noCover());
+    const inc = placeIncome(state, s, cid, c);
     base.off += inc.off; base.inf += inc.inf;
-    followers += conversion(state, s, cid, c[cid] || noCover()) - n * defectRate(s.faith[cid]);
+    followers += conversion(state, s, cid, c) - n * defectRate(s.faith[cid]);
   }
   const sum = cultIncome(state, cult, base);
   for (const o of state.cults) {

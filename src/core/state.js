@@ -32,7 +32,7 @@ function settlementName(st, epoch, used) {
   return `Ort ${used.size + 1}`;
 }
 
-export function makeSigil(st) {
+function makeSigil(st) {
   return { rays: int(st, 0, 7), shape: int(st, 0, 3), rot: rand(st) * Math.PI, ring: rand(st) < 0.6 };
 }
 
@@ -163,8 +163,7 @@ export function newGame({ seed = Date.now() >>> 0, epoch = 'stamm', difficulty =
 
 // Kleine oder mittlere Orte möglichst nah an der Kartenmitte zuerst.
 function startOrder(state) {
-  const c = WORLD.size / 2;
-  const d = (s) => Math.hypot(s.x - c, s.y - c);
+  const mid = { x: WORLD.size / 2, y: WORLD.size / 2 }, d = (s) => dist(s, mid);
   return [...state.settlements].sort((a, b) => (a.size === 2) - (b.size === 2) || d(a) - d(b));
 }
 
@@ -179,7 +178,7 @@ export function startChoices({ seed, epoch = 'stamm' }) {
   return startOrder(state).slice(0, META.startChoices).map((s) => ({
     sid: s.id, name: s.name, x: s.x, y: s.y, size: s.size, pop: s.pop,
     roads: state.roads.filter((r) => r.a === s.id || r.b === s.id).length,
-    kraftort: Math.round(Math.min(...state.kraftorte.map((k) => Math.hypot(k.x - s.x, k.y - s.y)))),
+    kraftort: Math.round(minDist(s, state.kraftorte)),
   }));
 }
 
@@ -214,7 +213,7 @@ function addRivals(state, start) {
   }
 }
 
-const minDist = (s, list) => Math.min(...list.map((o) => Math.hypot(o.x - s.x, o.y - s.y)));
+const minDist = (s, list) => Math.min(...list.map((o) => dist(o, s)));
 
 // Ketzerei: ein Teil der Anhänger spaltet sich als eigener KI-Kult ab.
 export function createSplinter(state, parent, s) {
@@ -273,18 +272,32 @@ export function dominantCult(s) {
   return best;
 }
 
+// Verlust eines Orts, der alle Gruppen anteilig trifft
+export function shrink(s, k) {
+  for (const c in s.f) s.f[c] *= 1 - k;
+  s.pop *= 1 - k;
+}
+
 export const tierOf = (cult) => TIERS[cult.tier];
 
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-export function nearestSettlement(state, x, y, filter = () => true) {
+// Was aus der Liste am nächsten an p liegt, null bei leerer Liste
+export function nearest(list, p) {
   let best = null, bd = Infinity;
-  for (const s of state.settlements) {
-    if (!filter(s)) continue;
-    const d = Math.hypot(s.x - x, s.y - y);
-    if (d < bd) { bd = d; best = s; }
-  }
+  for (const o of list) { const d = dist(o, p); if (d < bd) { bd = d; best = o; } }
   return best;
+}
+
+// Jemand macht sich auf den Weg zu Ort target. cid = null: ungebunden, n = Köpfe der Gruppe,
+// inn = Herberge oder Thron, der ihn anzieht, settle = bleibt sicher am Ziel
+export function addWanderer(state, x, y, target, kind, { cid = null, face = 1, n = 1, inn = null, ...more } = {}) {
+  state.wanderers.push({ id: state.nextId++, x, y, cid, target, face, kind, n, inn, ...more });
+}
+
+// Spur auf der Karte, die nach time Sekunden verschwindet (Ruinen: leaveRuin in buildings.js)
+export function addScar(state, kind, { x, y }, cid, time) {
+  state.scars.push({ kind, x, y, cid, t: state.time, until: state.time + time });
 }
 
 export function logMsg(state, text, kind = 'info') {

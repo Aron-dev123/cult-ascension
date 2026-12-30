@@ -6,13 +6,13 @@ import { preachPlan } from '../actions.js';
 import { sendDisciple } from '../disciples.js';
 import { holdFeast, canFeast, stealFactor } from '../doctrine.js';
 import { lightFire, canLightFire, isDark, broadcast, canBroadcast } from '../epochrules.js';
-import { hasPact, makePact, acceptChance, canPropose } from '../diplomacy.js';
+import { makePact, acceptChance, canPropose, pactCost } from '../diplomacy.js';
 import { keepOfferings, keepInfluence } from './mind.js';
 
 // ---------- Jünger ----------
 
 // Wie gut passt diese Begabung an diesen Ort?
-export function aideValue(state, c, trait, s, V) {
+function aideValue(state, c, trait, s, V) {
   const me = s.f[c.id] || 0, faith = s.faith[c.id] ?? 50, free = unaffiliated(s);
   // Unter schwachem Glauben laufen Jünger über
   if (me >= 1 && faith < 32 && trait !== 'heiler') return 0;
@@ -106,11 +106,11 @@ export function tryDiplomacy(state, c, P, V) {
     if (v > bv) { bv = v; best = o; }
   }
   if (!best) return;
-  c.influence -= canPropose(state, c.id, best.id).cost;
+  c.influence -= pactCost(state, c.id);
   if (best.isPlayer) {
     m.askedYou = state.time;
     state.pactOffer = { from: c.id, until: state.time + DIPLO.offerTime };
-  } else if (!hasPact(state, c.id, best.id) && rand(state) < acceptChance(state, c.id, best.id)) {
+  } else if (rand(state) < acceptChance(state, c.id, best.id)) {
     makePact(state, c.id, best.id);
     logMsg(state, `${c.leaderName} und ${best.leaderName} schließen einen Pakt.`, 'info');
   }

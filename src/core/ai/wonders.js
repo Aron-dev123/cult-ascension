@@ -1,19 +1,19 @@
 // Wunder: Für jedes der acht das beste Ziel und wie sehr es sich lohnt (1 = seinen Preis wert).
 import { POWERS, BUILD, HOLY, RISE, AI } from '../config.js';
 import { unaffiliated, dist } from '../state.js';
-import { usePower, canUse, inRange, aim, powerCost } from '../powers.js';
-import { roadPoint } from '../world.js';
-import { throneShaken, throneOf } from '../rise.js';
+import { ATTACKS, usePower, canUse, inRange, aim, powerCost } from '../powers.js';
+import { hasPact } from '../diplomacy.js';
+import { cutPoint } from '../movement.js';
+import { throneShaken } from '../rise.js';
 import { like, netLoss, keepInfluence, warnPlayer } from './mind.js';
 
-export const ATTACKS = ['zorn', 'zwietracht', 'wegbruch'];
 const PRICE = { altar: 0.35, tempel: 1, statue: 0.8, herberge: 0.7, heilhaus: 0.6, warte: 0.9, speicher: 0.7, schule: 1.1 };
 
 const foesAt = (s, V, cid) => { let n = 0, best = null; for (const k in s.f) if (+k !== cid && V.may[k]) { n += s.f[k]; if (best === null || s.f[k] > s.f[best]) best = +k; } return { n, best }; };
 const better = (best, o) => (o && o.v > (best?.v ?? 0) ? o : best);
 
 // Jede Funktion: (state, c, P, V) => { v, x, y, sid?, cid? } oder null
-export const AIMS = {
+const AIMS = {
   vision(state, c, P, V) {
     let gain = 0, lift = 0;
     for (const s of state.settlements) {
@@ -44,7 +44,7 @@ export const AIMS = {
       if (me < 20 || !inRange(c, 'schleier', s.x, s.y) || s.veil?.until > state.time) continue;
       let threat = s.faith[c.id] < 40 ? 0.6 : 0;
       for (const o of state.cults) {
-        if (!o.alive || o === c || (o.pacts[c.id] || 0) > state.time) continue;
+        if (!o.alive || o === c || hasPact(state, o.id, c.id)) continue;
         if (dist(o.leader, s) < 190) threat += 1;
         if (o.disciples.some((d) => d.trait === 'verfuehrer' && d.sid === s.id && !d.moving)) threat += 0.6;
       }
@@ -130,7 +130,7 @@ export const AIMS = {
       if (!V.may[o.id] || o.net.length < 3) continue;
       for (const r of state.roads) {
         if (r.cut > state.time || !o.net.includes(r.a) || !o.net.includes(r.b)) continue;
-        const p = roadPoint(r, 0.5);
+        const p = cutPoint(r);
         if (!inRange(c, 'wegbruch', p.x, p.y)) continue;
         const lost = netLoss(state, o, { rid: r.id });
         if (lost) best = better(best, { v: (lost * (o.rise || o.net.length - lost < RISE.places ? 0.6 : 0.4)) * (0.5 + 0.5 * P.disrupt), x: p.x, y: p.y, sid: r.a, cid: o.id });
@@ -185,5 +185,3 @@ function strike(state, c, V) {
   V.mem.plot = null;
   if (V.may[p.cid]) usePower(state, c.id, p.id, { x: p.x, y: p.y });
 }
-
-export const riserThrone = (state, c) => { for (const o of state.cults) if (o.alive && o !== c && o.rise) return throneOf(state, o.id); return null; };

@@ -91,16 +91,20 @@ export class Hud {
       morph(el, `${icon(ic, 'ink')}<b>${name}</b><span class="num ${r < -0.05 ? 'bad' : r > 0.05 ? 'good' : ''}">${Math.abs(r) <= 0.05 ? 'bleibt gleich' : `${sign(Math.abs(r) < 10 ? r : Math.round(r))} je Minute`}</span><p>${text}</p>`);
     }
     el.classList.remove('hidden');
-    clearTimeout(this.noteT); this.noteT = setTimeout(() => this.showNote(state, null), 6000);
   }
-  toggleNote(state, what) { this.showNote(state, this.note === what ? null : what); }
+  // Die Uhr läuft ab dem Antippen: update() frischt den offenen Zettel laufend auf und darf sie nicht neu stellen
+  toggleNote(state, what) {
+    this.showNote(state, this.note === what ? null : what);
+    clearTimeout(this.noteT);
+    if (this.note) this.noteT = setTimeout(() => this.showNote(state, null), 6000);
+  }
 
   // ---------- Meldungen: höchstens zwei zugleich, Gleiches wird gezählt ----------
   // now = Antwort auf eine Berührung: kommt sofort und verdrängt notfalls die älteste Meldung
   toast(text, kind = 'info', ic = '', now = false) {
     const same = [...this.shown, ...this.queue].find((t) => t.text === text);
     if (same) { same.n++; if (same.el?.isConnected) { same.el.querySelector('em').textContent = `×${same.n}`; same.until += 800; } return; }
-    const t = { text, kind, ic, n: 1, over: this.overlayOpen };
+    const t = { text, kind, ic, now, n: 1, over: this.overlayOpen };
     if (now) { this.queue.unshift(t); while (this.shown.length >= this.room) this.shown.shift().el.remove(); } else this.queue.push(t);
     // Bei Andrang zählt das Wichtige: Nebensachen fallen heraus
     while (this.queue.length > 4) { const i = this.queue.findIndex((t) => t.kind === 'info'); this.queue.splice(i < 0 ? 1 : i, 1); }
@@ -114,7 +118,8 @@ export class Hud {
     // Über einem Vollbild erscheint nur, was dort ausgelöst wurde. Der Rest wartet, bis die Karte wieder zu sehen ist.
     const over = this.overlayOpen;
     for (const t of this.shown) if (t.over !== over && !t.out) { t.el.remove(); this.shown = this.shown.filter((o) => o !== t); if (!t.over) this.queue.unshift(t); }
-    while (this.shown.length > room) { const t = this.shown.pop(); t.el.remove(); if (!t.out) this.queue.unshift(t); }   // eben ist es enger geworden
+    // Eben ist es enger geworden: Die Antwort auf eine Berührung bleibt stehen, anderes wartet noch einmal
+    while (this.shown.length > room) { const i = this.shown.findLastIndex((t) => !t.now), [t] = this.shown.splice(Math.max(0, i), 1); t.el.remove(); if (!t.out && !t.now) this.queue.unshift(t); }
     while (this.shown.length < room) {
       const i = this.queue.findIndex((t) => t.over === over); if (i < 0) break;
       const [t] = this.queue.splice(i, 1);

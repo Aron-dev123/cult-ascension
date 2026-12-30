@@ -1,8 +1,9 @@
 // Wunder: Freischaltung, Kosten, Ziel, Abklingzeit, Wirkung.
 import { POWERS, HERESY, EPOCH_RULES, COMMANDMENT, EVENTS } from './config.js';
-import { unaffiliated, addFollowers, addFaith, addFaithEverywhere, dist, logMsg } from './state.js';
+import { unaffiliated, addFollowers, addFaith, addFaithEverywhere, addWanderer, addScar, dist, logMsg } from './state.js';
 import { destroyBuilding, isUnlocked, intercept, wardedByFaith } from './buildings.js';
 import { convertWanderer } from './actions.js';
+import { hasPact } from './diplomacy.js';
 import { mult, hasCommandment, stealFactor, veiledFor, buildingName } from './doctrine.js';
 import { roadDistance } from './world.js';
 import { cutPoint } from './movement.js';
@@ -14,7 +15,7 @@ import { updateNet } from './network.js';
 import { variants } from './rumors.js';
 
 export const POWER_IDS = ['vision', 'fuelle', 'schleier', 'zeichen', 'zorn', 'ruf', 'zwietracht', 'wegbruch'];
-const ATTACKS = ['zorn', 'zwietracht', 'wegbruch'];
+export const ATTACKS = ['zorn', 'zwietracht', 'wegbruch'];
 
 export function cooldownLeft(state, cult, id) {
   return Math.max(0, (cult.cd[id] || 0) - state.time);
@@ -41,29 +42,33 @@ export function canUse(state, cid, id) {
 
 export function inRange(cult, id, x, y) {
   const r = POWERS[id].range;
-  return !r || Math.hypot(cult.leader.x - x, cult.leader.y - y) <= r;
+  return !r || dist(cult.leader, { x, y }) <= r;
 }
 
 // ---------- Zielen ----------
 
-const foe = (state, cid, o) => o !== cid && !((state.cults[cid].pacts[o] || 0) > state.time);
+const foe = (state, cid, o) => o !== cid && !hasPact(state, cid, o);
 
-function nearestOf(list, x, y, radius) {
+// Träfe ein Angriff am Ort s diesen Kult? (kein Pakt, kein Schleier)
+const exposed = (state, cid, s, k) => foe(state, cid, k) && !veiledFor(state, s, k);
+
+// Bei Gleichstand zählt das Letzte: Gebäude stehen oft im Ring, gleich weit vom Ort entfernt.
+function nearestIn(list, p, radius) {
   let best = null, bd = radius;
-  for (const o of list) { const d = Math.hypot(o.x - x, o.y - y); if (d <= bd) { bd = d; best = o; } }
+  for (const o of list) { const d = dist(o, p); if (d <= bd) { bd = d; best = o; } }
   return best;
 }
 
-// Stärkster fremder Kult am Ort, den ein Angriff träfe (kein Pakt, kein Schleier)
+// Stärkster fremder Kult am Ort, den ein Angriff träfe
 function victimAt(state, cid, s) {
   let best = null;
-  for (const k in s.f) if (s.f[k] >= 1 && foe(state, cid, +k) && !veiledFor(state, s, +k) && (best === null || s.f[k] > s.f[best])) best = +k;
+  for (const k in s.f) if (s.f[k] >= 1 && exposed(state, cid, s, +k) && (best === null || s.f[k] > s.f[best])) best = +k;
   return best;
 }
 
 // Trifft das Wunder bei (x, y) etwas? { ok, reason, s?: Ort, b?: Gebäude, r?: Straße, victim?: cid }
 export function aim(state, cid, id, x, y) {
-  const p = POWERS[id];
+  const p = POWERS[id], at = { x, y };
   if (!inRange(state.cults[cid], id, x, y)) return { ok: false, reason: 'Zu weit weg von dir' };
   if (id === 'vision' || id === 'zeichen') return { ok: true };
   if (id === 'wegbruch') {
@@ -72,15 +77,15 @@ export function aim(state, cid, id, x, y) {
     return r ? { ok: true, r } : { ok: false, reason: 'Hier führt kein Weg vorbei' };
   }
   if (id === 'zorn') {
-    const b = nearestOf(state.buildings.filter((o) => foe(state, cid, o.cid)), x, y, p.radius);
+    const b = nearestIn(state.buildings.filter((o) => foe(state, cid, o.cid)), at, p.radius);
     if (b && throneShaken(state, b)) return { ok: false, reason: 'Der Thron bebt noch vom letzten Treffer, Zorn prallt ab' };
     if (b) return { ok: true, b };
   }
   if (id === 'zorn' || id === 'zwietracht') {
-    const s = nearestOf(state.settlements.filter((o) => victimAt(state, cid, o) !== null), x, y, p.radius + 20);
+    const s = nearestIn(state.settlements.filter((o) => victimAt(state, cid, o) !== null), at, p.radius + 20);
     return s ? { ok: true, s, victim: victimAt(state, cid, s) } : { ok: false, reason: 'Hier gibt es keine Rivalen zu treffen' };
   }
-  const s = nearestOf(state.settlements, x, y, p.radius);
+  const s = nearestIn(state.settlements, at, p.radius);
   if (!s) return { ok: false, reason: 'Wähle einen Ort' };
   if (id !== 'ruf' && !((s.f[cid] || 0) >= 1)) return { ok: false, reason: 'Dort hast du keine Anhänger' };
   return { ok: true, s };
@@ -169,12 +174,12 @@ const EFFECT = {
       destroyBuilding(state, b, cid);
       return {};
     }
-    const victims = Object.keys(s.f).map(Number).filter((k) => s.f[k] > 0 && foe(state, cid, k) && !veiledFor(state, s, k));
+    const victims = Object.keys(s.f).map(Number).filter((k) => s.f[k] > 0 && exposed(state, cid, s, k));
     if (intercept(state, victims, s.x, s.y)) return { blocked: true };
     const m = spectate(state, cid, s.x, s.y);
     let gained = 0;
     for (const k of victims) { const n = s.f[k] * p.steal * m; s.f[k] -= n; addFollowers(s, cid, n); gained += n; }
-    state.scars.push({ kind: 'zorn', x: s.x, y: s.y, cid, t: state.time, until: state.time + 90 });
+    addScar(state, 'zorn', s, cid, 90);
     return { gained: gain(state, cid, s, gained), boosted: m > 1 };
   },
 
@@ -186,7 +191,7 @@ const EFFECT = {
         if (n < 0.5) return;
         o.pop -= n;
         if (who !== null) o.f[who] -= n;
-        state.wanderers.push({ id: state.nextId++, x: o.x, y: o.y, cid: who, target: s.id, face: 1, kind: 'pilger', n, inn: null, settle: true });
+        addWanderer(state, o.x, o.y, s.id, 'pilger', { cid: who, n, settle: true });
       };
       leave(unaffiliated(o) * p.move, null);
       for (const k in o.f) leave(o.f[k] * p.move, +k);
@@ -206,7 +211,7 @@ const EFFECT = {
     const others = state.cults.filter((o) => o.alive && foe(state, cid, o.id)).map((o) => o.id);
     if (intercept(state, others, c.x, c.y)) return { blocked: true };
     r.cut = state.time + p.time;
-    state.scars.push({ kind: 'beben', x: c.x, y: c.y, cid, t: state.time, until: r.cut });
+    addScar(state, 'beben', c, cid, p.time);
     state.fx.push({ type: 'cut', rid: r.id, x: c.x, y: c.y, cid, until: r.cut });
     for (const o of state.cults) if (o.alive) updateNet(state, o);
   },

@@ -2,23 +2,24 @@
 // Regelsysteme (alle 0,5 s in econTick).
 import { SIM, LEADER, WORLD, BUILD, PREACH, TIERS, COMMANDMENT } from './config.js';
 import { rand, pick } from './rng.js';
-import { unaffiliated, followersOf, addFollowers, addFaithEverywhere, dominantCult, nearestSettlement, logMsg, dist } from './state.js';
+import { unaffiliated, followersOf, addFollowers, addFaithEverywhere, dominantCult, nearest, addWanderer, logMsg, dist } from './state.js';
 import { tickClock } from './clock.js';
 import { tickAI } from './ai.js';
+import { speedOf } from './ai/mind.js';
 import { tickDiplomacy } from './diplomacy.js';
 import { declineChallenge } from './duel.js';
 import { doPreach, convertWanderer, inPreachRange, canPreachAt } from './actions.js';
 import { coverage, buildingStats, noCover, isDone, checkUnlocks, leaveRuin } from './buildings.js';
 import { tickEvents, tickSpot } from './events.js';
 import { tickDecisions } from './decisions.js';
-import { mult, hasCommandment, offerCommandments } from './doctrine.js';
+import { hasCommandment, offerCommandments } from './doctrine.js';
 import { moveDisciples, tickDisciples } from './disciples.js';
 import { moveToward, cutSlow } from './movement.js';
 import { tickFaith, tickHeresy } from './faith.js';
 import { tickNetwork } from './network.js';
 import { buildingIncome, conversion, cultIncome, defectRate, placeIncome } from './economy.js';
 import { tickEpoch, winterNight } from './epochrules.js';
-import { tickRise, endRise, leaveBunds } from './rise.js';
+import { tickRise, endCult, leaveBunds } from './rise.js';
 import { tickTales, variants } from './rumors.js';
 import { POWER_IDS } from './powers.js';
 
@@ -46,7 +47,7 @@ export function step(state, dt = SIM.dt) {
 
 // ---------- Anführer ----------
 
-export const leaderSpeed = (state, cult) => LEADER.speed * mult(cult, 'leaderSpeed') * cutSlow(state, cult.leader.x, cult.leader.y);
+export const leaderSpeed = (state, cult) => speedOf(cult) * cutSlow(state, cult.leader.x, cult.leader.y);
 
 function updateLeader(state, cult, dt) {
   const L = cult.leader;
@@ -65,7 +66,7 @@ function updateLeader(state, cult, dt) {
   const s = state.settlements[task.sid];
   if (!inPreachRange(L, s)) {
     // Am Ortsrand stehen bleiben, nicht mitten im Dorf.
-    const d = Math.hypot(L.x - s.x, L.y - s.y) || 1;
+    const d = dist(L, s) || 1;
     const stand = LEADER.preachRange * 0.55;
     moveToward(state, L, s.x + ((L.x - s.x) / d) * stand, s.y + ((L.y - s.y) / d) * stand, speed, dt);
     L.channel = 0;
@@ -89,7 +90,6 @@ function respawn(state, cult) {
 }
 
 // ---------- Wanderer ----------
-// n = Köpfe der Gruppe, inn = Herberge oder Thron, der sie anzieht, settle = bleibt sicher am Ziel
 
 function updateWanderers(state, dt) {
   // Nachschub: Ungebundene verlassen ihre Orte und ziehen umher.
@@ -97,14 +97,14 @@ function updateWanderers(state, dt) {
     const from = pick(state, state.settlements);
     if (unaffiliated(from) >= 6) {
       from.pop -= 1;
-      state.wanderers.push({ id: state.nextId++, x: from.x, y: from.y, cid: null, target: randomTarget(state, from), face: 1, kind: 'wanderer', n: 1, inn: null });
+      addWanderer(state, from.x, from.y, randomTarget(state, from), 'wanderer');
     }
   }
   const leaders = state.cults.filter((c) => c.alive && c.leader.dead <= 0);
   for (let i = state.wanderers.length - 1; i >= 0; i--) {
     const w = state.wanderers[i];
     if (w.cid === null) {
-      const c = leaders.find((o) => Math.hypot(o.leader.x - w.x, o.leader.y - w.y) <= LEADER.wandererRange);
+      const c = leaders.find((o) => dist(o.leader, w) <= LEADER.wandererRange);
       if (c) convertWanderer(state, c.id, w);
     }
     if (w.inn !== null && w.cid === null) {
@@ -138,9 +138,8 @@ function tickInns(state) {
   if (!inns.length) return;
   for (const w of state.wanderers) {
     if (w.cid !== null || w.inn !== null || w.settle) continue;
-    let best = null, bd = Infinity;
-    for (const b of inns) { const d = dist(b, w); if (d < bd && d <= buildingStats(b).radius) { bd = d; best = b; } }
-    if (best) w.inn = best.id;
+    const b = nearest(inns.filter((o) => dist(o, w) <= buildingStats(o).radius), w);
+    if (b) w.inn = b.id;
   }
 }
 
@@ -170,8 +169,7 @@ export function econTick(state, dt) {
 }
 
 function tickSettlement(state, s, cover, income, dt) {
-  let inn = false;
-  for (const k in cover) if (cover[k].herberge > 0) inn = true;
+  const inn = Object.values(cover).some((c) => c.herberge > 0);
   // Ermüdung durch Predigten klingt ab, nahe einem eigenen Heilhaus doppelt so schnell
   for (const k in s.fatigue) s.fatigue[k] = Math.max(0, s.fatigue[k] - PREACH.fatigueDecayPerSec * (cover[k]?.heilhaus > 0 ? BUILD.heilhaus.fatigue : 1) * dt);
   if (s.pop < s.cap * (inn ? 1 + BUILD.herberge.capBonus : 1)) s.pop += s.pop * (SIM.popGrowthPerMin / 60) * dt;
@@ -225,8 +223,8 @@ function sendPilgrim(state, cult, dt) {
   cult.pilgrimT = 0;
   const home = state.settlements[cult.heart];
   if (!((home.f[cult.id] || 0) >= 1)) return;
-  const to = nearestSettlement(state, home.x, home.y, (s) => s !== home && dominantCult(s) !== cult.id);
-  if (to) state.wanderers.push({ id: state.nextId++, x: home.x, y: home.y, cid: cult.id, target: to.id, face: 1, kind: 'pilger', n: 1, inn: null });
+  const to = nearest(state.settlements.filter((s) => s !== home && dominantCult(s) !== cult.id), home);
+  if (to) addWanderer(state, home.x, home.y, to.id, 'pilger', { cid: cult.id });
 }
 
 // Stufen bis Halbgott über Anhänger; Gott wird man nur durch die Erhebung (rise.js).
@@ -241,24 +239,13 @@ function checkAscension(state, cult) {
   if (!cult.isPlayer) logMsg(state, `${cult.leaderName} (${cult.name}) ist jetzt ${next.name}.`, 'warn');
 }
 
-// Erloschener Kult: Heiligtümer verfallen, Erhebung, Pakte und Groll gegen ihn enden
+// Erloschener Kult: Heiligtümer verfallen
 function extinguish(state, cult) {
-  endRise(state, cult, 'erloschen');
+  endCult(state, cult, 'erloschen');
   leaveBunds(state, cult.id);
-  cult.alive = false;
-  cult.disciples = [];
-  cult.net = [];
-  for (const s of state.settlements) {
-    if (s.holy === cult.id) s.holy = null;
-    delete s.f[cult.id]; delete s.faith[cult.id];
-  }
+  for (const s of state.settlements) { delete s.f[cult.id]; delete s.faith[cult.id]; }
   for (const b of state.buildings) if (b.cid === cult.id) leaveRuin(state, b);
   state.buildings = state.buildings.filter((b) => b.cid !== cult.id);
-  for (const o of state.cults) {
-    delete o.pacts[cult.id];
-    if (o.ai?.grudge === cult.id) o.ai.grudge = null;
-    if (o.ai?.betray?.target === cult.id) o.ai.betray = null;
-  }
-  if (state.challenge?.from === cult.id) state.challenge = null;
+  for (const o of state.cults) if (o.ai?.betray?.target === cult.id) o.ai.betray = null;
   logMsg(state, `${cult.name} ist erloschen. Seine Heiligtümer verfallen.`, 'info');
 }

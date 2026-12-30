@@ -24,4 +24,3 @@ const SCENES = {
 
 // side: 'a' = eigener Gott links, 'b' = Rivale rechts (gespiegelt); color und other = Farben der beiden
 export const divineScene = (id, side, color, other) => (SCENES[id] ? `<svg class="szene s-${id} ${side}" viewBox="0 0 200 150" preserveAspectRatio="none" aria-hidden="true" style="--c:${color};--o:${other}">${SCENES[id]()}</svg>` : '');
-export const DIVINE_IDS = Object.keys(SCENES);

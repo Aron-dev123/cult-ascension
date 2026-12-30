@@ -1,13 +1,12 @@
 // Befehle der Anführer und ihre unmittelbaren Wirkungen.
 import { PREACH, LEADER, EPOCH_RULES, META, WORLD, DOCTRINE } from './config.js';
 import { rand } from './rng.js';
-import { addFollowers, addFaith, unaffiliated, nearestSettlement, tierOf, dominantCult } from './state.js';
+import { addFollowers, addFaith, unaffiliated, nearest, dist, addWanderer, tierOf, dominantCult } from './state.js';
 import { isNight } from './clock.js';
+import { hasPact } from './diplomacy.js';
 import { mult, stealFactor } from './doctrine.js';
 import { hasBlessing } from './meta.js';
 import { isLit, charterBlocks, addScandal } from './epochrules.js';
-
-export { dominantCult };
 
 export function commandMove(state, cid, x, y) {
   const L = state.cults[cid].leader;
@@ -30,10 +29,9 @@ export function commandPreach(state, cid, sid) {
 // Darf der Kult hier predigen (auch Sendungen und Redner)? Mit Begründung.
 export function canPreach(state, cid, sid) {
   const s = state.settlements[sid];
-  const cult = state.cults[cid];
   if (!s) return { ok: false, reason: 'Diesen Ort gibt es nicht' };
   const top = dominantCult(s);
-  if (top !== null && top !== cid && (cult.pacts[top] || 0) > state.time) return { ok: false, reason: `Hier hat dein Paktpartner ${state.cults[top].leaderName} die Mehrheit` };
+  if (top !== null && top !== cid && hasPact(state, cid, top)) return { ok: false, reason: `Hier hat dein Paktpartner ${state.cults[top].leaderName} die Mehrheit` };
   if (s.veil && s.veil.until > state.time && s.veil.cid !== cid) return { ok: false, reason: 'Ein Schleier liegt über dem Ort, niemand hört dich' };
   if (charterBlocks(state, s, cid)) return { ok: false, reason: `${state.cults[s.lord.charter].leaderName} besitzt hier den Freibrief von ${s.lord.name}` };
   return { ok: true };
@@ -97,16 +95,16 @@ export function convertWanderer(state, cid, w) {
   const cult = state.cults[cid];
   w.cid = cid;
   w.inn = null;
-  const home = nearestSettlement(state, w.x, w.y, (s) => (s.f[cid] || 0) >= 1) || nearestSettlement(state, w.x, w.y);
+  const home = nearest(state.settlements.filter((s) => (s.f[cid] || 0) >= 1), w) || nearest(state.settlements, w);
   w.target = home.id;
   const n = w.n ?? 1;
   cult.stats.converted += n;
   // Lehre des Weges: Jeder zweite bringt einen Begleiter mit
   if (cult.doctrine === 'weg' && w.kind !== 'begleiter' && rand(state) < DOCTRINE.companion) {
-    state.wanderers.push({ id: state.nextId++, x: w.x - 14, y: w.y + 10, cid, target: home.id, face: w.face, kind: 'begleiter', n: 1, inn: null });
+    addWanderer(state, w.x - 14, w.y + 10, home.id, 'begleiter', { cid, face: w.face });
     cult.stats.converted++;
   }
   state.fx.push({ type: 'convert', x: w.x, y: w.y, cid, n });
 }
 
-export const inPreachRange = (L, s) => Math.hypot(L.x - s.x, L.y - s.y) <= LEADER.preachRange;
+export const inPreachRange = (L, s) => dist(L, s) <= LEADER.preachRange;

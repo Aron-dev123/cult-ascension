@@ -33,10 +33,11 @@ export function dropDecisions(state, test) {
   nextDecision(state);
 }
 
+export const canPay = (c, cost) => c.offerings >= (cost?.offerings || 0) && c.influence >= (cost?.influence || 0);
+
 // Reichen die Mittel inzwischen (nicht mehr)?
 function refresh(state, d) {
-  const c = state.cults[0];
-  for (const o of d.options) if (o.cost) o.ok = c.offerings >= (o.cost.offerings || 0) && c.influence >= (o.cost.influence || 0);
+  for (const o of d.options) if (o.cost) o.ok = canPay(state.cults[0], o.cost);
 }
 
 // Wahl des Spielers. Rückgabe { ok, reason }.
