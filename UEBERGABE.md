@@ -79,7 +79,7 @@ O, M, G, A, W, K, S mit Zahl sind die Einträge in [DETAILS.md](DETAILS.md): bau
 - ⬜ **23** Anführer und Jünger A1 bis A10 (`leaders.js`).
 - 🔨 **24** Wunder und Duelle W1 bis W9 (`effects.js`, `src/ui/duelui.js`).
 - ✅ **25** Oberfläche und Klang K1 bis K10 (`src/ui/`). **Ton nie abspielen.**
-- ⬜ **26** Grafikschwächen: Geschenk und Bekehrung blass auf Gold; Zorn und Wegbruch je Epoche fast gleich; Finsternisscheibe wuchtig; Wagen fahren über den Kraftort.
+- 🔨 **26** Grafikschwächen: Geschenk und Bekehrung blass auf Gold; Zorn und Wegbruch je Epoche fast gleich; Finsternisscheibe wuchtig; Wagen fahren über den Kraftort.
 - ✅ **27** Dürre und Regen als Zustand: `state.drought` in `src/core/events.js` (jetzt nach Neuladen weg), Regen für den Klang (`rain: 0` in `src/game/fx.js`). Mit Test und altem Spielstand.
 - ⬜ **28** Landschaft in `gallery.html` aufnehmen, Szenario `gallery` grün.
 - ⬜ **29** Zählen: mindestens 60 Details abgehakt (jetzt 20), mindestens die Hälfte mit „Z". Alle Epochen und Zoomstufen bei 375 px auf Lesbarkeit ansehen.
