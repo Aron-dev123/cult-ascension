@@ -73,7 +73,7 @@ const g = {
     clampCamera(g.cam);
   },
   // Was von der Karte frei zu sehen ist: für Sprechblasen und Fahnen
-  view: () => ({ cam: g.cam, area: g.area || (g.area = g.hud.freeArea()), cards: [g.coach.stack, g.coach.band] }),
+  view: () => ({ cam: g.cam, area: g.area || (g.area = g.hud.freeArea()), cards: [g.coach.stack, g.coach.band], labels: g.renderer.labels }),
   startDraft() {
     const o = toOptions(g.draft, g.meta); g.hud.closeOverlay(); g.start(o); g.sound.play('ascend');
     const me = g.state.cults[PLAYER];
@@ -127,8 +127,10 @@ function onTap(sx, sy, at) {
     if (to === undefined) g.say('Tippe auf einen Ort oder deinen Thron.', 'warn'); else g.act('send', { did: ui.send, sid: to });
     return;
   }
-  const foe = best(state.cults.filter((c) => !c.isPlayer && c.alive && c.leader.dead <= 0).map((c) => ({ ...leaderSpot(c), c })), offL);
-  const rival = foe && offL(foe) <= Math.min(b ? offB(b) : Infinity, s ? offS(s) : Infinity) ? foe.c : undefined;
+  // Zu einem Rivalen gehört auch sein Namensstreifen. Wer genau darauf tippt, meint ihn, egal was darunter liegt
+  const offF = (o) => { const d = g.renderer.labels.gap(o.c.id, x, y, cam.zoom); return d === 0 ? -1 : Math.min(offL(o), Math.max(0, d - 8) / cam.zoom); };
+  const foe = best(state.cults.filter((c) => !c.isPlayer && c.alive && c.leader.dead <= 0).map((c) => ({ ...leaderSpot(c), c })), offF);
+  const rival = foe && offF(foe) <= Math.min(b ? offB(b) : Infinity, s ? offS(s) : Infinity) ? foe.c : undefined;
   const again = s && ui.selected === s.id;
   clearSelection(ui);
   if (rival) ui.selLeader = rival.id;

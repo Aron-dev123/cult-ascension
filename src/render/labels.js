@@ -75,8 +75,11 @@ const grow = (r, m) => [r[0] - m, r[1] - m, r[2] + m, r[3] + m];
 
 // Gerechnet wird in CSS-Pixeln relativ zur Welt (Weltmaß × Zoom); Lagen bleiben je Schild gemerkt.
 export class Labels {
-  constructor() { this.town = new Map(); this.lead = new Map(); }
-  clear() { this.town.clear(); this.lead.clear(); }
+  // signs und people = Lage aller Schilder und Figuren im letzten Bild, denen die Sprechblasen ausweichen
+  constructor() { this.town = new Map(); this.lead = new Map(); this.signs = []; this.people = []; }
+  clear() { this.town.clear(); this.lead.clear(); this.signs = []; this.people = []; }
+  // Abstand einer Kartenstelle zum Namensstreifen eines Anführers in Bildpunkten: Der Streifen gehört zur Figur, auch wenn er ausgewichen ist
+  gap(id, x, y, z) { const b = this.lead.get(id)?.box; return b ? Math.hypot(Math.max(b[0] - x * z, 0, x * z - b[2]), Math.max(b[1] - y * z, 0, y * z - b[3])) : Infinity; }
 
   draw(ctx, state, towns, cults, look, z, t, dt, night = 0) {
     const ease = (u, to, v) => (dt > 0 ? u + (to - u) * Math.min(1, dt * v) : to), k = figureScale(z) * z, seenT = new Set(), seenL = new Set();
@@ -103,8 +106,9 @@ export class Labels {
       if (best !== m.at && all[m.at] - all[best] > 0.12 && (t - m.since > 0.6 || t < m.since)) { m.at = best; m.since = t; }
       m.dx = ease(m.dx, spots[m.at][0], 11); m.dy = ease(m.dy, spots[m.at][1], 11);
       if (far) pointer(ctx, p.x, p.y - up, r + 1, p.x + m.dx, p.y + m.dy, z);
-      signs.push(box([m.dx, m.dy])); e.put(ctx, (p.x + m.dx) / z, (p.y + m.dy) / z, 1 / z);
+      signs.push((m.box = box([m.dx, m.dy]))); e.put(ctx, (p.x + m.dx) / z, (p.y + m.dy) / z, 1 / z);
     }
+    this.signs = signs; this.people = people;
     for (const id of this.town.keys()) if (!seenT.has(id)) this.town.delete(id);
     for (const id of this.lead.keys()) if (!seenL.has(id)) this.lead.delete(id);
   }

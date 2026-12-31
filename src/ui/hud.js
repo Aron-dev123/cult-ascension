@@ -132,7 +132,7 @@ export class Hud {
     this.tickToasts();
   }
   // Eine Meldung statt zwei, wenn oben schon viel steht: Hinweis, Angebot oder zwei Erhebungen über einer offenen Karte
-  get room() { return document.querySelector('#coach:not(.hidden), #offer:not(.hidden), :is(.paneled, .deciding) #risebar .rise + .rise') && !isWide() ? 1 : 2; }
+  get room() { return document.querySelector('#note:not(.hidden), #coach:not(.hidden), #offer:not(.hidden), :is(.paneled, .deciding) #risebar:not(.hidden) .rise + .rise') && !isWide() ? 1 : 2; }
   tickToasts() {
     const now = performance.now(), room = this.room;
     for (const t of this.shown) if (now > t.until && !t.out) { t.out = true; t.el.classList.add('out'); setTimeout(() => { t.el.remove(); this.shown = this.shown.filter((o) => o !== t); }, 260); }

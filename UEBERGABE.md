@@ -175,9 +175,9 @@ Funde stehen mit Dateiname und Zeile in `docs/funde/`, unten nur Stichworte.
   - 🔨 **48G4** Wörter ohne Erklärung, Führung in den ersten Minuten
 - **48H Bühne, Rahmen, Bedienung** (39b, aus 35 und 36a bis 36c), erst nach 30a: in `src/ui` stage, skin, papertown, title, figure, bubbles, coach, divine, dazu `style.css`, `src/main.js`, `src/render/labels.js`
   - ✅ **48H1** Titel verzerrt nach Drehen, göttliche Flamme, Kulissenhäuser der Neuzeit, „Du" in der Fernsicht
-  - 🔨 **48H2** Hinweiszettel über Kartenköpfen (Kerbe, quer), Tipp auf Rivalenschild, Sprechblasen, Kopfzeile bei 667×375, Schadenszahl im Duell quer über dem Gesicht (`.ouch`)
+  - ✅ **48H2** Hinweiszettel über Kartenköpfen (Kerbe, quer), Tipp auf Rivalenschild, Sprechblasen, Kopfzeile bei 667×375, Schadenszahl im Duell quer über dem Gesicht (`.ouch`)
   - 🔨 **48H3** (stage, figure, papertown, title, skin) Duellhimmel und Gewand je Epoche, Kerbe am Tafelrand, Lichterkette am Titel
-  - ⬜ **48H4** (nach 48H2: style.css, labels) Knöpfe aus Goldpapier, eine Kantenart, Feld „Tag", Ortszeichen mit Luft
+  - 🔨 **48H4** (nach 48H2: style.css, labels) Knöpfe aus Goldpapier, eine Kantenart, Feld „Tag", Ortszeichen mit Luft
 
 *Welle 2:* alles grün, Schritt 29, dann die Code-Prüfung (31, 38) nach denselben Bereichen, danach Funde beheben (32).
 *Welle 3:* Schritt 40 mit frischen Prüfern gleichzeitig für Stil, jede Epoche, Verständlichkeit und Code, dann 41 und live stellen.

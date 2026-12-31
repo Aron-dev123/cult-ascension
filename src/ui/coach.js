@@ -5,14 +5,23 @@ import { icon } from './icons.js';
 import { isWide, isFlat } from './skin.js';
 
 export class Coach {
-  constructor() { this.tip = null; this.el = null; this.clip = null; this.stack = null; }
+  constructor() {
+    this.tip = null; this.el = null; this.clip = null; this.stack = null;
+    // Erhebungsband und Angebot stehen länger: Um ihre Höhe wird die offene Karte niedriger (--karte-h in style.css).
+    // Steht viel da, kommt nur eine Meldung zugleich (Hud.room), dann genügt der halbe Streifen
+    const band = $('risebar'), offer = $('offer'), eyes = new ResizeObserver(() => {
+      const b = band.offsetHeight, o = isWide() ? 0 : offer.offsetHeight, one = o || (b && band.children.length > 1 && !isWide());
+      document.documentElement.style.setProperty('--fest', `${(b && b + 6) + (o && o + 6) - (one ? 66 : 0)}px`);
+    });
+    eyes.observe(band); eyes.observe(offer);
+  }
   // busy = gerade stehen Meldungen da
   show(tip, busy = false) {
     // Knopf suchen, der gerade wirklich zu sehen ist
     this.el = null;
     for (const s of tip?.sel || []) { const b = document.querySelector(s); if (b && b.offsetParent !== null && !b.closest('.hidden')) { this.el = b; break; } }
     this.clip = this.el?.closest('.scroll') || null;
-    if (tip && document.body.matches('.paneled, .deciding') && !isWide() && !isFlat() && !this.el?.closest('#panel') && (busy || this.gap() < 64)) tip = null;
+    if (tip && document.body.matches('.paneled, .deciding') && !isWide() && !isFlat()) { const room = this.gap(); if (room < 64 || (busy && (room < 130 || !this.el?.closest('#panel')))) tip = null; }
     const el = $('coach'), key = tip ? tip.key + tip.text : null;
     this.tip = tip;
     if (this.key !== key) {
@@ -24,9 +33,9 @@ export class Coach {
   }
   // Freie Höhe zwischen den Kärtchen oben und der offenen Karte
   gap() {
-    const card = document.querySelector(document.body.classList.contains('deciding') ? '#decision' : '#panel'); let y = $('topstack').getBoundingClientRect().top;
+    const card = document.querySelector(document.body.classList.contains('deciding') ? '#decision' : '#panel'); let y = $('topstack').offsetTop;   // offset…: mitten im Aufklappen stünde die Karte sonst scheinbar tiefer
     for (const id of ['note', 'risebar', 'offer']) y += $(id).offsetHeight ? $(id).offsetHeight + 6 : 0;
-    return card.getBoundingClientRect().top - y;
+    return card.offsetTop - y;
   }
   // Je Bild: Ring an das Ziel legen (nur eine Verschiebung, kostet fast nichts)
   place(cam, area) {
