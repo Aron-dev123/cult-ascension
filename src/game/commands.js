@@ -217,7 +217,7 @@ export const COMMANDS = {
     s.play('press'); g.showPage('einstellungen'); },
   pref: (g, d) => { g.prefs[d.id] = !g.prefs[d.id]; savePrefs(g.prefs); buzz(g.prefs, 30); g.sound.play('press'); g.showPage('einstellungen'); },
   // Wieder eingeschaltet, beginnen die Hinweise von vorn (Erledigtes überspringen sie selbst)
-  tips: (g) => { g.meta.tipsOff = !g.meta.tipsOff; if (!g.meta.tipsOff) { g.prefs.learned = {}; savePrefs(g.prefs); if (g.started) g.state.tut = null; } g.saveMeta(); g.sound.play('press'); g.showPage('einstellungen'); },
+  tips: (g) => { g.meta.tipsOff = !g.meta.tipsOff; if (!g.meta.tipsOff) { g.prefs.learned = {}; savePrefs(g.prefs); if (g.resumable) g.state.tut = null; } g.saveMeta(); g.sound.play('press'); g.showPage('einstellungen'); },
 };
 
 // Texteingaben der Gründung

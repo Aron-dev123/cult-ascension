@@ -1,4 +1,8 @@
 // Epochen: Namen, Gebäude, Wunder, Eigenregel und Namensbausteine. Alles frei erfunden.
+// rule: desc = die ganze Regel, short = in einem Satz, risk = was dabei schiefgehen kann
+import { EPOCH_RULES as R } from '../config.js';
+
+const share = (v) => `${Math.round(v * 100)} %`;
 
 export const EPOCHS = {
   stamm: {
@@ -7,7 +11,8 @@ export const EPOCHS = {
     desc: 'Feuer, Trommeln und Ahnengeister. Sippen in Hütten am Fluss.',
     rule: {
       name: 'Feuer und Nacht',
-      desc: 'Nachts sinkt der Glaube in dunklen Orten. Deine Feuerstellen machen Orte in ihrem Umkreis hell; dort wirken Predigten nachts ×1,6.',
+      short: 'Nachts sinkt der Glaube in dunklen Orten, Feuerstellen halten sie hell.',
+      desc: `Nachts sinkt der Glaube in dunklen Orten. Deine Feuerstellen machen Orte in ihrem Umkreis hell; dort wirken Predigten nachts ×${String(R.litPreach).replace('.', ',')}.`,
       action: { name: 'Nachtfeuer', desc: 'Macht einen Ort bis zum Morgen hell.' },
       risk: 'Im Wolfswinter dauern die Nächte länger, und dunkle Orte verlieren Bewohner.',
     },
@@ -53,7 +58,8 @@ export const EPOCHS = {
     desc: 'Dörfer, Burgen, Pilgerwege. Gerüchte reisen mit den Händlern.',
     rule: {
       name: 'Gunst der Herren',
-      desc: 'Die vier größten Orte haben eine Herrin oder einen Herrn. Wer dort mindestens 60 Gunst und am meisten von allen hat, besitzt den Freibrief: Rivalen dürfen dort nicht predigen, und die Opfergaben steigen um 30 %.',
+      short: 'In den größten Orten herrschen Adlige: Wer ihre Gunst gewinnt, darf dort als Einziger predigen.',
+      desc: `Die ${R.lords} größten Orte haben eine Herrin oder einen Herrn. Wer dort mindestens ${R.charterAt} Gunst und am meisten von allen hat, besitzt den Freibrief: Rivalen dürfen dort nicht predigen, und die Opfergaben steigen um ${share(R.charterOfferings - 1)}.`,
       action: { name: 'Geschenk', desc: 'Hebt deine Gunst vor Ort um 25 und senkt die der anderen um 5.' },
       risk: 'Gunst schwindet langsam, andere können dich überbieten, und ein Turnier mischt alles neu.',
     },
@@ -97,9 +103,10 @@ export const EPOCHS = {
     desc: 'Leuchtreklamen, Sender, Großstadtnächte. Wer sendet, wird gehört.',
     rule: {
       name: 'Sendung und Skandal',
+      short: 'Rund um Leuchtsäulen und Sendemasten predigst du aus der Ferne, das nährt aber den Skandal.',
       desc: 'Orte im Umkreis deiner Leuchtsäulen und Sendemasten bespielst du aus der Ferne. Jede Sendung, jedes Abwerben und jeder Angriff nährt aber den Skandal.',
       action: { name: 'Senden', desc: 'Predigt ohne Anreise mit 60 % Wirkung.' },
-      risk: 'Bei 100 Skandal kommt die Enthüllung: überall Glaube −15, und 6 % deiner Anhänger gehen.',
+      risk: `Bei 100 Skandal kommt die Enthüllung: überall Glaube −${R.exposeFaith}, und ${share(R.exposeLoss)} deiner Anhänger gehen.`,
     },
     buildings: {
       altar: { name: 'Kiosk', desc: 'Flyer, Kaffee, offene Ohren.' },
@@ -142,9 +149,10 @@ export const EPOCH_IDS = ['stamm', 'mittel', 'neu'];
 // Gebäude und Wunder heißen je Epoche anders, Regeltexte nennen sie deshalb als Platzhalter:
 // {zorn} → „Himmelsfeuer", {zorn.akk} → „das Himmelsfeuer", {statue.plural} → „Standbilder".
 // Artikel davor nur, wo das Geschlecht in allen Epochen gleich ist (warte: der, speicher: die).
-export const named = (text, epoch) => text.replace(/\{(\w+)(?:\.(\w+))?\}/g, (all, id, form = 'name') => (EPOCHS[epoch].buildings[id] ?? EPOCHS[epoch].powers[id])?.[form] ?? all);
+// Ohne Epoche stehen alle drei Namen da.
+export const named = (text, epoch) => text.replace(/\{(\w+)(?:\.(\w+))?\}/g, (all, id, form = 'name') => (epoch ? (EPOCHS[epoch].buildings[id] ?? EPOCHS[epoch].powers[id])?.[form] : anyName(id, form)) ?? all);
 // Solange die Epoche offen ist: „Steinkreis, Tempel oder Versammlungshalle"
-export const anyName = (id) => { const n = EPOCH_IDS.map((e) => named(`{${id}}`, e)); return `${n.slice(0, -1).join(', ')} oder ${n.at(-1)}`; };
+export const anyName = (id, form = 'name') => { const n = EPOCH_IDS.map((e) => named(`{${id}.${form}}`, e)); return `${n.slice(0, -1).join(', ')} oder ${n.at(-1)}`; };
 
 // Spielerkult-Vorlage je Epoche
 export const PLAYER_CULT = {

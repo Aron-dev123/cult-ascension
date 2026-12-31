@@ -40,7 +40,8 @@ export default async function (page, v, shot) {
     await ev(() => { const g = window.__game, st = g.state, s = st.settlements[st.startSettlement]; st.spot = { x: s.x + 900, y: s.y - 300, kind: 'gaben', until: st.time + 50 }; s.plague = 40; s.riot = st.time + 35; s.riotCid = 0; g.cam.follow = false; g.cam.x = s.x - 700; g.cam.y = s.y + 500; st.fx.push({ type: 'toast', text: 'Eine Seuche sucht deinen Startort heim. Predige dort oder baue ein Heilhaus.', kind: 'bad' }, { type: 'toast', text: 'Neu: Kräuterzelt', kind: 'good' }); });
     await zeig('o-fahnen', 700); await ev(() => { const g = window.__game; g.state.spot = null; g.act('center'); });
   }
-  if (will('p')) { await press(page, v, '#b-menu'); await zeig('p-pause'); await press(page, v, '[data-act="page"]'); await zeig('p-optionen'); await press(page, v, '.bhead .back'); await press(page, v, '[data-act="resume"]'); }
+  if (will('p')) { await press(page, v, '#b-menu'); await zeig('p-pause'); await press(page, v, '[data-act="page"]'); await zeig('p-optionen'); await press(page, v, '.bhead .back');
+    await press(page, v, '[data-page="anleitung"]'); await zeig('p-anleitung'); await ev(() => { document.querySelector('.bbody').scrollTop = 9999; }); await zeig('p-anleitung-unten', 200); await press(page, v, '.bhead .back'); await press(page, v, '[data-act="resume"]'); }
   if (will('r')) { // Fest feiern, Herzort verlegen
     await zu(); const near = (await gemeinde(page, { orte: 2, geweiht: true, zeit: 260, phase: 0.2, gaben: 300, rang: 1 }))[1]; await wait(page, 700);
     await ev((id) => { const g = window.__game, s = g.state.settlements[id]; g.act('goto', { x: s.x, y: s.y }); g.ui.selected = id; }, near); await zeig('r-herzort-moeglich', 900);

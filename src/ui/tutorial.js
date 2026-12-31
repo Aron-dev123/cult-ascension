@@ -53,6 +53,8 @@ const STEPS = [
     text: () => 'Sinkt der <b>Glaube</b>, laufen Leute weg. Predigten und Heiligtümer heben ihn.', sel: ['.faith'], at: (st) => mine(st).sort((a, b) => a.faith[0] - b.faith[0])[0] },
   { id: 'weihe', when: (st) => mine(st).some((s) => s.f[0] / s.pop > 0.35), done: (st) => st.settlements.some((s) => s.holy === 0), time: 40,
     text: () => `Folgen dir ${pct(HOLY.share)} mit Glaube ${HOLY.faith}, wird der Ort <b>geweiht</b>.`, sel: [], at: (st) => mine(st).sort((a, b) => b.f[0] / b.pop - a.f[0] / a.pop)[0] },
+  { id: 'verlieren', when: (st) => st.cults[0].stats.peak >= 1, done: () => false, time: 13,
+    text: () => 'Laufen dir jetzt <b>alle</b> davon, hast du verloren. Auch die Rivalen wollen Gott werden.', sel: ['#r-followers'] },
   { id: 'gebot', when: (st) => st.cults[0].commandments.length > 0, done: (st, ui) => ui.sheet === 'me', time: 13,
     text: () => 'Dein Gebot gilt bis zum Ende der Runde. Du findest es unter <b>Ich</b>.', sel: ['#b-me'] },
   { id: 'wunder', when: (st) => st.cults[0].unlocked.powers.length > 0, done: (st) => Object.keys(st.cults[0].stats.powers).length > 0, time: 60,

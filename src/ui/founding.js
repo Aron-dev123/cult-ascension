@@ -70,10 +70,12 @@ const page = (d, step, body) => `<div class="book found s${step}" data-screen="f
     <div class="bbody">${body}</div>
     <footer class="bfoot">${step < 3 ? btn('found-step', step === 1 ? 'Kult gestalten' : 'Lehre wählen', { step: step + 1 }) : btn('found-step', 'Zurück', { step: 2 })}${btn('found-go', 'Los geht\'s', { cls: 'primary', key: '↵' })}</footer></div>`;
 
+// Die gewählte Zeit verrät ihre Regel samt Haken, die anderen beiden werben mit ihrer Stimmung
+const ruleText = (r) => `<small><strong>${r.name}:</strong> ${r.short}</small><small class="bad">${r.risk}</small>`;
 export function foundStep1(d, meta) {
   const day = dailyProphecy(), done = meta.daily === dayKey(), epoch = d.daily ? day.epoch : d.epoch;
   return page(d, 1, `<button class="sheet who" data-act="found-step" data-step="2"><span class="mini">${sigilSvg(d.cult.sigil, d.cult.color, 0)}</span><span><b>${esc(cultName(d))}</b><small>${DOCTRINES[d.doctrine].name}</small></span>${icon('weiter', 'ink')}</button>
-    <div class="epochs">${EPOCH_IDS.map((id) => `<button class="epoch ${epoch === id ? 'sel' : ''}" data-act="pick-epoch" data-epoch="${id}"><i class="strip ${epochClass(id)}"></i><span><b>${EPOCHS[id].name}</b><small>${EPOCHS[id].desc}</small></span></button>`).join('')}</div>
+    <div class="epochs" style="align-items:start">${EPOCH_IDS.map((id) => `<button class="epoch ${epoch === id ? 'sel' : ''}" data-act="pick-epoch" data-epoch="${id}"><i class="strip ${epochClass(id)}"></i><span><b>${EPOCHS[id].name}</b>${epoch === id ? ruleText(EPOCHS[id].rule) : `<small>${EPOCHS[id].desc}</small>`}</span></button>`).join('')}</div>
     <div class="segs">${Object.entries(DIFFICULTY).map(([id, o]) => `<button class="seg ${d.difficulty === id ? 'sel' : ''}" data-act="pick-diff" data-diff="${id}"><b>${o.name}</b><small>${o.rivals} Rivalen</small></button>`).join('')}</div>
     <button class="sheet daily ${d.daily ? 'sel' : ''}" data-act="pick-daily">${win('komet')}<span><b>Tagesweissagung</b><small>${EPOCHS[day.epoch].name}, ${day.omens.map((o) => OMENS[o].name).join(' und ')}${done ? '. Heute schon erfüllt.' : `. ${pct(META.omenRelics * day.omens.length)} mehr Reliquien.`}</small></span><i class="box">${d.daily ? icon('haken') : ''}</i></button>
     ${d.daily ? '' : `<label class="field map"><span>Karte</span><input id="seed" data-in="seed" maxlength="20" autocomplete="off" placeholder="zufällig, oder ein Wort" value="${esc(d.seed)}"></label>`}`);
@@ -97,7 +99,7 @@ export function foundStep3(d, meta) {
   const free = unlockedDoctrines(meta), day = d.daily ? dailyProphecy() : null, omens = day ? day.omens : d.omens, epoch = day ? day.epoch : d.epoch;
   const cards = DOCTRINE_IDS.map((id) => {
     const D = DOCTRINES[id], t = doctrineTrial(id), ok = free.includes(id), sel = ok && d.doctrine === id;
-    return `<button class="sheet doc ${sel ? 'sel' : ''}${ok ? '' : ' locked'}" data-act="pick-doc" data-doc="${id}"${ok ? '' : ` data-why="Prüfung „${esc(TRIALS[t].name)}“: ${esc(TRIALS[t].desc)}"`}>${win(ok ? `l_${id}` : 'schloss', ok ? '' : 'dim')}<span><b>${D.name}</b><small>${ok ? named(D.rule, epoch) : `Prüfung „${TRIALS[t].name}“: ${TRIALS[t].desc}`}</small>${sel ? `<small class="bad">${named(D.drawback, epoch)}</small><small>${icon(`d_${D.move.id}`, 'ink')}<b>${D.move.name}</b> im Duell: ${D.move.desc}</small>` : ''}</span></button>`;
+    return `<button class="sheet doc ${sel ? 'sel' : ''}${ok ? '' : ' locked'}" data-act="pick-doc" data-doc="${id}"${ok ? '' : ` data-why="Prüfung „${esc(TRIALS[t].name)}“: ${esc(TRIALS[t].desc)}"`}>${win(ok ? `l_${id}` : 'schloss', ok ? '' : 'dim')}<span><b>${D.name}</b><small>${ok ? named(D.rule, epoch) : `Prüfung „${TRIALS[t].name}“: ${TRIALS[t].desc}`}</small>${ok ? `<small class="bad">${named(D.drawback, epoch)}</small>` : ''}${sel ? `<small>${icon(`d_${D.move.id}`, 'ink')}<b>${D.move.name}</b> im Duell: ${D.move.desc}</small>` : ''}</span></button>`;
   }).join('');
   const eq = meta.equipped, slots = Array.from({ length: META.equipMax }, (_, k) => (eq[k] ? win(`b_${eq[k]}`, 'gold') : '<span class="win empty"></span>')).join('');
   const bless = meta.owned.length ? `<div class="chips">${meta.owned.map((id) => `<button class="chipb ${eq.includes(id) ? 'sel' : ''}" data-act="equip" data-id="${id}">${icon(`b_${id}`, 'ink')}<span><b>${BLESSINGS[id].name}</b><small>${BLESSINGS[id].desc}</small></span></button>`).join('')}</div>` : '<p class="fine">Noch hast du keinen Segen. Für Reliquien nach jeder Runde bekommst du welche.</p>';

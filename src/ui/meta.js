@@ -1,17 +1,19 @@
-// Rahmen um die Runden: Titelmenü, Segen, Prüfungen, Buch der Götter, Einstellungen,
+// Rahmen um die Runden: Titelmenü, Anleitung, Segen, Prüfungen, Buch der Götter, Einstellungen,
 // Pause, Sieg und Niederlage, Hinweis auf einen alten Spielstand.
-import { TIERS, META } from '../core/config.js';
-import { EPOCHS } from '../core/data/epochs.js';
+import { TIERS, META, HOLY, RISE, DUEL, FAITH } from '../core/config.js';
+import { EPOCHS, EPOCH_IDS, named } from '../core/data/epochs.js';
 import { DOCTRINES } from '../core/data/doctrines.js';
 import { DIFFICULTY } from '../core/data/personalities.js';
 import { BLESSINGS, OMENS, TRIALS, relicsFor, omenFactor } from '../core/meta.js';
 import { legendLines } from '../core/legend.js';
-import { esc, btn, mmss } from './dom.js';
+import { esc, btn, mmss, pct } from './dom.js';
 import { icon, win } from './icons.js';
 import { sigilSvg, cultSigil } from './sigil.js';
 import { figClass } from './figure.js';
 import { stageClass, glowClass } from './stage.js';
 import { cultName } from './founding.js';
+import { RES } from './hud.js';
+import { RULE_ICON } from './me.js';
 
 const relics = (n) => `<span class="relics">${icon('reliquie', 'ink')}${n}</span>`;
 
@@ -19,13 +21,35 @@ export function titleScreen(save, meta, draft) {
   const c = save?.cults[0];
   return `<div class="titlebox" data-screen="titel"><canvas id="title-scene" data-keep role="img" aria-label="Cult Ascension"></canvas>
     <div class="tmenu">${c ? `<button class="btn primary cont" data-act="continue"><span class="mini">${cultSigil(c, 0)}</span><span>Weiterspielen<small>${esc(c.name)}, ${TIERS[c.tier].name}, ${Math.floor(save.time / 60)} Min.</small></span><kbd>↵</kbd></button>` : ''}
-      <button class="btn ${c ? '' : 'primary'}" data-act="menu-new"><span>Neues Spiel${c ? '' : `<small>${esc(cultName(draft))}</small>`}</span></button>
+      <div class="segs"><button class="btn ${c ? '' : 'primary'}" style="flex:1.7" data-act="menu-new"><span>Neues Spiel${c ? '' : `<small>${esc(cultName(draft))}</small>`}</span></button>${btn('page', PAGES.anleitung, { page: 'anleitung' })}</div>
       <nav class="minis">${[['segen', 'segen', 'Segen'], ['pruefungen', 'pruefung', 'Prüfungen'], ['buch', 'buch', 'Götter'], ['einstellungen', 'einstellung', 'Optionen']].map(([id, ic, name]) => `<button data-act="page" data-page="${id}">${icon(ic)}<span>${name}</span></button>`).join('')}</nav>
       <p class="fine">Alle Kulte, Götter und Zeichen sind frei erfunden.</p></div></div>`;
 }
 
-const PAGES = { segen: 'Segen', pruefungen: 'Prüfungen', buch: 'Buch der Götter', einstellungen: 'Optionen' };
+const PAGES = { anleitung: 'So geht\'s', segen: 'Segen', pruefungen: 'Prüfungen', buch: 'Buch der Götter', einstellungen: 'Optionen' };
 const book = (id, side, body, back = 'title') => `<div class="book" data-screen="${id}"><header class="bhead"><button class="back" data-act="${back}" aria-label="Zurück">${icon('zurueck')}</button><h2>${PAGES[id]}</h2>${side}</header><div class="bbody">${body}</div></div>`;
+
+// Die Anleitung. epoch = laufende Runde; am Titelbild ist die Zeit noch offen, dann stehen alle drei Namen da.
+export function guidePage(epoch = null) {
+  const step = (ic, name, text) => `<article class="item">${win(ic)}<div class="body"><b>${name}</b><span>${text}</span></div></article>`;
+  const line = (ic, text) => `<div class="line">${icon(ic, 'ink')}<span>${text}</span></div>`;
+  return book('anleitung', '', `<p class="lead"><b>Dein Ziel:</b> Werde zum Gott, bevor es ein anderer wird.</p>
+    <div class="cols guide"><div class="sheet card"><h4>${icon('gehen', 'ink')}Dein Weg</h4>
+      ${step('predigen', '1. Gewinne Anhänger', 'Tippe auf einen Ort und predige. Werden die Leute müde, zieh weiter. Bauten halten ihren Glauben wach.')}
+      ${step('gebot', `2. Werde ${TIERS[1].name}`, `Ab ${TIERS[1].at} Anhängern. Du wählst ein Gebot, ein Jünger folgt dir, und du wirkst dein erstes Wunder.`)}
+      ${step('duell', `3. Werde ${TIERS[2].name}`, `Ab ${TIERS[2].at} Anhängern. Es gibt noch ein Gebot und noch einen Jünger, und du darfst Rivalen zum Duell fordern.`)}
+      ${step('netz', '4. Verbinde deine Orte', `Folgen dir ${pct(HOLY.share)} eines Orts mit Glaube ${HOLY.faith}, wird er geweiht. Geweihte Orte an Straßen zu deinem Herzort bilden dein Pilgernetz.`)}
+      ${step('thron', '5. Erhebe dich', `Mit ${RISE.followers} Anhängern und ${RISE.places} Orten im Netz baust du auf einem Kraftort den Thron${epoch ? ` (${named('{thron}', epoch)})` : ''}. Halte ihn gut ${Math.floor(RISE.time / 60)} Minuten, dann bist du ein Gott.`)}</div>
+    <div class="sheet card"><h4>${icon('finsternis', 'ink')}So verlierst du</h4>
+      ${line('thron', 'Ein Rivale vollendet seine Erhebung zuerst. Stell dich an seinen Thron, das bremst.')}
+      ${line('anhaenger', `Du warst schon ${TIERS[1].name}, und dann laufen dir alle davon.`)}
+      ${line('seele', 'Du fällst im Duell und hast keinen Seelenfunken mehr.')}
+      <h4>${icon('info', 'ink')}Oben im Bild</h4>
+      ${Object.values(RES).map(([ic, name, text]) => line(ic, `<b>${name}:</b> ${named(text, epoch)}`)).join('')}
+      ${line('seele', '<b>Seelenfunken:</b> Die Flämmchen neben deinem Rang. So oft darfst du sterben und kehrst zurück.')}
+      <h4>${icon('uhr', 'ink')}Jede Zeit hat ihre Regel</h4>
+      ${EPOCH_IDS.map((id) => line(RULE_ICON[id], `<b>${EPOCHS[id].name}:</b> ${EPOCHS[id].rule.short}`)).join('')}</div></div>`, epoch ? 'menu' : 'title');
+}
 
 export function blessingsPage(meta) {
   const eq = meta.equipped;
@@ -66,7 +90,8 @@ export function pauseScreen(state) {
   const me = state.cults[0], log = state.log.slice(-5).reverse();
   return `<div class="sheet card pause" data-screen="pause"><header class="ph"><span class="mini">${cultSigil(me, me.tier)}</span><div><h3>Pause</h3><p>${esc(me.name)}, ${mmss(state.time)}</p></div></header><div class="scroll"><div>
     <div class="row">${btn('resume', 'Weiter', { cls: 'primary', key: 'Esc' })}</div>
-    <div class="row">${btn('page', 'Optionen', { ic: 'einstellung', page: 'einstellungen' })}${btn('to-title', 'Zum Titel', { ic: 'haus' })}</div></div>
+    <div class="row">${btn('page', PAGES.einstellungen, { ic: 'einstellung', page: 'einstellungen' })}${btn('page', PAGES.anleitung, { ic: 'tipps', page: 'anleitung' })}</div>
+    <div class="row">${btn('to-title', 'Zum Titel', { ic: 'haus' })}</div></div>
     <div><h4>${icon('chronik', 'ink')}Zuletzt geschehen</h4><ul class="log">${log.length ? log.map((l) => `<li><b>${mmss(l.t)}</b><span>${esc(l.text)}</span></li>`).join('') : '<li><span>Noch nichts. Das ändert sich gleich.</span></li>'}</ul>
     <p class="fine">Gespeichert wird von selbst. Karte ${state.seed}${state.omens.length ? `, Omen: ${state.omens.map((o) => OMENS[o].name).join(', ')}` : ''}.</p></div></div></div>`;
 }
@@ -92,14 +117,21 @@ function nextGoal(meta) {
 // Die Legende der Runde zum Aufklappen, aus den echten Ereignissen erzählt
 const tale = (lines) => (lines?.length ? `<details class="tale"><summary>${icon('buch', 'ink')}Die Legende deines Kults${icon('auf', 'ink chev')}</summary>${lines.map((l) => `<p>${esc(l)}</p>`).join('')}</details>` : '');
 
+// Warum ist es vorbei, und was hilft beim nächsten Mal? [Grund, Rat]
+export function defeatText(state, reason, foe) {
+  if (foe) return [`${esc(foe.leaderName)} hat den Thron bis zum Ende gehalten. Von dir bleibt eine Fußnote.`, named('Stell dich in den Lichtkreis am Thron, das bremst. Oder schick {zorn.akk} hinein.', state.epoch)];
+  if (reason === 'duel') return ['Du bist ohne Seelenfunken gefallen. Deine Leute gehen nach Hause und reden nicht darüber.', `Achte vor dem Duell auf die Siegchance. Ausweichen kostet dich nur ${DUEL.declineFaith} Glaube.`];
+  return ['Deine letzten Anhänger haben sich abgewandt. Einer hat noch gewunken.', named(`Unter Glaube ${FAITH.defectBelow} laufen Leute weg. Predigten und das Wunder {vision} heben ihn wieder.`, state.epoch)];
+}
+
 export function endScreen(state, meta, run, before, { won, reason, by = null }) {
   const me = state.cults[0], foe = by !== null ? state.cults[by] : null, star = won ? me : foe ?? me;
   const title = won ? 'Du bist ein Gott' : foe ? `${esc(foe.leaderName)} ist ein Gott` : reason === 'duel' ? 'Der letzte Funke ist aus' : 'Niemand hört mehr zu';
-  const text = won ? `${esc(me.god[0].toUpperCase() + me.god.slice(1))} steht am Himmel, und ${Math.floor(me.followers)} Menschen sehen hinauf. Nach ${mmss(state.wonAt)} ist die Welt aus deinem Papier.`
-    : foe ? 'Die Geschichte wird ohne dich erzählt. Du kommst darin vor, aber nur in einer Fußnote.' : reason === 'duel' ? 'Du bist ohne Seelenfunken gefallen. Deine Leute gehen nach Hause und reden nicht darüber.' : 'Deine letzten Anhänger haben sich abgewandt. Einer hat noch gewunken.';
+  const [why, tip] = won ? [] : defeatText(state, reason, foe);
+  const text = won ? `${esc(me.god[0].toUpperCase() + me.god.slice(1))} steht am Himmel, und ${Math.floor(me.followers)} Menschen sehen hinauf. Nach ${mmss(state.wonAt)} ist die Welt aus deinem Papier.` : why;
   return `<div class="end ${won ? 'won' : 'lost'}" data-screen="ende"><div class="stage ${stageClass(state.epoch, won ? 'sieg' : 'niederlage', star)}">
       <div class="fighter solo"><i class="fig ${figClass({ epoch: state.epoch, cult: star, tier: won || foe ? 3 : 0, pose: won || foe ? 'goettlich' : 'faellt' })}"></i></div><h1>${title}</h1></div>
-    <div class="sheet card"><p>${text}</p>${relicRows(state, run, before)}${nextGoal(meta)}
+    <div class="sheet card"><p>${text}</p>${tip ? `<div class="line">${icon('tipps', 'ink')}<span><b>Beim nächsten Mal:</b> ${tip}</span></div>` : ''}${relicRows(state, run, before)}${nextGoal(meta)}
       <div class="row">${won ? btn('win-continue', 'Weiterspielen') : btn('title', 'Zum Titel')}${btn('menu-new', 'Neue Runde', { cls: 'primary' })}</div>${tale(legendLines(state))}</div></div>`;
 }
 

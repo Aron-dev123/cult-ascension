@@ -29,7 +29,7 @@ import { cultsSheet, leaderCard } from './ui/cults.js';
 import { meSheet, sendStrip } from './ui/me.js';
 import { duelPreview, duelScreen } from './ui/duelui.js';
 import { loadDraft, foundStep1, foundStep2, foundStep3, toOptions } from './ui/founding.js';
-import { titleScreen, blessingsPage, trialsPage, hallPage, settingsPage, pauseScreen, endScreen, legacyScreen } from './ui/meta.js';
+import { titleScreen, blessingsPage, trialsPage, hallPage, guidePage, settingsPage, pauseScreen, endScreen, legacyScreen } from './ui/meta.js';
 import { tutorialTick } from './ui/tutorial.js';
 import { loadPrefs, applyPrefs, savePrefs } from './ui/prefs.js';
 import { cultSigil } from './ui/sigil.js';
@@ -89,12 +89,12 @@ const g = {
   },
 
   // ---------- Vollbilder ----------
-  showTitle() { g.page = null; g.hud.overlay(titleScreen(g.resumable && !g.state.outcome ? g.state : null, g.meta, (g.draft = loadDraft())), { cls: 'full', cult: titleCult() }); },
+  showTitle() { g.page = null; g.started = false; g.hud.overlay(titleScreen(g.resumable && !g.state.outcome ? g.state : null, g.meta, (g.draft = loadDraft())), { cls: 'full', cult: titleCult() }); },
   showFounding() { g.page = null; document.body.dataset.epoch = g.draft.epoch; g.hud.overlay([foundStep1, foundStep2, foundStep3][g.step - 1](g.draft, g.meta), { cls: 'night' }); },
   showPage(id) {
     g.page = id;
-    const inGame = g.started && !g.state.outcome && id === 'einstellungen';
-    g.hud.overlay(id === 'segen' ? blessingsPage(g.meta) : id === 'pruefungen' ? trialsPage(g.meta) : id === 'buch' ? hallPage(g.meta) : settingsPage(g.sound, g.prefs, g.meta, inGame), { cls: 'night' });
+    const inGame = g.started && !g.state.outcome && (id === 'einstellungen' || id === 'anleitung');
+    g.hud.overlay(id === 'segen' ? blessingsPage(g.meta) : id === 'pruefungen' ? trialsPage(g.meta) : id === 'buch' ? hallPage(g.meta) : id === 'anleitung' ? guidePage(inGame ? g.state.epoch : null) : settingsPage(g.sound, g.prefs, g.meta, inGame), { cls: 'night' });
   },
   showDuel(clash) { g.hud.overlay(duelScreen(g.state, clash), { cls: 'fight' }); },
   pause() { if (!g.hud.overlayOpen) g.wasPaused = g.ui.paused; g.page = null; g.hud.overlay(pauseScreen(g.state), { cls: 'dim' }); g.persist(); },

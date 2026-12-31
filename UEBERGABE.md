@@ -36,16 +36,9 @@ Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen*
 
 ## 1. Wo wir stehen
 - **30.12.2026 · Branch `grosser-umbau` · Phase 4 von 6**, dazu vorgezogene Teile aus Phase 5 (Schritte 22 bis 28).
-- **ANGEHALTEN am 30.12.2026 abends** (Wunsch des Nutzers, Limit fast erreicht). Es läuft kein Subagent mehr. Weiter geht es, sobald er „mach weiter" sagt.
-  Fertig, geprüft und gepusht: 21a, 30a, 36b, 48A1, 48A2, 48B1, 48B2, 48C1, 48D (ganz), 48E1, 48G1, 48H1. **Noch kein neuer Gesamtlauf.**
-- **Zuerst diese drei Patches aus `docs/wip/`** (`git apply --3way`, prüfen, committen, Patch löschen):
-  1. **48G2** Anleitung „So geht's": vom Subagent fertig gemeldet (178 Tests und seine Szenarien grün), von mir durchgelesen und in einem Bild gesehen, aber noch nicht übernommen und nicht nachgetestet.
-     Danach im Szenario `schirme`, Teil p, vor `resume` ergänzen: `await press(page, v, '[data-page="anleitung"]'); await zeig('p-anleitung'); await ev(() => { document.querySelector('.bbody').scrollTop = 9999; }); await zeig('p-anleitung-unten', 200); await press(page, v, '.bhead .back');`
-     Testen: `menu`, `schirme`, `regeltexte`, `tutorial`, `kult`, `einstellungen`, `npm test`.
-  2. **48H2** Bedienung: mitten in der Arbeit angehalten, kein Bericht. Schadenszahl im Duell liegt laut Subagent richtig, Kopfzeile und Zettel wollte er noch nachmessen. Alles prüfen, auch gegen 48G2 (beide ändern `main.js` und `style.css`, dort ist die Kopfzeile länger geworden).
-  3. **48E2** Menschen: Funde stehen im Patch in `docs/funde/48E2.md`, das Beheben hatte gerade erst begonnen. Am besten neu vergeben, mit dieser Fundliste.
-- **Danach offen:** 48A3, 48A4, 48B3, 48C2, 48C3, 48G3, 48G4, 48H3, dann Gesamtlauf und Welle 2.
-- **Arbeitsweise:** 5 bis 6 Subagents gleichzeitig, je Bereich einer, Regeln für sie: [docs/SUBAGENTS.md](docs/SUBAGENTS.md). Für jedes Paket besser einen frischen nehmen, das spart Limit.
+- **Es läuft weiter seit 31.12.2026, 14 Uhr.** Fertig, geprüft und gepusht: 21a, 30a, 36b, 48A1, 48A2, 48B1, 48B2, 48C1, 48D (1 und 2), 48E1, 48G1, 48G2, 48H1. **Noch kein neuer Gesamtlauf.**
+- **In Arbeit** (Zwischenstände in `docs/wip/`): alle Pakete mit 🔨 in Abschnitt L. Danach Gesamtlauf und der Rest von Welle 2.
+- **Arbeitsweise:** bis zu 10 Subagents gleichzeitig (Wunsch des Nutzers vom 31.12.), je Bereich einer, Regeln für sie: [docs/SUBAGENTS.md](docs/SUBAGENTS.md). Für jedes Paket besser einen frischen nehmen, das spart Limit.
 - **So steigst du ein:** Abschnitt L der Schrittliste, jedes Paket hat eine Zeile. Bei 🔨 zuerst `git log --grep "48A3"` und `docs/wip/<Paket>.patch` ansehen. Liegt dort ein Patch:
   `git apply --3way`, durchlesen, Szenarien des Bereichs, Bilder ansehen, übernehmen, Patch löschen. Fehlt etwas aus der Paketzeile, den Rest neu vergeben.
   Aufträge an Subagents: Pfad der Arbeitskopie, Paketzeile, Funde in `docs/funde/`, erlaubte Dateien des Bereichs, [docs/SUBAGENTS.md](docs/SUBAGENTS.md) als Regeln.
@@ -155,32 +148,35 @@ Funde stehen mit Dateiname und Zeile in `docs/funde/`, unten nur Stichworte.
 - **48A Grundlagen:** renderer, terrain, territory, roads, scars, rise, view, patterns, decor, light, effects
   - ✅ **48A1** `territory.js:247` Gebiete zwölffach neu · `terrain.js:244` schwarze Wälder samt Vereinfachen 241–246 · `paint` mit `try/finally` · Kacheln verschieden scharf (35)
   - ✅ **48A2** Übergänge: `renderer.js:241` (Streifen, Rechteck), `:167` (Größenänderung), `:222` (Lichtkegel 255) · `territory.js:243` (Lichthof) · `patterns.js:16` (Muster nach Laden)
-  - ⬜ **48A3** `roads.js:175` · „Weniger Bewegung" in renderer, rise · `renderer.js:284`, `:370` · `rise.js:59`, `:86`
-  - ⬜ **48A4** (dazu: Belag von Schnee und Dürre liegt weit draußen über, nah unter den Bäumen; `frame()` aus `scenery.js` auch ins Zwischenbild) Stil (35): Gebiet über Wasser, graue Vielecke, Sicheln, Enthüllung, Schilder über Effekten, Frühling/Sommer · Vereinfachen aus 20b1
+  - 🔨 **48A3** `roads.js:175` · „Weniger Bewegung" in renderer, rise · `renderer.js:284`, `:370` · `rise.js:59`, `:86`
+  - 🔨 **48A4** (dazu: Belag von Schnee und Dürre liegt weit draußen über, nah unter den Bäumen; `frame()` aus `scenery.js` auch ins Zwischenbild) Stil (35): Gebiet über Wasser, graue Vielecke, Sicheln, Enthüllung, Schilder über Effekten, Frühling/Sommer · Vereinfachen aus 20b1
 - **48B Orte und Bauten:** villages, landmarks, props, structures, works, sprites, marks
   - ✅ **48B1** Stil (35): Ort nachts Braunoliv, Ort überladen (höchstens zwei Schmuckarten, Zählring frei), Wimpelkette, Tafeln und Flammen beim Aufstand
   - ✅ **48B2** `villages.js:259`, `:354` · `sprites.js:29` (zweimal) · `structures.js:86`, `:143` samt `marks.js` („Weniger Bewegung")
-  - ⬜ **48B3** `villages.js:212` · `structures.js:153`, `:179` · Seuchenlöcher (35) · Vereinfachen aus 20b2
+  - 🔨 **48B3** `villages.js:212` · `structures.js:153`, `:179` · Seuchenlöcher (35) · Vereinfachen aus 20b2
 - **48C Landschaft:** scenery, wildlife, birds, weather, marvels, particles
   - ✅ **48C1** Obergrenzen gleichmäßig verteilen (`scenery.js:304`, `:285`, `wildlife.js:151`, `birds.js:46`) · Regen und Schnee im Bild prüfen · `birds.js:64` · `scenery.js:189`, `:192`
-  - ⬜ **48C2** `marvels.js:120` · `particles.js:54` · „Weniger Bewegung" in scenery, marvels · Frühling mit Blütenteppich (35) · Hunde `wildlife.js:147` · Wagen wenden und halten auf dem Zählring (`Traffic`, statt 14 etwa 40) · Lichtspiegelungen gerecht verteilen · kein Regen neben der Welt
-  - ⬜ **48C3** Vereinfachen aus 20b3 (scenery, wildlife, birds, particles)
+  - 🔨 **48C2** `marvels.js:120` · `particles.js:54` · „Weniger Bewegung" in scenery, marvels · Frühling mit Blütenteppich (35) · Hunde `wildlife.js:147` · Wagen wenden und halten auf dem Zählring (`Traffic`, statt 14 etwa 40) · Lichtspiegelungen gerecht verteilen · kein Regen neben der Welt
+  - 🔨 **48C3** Vereinfachen aus 20b3 (scenery, wildlife, birds, particles)
 - **48D Anführer und Jünger:** leaders, gait
   - ✅ **48D1** `gait.js:50`, `:49`, `:69` · `leaders.js:137`, `:118` · am Thron stehen drei Anführer übereinander (35)
   - ✅ **48D2** „Weniger Bewegung" (`leaders.js:141`, `gait.js:74`) · Jünger je Epoche unterscheidbar (35) · `leaders.js:150` · Vereinfachen
+- 🔨 **48D3** Frische Code-Prüfung von leaders.js und gait.js, Funde gleich beheben
+- 🔨 **31a** Frische Code-Prüfung von `src/core` und `src/game` (Prüfer, ändert nichts), Funde nach `docs/funde/31a.md`
 - **48E Menschen:** people, figures
   - ✅ **48E1** Stil (35): Papierkante statt Comic-Umriss, niemand auf Dächern, Zählring frei
   - 🔨 **48E2** Code-Prüfung von `people.js` und `figures.js` (fehlte in 20b3), Funde beheben, Backen beim Umschlag auf Nacht (20b3, Vereinfachen)
 - ✅ **36b** Rest der Prüfung Mittelalter. Doppeltipp gilt jetzt einmal (`echo` in `hud.js`, Szenario `doppeltipp`), übrig zwei kleine Funde zum Freibrief, gehören zu 48G3
 - **48G Texte und Anleitung** (39a, `docs/funde/37.md`), `src/core`, `src/game`, in `src/ui` town, hud, tutorial, meta, me, cults, founding, build, risebar, duelui
   - ✅ **48G1** Falsche Texte. Namen der Epoche kommen aus Platzhaltern (`named`, `anyName` in `data/epochs.js`), `tests/texte.test.mjs` bewacht sie
-  - 🔨 **48G2** „So geht's" im Titel und in der Pause, wie man verliert, Seelenfunken, Epochenregel, Niederlage mit Grund
-  - ⬜ **48G3** Warnungen: Glaube unter 25, Spaltung, verlorene Weihe, Ablauf des Pakts, dazu die zwei Funde zum Freibrief aus 36b
-  - ⬜ **48G4** Wörter ohne Erklärung, Führung in den ersten Minuten
+  - ✅ **48G2** „So geht's" im Titel und in der Pause, wie man verliert, Seelenfunken, Epochenregel, Niederlage mit Grund
+  - 🔨 **48G3** Warnungen: Glaube unter 25, Spaltung, verlorene Weihe, Ablauf des Pakts, dazu die zwei Funde zum Freibrief aus 36b
+  - 🔨 **48G4** Wörter ohne Erklärung, Führung in den ersten Minuten
 - **48H Bühne, Rahmen, Bedienung** (39b, aus 35 und 36a bis 36c), erst nach 30a: in `src/ui` stage, skin, papertown, title, figure, bubbles, coach, divine, dazu `style.css`, `src/main.js`, `src/render/labels.js`
   - ✅ **48H1** Titel verzerrt nach Drehen, göttliche Flamme, Kulissenhäuser der Neuzeit, „Du" in der Fernsicht
   - 🔨 **48H2** Hinweiszettel über Kartenköpfen (Kerbe, quer), Tipp auf Rivalenschild, Sprechblasen, Kopfzeile bei 667×375, Schadenszahl im Duell quer über dem Gesicht (`.ouch`)
-  - ⬜ **48H3** Knöpfe aus Goldpapier, eine Kantenart, Feld „Tag", Kerbe, Duellhimmel je Epoche, Ortszeichen, Lichterkette
+  - 🔨 **48H3** (stage, figure, papertown, title, skin) Duellhimmel und Gewand je Epoche, Kerbe am Tafelrand, Lichterkette am Titel
+  - ⬜ **48H4** (nach 48H2: style.css, labels) Knöpfe aus Goldpapier, eine Kantenart, Feld „Tag", Ortszeichen mit Luft
 
 *Welle 2:* alles grün, Schritt 29, dann die Code-Prüfung (31, 38) nach denselben Bereichen, danach Funde beheben (32).
 *Welle 3:* Schritt 40 mit frischen Prüfern gleichzeitig für Stil, jede Epoche, Verständlichkeit und Code, dann 41 und live stellen.

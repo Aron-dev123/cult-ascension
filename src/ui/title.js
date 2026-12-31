@@ -41,12 +41,13 @@ export function tageszeit(hour = +(new URLSearchParams(location.search).get('stu
 export function unmountTitle() { cancelAnimationFrame(raf); clearTimeout(timer); raf = 0; rebuild = null; }
 // Handy gedreht oder Fenster gezogen: neu geschnitten wird erst, wenn die Größe steht. Bis dahin
 // beschneidet object-fit das alte Bild, statt es zu verzerren
-window.addEventListener('resize', () => { clearTimeout(timer); if (rebuild) timer = setTimeout(() => rebuild?.(), 180); });
+const resized = () => { clearTimeout(timer); if (rebuild) timer = setTimeout(() => rebuild?.(), 180); };
 
 // cult: der zuletzt gespielte Kult steht auf dem Hügel (Farbe, Lehre, Rang)
 export function mountTitle(cv, epoch, cult = null, t0 = performance.now()) {
   unmountTitle();
   const W = window.innerWidth, H = window.innerHeight, D = Math.min(2, window.devicePixelRatio || 1), pal = PALETTES[epoch], L = cultLight(CULT.color), M = MAT[epoch];
+  window.addEventListener('resize', resized);   // mehrfach gemeldet zählt einmal
   rebuild = () => { if (cv.isConnected && (window.innerWidth !== W || window.innerHeight !== H)) mountTitle(cv, epoch, cult, t0); };
   cv.width = W * D; cv.height = H * D;
   const ctx = cv.getContext('2d'), menuH = cv.parentElement.querySelector('.tmenu')?.offsetHeight ?? 190, tex = M.tex;

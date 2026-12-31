@@ -9,12 +9,19 @@ import { cultSigil } from './sigil.js';
 import { applySkin, isWide } from './skin.js';
 import { mountTitle, unmountTitle } from './title.js';
 
-const RES = {
+export const RES = {
   followers: ['anhaenger', 'Anhänger', 'Menschen, die an dich glauben. Sie bringen Opfergaben, Einfluss und den Aufstieg.'],
   offerings: ['opfer', 'Opfergaben', 'Damit baust und schenkst du. Sie wachsen mit Anhängern und ihrem Glauben.'],
   influence: ['einfluss', 'Einfluss', 'Bezahlt Wunder, Pakte und den Thron. {statue.plural} bringen am meisten.'],
 };
 export const dots = (n, on, cls = '') => `<span class="pips ${cls}">${Array.from({ length: n }, (_, k) => `<i class="${k < on ? 'on' : ''}"></i>`).join('')}</span>`;
+
+// Was bis zum nächsten Rang fehlt. Neben Uhr und Werten ist wenig Platz: Erst fällt das „noch" weg, dann wird aus dem Wort das Symbol.
+function gapLine(n, to) {
+  const W = window.innerWidth, tall = window.innerHeight > W;
+  if (W >= (tall ? 400 : 740)) return `noch ${n} Anhänger ${to}`;
+  return tall && W >= 375 ? `${n} Anhänger ${to}` : `noch ${n} <span class="souls">${icon('anhaenger')}</span>  ${to}`;
+}
 
 // Ein Doppeltipp gilt einmal: Der zweite Tipp träfe sonst ungelesen, was eben erst unter dem Finger erschienen ist.
 // Wer denselben Knopf schnell hintereinander drückt (Würfel, Tempo), meint es so, außer bei diesen, die etwas kosten.
@@ -68,11 +75,11 @@ export class Hud {
     const tier = TIERS[me.tier], next = TIERS[me.tier + 1], goal = next && Number.isFinite(next.at) ? next.at : null;
     let k = 1, line = 'Höchster Rang';
     if (me.leader.dead > 0) { line = `Wiederkehr in ${Math.ceil(me.leader.dead)} s`; k = 0; }
-    else if (goal) { const left = Math.ceil(goal - me.followers); k = (me.followers - tier.at) / (goal - tier.at); line = left > 0 ? `noch ${left} bis ${next.name}` : `gleich ${next.name}`; }
+    else if (goal) { const left = Math.ceil(goal - me.followers); k = (me.followers - tier.at) / (goal - tier.at); line = left > 0 ? gapLine(left, `bis ${next.name}`) : `gleich ${next.name}`; }
     else if (me.rise) { const s = riseStatus(state, 0); k = s.p / 100; line = `Erhebung ${Math.floor(s.p)} %`; }
-    else if (me.tier < TIERS.length - 1) { const c = riseClaim(state, 0), f = c.items.find((i) => i.id === 'followers'); k = Math.min(1, f.have / f.need); line = c.ok ? 'Bereit für den Thron' : f.ok ? `Netz: ${c.items.find((i) => i.id === 'net').have} von ${c.items.find((i) => i.id === 'net').need} Orten` : `noch ${f.need - f.have} bis zum Anspruch`; }
+    else if (me.tier < TIERS.length - 1) { const c = riseClaim(state, 0), f = c.items.find((i) => i.id === 'followers'); k = Math.min(1, f.have / f.need); line = c.ok ? 'Bereit für den Thron' : f.ok ? `Netz: ${c.items.find((i) => i.id === 'net').have} von ${c.items.find((i) => i.id === 'net').need} Orten` : gapLine(f.need - f.have, 'zum Thron'); }
     this.set('tier', `${tier.name}|${me.lives}`, () => { $('tier-label').innerHTML = `${tier.name}<span class="souls" title="Seelenfunken">${icon('seele').repeat(Math.max(0, me.lives))}</span>`; });
-    this.set('line', line, (v) => { $('tier-next').textContent = v; });
+    this.set('line', line, (v) => { $('tier-next').innerHTML = v; });
     const on = Math.round(Math.max(0, Math.min(1, k)) * 26);
     this.set('emblem', `${on}|${me.tier}|${me.color}`, () => { $('emblem').innerHTML = `${cultSigil(me, me.tier)}<svg class="prog" viewBox="-50 -50 100 100">${Array.from({ length: 26 }, (_, q) => { const a = (q / 26) * Math.PI * 2 - Math.PI / 2; return `<circle cx="${(Math.cos(a) * 45.5).toFixed(1)}" cy="${(Math.sin(a) * 45.5).toFixed(1)}" r="3" class="${q < on ? 'on' : ''}"/>`; }).join('')}</svg>`; });
     // Tagesscheibe: oben im Fenster steht, was gerade am Himmel ist
