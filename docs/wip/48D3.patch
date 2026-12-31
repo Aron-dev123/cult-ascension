@@ -175,7 +175,7 @@ index 378ee6b..f822797 100644
 +  };
  }
 diff --git a/src/render/leaders.js b/src/render/leaders.js
-index 0d1e5cc..3c43784 100644
+index 0d1e5cc..d5c8aa8 100644
 --- a/src/render/leaders.js
 +++ b/src/render/leaders.js
 @@ -1,18 +1,19 @@
@@ -795,7 +795,7 @@ index 0d1e5cc..3c43784 100644
 +  if (zoom > 0.6) for (const [i, [dx, dy, v, own]] of natureOf(cult).crew.slice(0, 2 + tier).entries()) { // Gefolge, leicht hinterher; im Boot rückt es zusammen
      const pose = moving ? (own === 'carry' ? 'carry' : 'walk') : preach ? 'raise' : own;
 -    figureSprite(epoch, v, pose, folkFrame(pose, busy ? t : idle, i * 3 + cult.id), cult.color, false, px > 2.4 ? 3.6 : 2.6).put(ctx, x + dx * dir * k * 0.96, y + dy * k * 0.9, 1, dir < 0 || dx > 0);
-+    figureSprite(epoch, v, pose, folkFrame(pose, busy ? t : idle, i * 3 + cult.id), cult.color, false, px > 2.4 ? 3.6 : 2.6).put(ctx, x + dx * dir * k * (wet ? 0.7 : 0.96), y + dy * k * (wet ? 0.5 : 0.9), 1, dir < 0 || dx > 0);
++    figureSprite(epoch, v, pose, folkFrame(pose, busy ? t : idle, i * 3 + cult.id), cult.color, false, px > 2.4 ? 3.6 : 2.6).put(ctx, x + dx * dir * k * (wet ? 0.84 : 0.96), y + dy * k * (wet ? 0.5 : 0.9), 1, dir < 0 || dx > 0);
    }
    // Der Stab stößt auf; erschöpft: geknickt, tiefer Atem, der Stab stützt
 -  const step = Math.sin(t * 8 + seed), bob = moving ? Math.abs(step) * 1.9 : wave(1.6) * 0.35, pose = preach ? 'predigt' : moving ? (step > 0 ? 'geh1' : 'geh2') : 'steh', sc = sharp(k * px);

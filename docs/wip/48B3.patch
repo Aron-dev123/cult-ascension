@@ -185,7 +185,7 @@ index 94081ba..42614aa 100644
  }
 -export { STUFF, oval };
 diff --git a/src/render/villages.js b/src/render/villages.js
-index 8b27328..e7a780c 100644
+index 8b27328..7fbf609 100644
 --- a/src/render/villages.js
 +++ b/src/render/villages.js
 @@ -17,14 +17,13 @@ import { fixedRoads, hasBounty, heartCults, isFeast, isRiot } from './view.js';
@@ -276,7 +276,7 @@ index 8b27328..e7a780c 100644
  }
  // Girlanden: zwei Leinen quer durch den Ort, eine hinter und eine vor dem Tanzplatz, in Bögen von Pfosten zu Pfosten.
  // Jeder Bogen läuft von links nach rechts, damit die Wimpel immer frei nach unten hängen
-@@ -254,12 +256,17 @@ function uproar(q, p, spots, things, masts) {
+@@ -254,27 +256,39 @@ function uproar(q, p, spots, things, masts) {
    const tafeln = spots.filter((o) => inside(R, o.x, o.y, 19, 29)).reduce((a, b) => (cost(b) < cost(a) ? b : a), { x: c.x, y: c.y + 9 });
    return { sperren, karren, fackeln, toepfe, tafeln, banner: masts.filter((e) => !over(tafeln, e, 6, 27)).slice(0, 1) };
  }
@@ -287,6 +287,7 @@ index 8b27328..e7a780c 100644
  export const halfOf = (state, s) => settle(state, s).reach;
 -// Vorstadthäuser und Felder aller Orte in Weltkoordinaten [{ x, y, r }], damit dort keine Bäume stehen (für terrain.avoid)
 -export const outskirts = (state) => state.settlements.flatMap((s) => { const l = settle(state, s); return [...l.houses.filter((h) => h.sub).map((h) => ({ x: s.x + h.x, y: s.y + h.y, r: h.r * 1.3 + 5 })), ...l.town.fields.flatMap((f) => [-0.62, 0, 0.62].map((u) => ({ x: s.x + f.x + f.w * u, y: s.y + f.y + 3, r: f.h + 7 }))), ...[l.town.store, ...l.town.props].filter((o) => o?.out).map((o) => ({ x: s.x + o.x, y: s.y + o.y, r: o.w + 8 }))]; });
+-// Was einem Heiligtum im Weg steht, wird nicht gezeichnet: Nummern der Häuser und Felder
 +// Vorstadthäuser und Felder aller Orte in Weltkoordinaten [{ x, y, r }], damit dort keine Bäume stehen (für terrain.avoid).
 +// Sofort berechnet wird, wer im Bild ist: Nach dem hat renderer.watch gerade gefragt (lifeSig). Für die übrigen steht ein grober Kreis,
 +// bis settleNext() sie nachgeholt hat, einen je Bild; ohne Bild (Prüfungen) gilt alles sofort
@@ -294,10 +295,13 @@ index 8b27328..e7a780c 100644
 +const ready = (s) => { const q = sites.get(s.id); return !!q && q.x === s.x && q.y === s.y && layouts.get(s.id)?.site === q; };
 +export function settleNext() { while (later.length) { const [state, s] = later.pop(); if (!ready(s)) { settle(state, s); return; } } }
 +export const outskirts = (state) => (later = [], state.settlements).flatMap((s) => { if (asked.size && !asked.has(s.id) && !ready(s)) { later.push([state, s]); return [{ x: s.x, y: s.y, r: REACH }]; } const l = settle(state, s); return [...l.houses.filter((h) => h.sub).map((h) => ({ x: s.x + h.x, y: s.y + h.y, r: h.r * 1.3 + 5 })), ...l.town.fields.flatMap((f) => [-0.62, 0, 0.62].map((u) => ({ x: s.x + f.x + f.w * u, y: s.y + f.y + 3, r: f.h + 7 }))), ...[l.town.store, ...l.town.props].filter((o) => o?.out).map((o) => ({ x: s.x + o.x, y: s.y + o.y, r: o.w + 8 }))]; });
- // Was einem Heiligtum im Weg steht, wird nicht gezeichnet: Nummern der Häuser und Felder
++// Was einem Heiligtum oder seiner Ruine im Weg steht, wird nicht gezeichnet: Nummern der Häuser und Felder
  export function covered(state, s) {
-   const near = state.buildings.filter((b) => Math.hypot(b.x - s.x, b.y - s.y) < 170); if (!near.length) return { houses: [], fields: [] };
-@@ -269,12 +276,19 @@ export function covered(state, s) {
+-  const near = state.buildings.filter((b) => Math.hypot(b.x - s.x, b.y - s.y) < 170); if (!near.length) return { houses: [], fields: [] };
++  const near = [...state.buildings, ...(state.scars ?? []).filter((o) => o.kind === 'ruin' && o.type)].filter((b) => Math.hypot(b.x - s.x, b.y - s.y) < 170); if (!near.length) return { houses: [], fields: [] };
+   const l = settle(state, s), under = (x, y, r) => near.some((b) => Math.hypot(b.x - s.x - x, (b.y - s.y - y) * 1.2) < (FOOTPRINT[b.type] ?? 30) * 0.86 + r); return { houses: l.houses.filter((h) => under(h.x, h.y, h.r)).map((h) => h.k), fields: l.town.fields.filter((f) => under(f.x, f.y, 9)).map((f) => f.k) };
+ }
+ 
  // ---------- Ortsleben: was Felder und Vorräte gerade zeigen ----------
  // feld 0 frisch gehackt … 3 reif, 4 abgeerntet: wächst über den Tag, volle Kassen des führenden Kults (gaben 0–2) helfen nach.
  // Im Morgengrauen (ab 0,985) zählt schon der neue Tag. duerr 1 = angekündigt, 2 = da; voll = Wunder „Fülle"; vorrat 0–5 = Opfergaben, die der Ort je Sekunde bringt

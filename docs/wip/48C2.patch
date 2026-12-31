@@ -294,7 +294,7 @@ index 3a19708..241b127 100644
  }
  
 diff --git a/src/render/scenery.js b/src/render/scenery.js
-index 10e7142..2ed7997 100644
+index 10e7142..73d18f2 100644
 --- a/src/render/scenery.js
 +++ b/src/render/scenery.js
 @@ -6,6 +6,7 @@
@@ -481,7 +481,7 @@ index 10e7142..2ed7997 100644
 +// ---------- Blütenteppich: Im Frühling blühen Wiesen und lichtes Land, zum Sommer hin verblüht es ----------
 +// Anteil der Blüten nach Jahreszeit; unter Schnee und bei Dürre keine
 +const bloomed = ({ year, snow, dry }) => { const y = year % 4; return snow || dry ? 0 : Math.round(clamp01(y > 3 ? (y - 3.6) / 0.35 : (1.2 - y) / 0.45) * 8) / 8; };
-+const PETALS = { stamm: ['#f8ecd6', '#e8beb0', '#efd898'], mittel: ['#fffaf0', '#eec6cb', '#d8cfec'], neu: ['#f6eedd', '#ebbab5', '#ecd98f'] };
++const PETALS = { stamm: ['#f8ecd6', '#e8beb0', '#efd898'], mittel: ['#f8f1e3', '#eac6ca', '#d5cde8'], neu: ['#f6eedd', '#ebbab5', '#ecd98f'] };
 +// Handvoll Blüten: gerissen, siebenblättrig oder mit dem Laser geschnitten
 +const petals = shelf((ep, night, v, q) => stamp(`teppich${v}${q}`, ep, night, [-17, -12, 17, 12], (K, g) => {
 +  const all = new Path2D(), eyes = new Path2D(); for (let k = 0; k < 9; k++) {
@@ -490,7 +490,7 @@ index 10e7142..2ed7997 100644
 +    else { const n = ep === 'neu' ? 8 : 7; poly(all, Array.from({ length: n }, (_, j) => { const b = ((j + 0.5) / n) * TAU, e = r * (ep === 'neu' ? 1.05 : 0.85 + hash2(k + 9 * q, j, 2) * 0.5); return [x + Math.cos(b) * e, y + Math.sin(b) * e * 0.86]; })); }
 +    if (r > 1.8) { eyes.moveTo(x + 0.6, y); eyes.arc(x, y, 0.6, 0, TAU); }
 +  }
-+  g.save(); g.translate(0.6, 1); g.fillStyle = rgba(K.pal.shade, 0.34); g.fill(all); g.restore(); g.fillStyle = K.N(PETALS[ep][v]); g.fill(all); g.fillStyle = K.N(tone(K.M.gold, K.pal.shade, 0.15)); g.fill(eyes);
++  g.save(); g.translate(0.6, 1); g.fillStyle = rgba(K.pal.shade, 0.28); g.fill(all); g.restore(); g.fillStyle = K.N(PETALS[ep][v], 0.7); g.fill(all); g.fillStyle = K.N(tone(K.M.gold, K.pal.shade, 0.15), 0.7); g.fill(eyes);
 +}));
 +class Meadow {
 +  constructor(T) { this.T = T; this.blocks = new Map(); this.full = bloomed(T.sky); }
@@ -499,7 +499,7 @@ index 10e7142..2ed7997 100644
 +    const key = bi * 100 + bj; let list = this.blocks.get(key); if (list) return list; list = []; const { T } = this, S = T.seed + 900, g = 50, last = WORLD.size / 300 - 1, solid = [];
 +    for (let j = Math.max(0, bj - 1); j <= Math.min(last, bj + 1); j++) for (let i = Math.max(0, bi - 1); i <= Math.min(last, bi + 1); i++) for (const o of T.block(i, j)) if ((o[3] === 'tree' || o[3] === 'rock') && Math.abs(o[0] - bi * 300 - 150) < 210 && Math.abs(o[1] - bj * 300 - 150) < 210) solid.push(o);
 +    for (let j = bj * 6; j < bj * 6 + 6; j++) for (let i = bi * 6; i < bi * 6 + 6; i++) {
-+      const h = hash2(S, i, j), u = Math.floor(i / 3), w = Math.floor(j / 3), cx = (i + hash2(S + 1, i, j)) * g, cy = (j + hash2(S + 2, i, j)) * g, k = T.sheetAt(cx, cy); if (h > (k === 8 ? 0.85 : k < 3 || k > 8 ? 0 : hash2(S + 3, u, w) < 0.45 ? 0.7 : 0.1)) continue;
++      const h = hash2(S, i, j), u = Math.floor(i / 3), w = Math.floor(j / 3), cx = (i + hash2(S + 1, i, j)) * g, cy = (j + hash2(S + 2, i, j)) * g, k = T.sheetAt(cx, cy); if (h > (k === 8 ? 0.72 : k < 3 || k > 8 ? 0 : hash2(S + 3, u, w) < 0.42 ? 0.62 : 0.07)) continue;
 +      const near = solid.filter((o) => Math.abs(o[0] - cx) < 56 && Math.abs(o[1] - cy) < 56), v = Math.floor(hash2(S + 4, u, w) * 3);
 +      for (let q = 0; q < 7; q++) {
 +        const a = q * 2.39996 + h * 40, d = 30 * Math.sqrt(q / 6), x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * 0.8, l = T.sheetAt(x, y);
@@ -599,7 +599,7 @@ index 5fe2105..e77071f 100644
    });
  }
 diff --git a/src/render/wildlife.js b/src/render/wildlife.js
-index 1af78e2..409f753 100644
+index 1af78e2..08011be 100644
 --- a/src/render/wildlife.js
 +++ b/src/render/wildlife.js
 @@ -11,18 +11,18 @@ import { hash2 } from '../core/rng.js';
@@ -746,7 +746,15 @@ index 1af78e2..409f753 100644
      const dark = night > 0.5 ? { stamm: 0.15, mittel: 0.4, neu: 0.75 }[ep] : 1, speed = SPEED[ep] * (1 - land.snow * 0.35), list = (this.list ??= []); list.length = 0; let left = info.lowFx ? 7 : MAX_CARS; this.share.frame(info, left);
      for (const R of this.order) {
        const { r } = R; if (r.x1 < v.x0 || r.x0 > v.x1 || r.y1 < v.y0 || r.y0 > v.y1 || !R.all.length) continue;
-@@ -218,12 +216,12 @@ export class Traffic {
+@@ -211,19 +209,19 @@ export class Traffic {
+         let lim = 1e9; for (const q of R.all) if (q !== o && q.dir === o.dir && q.a > 0.1) { const d = (q.s - o.s) * o.dir; if (d > 0) lim = Math.min(lim, d - GAP[ep]); } if (cut) { const d = (R.mid - o.s) * o.dir; if (d > 0) lim = Math.min(lim, d - (ep === 'mittel' ? 46 : 36)); }
+         const stay = o.wait > 0, move = stay || land.calm ? 0 : Math.min(speed * (0.8 + o.v * 0.4) * dt, Math.max(0, lim)); o.s += move * o.dir; o.go += move; o.still = !stay && move < speed * dt * 0.2;
+         if ((o.dir > 0 && o.s > R.b) || (o.dir < 0 && o.s < R.a)) { o.dir *= -1; o.wait = 2 + o.v * 7; o.s = o.dir > 0 ? R.a : R.b; }
+-        if (stay && (o.k < live || o.a > 0)) o.wait -= dt; if (o.k >= live && stay) o.wait = Math.max(o.wait, 0.5);
++        if (stay && !land.calm && (o.k < live || o.a > 0)) o.wait -= dt; if (o.k >= live && stay) o.wait = Math.max(o.wait, 0.5);
+         const p = this.place(R, o.s), under = state.kraftorte.some((k) => (k.x - p.x) ** 2 + (k.y - p.y) ** 2 < 1500);   // am Kraftort geht es unter dem Papier hindurch
+         o.a += ((o.wait > 0 || under || !on ? 0 : 1) - o.a) * Math.min(1, dt * (under ? 9 : 4)); if (o.a < 0.06) continue;
+         const side = ep === 'neu' ? 3 : 1.6, x = p.x - p.dy * o.dir * side, y = p.y + p.dx * o.dir * side; if (!inBox(v, x, y, -40)) continue; left--; o.x = x; o.y = y; o.ang = Math.atan2(p.dy * o.dir, p.dx * o.dir); o.cult = this.net.get(r.id) ?? null; list.push(o);
        }
      }
      list.sort((a, b) => a.y - b.y);

@@ -1,3 +1,20 @@
+diff --git a/src/render/decor.js b/src/render/decor.js
+index 0521431..10e9e08 100644
+--- a/src/render/decor.js
++++ b/src/render/decor.js
+@@ -61,8 +61,11 @@ function slotTree(ctx, sc, r, col, pal, seed) {
+ 
+ const cache = new Map();
+ const once = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
++// Beim Wechsel der Epoche leeren: Die Bilder der alten braucht niemand mehr
++export const clearDecor = () => cache.clear();
++export function decorMemory() { let n = 0; for (const set of cache.values()) for (const s of set) n += s.cv.width * s.cv.height * (s.night ? 2 : 1); return n * 4; }
+ 
+-const RUST = ['#b3925f', '#a9805f', '#bba56c', '#94926a'], TURN = [(c) => tone(c, '#c6d19c', 0.36), (c) => c, (c, v) => tone(c, RUST[(v * 7 + (v >> 2)) % 4], 0.74), (c, v) => tone(tone(c, RUST[v % 4], 0.4), '#b9b8ae', 0.5), (c) => tone(c, '#7f8b93', 0.34)];
++const RUST = ['#b3925f', '#a9805f', '#bba56c', '#94926a'], TURN = [(c) => tone(c, '#c6d19c', 0.36), (c, v) => tone(c, ['#4f8a46', '#5f9440', '#3f7f4c'][v % 3], 0.46), (c, v) => tone(c, RUST[(v * 7 + (v >> 2)) % 4], 0.74), (c, v) => tone(tone(c, RUST[v % 4], 0.4), '#b9b8ae', 0.5), (c) => tone(c, '#7f8b93', 0.34)];
+ export const SNOWY = 4;
+ export const treeSprites = (epoch, stage = 1) => once(`t${epoch}${stage}`, () => {
+   const pal = PALETTES[epoch], out = [];
 diff --git a/src/render/effects.js b/src/render/effects.js
 index 533be4a..73d14cb 100644
 --- a/src/render/effects.js
@@ -34,7 +51,7 @@ index ee87706..89988b9 100644
  
  // Weicher Lichtfleck je Farbe, einmal vorgerendert
 diff --git a/src/render/patterns.js b/src/render/patterns.js
-index c099183..23d35a4 100644
+index c099183..599c1d6 100644
 --- a/src/render/patterns.js
 +++ b/src/render/patterns.js
 @@ -2,7 +2,7 @@
@@ -46,6 +63,26 @@ index c099183..23d35a4 100644
  import { cultLight, rgba, tone } from './palette.js';
  
  export const PATTERN_NAMES = ['strahlen', 'spirale', 'wellen', 'augen', 'dreiecke', 'schuppen', 'doppelpunkte', 'blattpaare'];
+@@ -32,8 +32,8 @@ export function hole(p, kind, x, y, s, rot) {
+   }
+   if (kind === 'keil') { p.moveTo(...at(-s * 2, -s * 0.28)); p.lineTo(...at(s * 2, -s * 0.8)); p.lineTo(...at(s * 2, s * 0.8)); p.lineTo(...at(-s * 2, s * 0.28)); p.closePath(); return; }
+   if (kind === 'dreieck') { p.moveTo(...at(s * 1.25, 0)); p.lineTo(...at(-s * 0.8, s * 1.15)); p.lineTo(...at(-s * 0.8, -s * 1.15)); p.closePath(); return; }
+-  if (kind === 'sichel') {
+-    p.moveTo(...at(-s * 0.5, -s * 1.7)); p.quadraticCurveTo(...at(s * 1.7, 0), ...at(-s * 0.5, s * 1.7)); p.quadraticCurveTo(...at(s * 0.45, 0), ...at(-s * 0.5, -s * 1.7)); p.closePath(); return;
++  if (kind === 'sichel') {  // Schuppe: breiter, flacher Bogen, überall gleich stark und mit stumpfen Enden, damit nie ein Halbmond daraus wird
++    p.moveTo(...at(-s * 0.1, -s * 2)); p.quadraticCurveTo(...at(s * 1.1, 0), ...at(-s * 0.1, s * 2)); p.lineTo(...at(-s * 0.57, s * 1.72)); p.quadraticCurveTo(...at(s * 0.47, 0), ...at(-s * 0.57, -s * 1.72)); p.closePath(); return;
+   }
+   if (kind === 'welle') {
+     const L = s * 3, w = s * 0.5;
+@@ -85,7 +85,7 @@ export function eachHole(cult, r0, r1, emit, k = 1) {
+     case 4:  // Dreieckskränze, abwechselnd nach innen und außen
+       for (let r = r0 + 9 * k, q = 0; r < r1; r += 13.5 * k, q++) { const n = 2 * Math.max(4, Math.floor((TAU * r) / (26 * k))); for (let i = 0; i < n; i++) emit('dreieck', r, rot + ((i + (q % 2)) / n) * TAU, 3.9 * k, i % 2 ? Math.PI : 0); }
+       break;
+-    case 5: rings(9, 10.5, 16, 'sichel', 4); break;  // Schuppen
++    case 5: rings(9, 9.5, 17, 'sichel', 3.9); break;  // Schuppen: Reihe an Reihe, auf Lücke versetzt
+     case 6: rings(10, 16.5, 15, 'doppel', 2.3); break;  // Doppelpunkte: Paare in Reihen
+     default: rings(10, 14.5, 19, 'blatt', 2.9);  // Blattpaare
+   }
 @@ -125,17 +125,4 @@ export function disc(cult, R, { inner = 0.3, k = 1, scale = 3, color = null, rim
    return d;
  }
@@ -65,10 +102,15 @@ index c099183..23d35a4 100644
 -
  export const holeNoise = (s, k, m) => hash2(s * 131 + 17, k, m);
 diff --git a/src/render/renderer.js b/src/render/renderer.js
-index e0d9af5..8fdbc67 100644
+index e0d9af5..bc09bb6 100644
 --- a/src/render/renderer.js
 +++ b/src/render/renderer.js
-@@ -37,7 +37,7 @@ import { Birds } from './birds.js';
+@@ -33,11 +33,12 @@ import { drawBuildingBody, drawBuildingLive, drawBuildingGlow, drawBeam, buildin
+ import { glow } from './light.js';
+ import { eachHole, hole, assignPatterns } from './patterns.js';
+ import { makeCanvas } from './paper.js';
++import { clearDecor, decorMemory } from './decor.js';
+ import { Birds } from './birds.js';
  import { Scars } from './scars.js';
  import { Rise } from './rise.js';
  import { installMarvels, clearMarvels } from './marvels.js';
@@ -77,7 +119,7 @@ index e0d9af5..8fdbc67 100644
  import { installWildlife } from './wildlife.js';
  import { installWeather } from './weather.js';
  import { installGait, clearGait } from './gait.js';
-@@ -46,6 +46,7 @@ import { buildingStats, siteInfo, reach } from '../core/buildings.js';
+@@ -46,6 +47,7 @@ import { buildingStats, siteInfo, reach } from '../core/buildings.js';
  
  const TAU = Math.PI * 2;
  const NIGHTS = 24, DUSKS = 8, TILE = 160, STRIPS = 10;   // Stufen der Überblendung, Mischkachel, Streifen je Vollbild
@@ -85,7 +127,7 @@ index e0d9af5..8fdbc67 100644
  const DUSK = [176, 82, 58], TABLE = '#191423';   // Abendrot; Leuchttisch neben der Welt (wie frame() in scenery.js)
  const duskAt = (d) => `rgba(${DUSK},${(d / DUSKS) * 0.14})`;
  const unwind = (c) => { for (let i = 0; i < 40; i++) c.restore(); };   // räumt offene save() und clip() eines gescheiterten Zeichners ab
-@@ -144,8 +145,8 @@ export class Renderer {
+@@ -144,20 +146,21 @@ export class Renderer {
      installMarvels(this);
      installScenery(this); installWildlife(this); installWeather(this); installGait(this);
      this.sky = { night: 0, dusk: 0, disc: 0, at: -1 }; this.fullFor = 0;
@@ -96,7 +138,13 @@ index e0d9af5..8fdbc67 100644
    }
  
    worldKey(state) { const r = fixedRoads(state); return `${state.seed}|${state.epoch}|${state.settlements.length}|${r ? r.length : 0}|${state.settlements[0]?.x}`; }
-@@ -158,6 +159,7 @@ export class Renderer {
+   setWorld(state) {
+     this.terrain?.free(); this.territory?.free(); this.front?.free(); this.back?.free(); this.front = this.back = null;
+-    this.world = this.worldKey(state);
++    this.world = this.worldKey(state); if (this.pal !== PALETTES[state.epoch]) clearDecor();
+     this.terrain = new TerrainCache(state.seed, state.epoch, state.settlements, state.kraftorte, fixedRoads(state));
+     this.territory = new Territory(this.terrain); this.fitTiles();
+     this.pal = PALETTES[state.epoch];
      clearLayoutCache(); clearBuildingCache(); clearMarvels(); clearGait(); assignPatterns(state.cults);
      this.changed.length = 0; this.failed.clear(); this.sigs.clear(); this.built.clear(); this.lastCut.clear(); this.walk.clear();
      this.particles.clear(); this.scars.clear(); this.rise.clear(); this.labels.clear(); this.sky.at = -1;
@@ -104,7 +152,25 @@ index e0d9af5..8fdbc67 100644
    }
  
    // Platz für Bodenkacheln und Gebiete passend zum Schirm
-@@ -305,11 +307,13 @@ export class Renderer {
+@@ -175,7 +178,7 @@ export class Renderer {
+   invalidate(x, y, w, h) { this.changed.push({ x, y, w, h }); }
+   memory() {
+     const mb = (b) => +(b / 1048576).toFixed(1), stills = (this.front?.bytes() || 0) + (this.back?.bytes() || 0) + this.pool.reduce((a, c) => a + c.width * c.height * 4, 0);
+-    const r = { gelaende: mb(this.terrain.bytes()), gebiete: mb(this.territory.bytes()), standbild: mb(stills), leinwand: mb(this.canvas.width * this.canvas.height * 4) };
++    const r = { gelaende: mb(this.terrain.bytes()), gebiete: mb(this.territory.bytes()), baeume: mb(decorMemory()), standbild: mb(stills), leinwand: mb(this.canvas.width * this.canvas.height * 4) };
+     r.summe = +Object.values(r).reduce((a, b) => a + b, 0).toFixed(1); return r;
+   }
+ 
+@@ -261,7 +264,7 @@ export class Renderer {
+     if (!this.back && (!F || far || since > 0.11) && !wait) this.back = this.fresh(w, h, k, px - M, py - M, src);
+     if (this.back && this.grow(steps * 2, q, d)) return this.keep(ctx, px, py, W, H, q, d, steps, lead);
+     // Bis dahin rings um das alte Bild: Tisch, Übersicht mit Belag, Nacht und Abendrot wie im fertigen Bild
+-    ctx.fillStyle = TABLE; ctx.fillRect(0, 0, W, H); T.draw(ctx, { x0: px / k, y0: py / k, x1: (px + W) / k, y1: (py + H) / k }, k, px, py, 0);
++    ctx.fillStyle = TABLE; ctx.fillRect(0, 0, W, H); T.draw(ctx, { x0: px / k, y0: py / k, x1: (px + W) / k, y1: (py + H) / k }, k, px, py, 0, true);
+     if (q > 0) { ctx.globalAlpha = (q / NIGHTS) * this.pal.nightA; ctx.fillStyle = this.pal.night; ctx.fillRect(-px, -py, WORLD.size * k, WORLD.size * k); ctx.globalAlpha = 1; }
+     if (d) { ctx.fillStyle = duskAt(d); ctx.fillRect(0, 0, W, H); }
+     if (F) F.show(ctx, px, py, W, H, z);
+@@ -305,11 +308,13 @@ export class Renderer {
      for (const list of [this.terrain.dirty, this.territory.dirty, this.changed]) for (const r of list.splice(0)) mark(r);
    }
  
@@ -120,7 +186,7 @@ index e0d9af5..8fdbc67 100644
    }
  
    draw(state, cam, ui, t, dt) {
-@@ -324,9 +328,11 @@ export class Renderer {
+@@ -324,9 +329,11 @@ export class Renderer {
      // Auf Gerätepixel gerastet, damit Standbild und Bewegtes deckungsgleich bleiben
      const px = Math.round(cam.x * k - this.canvas.width / 2), py = Math.round(cam.y * k - this.canvas.height / 2);
      const at = { x: (px + this.canvas.width / 2) / k, y: (py + this.canvas.height / 2) / k, zoom: z, w: cam.w, h: cam.h };
@@ -135,7 +201,7 @@ index e0d9af5..8fdbc67 100644
      this.info = { view: v, zoom: z, level, lod, night: this.sky.night, dusk: this.sky.dusk, t, dt, epoch: state.epoch, pal, lowFx: this.lowFx, k, renderer: this };
  
      // Bauschritte je Bild nach der letzten Bilddauer: schnelle Geräte bauen zügig, langsame ruckeln nicht
-@@ -341,20 +347,20 @@ export class Renderer {
+@@ -341,20 +348,20 @@ export class Renderer {
      const night = this.info.night = this.still(ctx, px, py, k, this.sky, steps, t);
  
      ctx.setTransform(k, 0, 0, k, -px, -py);
@@ -163,7 +229,7 @@ index e0d9af5..8fdbc67 100644
      for (const b of seen.buildings) drawBuildingLive(ctx, state, b, t, night, z);
      if (level !== 'weit') for (const s of seen.towns) drawPeople(ctx, state, s, this.territory.look(state, s, t), t, night, info);
      if (level !== 'weit') drawPilgrims(ctx, state, info);
-@@ -362,7 +368,7 @@ export class Renderer {
+@@ -362,7 +369,7 @@ export class Renderer {
      drawMarks(ctx, state, seen.towns, (s) => this.territory.look(state, s, t), pal, night, t, z);
      if (level !== 'weit') this.drawDisciples(ctx, state, inView, t, z, night);
      for (const c of [...state.cults].reverse()) {   // du zuletzt, also obenauf
@@ -172,7 +238,7 @@ index e0d9af5..8fdbc67 100644
        this.drawPreachProgress(ctx, c, z);
        drawLeader(ctx, c, pal, t, z, state.epoch, night);
      }
-@@ -370,15 +376,16 @@ export class Renderer {
+@@ -370,15 +377,16 @@ export class Renderer {
      if (!this.lowFx && level !== 'weit') this.birds.draw(ctx, pal, v, t, night);
      P.draw(ctx, z, pal, v, night);
      P.drawGlows(ctx, night, v);
@@ -193,7 +259,7 @@ index e0d9af5..8fdbc67 100644
      this.torn = false;
    }
  
-@@ -391,12 +398,17 @@ export class Renderer {
+@@ -391,12 +399,17 @@ export class Renderer {
      });
    }
  
@@ -214,7 +280,7 @@ index e0d9af5..8fdbc67 100644
    }
  
    // Das Licht lebt: Dorflampen atmen, bei schwachem Glauben flackern sie, einzelne Löcher funkeln
-@@ -405,9 +417,9 @@ export class Renderer {
+@@ -405,9 +418,9 @@ export class Renderer {
      for (const s of seen.towns) {
        const i = this.territory.look(state, s, t), p = i.parts[0];
        if (!p) continue;
@@ -310,6 +376,198 @@ index 3c050f9..9a0267e 100644
      for (const cult of state.cults) {
        const net = netRoads(state, cult); if (!net.length) continue;
        const path = new Path2D(); let any = false;
+diff --git a/src/render/scars.js b/src/render/scars.js
+index d2cc3c2..f0423c0 100644
+--- a/src/render/scars.js
++++ b/src/render/scars.js
+@@ -6,6 +6,7 @@ import { PALETTES, cultLight, rgba, tone, WEAR } from './palette.js';
+ import { TAU, P, poly, texture } from './paper.js';
+ import { glow } from './light.js';
+ import { drawRuin, FOOTPRINT, HEIGHT } from './structures.js';
++import { RAY_COUNTS } from '../ui/sigil.js';
+ 
+ const REACH = { ruin: 52, zorn: 62, duel: 74, beben: 104, enthuellung: 84 };
+ // Ruinen echter Bauwerke brauchen Platz für ihr Bild
+@@ -38,7 +39,7 @@ export class Scars {
+     for (const s of state.scars) {
+       const R = reachOf(s); if (s.x + R < v.x0 || s.x - R > v.x1 || s.y + R < v.y0 || s.y - R > v.y1) continue;
+       const q = this.stage(state, s); if (q.a <= 0) continue;
+-      const o = { c, pal, ep: state.epoch, seed: (Math.round(s.x * 3) + Math.round(s.y * 7)) & 4095, tape: q.tape, dim: (h) => (night ? tone(h, pal.night, 0.55) : h), L: s.cid !== undefined && s.cid !== null && state.cults[s.cid] ? cultLight(state.cults[s.cid].color) : null, night };
++      const cult = state.cults[s.cid] ?? null, o = { c, pal, ep: state.epoch, seed: (Math.round(s.x * 3) + Math.round(s.y * 7)) & 4095, tape: q.tape, dim: (h) => (night ? tone(h, pal.night, 0.55) : h), cult, L: cult && cultLight(cult.color), night };
+       c.save(); c.translate(s.x, s.y); c.globalAlpha = q.a; c.lineJoin = 'round'; if (s.kind === 'ruin' && s.type) soot(o); else (DRAW[s.kind] ?? DRAW.zorn)(o); c.restore();
+       if (s.kind === 'ruin' && s.type) { drawRuin(c, state.epoch, s, lod, night, q.a); c.save(); c.translate(s.x, s.y); c.globalAlpha = q.a; tapes(o); c.restore(); }
+     }
+@@ -76,6 +77,16 @@ function slash(o, rot, len, wide, u) {
+ }
+ const soot = ({ c, seed }) => { const a = c.globalAlpha; c.fillStyle = WEAR.soot; c.globalAlpha = a * 0.26; c.fill(loop(38, seed, 0.18)); c.globalAlpha = a * 0.6; c.fill(loop(25, seed, 0.2)); c.globalAlpha = a; };
+ const tapes = (o) => { strip(o, -4, 6, 0.32, 52, 7, clamp01(o.tape * 1.6)); strip(o, 5, 3, -0.4, 46, 7, clamp01(o.tape * 1.6 - 0.5)); };
++// Das Zeichen des Kults als Druck: seine Form im Kranz seiner Strahlen, gezeichnet wie in ui/sigil.js, nie eine volle Scheibe
++function seal({ c, pal, dim, L, cult }, x, y, r) {
++  const g = cult?.sigil ?? { shape: 0, rays: 3, rot: 0 }, n = RAY_COUNTS[g.rays & 7], q = r * 0.52, p = new Path2D(), dot = (z) => { p.moveTo(z, 0); p.arc(0, 0, z, 0, TAU); };
++  c.save(); c.translate(x, y); c.rotate(g.rot || 0); c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = dim(L ? L.deep : pal.hill1);
++  if (g.shape === 1) for (let k = 0; k <= 40; k++) { const a = (k / 40) * TAU * 1.9, d = q * (0.1 + 0.9 * (k / 40)); k ? p.lineTo(Math.cos(a) * d, Math.sin(a) * d) : p.moveTo(d, 0); }
++  else if (g.shape === 2) { p.moveTo(-q * 1.15, 0); p.quadraticCurveTo(0, -q * 1.3, q * 1.15, 0); p.quadraticCurveTo(0, q * 1.3, -q * 1.15, 0); p.closePath(); dot(q * 0.3); }
++  else if (g.shape === 3) { poly(p, [0, 1, 2].map((k) => { const a = (k / 3) * TAU - Math.PI / 2; return [Math.cos(a) * q * 1.1, Math.sin(a) * q * 1.1]; })); dot(q * 0.26); }
++  else { dot(q); dot(q * 0.4); }
++  c.lineWidth = r * 0.13; c.stroke(p); const rays = new Path2D(); for (let k = 0; k < n; k++) { const a = (k / n) * TAU - Math.PI / 2; rays.moveTo(Math.cos(a) * r * 0.76, Math.sin(a) * r * 0.76); rays.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.lineWidth = r * (n > 12 ? 0.09 : 0.15); c.stroke(rays); c.restore();
++}
+ const DRAW = {
+   // Brandloch durch alle Bögen, später mit Klebestreifen geflickt
+   zorn(o) {
+@@ -115,7 +126,7 @@ const DRAW = {
+   // Verstreute Druckbögen; mittendrin ein zerrissenes Bild des Kults
+   enthuellung(o) {
+     const { c, pal, dim, L, seed } = o; scraps(o, 17, 12, 74, 8, true);
+-    for (const d of [-1, 1]) { c.save(); c.translate(d * 9, d * 2); c.rotate(d * 0.16); const e = Array.from({ length: 7 }, (_, k) => [-d * (3 + hash2(seed, k, 41) * 5), -20 + (k / 6) * 40]), p = P((q) => poly(q, [[d * 15, -20], ...e, [d * 15, 20]])); c.save(); c.translate(1.6, 2.6); c.fillStyle = rgba(pal.shade, 0.45); c.fill(p); c.restore(); c.fillStyle = dim('#f6f0e2'); c.fill(p); c.clip(p); c.translate(-d * 9, 0); c.fillStyle = dim(L ? L.deep : pal.hill1); c.beginPath(); c.arc(0, -4, 10, 0, TAU); c.fill(); c.fillStyle = dim(L ? L.core : pal.paper); c.beginPath(); c.arc(0, -4, 5, 0, TAU); c.fill(); c.fillStyle = rgba(pal.shade, 0.6); c.fillRect(-13, 10, 26, 2); c.fillRect(-13, 14, 20, 2); c.restore(); }
++    for (const d of [-1, 1]) { c.save(); c.translate(d * 9, d * 2); c.rotate(d * 0.16); const e = Array.from({ length: 7 }, (_, k) => [-d * (3 + hash2(seed, k, 41) * 5), -20 + (k / 6) * 40]), p = P((q) => poly(q, [[d * 15, -20], ...e, [d * 15, 20]])); c.save(); c.translate(1.6, 2.6); c.fillStyle = rgba(pal.shade, 0.45); c.fill(p); c.restore(); c.fillStyle = dim('#f6f0e2'); c.fill(p); c.clip(p); c.translate(-d * 9, 0); seal(o, 0, -5, 12); c.fillStyle = rgba(pal.shade, 0.6); c.fillRect(-13, 12, 26, 2); c.fillRect(-13, 15.6, 20, 2); c.restore(); }
+     strip(o, 0, 0, -0.5, 40, 8, clamp01(o.tape * 1.5));
+   },
+ };
+diff --git a/src/render/terrain.js b/src/render/terrain.js
+index b4dbf9b..a3372a5 100644
+--- a/src/render/terrain.js
++++ b/src/render/terrain.js
+@@ -74,7 +74,7 @@ export class TerrainCache {
+     });
+     this.roads = new Roads(seed, epoch, settlements, roads, (x, y) => this.field.at(this.field.e, x, y));
+     this.sets = { rock: rockSprites(epoch), tuft: tuftSprites(epoch), tiny: tinySprites(epoch), reed: reedSprites(epoch) };
+-    this.sky = { year: 0.3, frost: 0, snow: 0, dry: 0, wet: 0 }; this.redo = [];   // Jahreszeit 0..4, Anteil verschneiter Bäume, Schnee und Dürre am Boden 0..1
++    this.sky = { year: 0.3, frost: 0, snow: 0, dry: 0, wet: 0, lush: 0 }; this.redo = [];   // Jahreszeit 0..4, Anteil verschneiter Bäume, Schnee, Dürre und Sommergrün am Boden 0..1
+     this.cover = 0; this.grown = new Map(); this.turning = null; this.brisk = false;   // Fassung des ganzen Bilds (neuer Belag); Lage, in der die Bäume eines Blocks auf der Übersicht stehen; Block in Arbeit
+     this.marks = placeMarks(this);   // Landmarken: hier stehen keine Bäume
+     this.tiles = new Map(); this.blocks = new Map(); this.limit = MAX_PIXELS;
+@@ -235,7 +235,8 @@ export class TerrainCache {
+   stageOf(h, sky = this.sky) { return h < sky.frost ? SNOWY : sky.dry > 0.2 + h * 1.5 ? 2 : Math.floor(sky.year + h * 0.8) & 3; }
+   // Neue Lage melden (Werte in groben Stufen); die Übersicht zieht danach Block für Block nach
+   setSky(q) {
+-    const s = this.sky, ground = q.snow !== s.snow || q.dry !== s.dry || q.wet !== s.wet, trees = q.year !== s.year || q.frost !== s.frost || q.dry !== s.dry; if (!ground && !trees) return;
++    const s = this.sky, y = (q.year ?? s.year) % 4; q.lush = Math.round(Math.max(0, Math.min(1, (0.75 - Math.abs(y - 1.15)) / 0.4)) * 3) / 3;   // satt vom Frühsommer bis zum Herbstanfang
++    const ground = q.snow !== s.snow || q.dry !== s.dry || q.wet !== s.wet || q.lush !== s.lush, trees = q.year !== s.year || q.frost !== s.frost || q.dry !== s.dry; if (!ground && !trees) return;
+     this.sky = { ...s, ...q }; if (ground) this.cover++;
+     if (trees) for (const nr of this.grown.keys()) if (!this.redo.includes(nr)) this.redo.push(nr);   // wer noch wartet, bleibt vorn
+   }
+@@ -268,11 +269,14 @@ export class TerrainCache {
+     const o = this.overview.getContext('2d', { alpha: false }); o.save(); o.setTransform(1, 0, 0, 1, 0, 0); o.drawImage(cv, b.x0 * S, b.y0 * S); o.restore(); cv.width = cv.height = 0;
+     this.dirty.push({ x: b.x0, y: b.y0, w, h });
+   }
+-  // Schnee und Dürre als dünne Bögen über dem Boden; Wege werden wieder freigelegt, Gebiete liegen ohnehin darüber
++  // Sommergrün, Schnee und Dürre als dünne Bögen über dem Boden; Wege werden wieder freigelegt, Gebiete liegen ohnehin darüber
+   drawCover(ctx, v, k, gx, gy) {
+-    const { snow, dry, wet } = this.sky; if (!snow && !dry && !wet) return; const bx = [v.x0 - 8, v.y0 - 8, v.x1 + 8, v.y1 + 8], at = (id) => sheetPaths(this.sheets[LAYERS.findIndex((L) => L.id === id)].polys, ...bx), pal = this.pal;
++    const { snow, dry, wet } = this.sky, lush = this.sky.lush * (1 - snow) * (1 - dry); if (!snow && !dry && !wet && !lush) return; const bx = [v.x0 - 8, v.y0 - 8, v.x1 + 8, v.y1 + 8], at = (id) => sheetPaths(this.sheets[LAYERS.findIndex((L) => L.id === id)].polys, ...bx), pal = this.pal;
+     ctx.save(); ctx.setTransform(k, 0, 0, k, -gx, -gy); const wash = (id, col, a) => { const p = at(id); if (p) { ctx.fillStyle = rgba(col, a); ctx.fill(p.inner); } };
+-    if (wet) { wash('sand', '#2b3350', 0.13); if (!snow && !dry) { ctx.restore(); return; } }   // Regen macht das Papier dunkler
++    if (lush) { wash('land0', '#a3b56e', (this.epoch === 'neu' ? 0.12 : 0.17) * lush); wash('grass', '#8fbd66', 0.42 * lush); wash('forest', '#5f9a56', 0.3 * lush); }
++    if (wet) wash('sand', '#2b3350', 0.13);   // Regen macht das Papier dunkler
++    if (lush && !snow && !dry) for (const r of this.roads.near(...bx)) { ctx.fillStyle = rgba(pal.road, 0.4); ctx.fill(r.path); }
++    if (!snow && !dry) { ctx.restore(); return; }
+     if (dry) { wash('land0', '#cdb488', 0.24 * dry); wash('grass', '#cbb48a', 0.72 * dry); wash('forest', '#a8926e', 0.4 * dry); wash('hill0', '#c0a988', 0.2 * dry); }
+     if (snow) { wash('sand', '#f2f6fa', 0.4 * snow); wash('land1', '#f7fafc', 0.2 * snow); wash('grass', '#f7fafc', 0.26 * snow); wash('hill0', '#ffffff', 0.3 * snow); }
+     for (const r of this.roads.near(...bx)) { ctx.fillStyle = rgba(pal.road, snow ? 0.55 : 0.4); ctx.fill(r.path); }
+@@ -333,7 +337,9 @@ export class TerrainCache {
+ 
+   // Boden für den Weltausschnitt v in eine Fläche, deren linke obere Ecke bei (gx, gy) Gerätepixeln
+   // liegt; k = Gerätepixel je Welteinheit, lod = Stufe aus aim(). Fehlt am Rand eine Kachel, hilft die Übersicht aus.
+-  draw(ctx, v, k, gx, gy, lod) {
++  // In der Übersicht kleben die Bäume schon: Damit Schnee und Dürre wie in der Nähe unter ihnen liegen, kommen sie noch einmal darüber.
++  // quick: Zwischenbild beim Zoomen, je Bild neu, daher ohne diesen Schritt
++  draw(ctx, v, k, gx, gy, lod, quick = false) {
+     const S = TILES[0].scale;
+     if (lod === 0) {
+       // etwas größer als gefragt, sonst zeichnen sich die Ränder der Teilstücke in der Vergrößerung ab
+@@ -349,6 +355,7 @@ export class TerrainCache {
+       }
+     }
+     this.drawCover(ctx, v, k, gx, gy);
++    const { snow, dry, lush } = this.sky; if (lod === 0 && !quick && !this.hasDecor(k) && (snow || dry || lush)) { ctx.save(); ctx.setTransform(k, 0, 0, k, -gx, -gy); this.drawDecor(ctx, v, 1, 0, []); ctx.restore(); }
+   }
+   hasDecor(k) { return tileFor(k) > 0; }  // in der Übersicht kleben die Bäume schon
+ 
+diff --git a/src/render/territory.js b/src/render/territory.js
+index 8d584f0..d32899c 100644
+--- a/src/render/territory.js
++++ b/src/render/territory.js
+@@ -7,10 +7,11 @@
+ // höchstens eines zugleich, in Scheiben. Tag und Nacht teilen sich dasselbe Bild.
+ import { TOWN_RADIUS } from '../core/config.js';
+ import { hash2 } from '../core/rng.js';
+-import { cultLight, rgba, tone, WEAR } from './palette.js';
+-import { TAU, makeCanvas, shadow, noShadow, castShadow, P, poly, texture } from './paper.js';
++import { cultLight, rgba, tone, PLIGHT, WEAR } from './palette.js';
++import { TAU, makeCanvas, shadow, noShadow, castShadow, P, poly, piece, texture } from './paper.js';
+ import { eachHole, hole, holeNoise } from './patterns.js';
+-import { lodFor } from './terrain.js';
++import { lodFor, LAND } from './terrain.js';
++import { sheetPaths } from './contours.js';
+ import { holyOf, heartCults, shareSlots, veilOf } from './view.js';
+ 
+ const RING = 21;                          // Platz für den Anteilsring um den Ortsplatz
+@@ -163,7 +164,9 @@ export class Territory {
+     const erase = (path) => { g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.fill(path); g.globalCompositeOperation = 'source-over'; };
+     for (const q of sheets) erase(q.outer);
+     yield;
+-    // 2. Papierkante, dann der durchleuchtete Bogen mit etwa drei Vierteln Deckung
++    // 2. Papierkante, dann der durchleuchtete Bogen: an Land mit etwa drei Vierteln Deckung. Über Wasser liegt er deckend eine Lage tiefer,
++    // sonst schimmerte das Blau durch; am Ufer hat er eine eigene Schnittkante
++    const shore = sheetPaths(T.sheets[LAND - 1].polys, s.x + x0 - 9, s.y + y0 - 9, s.x + x1 + 9, s.y + y1 + 9), sea = shore?.edge ? P((o) => { o.rect(s.x + x0 - 20, s.y + y0 - 20, w + 40, h + 40); o.addPath(shore.outer); }) : null;
+     for (const q of sheets) {
+       const { L } = q;
+       g.fillStyle = pal.core; g.fill(q.outer);
+@@ -172,6 +175,10 @@ export class Territory {
+       const R = q.p ? q.p.r : 70, c = g.createRadialGradient(0, 0, town, 0, 0, R * 1.05);
+       c.addColorStop(0, tone(L.sheet, L.warm, 0.34)); c.addColorStop(0.5, L.sheet); c.addColorStop(1, tone(L.sheet, L.deep, 0.6));
+       g.save(); g.clip(q.inner); g.globalAlpha = COVER; g.fillStyle = c; g.fillRect(x0, y0, w, h);
++      if (sea) {
++        g.save(); g.translate(-s.x, -s.y); g.globalAlpha = 1; g.save(); g.clip(sea, 'evenodd'); g.fillStyle = tone(L.sheet, L.deep, 0.3); g.fillRect(s.x + x0, s.y + y0, w, h); castShadow(g, S, shore.outer, 2, 3.2, 5, pal.shade, 0.5, s.x + x0, s.y + y0, w, h); g.restore();
++        g.strokeStyle = tone(L.warm, pal.core, 0.45); g.lineWidth = far ? 2.4 : 1.7; g.stroke(shore.outer); g.restore();
++      }
+       g.globalAlpha = 0.6; g.fillStyle = texture(g, ep === 'stamm' ? 'faser' : ep === 'mittel' ? 'buetten' : 'raster', 0.4); g.fillRect(x0, y0, w, h);
+       // dunkler Falz innen an der Kante: der Bogen liegt eine Lage tiefer
+       g.globalAlpha = 0.3; g.strokeStyle = L.cut; g.lineWidth = 3.4; g.translate(-0.5, -0.8); g.stroke(q.inner); g.restore(); g.globalAlpha = 1;
+@@ -186,7 +193,7 @@ export class Territory {
+     g.restore(); g.globalCompositeOperation = 'source-over';
+ 
+     // 4. Stanzen
+-    const spots = [], lane = T.roads.w + 3, K = far ? 1.55 : 1;
++    const spots = [], lane = T.roads.w + 3, K = far ? 1.55 : 1, level = (x, y) => Math.max(LAND - 2, T.sheetAt(s.x + x, s.y + y));   // unter dem Bogen zählt alles Wasser gleich
+     for (const q of sheets) {
+       const { p, L, cult, faith, grade, open } = q, shut = new Path2D();
+       const free = (x, y, z) => clear(x, y, lane + z * 1.5) && !lobes.some((b) => Math.hypot(b.x - x, b.y - y) < b.r * (b.cid === q.cid ? 0.86 : 1.04) + z);
+@@ -199,7 +206,7 @@ export class Territory {
+           if (r > lim(a) - edge * (far ? 1.25 : 1)) return;
+           if (multi && (sectorAt(parts, a) !== p || wide(a, r) < 9 * K)) return;
+           const x = Math.cos(a) * r, y = Math.sin(a) * r, u = z * (0.7 + 0.36 * faith);
+-          if (!free(x, y, u) || T.sheetAt(s.x + x + u, s.y + y + u) !== T.sheetAt(s.x + x - u, s.y + y - u)) return;
++          if (!free(x, y, u) || level(x + u, y + u) !== level(x - u, y - u)) return;
+           const on = holeNoise(s.id + q.cid, n, 1) < dense;
+           hole(on ? open : shut, f, x, y, u, a + o);
+           if (on && !far && holeNoise(s.id, n, 2) < 0.06) spots.push(s.x + x, s.y + y);
+@@ -220,8 +227,10 @@ export class Territory {
+         const a = p.a0 + (p.a1 - p.a0) * (0.12 + 0.76 * hash2(s.id + q.cid, k, 21)), r = town + 6 + (rims.get(p)(a) - town - 20) * hash2(s.id + q.cid, k, 22), x = Math.cos(a) * r, y = Math.sin(a) * r;
+         if (r < town || !clear(x, y, lane + 10)) continue;
+         g.save(); g.translate(x, y); g.rotate(a + 0.6 * (hash2(k, s.id, 23) - 0.5)); const u = 11 + 7 * hash2(k, s.id, 24), v = 5.5 + 3 * hash2(k, s.id, 25);
+-        g.fillStyle = rgba(pal.shade, 0.35); g.fillRect(-u + 1.2, -v + 1.8, u * 2, v * 2); g.fillStyle = pal.land1; g.fillRect(-u, -v, u * 2, v * 2); g.fillStyle = texture(g, ep === 'neu' ? 'zeitung' : 'faser', 0.3); g.fillRect(-u, -v, u * 2, v * 2);
+-        g.fillStyle = WEAR.tape; for (const d of [-1, 1]) g.fillRect(d * u - 2.2, -v * 0.6, 4.4, v * 1.2); g.restore();
++        // Flicken aus ungefärbtem Papier mit Schnittkante, an beiden Enden angeklebt; in der Stammeszeit gerissen
++        const torn = (i, j) => (ep === 'stamm' ? (hash2(k * 7 + i, s.id, 26 + j) - 0.5) * 2.4 : 0), n = 7, side = (d) => Array.from({ length: n }, (_, i) => [d * u * (1 - (2 * i) / (n - 1)) + torn(i, d + 1), -d * v + torn(i, d + 2)]);
++        piece(g, S, P((o) => poly(o, [...side(-1), ...side(1)])), tone(pal.land1, pal.paper, 0.3), { lift: 1.8, shade: pal.shade, a: 0.5, edge: far ? 1.1 : 0.65, light: pal.core, tex: texture(g, ep === 'neu' ? 'zeitung' : 'faser', 0.3) });
++        for (const d of [-1, 1]) piece(g, S, P((o) => o.rect(d * u - 2.4, -v * 0.62, 4.8, v * 1.24)), WEAR.tape, { lift: 0.7, shade: pal.shade, a: 0.4, edge: 0.4, light: '#ffffff', dark: WEAR.tapeEdge }); g.restore();
+       }
+       yield;
+     }
+@@ -234,8 +243,10 @@ export class Territory {
+     // Seuche: Stockflecken fressen das Papier
+     if (info.plague) for (let k = 0; k < 20; k++) {
+       const a = hash2(s.id, k, 8) * TAU, r = town + Math.sqrt(hash2(s.id, k, 9)) * 50, z = 2.5 + hash2(s.id, k, 11) * 5.5, x = Math.cos(a) * r, y = Math.sin(a) * r;
+-      const rot = (q) => P((p) => poly(p, Array.from({ length: 9 }, (_, i) => { const b = (i / 9) * TAU, d = q * (0.7 + hash2(k, i, 12) * 0.5); return [x + Math.cos(b) * d, y + Math.sin(b) * d]; })));
+-      g.fillStyle = rgba('#4d5a2c', 0.4); g.fill(rot(z * 1.9)); g.fillStyle = '#a9b06a'; g.fill(rot(z * 1.18)); g.fillStyle = '#2a2f22'; g.fill(rot(z));
++      const rot = (q, j = 0) => P((p) => poly(p, Array.from({ length: 18 }, (_, i) => { const b = (i / 18) * TAU, d = q * (0.74 + hash2(k, i >> 1, 12) * 0.42 + (hash2(k, i, 13) - 0.5) * j); return [x + Math.cos(b) * d, y + Math.sin(b) * d]; }))), pit = rot(z, 0.16);
++      // angefressener, faseriger Rand, dann das Loch: dunkel, wo die Kante oben links ihren Schatten hineinwirft
++      g.fillStyle = tone(PLIGHT.stain, pal.shade, 0.35); g.fill(rot(z * 1.62, 0.5)); g.fillStyle = PLIGHT.stain; g.fill(rot(z * 1.42, 0.4)); g.fillStyle = PLIGHT.smoke; g.fill(rot(z * 1.16, 0.24));
++      g.fillStyle = '#4a5236'; g.fill(pit); g.save(); g.clip(pit); shadow(g, S, z * 0.34, z * 0.5, z * 0.4, '#10140c', 1); g.fillStyle = '#10140c'; const lid = new Path2D(); lid.rect(x - 40, y - 40, 80, 80); lid.addPath(pit); g.fill(lid, 'evenodd'); noShadow(g); g.restore();
+     }
+     // 5. Lichtbild für die Nacht: weicher Hof und Schein der Löcher, klein und billig
+     const LS = LIGHT_SCALE, m = 30, light = makeCanvas((w + m * 2) * LS, (h + m * 2) * LS), l = light.getContext('2d'), off = 4000;
 diff --git a/src/render/view.js b/src/render/view.js
 index 02f31de..0566dac 100644
 --- a/src/render/view.js

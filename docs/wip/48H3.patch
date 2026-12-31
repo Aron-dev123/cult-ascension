@@ -169,7 +169,7 @@ index c17f071..123b82d 100644
      piece(g, S, P((p) => { p.arc(0, -7.4, 3.3, Math.PI, TAU); p.quadraticCurveTo(0, -9.4, -3.3, -7.4); p.closePath(); }), k % 2 ? '#4a3340' : tone(base, L.warm, 0.4), { lift: 0.4, ...o });
    });
 diff --git a/src/ui/papertown.js b/src/ui/papertown.js
-index ba24b6e..e082983 100644
+index ba24b6e..b56a7ad 100644
 --- a/src/ui/papertown.js
 +++ b/src/ui/papertown.js
 @@ -2,7 +2,7 @@
@@ -249,14 +249,14 @@ index ba24b6e..e082983 100644
 +
 +// Silhouetten der Epoche am Horizont. mitte = es steht jemand davor: das Wahrzeichen rückt zur Seite. tag = Farbe je Stimmung mischen
 +export function ferne(g, S, epoch, x, y, k, { mitte = false, col = (c) => c, light = KULISSE[epoch].licht } = {}) {
-+  const pal = PALETTES[epoch], K = KULISSE[epoch], [f0, f1] = K.fern.map(col);
++  const pal = PALETTES[epoch], K = KULISSE[epoch], [f0, f1] = K.fern.map((c) => col(c));
 +  if (epoch === 'stamm') {
 +    const rim = col('#fbe3c6'), M = (dx, s, pts, c) => berg(g, S, pal, x + dx * k, y, k * s, pts, c, rim);
 +    M(-190, 1.15, [[-70, 0], [-58, 46], [-44, 84], [-20, 92], [16, 88], [34, 70], [44, 40], [66, 0]], f0); M(196, 1.2, [[-66, 0], [-52, 40], [-40, 100], [-16, 108], [6, 104], [22, 62], [44, 54], [64, 0]], f0);
 +    if (mitte) { M(-104, 0.8, [[-50, 0], [-36, 60], [-26, 78], [14, 82], [26, 52], [48, 0]], f1); M(108, 0.74, [[-50, 0], [-34, 48], [-16, 74], [18, 70], [30, 40], [48, 0]], f1); }
 +    else M(4, 0.9, [[-66, 0], [-52, 58], [-40, 86], [-6, 94], [34, 88], [48, 60], [62, 0], [30, 0], [26, 34], [8, 56], [-12, 52], [-26, 30], [-30, 0]], f1);
 +  } else if (epoch === 'mittel') {
-+    const stein = col('#c3c4cd'), dach = col('#6c86a6'); if (mitte) { burg(g, S, pal, x - 112 * k, y + 2, k * 0.86, stein, dach, light); burg(g, S, pal, x + 214 * k, y + 4, k * 0.6, f0, f1, light); } else { burg(g, S, pal, x - 208 * k, y + 4, k * 0.56, f0, f1, light); burg(g, S, pal, x, y, k, stein, dach, light); }
++    const stein = col('#b9bcc9'), dach = col('#557399'); if (mitte) { burg(g, S, pal, x - 112 * k, y + 2, k * 0.86, stein, dach, light); burg(g, S, pal, x + 214 * k, y + 4, k * 0.6, f0, f1, light); } else { burg(g, S, pal, x - 208 * k, y + 4, k * 0.56, f0, f1, light); burg(g, S, pal, x, y, k, stein, dach, light); }
 +  } else {
 +    const H = (dx, w, h, st, c, tex, q) => hochhaus(g, S, pal, x + dx * k, y, w * k, h * k, st, col(c), tex, q, light);
 +    [[-232, 44, 128, 1], [-176, 36, 172, 0], [-122, 42, 118, 1], [-66, 34, 148, 0], [62, 38, 136, 0], [118, 36, 166, 1], [172, 44, 122, 0], [230, 38, 158, 1]].forEach(([dx, w, h, st], i) => H(dx, w, h, st, i % 2 ? K.fern[0] : K.fern[1], 'raster', i * 2));
@@ -299,7 +299,7 @@ index 5b5bc9d..2249feb 100644
  
  export const epochClass = (epoch) => imageClass(`strip-${epoch}`, () => epochStrip(epoch, LAMP));
 diff --git a/src/ui/stage.js b/src/ui/stage.js
-index d9ccb00..4c5ad52 100644
+index d9ccb00..fc187a8 100644
 --- a/src/ui/stage.js
 +++ b/src/ui/stage.js
 @@ -1,52 +1,124 @@
@@ -377,9 +377,9 @@ index d9ccb00..4c5ad52 100644
 +
 +  // Ferne, davor Dunst
 +  ferne(g, D, epoch, CX, H * 0.65, 1, { mitte: mood !== 'duell', col, light: aus ? null : K.licht });
-+  { const q = g.createLinearGradient(0, H * 0.42, 0, H * 0.66); q.addColorStop(0, rgba(col(K.dunst), 0)); q.addColorStop(1, rgba(col(K.dunst), 0.55)); g.fillStyle = q; g.fillRect(0, H * 0.42, W, H * 0.24); }
++  { const q = g.createLinearGradient(0, H * 0.48, 0, H * 0.66); q.addColorStop(0, rgba(col(K.dunst), 0)); q.addColorStop(1, rgba(col(K.dunst), 0.45)); g.fillStyle = q; g.fillRect(0, H * 0.48, W, H * 0.18); }
 +  land(H * 0.64, 9, 0.012, 0.6, 0, 3);
-+  for (let k = 0; k < 13; k++) { const x = (k / 12) * W + (hash2(4, k, 1) - 0.5) * 30; g.globalAlpha = aus ? 0.45 : 1; baum(g, D, epoch, k * 5, x, H * 0.655 + hash2(4, k, 2) * 8, 0.62 + hash2(4, k, 3) * 0.24); g.globalAlpha = 1; }
++  for (let k = 0; k < 13; k++) { if (k === 6) continue; const x = (k / 12) * W + (hash2(4, k, 1) - 0.5) * 30; g.globalAlpha = aus ? 0.45 : 1; baum(g, D, epoch, k * 5, x, H * 0.655 + hash2(4, k, 2) * 8, 0.62 + hash2(4, k, 3) * 0.24); g.globalAlpha = 1; }
 +  const houses = (list) => list.forEach(([x, y, s], k) => { g.save(); g.translate(x, y); g.scale(s, s); HOUSE[epoch](g, D * s, pal, { x: 0, y: 0, r: 12, rot: 1, v: (k * 0.29) % 0.9, k }, aus && k % 3 ? null : L, aus); g.restore(); });
 +  const crowd = (y, deep, near) => { if (aus) return; for (let k = 0; k < 26; k++) { const x = CX + (k % 2 ? 1 : -1) * ((fest ? 84 : near) + hash2(8, k, 1) * (fest ? 280 : 366 - near)); folk(epoch, k % 5 === 4 ? '#b9aea4' : cult.color, k).put(g, x, y + hash2(8, k, 2) * deep, 1.9); } };
 +
@@ -463,7 +463,7 @@ index d9ccb00..4c5ad52 100644
    return cv;
  });
 diff --git a/src/ui/title.js b/src/ui/title.js
-index 5e7359a..db7d5b1 100644
+index 5e7359a..7cb3383 100644
 --- a/src/ui/title.js
 +++ b/src/ui/title.js
 @@ -3,7 +3,7 @@
@@ -506,9 +506,11 @@ index 5e7359a..db7d5b1 100644
      g.save(); g.clip(path); g.translate(0, 1.7); g.fillStyle = col; g.fill(path); g.globalAlpha = grain; g.fillStyle = texture(g, tex, 0.5); g.fillRect(-20, -4, W + 40, H + 8); g.restore();
    };
 -  const hills = (y, amp, freq, ph, seed) => P((p) => { p.moveTo(-24, H + 9); for (let x = -24; x <= W + 24; x += 5) p.lineTo(x, y + Math.sin(x * freq + ph) * amp + Math.sin(x * freq * 2.3 + ph * 2) * amp * 0.35 + (epoch === 'stamm' ? (hash2(seed, x, 1) - 0.5) * 2.6 : 0)); p.lineTo(W + 24, H + 9); p.closePath(); });
+-  // Öffnung im Rahmenbogen (Tunnelbuch)
+-  const frame = (rx, top, bot, seed, wob) => P((p) => { p.rect(-24, -6, W + 48, H + 12); const n = 90, my = (top + bot) / 2, ry = (bot - top) / 2; for (let k = 0; k <= n; k++) { const a = -(k / n) * TAU, sq = 0.78, c = Math.cos(a), s = Math.sin(a), j = 1 + (hash2(seed, k % n, 2) - 0.5) * wob + Math.sin(a * 5 + seed) * 0.02; const x = cx + Math.sign(c) * Math.abs(c) ** sq * rx * j, y = my + Math.sign(s) * Math.abs(s) ** sq * ry * j; k ? p.lineTo(x, y) : p.moveTo(x, y); } p.closePath(); });
 +  const hills = (g, y, amp, freq, ph, seed, col, rim, blur, a) => bogen(g, D, epoch, (q) => P((p) => { for (const v of kante(epoch, -24, W + 24, (x) => y + Math.sin(x * freq + ph) * amp + Math.sin(x * freq * 2.3 + ph * 2) * amp * 0.35, seed + q * 7)) p.lineTo(...v); p.lineTo(W + 70, H + 9); p.lineTo(-24, H + 9); p.closePath(); }), col, rim, { at: [-24, -4, W + 48, H + 12], tex, blur, a });
-   // Öffnung im Rahmenbogen (Tunnelbuch)
-   const frame = (rx, top, bot, seed, wob) => P((p) => { p.rect(-24, -6, W + 48, H + 12); const n = 90, my = (top + bot) / 2, ry = (bot - top) / 2; for (let k = 0; k <= n; k++) { const a = -(k / n) * TAU, sq = 0.78, c = Math.cos(a), s = Math.sin(a), j = 1 + (hash2(seed, k % n, 2) - 0.5) * wob + Math.sin(a * 5 + seed) * 0.02; const x = cx + Math.sign(c) * Math.abs(c) ** sq * rx * j, y = my + Math.sign(s) * Math.abs(s) ** sq * ry * j; k ? p.lineTo(x, y) : p.moveTo(x, y); } p.closePath(); });
++  // Öffnung im Rahmenbogen (Tunnelbuch): gerissen, mit der Wellenschere oder in geraden Schnitten
++  const frame = (rx, top, bot, seed, wob) => P((p) => { p.rect(-24, -6, W + 48, H + 12); const n = { stamm: 90, mittel: 264, neu: 20 }[epoch], my = (top + bot) / 2, ry = (bot - top) / 2; for (let k = 0; k <= n; k++) { const a = -(k / n) * TAU, sq = 0.78, c = Math.cos(a), s = Math.sin(a), j = epoch === 'neu' ? 1 : epoch === 'mittel' ? 1 - Math.abs(Math.sin(a * 22)) * 0.022 : 1 + (hash2(seed, k % n, 2) - 0.5) * wob + Math.sin(a * 5 + seed) * 0.02; const x = cx + Math.sign(c) * Math.abs(c) ** sq * rx * j, y = my + Math.sign(s) * Math.abs(s) ** sq * ry * j; k ? p.lineTo(x, y) : p.moveTo(x, y); } p.closePath(); });
    const punchAll = (g, p, soft = 6) => { g.save(); g.translate(-1, -1.4); g.fillStyle = rgba('#1a0b1e', 0.75); g.fill(p); g.restore(); shadow(g, D, 0, 0, soft, L.paper, 1); g.fillStyle = L.core; g.fill(p); noShadow(g); };
  
    const back = layer((g) => {
@@ -568,3 +570,17 @@ index 5e7359a..db7d5b1 100644
    });
    const LAGEN = [[far, 0.8], [mid, 1.6], [crowd, 2.4]], art = figureCanvas({ epoch, cult: { ...CULT, doctrine: 'weg', ...cult, id: 0 }, tier: 0, pose: 'goettlich' }, 2), ak = 0.62 * u;
    let odd = false;
+@@ -122,11 +124,11 @@ export function mountTitle(cv, epoch, cult = null, t0 = performance.now()) {
+     const put = (c, d) => ctx.drawImage(c, (-20 + sway * d) * D, 0);
+     put(back, 0);
+     ctx.setTransform(D, 0, 0, D, 0, 0);
+-    // Gegenläufige Lochscheiben vor der Lampe
++    // Gegenläufige Lochscheiben vor der Lampe (halb so groß gebacken und verdoppelt, sonst verschwindet der Zackenrand)
+     const R = 128 * u, sx = cx + sway * 0.4, l = ctx.createRadialGradient(sx, sun, 0, sx, sun, R * 1.25); l.addColorStop(0, '#ffffff'); l.addColorStop(0.75, '#fff4c4'); l.addColorStop(1, 'rgba(255,226,140,0)');
+     ctx.fillStyle = l; ctx.fillRect(sx - R * 1.3, sun - R * 1.3, R * 2.6, R * 2.6);
+     ctx.save(); ctx.translate(sx, sun); ctx.scale(u, u);
+-    disc(CULT, 128, { inner: 0.66, k: 1.25, scale: 2, color: '#e58a3a' }).put(ctx, 0, 0, t * 0.05); disc(CULT, 90, { inner: 0.42, k: 1, scale: 2, color: '#f7ad3f' }).put(ctx, 0, 0, -t * 0.09);
++    disc(CULT, 64, { inner: 0.66, k: 0.62, scale: 4, color: K.sun[0] }).put(ctx, 0, 0, t * 0.05, 2); disc(CULT, 45, { inner: 0.42, k: 0.5, scale: 4, color: K.sun[1] }).put(ctx, 0, 0, -t * 0.09, 2);
+     ctx.restore(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+     put(LAGEN[0][0], LAGEN[0][1]); put(LAGEN[1][0], LAGEN[1][1]); put(knoll, 1.8);
+     ctx.setTransform(D, 0, 0, D, 0, 0); ctx.drawImage(art, cx + sway * 1.8 - (FIG.w / 2) * ak, sun + 100 * u - FIG.foot * ak, FIG.w * ak, FIG.h * ak); ctx.setTransform(1, 0, 0, 1, 0, 0);
