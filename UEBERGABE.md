@@ -36,7 +36,7 @@ Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen*
 
 ## 1. Wo wir stehen
 - **31.12.2026, 14:45 Uhr · Branch `grosser-umbau` · Phase 5 und 6 von 6** (Funde beheben, Code-Prüfung). Live ist noch nichts davon.
-- **Das 5-Stunden-Limit war bei 90 %.** Es wird nichts Neues mehr gestartet. Acht Subagents liefen noch, ihr Stand liegt als Patch in `docs/wip/` (alle sechs Minuten erneuert, der letzte Patch kann mitten in einer Änderung liegen).
+- **Das 5-Stunden-Limit war bei 90 %.** Es wird nichts Neues mehr gestartet. Neun Subagents liefen noch, ihr Stand liegt als Patch in `docs/wip/` (alle sechs Minuten erneuert, der letzte Patch kann mitten in einer Änderung liegen).
 - **Fertig, geprüft und gepusht:** 21a, 30a, 31a, 31b (beide nur Fundlisten), 36b, 48A1, 48A2, 48B1, 48B2, 48C1, 48D1, 48D2, 48E1, 48G1, 48G2, 48H1, 48H2.
 - **In Arbeit, nichts davon übernommen, kein Bericht, kein Bild gesehen:**
 
@@ -48,7 +48,7 @@ Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen*
   | `48D3.patch` | Code-Prüfung Anführer, Jünger nach `src/render/disciples.js` ausgelagert | mittendrin, Fundliste fehlt noch | leaders, gait, disciples |
   | `48E2.patch` | Menschen: Funde beheben | **fast fertig**, alle Funde in `docs/funde/48E2.md` abgehakt bis auf einen für Bereich A und einen zum Vorrat | people, figures |
   | `48G3.patch` | 48G3 und 48G4: Warnungen, Wörter, Führung | **fast fertig**, alle Funde in `37.md` abgehakt | src/core, src/game, Karten in src/ui |
-  | `48H3.patch` | Duellbühne und Gewänder je Epoche, Kerbe, Lichterkette | mittendrin; Dateien `src/ui/_alt_*`, `_var_*` darin sind Hilfsdateien, **nicht übernehmen** | stage, figure, papertown, title, skin |
+  | `48H3.patch` | Duellbühne und Gewänder je Epoche, Kerbe, Lichterkette | mittendrin; Hilfsdateien mit Unterstrich vorn nicht übernehmen | stage, figure, papertown, title, skin |
   | `48H4.patch` | Knöpfe aus Goldpapier, eine Kantenart, Feld „Tag", Ortszeichen | mittendrin | style.css, labels, dom, icons |
   | `32a.patch` | Funde aus `31a.md` beheben, Balancing messen | gerade erst begonnen, Patch fehlt vielleicht noch | src/core, commands, main |
 
