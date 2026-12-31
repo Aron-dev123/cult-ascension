@@ -1,24 +1,3 @@
-diff --git a/docs/funde/48E2.md b/docs/funde/48E2.md
-new file mode 100644
-index 0000000..d101223
---- /dev/null
-+++ b/docs/funde/48E2.md
-@@ -0,0 +1,15 @@
-+# 48E2 · Menschen
-+
-+Geprüft: `people.js`, `figures.js`. „Gemessen“ heißt: mit dem echten Spielcode im Browser nachgestellt (Zeilen nach dem Stand vor diesem Paket).
-+
-+## Fehler
-+- [ ] **wichtig** `src/render/people.js:372` (`settle`) Kommt ein Haus dazu, fällt eines weg oder entsteht, wächst oder verschwindet ein Bauwerk, wirft das den ganzen Ort aus der Bahn: Alle lassen die Arbeit fallen, wer geht, bleibt stehen, und wer gerade über den Zählring geht oder im Weg steht, springt. Gemessen über 72 Umbauten mit 389 Leuten: 118 springen (bis 27 Einheiten), alle 169 Gehenden halten an. Der Grundriss wechselt 0,2- bis 0,5-mal je Ort und Minute, auf einem großen Schirm also alle 15 bis 30 Sekunden irgendwo. Behebung: Stellen, die es weiter gibt, behalten ihren Menschen, Wege werden neu gesucht, wer im Weg steht, geht zur Seite.
-+- [ ] **wichtig** `src/render/people.js:372`, `:219` (`bett`) Beim selben Umbau bleibt, wer gerade durch eine Tür geht, halb gefaltet darin hängen, nachts bis zum Morgen (nachgestellt in 23 von 30 Orten). Und das Bett wird nur einmal bestimmt: Nach einem Umbau legen sich 20 von 93 Schlafenden dorthin, wo kein Haus mehr steht. Behebung: Türen abgleichen, gemerkte Ziele beim Umbau vergessen.
-+- [ ] **wichtig** `src/render/people.js:526` (`shown < MOST`) Auf großen Schirmen gehen die letzten Orte leer aus: Die 90 Menschen werden der Reihe nach vergeben, nach der Nummer des Orts. Gemessen bei 1920 × 1080, Zoom 0,9, Neuzeit nach 14 Minuten: 11 Orte wollen 101 zeigen, der letzte bekommt 0 von 8, der vorletzte 1 von 4. Kommt beim Schwenken ein Ort mit kleiner Nummer dazu, verschwinden sie dort schlagartig. Leute außerhalb des Bilds zählen mit. Behebung: alle Orte im gleichen Verhältnis ausdünnen, Neue nur einblenden, wo noch Platz ist.
-+- [ ] **wichtig** `src/render/people.js:506` Mit „Weniger Bewegung“ gehen die Zuhörer, die für eine Predigt aus den Häusern kommen, nie wieder: Nach vier Predigten stehen 24 Gäste zusätzlich zu 9 Bewohnern im Ort. Behebung: Gäste ausblenden, sobald ihr Anlass vorbei ist.
-+- [ ] **gering** `src/render/people.js:477`, `:563` Mit „Weniger Bewegung“ blinken Kinder neben einem gehenden Anführer (jedes wird 1,5-mal je Sekunde an neuer Stelle eingeblendet, gemessen), und der Drachen verschwindet nach 20 Sekunden aus den Händen des Kinds, das weiter die Schnur hält. Behebung: erst umsetzen, wenn das Ziel ruht; Drachen in Ruhe stehen lassen.
-+- [ ] **wichtig** `src/render/people.js:593` Ändert sich das Netz eines Kults (ein Ort kommt dazu, ein Weg bricht oder heilt), verschwinden alle seine Pilgerzüge in einem Bild und tauchen an zufälliger Stelle mitten auf der Straße wieder auf. Gemessen: 4 von 4 und 13 von 14 Pilgern, im echten Lauf 4 Netzwechsel in 5 Minuten. Der Glaube wird nur dabei gelesen, die Züge wachsen also nicht mit ihm. Behebung: Züge, deren Weg noch besteht, ziehen weiter, die anderen blenden aus; Länge je Reise neu bestimmen.
-+- [ ] **gering** `src/render/people.js:403` (`census`) Erlischt ein Kult, sind alle seine Anhänger für etwa eine halbe Sekunde weg und klappen dann erst um: `s.f[cid]` ist gelöscht, der Gebietsstand kennt ihn noch, `undefined / 5` gibt NaN. Gemessen: von 4 Sichtbaren bleibt keiner, 20 Bilder mit NaN. Behebung: `?? 0`.
-+- [ ] **gering** `src/render/people.js:267` (Andacht) In kleinen Orten betet oft niemand, obwohl jemand Zeit hätte: Gewählt wird einer von drei Plätzen einer Liste, die im Schnitt nur 0,6 (Neuzeit) bis 1,7 Leute hat. Bei zähem Bild gehen alle zudem zu langsam (`dt` ist auf 0,1 s gedeckelt), das Beten endet aber nach der Uhr. Das ist auch der Grund, warum `TEIL=andacht` gelegentlich durchfällt: Nachgestellt fällt die Prüfung bei 30 Bildern/s in 0 bis 1 von 60 Läufen durch, bei 5 Bildern/s in 1 bis 10, bei 2,5 in allen 60. Behebung: aus den Vorhandenen wählen, auch Gehende nehmen, Deckel auf 0,25 s.
-+- [ ] **wichtig** `src/render/figures.js:276` Beim Umschlag auf Nacht oder Tag wird trotz leerem Budget gebacken. Gemessen (Neuzeit, 1920 × 1080): bis zu 67 Menschenbilder und 196 Leinwände in einem einzigen Bild, das 194 ms dauert; Werkstücke, Drachen und Boote achten gar nicht auf das Budget. Behebung: wie `beast` in `wildlife.js` das Bild bei anderem Licht zeigen, bis Platz ist.
-+- [ ] **gering** `src/render/renderer.js:355` (nicht meine Datei) Beim Schwenken erscheinen und verschwinden Leute am Bildrand schlagartig: Ein Ort wird nur gezeichnet, solange seine Mitte höchstens 70 Einheiten außerhalb liegt, Leute stehen aber bis zu 109 Einheiten von ihr entfernt (12,7 % über 80). Behebung: für `drawPeople` alle Orte im Umkreis von 130 nehmen; `people.js` zählt und zeichnet nur, wer im Bild ist.
 diff --git a/src/render/figures.js b/src/render/figures.js
 index cdb2444..ea7ef9a 100644
 --- a/src/render/figures.js
