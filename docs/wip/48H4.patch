@@ -1,16 +1,7 @@
 diff --git a/src/render/labels.js b/src/render/labels.js
-index 1cc82f7..332b660 100644
+index 1cc82f7..5596360 100644
 --- a/src/render/labels.js
 +++ b/src/render/labels.js
-@@ -14,7 +14,7 @@ import { heartCults } from './view.js';
- import { drawSign } from './landmarks.js';
- import { landmarkOf } from '../core/data/stories.js';
- 
--const FONT = "Barlow, 'Barlow Semi Condensed', 'Bahnschrift', system-ui, sans-serif", PAD = 6;
-+const FONT = "Barlow, 'Barlow Semi Condensed', 'Bahnschrift', system-ui, sans-serif", PAD = 6, AIR = 4.2;   // AIR = Luft zwischen Wahrzeichen und Name
- const tags = new Map(); let measure = null, asked = false;
- export const clearTags = () => tags.clear();
- // Die Schrift lädt nebenher; ist sie da, werden alle Schilder einmal neu geschnitten
 @@ -26,12 +26,12 @@ function strip(w, h, epoch, seed) {
    return P((p) => { const top = [], bot = [], n = Math.ceil(w / 7); for (let k = 0; k <= n; k++) { top.push([(k / n) * w, hash2(seed, k, 1) * 1.8]); bot.unshift([(k / n) * w, h - hash2(seed, k, 2) * 1.8]); } poly(p, [...top, [w - 1.6, h * 0.35], [w + 0.6, h * 0.65], ...bot, [1.6, h * 0.7], [-0.6, h * 0.35]]); });
  }
@@ -22,7 +13,7 @@ index 1cc82f7..332b660 100644
    if (!asked) askFont();
    measure ??= makeCanvas(8, 8).getContext('2d'); measure.font = `700 ${size}px ${FONT}`;
 -  const pal = PALETTES[epoch], tab = cult ? size + 5 : 0, mark = sign ? size * 0.92 : 0, left = tab + (sign ? (cult ? 3 : epoch === 'mittel' ? 5.6 : 4) + mark + 2.4 : 8), w = Math.ceil(left + measure.measureText(text).width + (sign ? 5.2 : 8)) + (seal ? 15 : 0), h = Math.round(size * 1.45) + (shares ? 5 : 1);
-+  const pal = PALETTES[epoch], tab = cult ? size + 4 : 0, mark = sign ? size * 0.92 : 0, left = tab + (sign ? (cult ? 6.4 : epoch === 'mittel' ? 6.6 : 4.6) + mark + AIR : 8), w = Math.ceil(left + measure.measureText(text).width + (sign ? 5 : 8)) + (seal ? 15 : 0), h = Math.round(size * 1.45) + (shares ? 5 : 1);
++  const pal = PALETTES[epoch], tab = cult ? size + 4 : 0, mark = sign ? size * 0.92 : 0, air = size * 0.3, left = tab + (sign ? (cult ? 2.3 : epoch === 'mittel' ? 2.6 : 0.6) + mark + air * 2 : 8), w = Math.ceil(left + measure.measureText(text).width + (sign ? 5 : 8)) + (seal ? 15 : 0), h = Math.round(size * 1.45) + (shares ? 5 : 1);
    const e = bake(w / 2 + PAD, h / 2 + PAD, 2, (g, S) => {
      g.translate(-w / 2, -h / 2);
      const st = strip(w, h, epoch, text.length * 7 + text.charCodeAt(0));
@@ -31,7 +22,7 @@ index 1cc82f7..332b660 100644
      if (seal) { const L = cultLight(seal), x = w - 13, y = (h - (shares ? 5 : 0)) / 2 + 0.6; piece(g, S, P((p) => { for (let k = 0; k <= 24; k++) { const a = (k / 24) * TAU, r = 5.8 + (k % 2) * 0.7; p.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } p.closePath(); }), L.deep, { lift: 1, shade: L.cut, light: L.warm }); g.fillStyle = L.core; g.beginPath(); g.arc(x, y, 2.1, 0, TAU); g.fill(); }
      g.font = `700 ${size}px ${FONT}`; g.textBaseline = 'middle'; g.fillStyle = ink ?? pal.ink; g.fillText(text, left, (h - (shares ? 4 : 0)) / 2 + 0.8);
 -    if (sign) drawSign(g, sign, left - 2.4 - mark / 2, (h - (shares ? 4.6 : 0)) / 2 + 0.2, mark / 12, tone(pal.ink, pal.paper, 0.14));
-+    if (sign) drawSign(g, sign, left - AIR - mark / 2, (h - (shares ? 4.6 : 0)) / 2 + 0.2, mark / 12, tone(pal.ink, pal.paper, 0.14));
++    if (sign) drawSign(g, sign, left - air - mark / 2, (h - (shares ? 4.6 : 0)) / 2 + 0.2, mark / 12, tone(pal.ink, pal.paper, 0.14));
    });
    tags.set(key, e); if (tags.size > 140) tags.delete(tags.keys().next().value);
    return e;

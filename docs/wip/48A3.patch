@@ -424,7 +424,7 @@ index d2cc3c2..f0423c0 100644
    },
  };
 diff --git a/src/render/terrain.js b/src/render/terrain.js
-index b4dbf9b..908d117 100644
+index b4dbf9b..cc5554d 100644
 --- a/src/render/terrain.js
 +++ b/src/render/terrain.js
 @@ -74,7 +74,7 @@ export class TerrainCache {
@@ -446,7 +446,7 @@ index b4dbf9b..908d117 100644
      this.sky = { ...s, ...q }; if (ground) this.cover++;
      if (trees) for (const nr of this.grown.keys()) if (!this.redo.includes(nr)) this.redo.push(nr);   // wer noch wartet, bleibt vorn
    }
-@@ -268,11 +269,14 @@ export class TerrainCache {
+@@ -268,14 +269,20 @@ export class TerrainCache {
      const o = this.overview.getContext('2d', { alpha: false }); o.save(); o.setTransform(1, 0, 0, 1, 0, 0); o.drawImage(cv, b.x0 * S, b.y0 * S); o.restore(); cv.width = cv.height = 0;
      this.dirty.push({ x: b.x0, y: b.y0, w, h });
    }
@@ -457,14 +457,21 @@ index b4dbf9b..908d117 100644
 +    const { snow, dry, wet } = this.sky, lush = this.sky.lush * (1 - snow) * (1 - dry); if (!snow && !dry && !wet && !lush) return; const bx = [v.x0 - 8, v.y0 - 8, v.x1 + 8, v.y1 + 8], at = (id) => sheetPaths(this.sheets[LAYERS.findIndex((L) => L.id === id)].polys, ...bx), pal = this.pal;
      ctx.save(); ctx.setTransform(k, 0, 0, k, -gx, -gy); const wash = (id, col, a) => { const p = at(id); if (p) { ctx.fillStyle = rgba(col, a); ctx.fill(p.inner); } };
 -    if (wet) { wash('sand', '#2b3350', 0.13); if (!snow && !dry) { ctx.restore(); return; } }   // Regen macht das Papier dunkler
-+    if (lush) { wash('land0', '#a3b56e', 0.12 * lush); wash('grass', '#8fb568', 0.3 * lush); wash('forest', '#6a9a5c', 0.2 * lush); }
++    const roads = this.roads.near(...bx);
++    if (lush) {
++      ctx.save(); for (const r of roads) { const o = new Path2D(); o.rect(bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]); o.addPath(r.path); ctx.clip(o, 'evenodd'); }   // Wege bleiben, wie sie sind
++      wash('land0', '#a3b56e', 0.12 * lush); wash('grass', '#8fb568', 0.3 * lush); wash('forest', '#6a9a5c', 0.2 * lush); ctx.restore();
++    }
 +    if (wet) wash('sand', '#2b3350', 0.13);   // Regen macht das Papier dunkler
-+    if (lush && !snow && !dry) for (const r of this.roads.near(...bx)) { ctx.fillStyle = rgba(pal.road, 0.4); ctx.fill(r.path); }
 +    if (!snow && !dry) { ctx.restore(); return; }
      if (dry) { wash('land0', '#cdb488', 0.24 * dry); wash('grass', '#cbb48a', 0.72 * dry); wash('forest', '#a8926e', 0.4 * dry); wash('hill0', '#c0a988', 0.2 * dry); }
      if (snow) { wash('sand', '#f2f6fa', 0.4 * snow); wash('land1', '#f7fafc', 0.2 * snow); wash('grass', '#f7fafc', 0.26 * snow); wash('hill0', '#ffffff', 0.3 * snow); }
-     for (const r of this.roads.near(...bx)) { ctx.fillStyle = rgba(pal.road, snow ? 0.55 : 0.4); ctx.fill(r.path); }
-@@ -333,7 +337,9 @@ export class TerrainCache {
+-    for (const r of this.roads.near(...bx)) { ctx.fillStyle = rgba(pal.road, snow ? 0.55 : 0.4); ctx.fill(r.path); }
++    for (const r of roads) { ctx.fillStyle = rgba(pal.road, snow ? 0.55 : 0.4); ctx.fill(r.path); }
+     if (k > 0.66) { const g = snow ? 74 : 92, set = (snow ? driftSprites : crackSprites)(this.epoch), a = snow || dry; for (let j = Math.floor(bx[1] / g) - 1; j <= bx[3] / g; j++) for (let i = Math.floor(bx[0] / g) - 1; i <= bx[2] / g; i++) { const h = hash2(this.seed + 23, i, j); if (h > 0.72 * a) continue; const x = (i + hash2(this.seed + 24, i, j)) * g, y = (j + hash2(this.seed + 25, i, j)) * g, q = this.sheetAt(x, y); if (q < LAND || (!snow && q > GRASS) || this.roads.dist(x, y) < 26) continue; set[Math.floor(h * 991) % 4].put(ctx, x, y, 0.6 + hash2(this.seed + 26, i, j) * 0.8); } }
+     ctx.restore();
+   }
+@@ -333,7 +340,9 @@ export class TerrainCache {
  
    // Boden für den Weltausschnitt v in eine Fläche, deren linke obere Ecke bei (gx, gy) Gerätepixeln
    // liegt; k = Gerätepixel je Welteinheit, lod = Stufe aus aim(). Fehlt am Rand eine Kachel, hilft die Übersicht aus.
@@ -475,7 +482,7 @@ index b4dbf9b..908d117 100644
      const S = TILES[0].scale;
      if (lod === 0) {
        // etwas größer als gefragt, sonst zeichnen sich die Ränder der Teilstücke in der Vergrößerung ab
-@@ -349,6 +355,7 @@ export class TerrainCache {
+@@ -349,6 +358,7 @@ export class TerrainCache {
        }
      }
      this.drawCover(ctx, v, k, gx, gy);

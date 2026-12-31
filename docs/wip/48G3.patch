@@ -537,6 +537,48 @@ index 8460fc8..95c7efa 100644
    const ep = EPOCHS[state.epoch];
    const leaderName = pick(state, ep.leaders.filter((n) => !state.cults.some((c) => c.leaderName === n))) || 'Abtrünniger';
    const personality = pick(state, ['eiferer', 'intrigant', 'spiegel']);
+diff --git a/src/core/warnings.js b/src/core/warnings.js
+new file mode 100644
+index 0000000..98e132e
+--- /dev/null
++++ b/src/core/warnings.js
+@@ -0,0 +1,36 @@
++// Warnungen, bevor etwas verloren geht: schwacher Glaube und drohende Spaltung. Meldet nur dir,
++// verbraucht keinen Zufall und ändert nichts am Lauf der Partie.
++// state.warned = { low: { sid: Zeit }, unrest: { sid: Zeit }, next, told }: wann wovor gewarnt wurde, next = Ende der Ruhepause
++import { FAITH, HERESY, WARN } from './config.js';
++import { logMsg } from './state.js';
++import { heresyLeft } from './faith.js';
++
++export function tickWarnings(state) {
++  const w = (state.warned ||= { low: {}, unrest: {}, next: 0, told: 0 });
++  for (const s of state.settlements) warnUnrest(state, s, w);
++  warnLow(state, w);
++}
++
++// Die Uhr zur Spaltung läuft an: sofort melden, und erst wieder, wenn sie ganz zurückgelaufen war
++function warnUnrest(state, s, w) {
++  const left = heresyLeft(state, s, 0);
++  if (!s.heresy[0] && state.time - w.unrest[s.id] > WARN.echo) delete w.unrest[s.id];
++  if (left === null || w.unrest[s.id]) return;
++  w.unrest[s.id] = state.time;
++  w.next = state.time + WARN.gap;
++  logMsg(state, `Unruhe in ${s.name}! Heb den Glauben über ${HERESY.faithBelow}, sonst spaltet sich in ${Math.ceil(left)} s die Hälfte ab.`, 'bad');
++}
++
++// Unter dieser Grenze gehen Leute: jeder Ort einmal, mehrere zusammen, dazwischen Ruhe
++function warnLow(state, w) {
++  const due = [];
++  for (const s of state.settlements) {
++    const f = s.f[0] >= WARN.followers ? s.faith[0] : null;
++    if (f === null || f >= FAITH.defectBelow + WARN.calm) { if (state.time - w.low[s.id] > WARN.again) delete w.low[s.id]; } else if (f < FAITH.defectBelow && !w.low[s.id]) due.push(s);
++  }
++  if (!due.length || state.time < w.next) return;
++  for (const s of due) w.low[s.id] = state.time;
++  w.next = state.time + WARN.gap;
++  const more = due.length - 1, where = `${due[0].name}${more ? ` und ${more === 1 ? 'einem weiteren Ort' : `${more} weiteren Orten`}` : ''}`;
++  logMsg(state, `In ${where} glaubt man dir kaum noch. Unter Glaube ${FAITH.defectBelow} laufen Leute weg.${w.told++ ? '' : ' Geh hin und predige!'}`, 'bad');
++}
 diff --git a/src/game/fx.js b/src/game/fx.js
 index 0a372f5..5a707a5 100644
 --- a/src/game/fx.js
@@ -863,3 +905,193 @@ index cb3898d..5a1a34a 100644
  }
  // ✕ legt nur diesen Hinweis weg. Rückgabe: true beim ersten Mal (dann verrät eine Meldung, wo man alle abschaltet)
  export function dismissHint(state, learned = null) {
+diff --git a/tests/warnings.test.mjs b/tests/warnings.test.mjs
+new file mode 100644
+index 0000000..de74e6e
+--- /dev/null
++++ b/tests/warnings.test.mjs
+@@ -0,0 +1,184 @@
++// Warnungen, bevor etwas verloren geht: Glaube, Spaltung, Weihe und Netz, Pakte, Freibrief.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { FAITH, HERESY, HOLY, WARN, DIPLO, PREACH, BUILD, CLOCK } from '../src/core/config.js';
++import { EPOCH_IDS } from '../src/core/data/epochs.js';
++import { PERSONALITIES } from '../src/core/data/personalities.js';
++import { heresyLeft, intentText, netGap, restTime } from '../src/core/info.js';
++import { updateNet } from '../src/core/network.js';
++import { makePact, breakPact } from '../src/core/diplomacy.js';
++import { commandPreach } from '../src/core/actions.js';
++import { addFavour, updateCharter } from '../src/core/epochrules.js';
++import { noteDeed, taleOf } from '../src/core/legend.js';
++import { serialize, deserialize } from '../src/core/save.js';
++import { isNight, untilTurn } from '../src/core/clock.js';
++import { step } from '../src/core/sim.js';
++import { townCard } from '../src/ui/town.js';
++import { leaderCard } from '../src/ui/cults.js';
++import { calm, cluster, econ, own, run } from './helfer/spiel.mjs';
++
++const said = (st, re) => st.log.filter((l) => re.test(l.text));
++const ui = (open = []) => ({ open: new Set(open), pickFor: null });
++const plain = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
++// Ort, dessen Glaube festgehalten wird
++const halbgott = (o) => { const st = calm(o); Object.assign(st.cults[0], { tier: 2, commandmentsOffered: 2 }); return st; };   // kein Aufstieg, der den Glauben hebt
++const hold = (st, s, faith, sec) => { for (let i = 0; i < sec * 2; i++) { s.faith[0] = faith; econ(st, 0.5); } };
++
++test('Glaube unter 25: eine Meldung je Ort, wieder erst nach einer Erholung, mehrere Orte zusammen', () => {
++  const st = halbgott(), [a, b, c] = cluster(st, st.cults[0].heart, 3), low = /laufen Leute weg/;
++  own(st, a, 0, 60, 60, false); st.cults[1].splinter = st.cults[2].splinter = true;   // Spaltung ausgeschlossen
++  hold(st, a, FAITH.defectBelow + 1, 5);
++  assert.equal(said(st, low).length, 0);
++  hold(st, a, 20, WARN.gap * 1.5);
++  assert.equal(said(st, low).length, 1, 'dieselbe Lage wird nicht wiederholt');
++  assert.match(said(st, low)[0].text, new RegExp(`${a.name}.*Glaube ${FAITH.defectBelow}`));
++  hold(st, a, FAITH.defectBelow + 1, 2); hold(st, a, 20, 2);
++  assert.equal(said(st, low).length, 1, 'ein kurzes Zucken an der Grenze zählt nicht');
++  hold(st, a, FAITH.defectBelow + WARN.calm, 1); hold(st, a, 20, WARN.gap);
++  assert.equal(said(st, low).length, 1, 'derselbe Ort erst nach längerer Zeit');
++  hold(st, a, FAITH.defectBelow + WARN.calm, WARN.again); hold(st, a, 20, 1);
++  assert.equal(said(st, low).length, 2);
++  // Zwei neue Orte während der Ruhepause: danach eine gemeinsame Meldung
++  for (const s of [b, c]) { own(st, s, 0, 20, 20, false); }
++  for (let i = 0; i < WARN.gap * 2 + 2; i++) { a.faith[0] = b.faith[0] = c.faith[0] = 20; econ(st, 0.5); }
++  assert.equal(said(st, low).length, 3);
++  assert.match(said(st, low)[2].text, /einem weiteren Ort/);
++  assert.match(plain(townCard(st, a, ui())), /Glaube unter 25: Leute gehen weg/);
++});
++
++test('Kleine Gemeinden und fremde Orte lösen keine Meldung aus', () => {
++  const st = calm(), s = st.settlements[st.cults[0].heart], foe = st.settlements[st.cults[1].heart];
++  own(st, s, 0, WARN.followers - 1, 10, false); own(st, foe, 1, 40, 10, false);
++  for (let i = 0; i < 20; i++) { s.faith[0] = 10; foe.faith[1] = 10; econ(st, 0.5); }
++  assert.equal(said(st, /laufen Leute weg|Unruhe/).length, 0);
++});
++
++test('Spaltung: Die Meldung kommt mit der Uhr, die Karte zählt herunter, die Regel bleibt gleich', () => {
++  const st = halbgott(), s = st.settlements[st.cults[0].heart];
++  own(st, s, 0, 60, 60, false);
++  assert.equal(heresyLeft(st, s, 0), null);
++  hold(st, s, 28, 1);
++  assert.equal(said(st, /^Unruhe in/).length, 1);
++  assert.match(said(st, /^Unruhe in/)[0].text, new RegExp(`über ${HERESY.faithBelow}, sonst .* in ${HERESY.time}\\ss`));
++  assert.equal(heresyLeft(st, s, 0), HERESY.time - 1);
++  hold(st, s, 28, 9);
++  assert.match(plain(townCard(st, s, ui())), /Unruhe: Spaltung in 15\ss/);
++  // Kurz über der Grenze und wieder darunter: dieselbe Uhr, keine zweite Meldung
++  hold(st, s, 40, 3); assert.equal(heresyLeft(st, s, 0), null);
++  hold(st, s, 28, 2); assert.equal(said(st, /^Unruhe in/).length, 1);
++  hold(st, s, 28, HERESY.time - 9.5);
++  assert.equal(st.cults.filter((c) => c.splinter).length, 0);
++  hold(st, s, 28, 0.5);
++  assert.equal(st.cults.filter((c) => c.splinter).length, 1, 'nach 25 s spaltet sich der Ort');
++});
++
++test('Ist kein Platz mehr für Abtrünnige, droht auch keine Karte damit', () => {
++  const st = halbgott(), s = st.settlements[st.cults[0].heart];
++  own(st, s, 0, 60, 60, false);
++  st.cults[1].splinter = st.cults[2].splinter = true;
++  hold(st, s, 28, HERESY.time * 2);
++  assert.equal(heresyLeft(st, s, 0), null);
++  assert.equal(said(st, /Unruhe|Ketzerei/).length, 0);
++});
++
++test('Eine verlorene Weihe nennt ihren Grund', () => {
++  const lose = (fn) => { const st = halbgott(), s = st.settlements[st.cults[0].heart]; own(st, s, 0, 60, 80); s.pop = s.cap = 100; updateNet(st, st.cults[0]); fn(st, s); econ(st, 0.5); assert.notEqual(s.holy, 0); return st.log.map((l) => l.text).join(' '); };
++  assert.match(lose((st, s) => { s.f[0] = 38; }), new RegExp(`weniger als ${HOLY.loseShare * 100}\\s%`));
++  assert.match(lose((st, s) => { s.faith[0] = 20; }), new RegExp(`unter ${HOLY.loseFaith} gefallen`));
++  assert.match(lose((st, s) => { s.f[0] = 41; s.f[1] = 55; s.faith[1] = 80; s.holyT[1] = HOLY.time; }), /das Zeichen von/);
++  const st = halbgott(), s = st.settlements[st.cults[0].heart]; own(st, s, 0, 60, 80); s.pop = s.cap = 100; s.f[0] = 43;
++  assert.match(plain(townCard(st, s, ui())), /Weihe in Gefahr: Sie hält nur ab 40\s%/);
++});
++
++test('Ein getrennter Ort sagt, woran es liegt: Weg, Herzort oder Lücke', () => {
++  const st = calm(), me = st.cults[0], places = cluster(st, me.heart, 4), last = places[3];
++  for (const s of places) own(st, s, 0, 50);
++  updateNet(st, me); assert.equal(me.net.length, 4);
++  for (const r of st.roads.filter((o) => o.a === last.id || o.b === last.id)) r.cut = st.time + 90;
++  updateNet(st, me);
++  assert.match(st.log.at(-1).text, new RegExp(`^${last.name} hat die Verbindung .*unterbrochen, noch 90\\ss`));
++  assert.match(plain(townCard(st, last, ui())), /Der Weg ist unterbrochen, noch 90\ss\./);
++  st.time += 91; updateNet(st, me); assert.equal(me.net.length, 4);
++  st.settlements[me.heart].holy = null; updateNet(st, me);
++  assert.match(st.log.at(-1).text, new RegExp(`3 geweihte Orte .*Herzort ${places[0].name} ist nicht geweiht`));
++  st.settlements[me.heart].holy = 0; updateNet(st, me);
++  for (const s of places.slice(1, 3)) s.holy = null;
++  if (!me.net.every((id) => id !== last.id)) { updateNet(st, me); if (!me.net.includes(last.id)) assert.equal(netGap(st, me, last.id), 'Auf dem Weg zum Herzort fehlt ein geweihter Ort'); }
++});
++
++test('Pakt: Die Karte sagt, was er bringt, der Ablauf wird genau einmal gemeldet, ein Bruch nicht', () => {
++  const st = halbgott(), end = /abgelaufen/;
++  for (const c of st.cults) c.doctrine = 'wurzel';
++  assert.match(plain(leaderCard(st, st.cults[1], ui())), new RegExp(`Ein Pakt bringt ${DIPLO.pactDuration / 60} Minuten Frieden: kein Abwerben`));
++  makePact(st, 0, 1); makePact(st, 0, 2);
++  assert.match(plain(leaderCard(st, st.cults[1], ui())), /Pakt, noch 3:00/);
++  econ(st, 10); breakPact(st, 0, 2);
++  econ(st, DIPLO.pactDuration - 11); assert.equal(said(st, end).length, 0);
++  econ(st, 5);
++  assert.equal(said(st, end).length, 1);
++  assert.match(said(st, end)[0].text, new RegExp(`Der Pakt mit ${st.cults[1].leaderName} ist`));
++  makePact(st, 0, 1); makePact(st, 0, 2); econ(st, DIPLO.pactDuration + 1);
++  assert.match(said(st, end)[1].text, /Die Pakte mit .+ und .+ sind abgelaufen/);
++});
++
++test('Freibrief wechselt während der Predigt: Sie fällt mit Grund aus, und kein Gerücht lobt den alten', () => {
++  const st = calm({ epoch: 'mittel' }), me = st.cults[0], s = st.settlements.find((o) => o.lord);
++  me.leader.x = s.x + 40; me.leader.y = s.y;
++  assert.ok(commandPreach(st, 0, s.id));
++  run(st, 1);
++  const before = s.f[0] || 0;
++  addFavour(s.lord, 1, 90); updateCharter(st, s);
++  assert.match(plain(townCard(st, s, ui())), /Predigt fällt aus .*besitzt hier den Freibrief/);
++  run(st, 3);
++  assert.equal(me.leader.task, null);
++  assert.ok((s.f[0] || 0) <= before + 0.1);
++  assert.equal(said(st, new RegExp(`Deine Predigt in ${s.name} fällt aus. ${st.cults[1].leaderName} besitzt`)).length, 1);
++  // Nur diese Tat liegt vor, und sie stimmt nicht mehr
++  const tale = taleOf(st); st.deeds.length = 0; st.rumors.length = 0;
++  for (let i = 0; i < 40; i++) { st.deeds.length = 0; noteDeed(st, { what: 'freibrief', who: 0, sid: s.id }); tale.rumorAt = 0; econ(st, 0.5); }
++  assert.ok(!st.rumors.some((r) => /deinem Freibrief/.test(r.text)));
++});
++
++test('Müdigkeit: Die Restzeit stimmt mit dem Abklingen überein, die Karte nennt sie', () => {
++  const st = halbgott(), s = st.settlements[st.cults[0].heart];
++  own(st, s, 0, 20, 60, false); s.fatigue[0] = 3;
++  assert.equal(Math.round(restTime(st, s, 0)), Math.round(3 / PREACH.fatigueDecayPerSec));
++  const card = townCard(st, s, ui());
++  assert.match(plain(card), /müde, in 3\sMin\. wieder wach/);
++  assert.doesNotMatch(card, /tile wide primary/);
++  econ(st, restTime(st, s, 0) - 1); assert.ok(s.fatigue[0] > 0);
++  econ(st, 1.5); assert.ok(s.fatigue[0] < 1e-6);
++  s.fatigue[0] = 1; st.buildings.push({ id: 9001, cid: 0, type: 'heilhaus', x: s.x, y: s.y, level: 0, born: 0, done: 0 });
++  assert.ok(Math.abs(restTime(st, s, 0) - 1 / PREACH.fatigueDecayPerSec / BUILD.heilhaus.fatigue) < 0.01);
++});
++
++test('Uhr: Nacht und Morgen kommen genau dann, wenn der Zettel es sagt', () => {
++  for (const omens of [[], ['naechte']]) for (const phase of [0, 0.3, 0.55, 0.7, 0.88, 0.95]) {
++    const st = calm({ omens }); st.phase = phase; st.dark = 0;
++    const was = isNight(st), left = untilTurn(st);
++    let t = 0; while (isNight(st) === was && t < 2 * CLOCK.dayLength) { step(st); t += 1 / 30; }
++    assert.ok(Math.abs(t - left) < 0.5, `Phase ${phase}: ${left.toFixed(1)} statt ${t.toFixed(1)}`);
++  }
++});
++
++test('Notizen der Warnungen überstehen Speichern, alte Stände bekommen neue', () => {
++  const st = halbgott(), s = st.settlements[st.cults[0].heart];
++  own(st, s, 0, 20, 20, false); hold(st, s, 20, 2);
++  const again = deserialize(serialize(st)); again.log.length = 0;
++  for (let i = 0; i < 4; i++) { again.settlements[s.id].faith[0] = 20; econ(again, 0.5); }
++  assert.equal(said(again, /laufen Leute weg/).length, 0);
++  delete again.warned; econ(again, 0.5);
++  assert.ok(again.warned);
++});
++
++test('Wörter: Geschenke gehen an den Hof, Gunst gibt es nur im Mittelalter', () => {
++  const st = calm({ epoch: 'mittel' }), c = st.cults[1];
++  for (const s of st.settlements.filter((o) => o.lord)) { c.ai.intent = { kind: 'geschenk', sid: s.id }; assert.equal(intentText(st, c), `Bringt Geschenke an den Hof von ${s.name}`); }
++  for (const P of Object.values(PERSONALITIES)) assert.doesNotMatch(P.desc, /Gunst|Dürre/);
++  for (const epoch of EPOCH_IDS) {
++    const card = plain(townCard(calm({ epoch }), calm({ epoch }).settlements[calm({ epoch }).startSettlement], ui(['faith'])));
++    assert.match(card, /Zur Weihe braucht es 50\s% .*Geweihte Orte bilden dein Pilgernetz/);
++    assert.match(card, /Herzort: Mitte deines Pilgernetzes/);
++    assert.match(card, /20\ss lang .*Unter 40\s% oder Glaube 30/);
++  }
++});

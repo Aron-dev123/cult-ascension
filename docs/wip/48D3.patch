@@ -1,3 +1,370 @@
+diff --git a/src/render/disciples.js b/src/render/disciples.js
+new file mode 100644
+index 0000000..4e166e6
+--- /dev/null
++++ b/src/render/disciples.js
+@@ -0,0 +1,361 @@
++// Jünger: sieben Begabungen je Epoche als Papierfigur mit Kleidung und Gegenstand (DRESS). Hier liegt auch der Bildervorrat,
++// den sie sich mit den Anführern teilen. Wo jemand steht, bestimmt die Aufstellung in leaders.js.
++import { hash2 } from '../core/rng.js';
++import { PALETTES, cultLight, rgba, tone } from './palette.js';
++import { TAU, bake, piece, P, poly } from './paper.js';
++import { hole, HOLE_KIND } from './patterns.js';
++import { bloom } from './light.js';
++import { Store, snip, cutout, person, SKIN, HAIR, nightTone, pace } from './figures.js';
++import { land } from './scenery.js';
++
++export const GOLD = '#e9b445', CREAM = '#fffaf0';
++
++// ---------- Bildervorrat ----------
++const arts = new Store(3.6e6), shown = new Map(), NONE = { put() {} };
++let spare = 0;
++export const stock = { frame() { spare = 1; }, clear() { arts.clear(); shown.clear(); }, bytes: () => arts.px * 4 };
++// thing nennt das Ding, look seine Fassung (Haltung, Nacht, Maßstab). Fehlt sie, zeigt sich solange die zuletzt gezeigte, und je Bild wird
++// nur eine nachgebacken: Beim Umschlag auf Nacht, beim Losgehen und beim Zoomen verschwindet niemand. Fehlt alles, gilt das Backbudget
++// des Bildes. now = sofort, für Teile, die in ein größeres Bild eingehen: Dort bliebe die Lücke sonst für immer
++export function art(thing, look, make, now = false) {
++  const key = `${thing}|${look}`; let e = arts.get(key);
++  if (!e) {
++    const other = now ? null : arts.get(shown.get(thing));
++    if (other && pace.left < Infinity && (pace.left <= 0 || spare-- <= 0)) return other;
++    if (!now && !pace.take()) return NONE;
++    e = arts.set(key, make());
++  }
++  shown.set(thing, key); return e;
++}
++// Maßstab der gebackenen Figur zu den Bildpunkten je Einheit: nah scharf, fern ohne Treppen, nie mehr als nötig
++export const sharp = (px) => (px < 0.75 ? 1 : px < 1.35 ? 1.7 : px < 3.55 ? 3.4 : px < 4.3 ? 4.1 : 5);
++
++// Papierboot, das die Füße verdeckt; bob = -1 bis 1
++export function drawBoat(ctx, color, x, y, k, night, bob) {
++  ctx.save(); ctx.translate(x, y); ctx.rotate(bob * 0.06); ctx.strokeStyle = rgba('#ffffff', 0.7); ctx.lineWidth = 1.4;
++  ctx.beginPath(); ctx.ellipse(0, 8 * k, (24 + bob) * k, 4.6 * k, 0, 0.2, Math.PI - 0.2); ctx.stroke();
++  boatArt(color, night).put(ctx, 0, 0, k); ctx.restore();
++}
++const boatArt = (color, night) => art(`w${color}`, night ? 1 : 0, () => bake(26, 16, 4, (g, S) => {
++  const L = cultLight(color), N = (c) => (night ? tone(c, '#1c1838', 0.4) : c), o = { shade: '#24304a', light: '#ffffff', edge: 0.8 };
++  piece(g, S, P((q) => poly(q, [[-22, -5], [-12, 8], [12, 8], [22, -5], [9, 0], [0, -4], [-9, 0]])), N('#fff8ea'), { ...o, lift: 2 });
++  piece(g, S, P((q) => poly(q, [[-9, 0], [0, -4], [9, 0], [12, 8], [-12, 8]])), N('#e9dcc4'), { ...o, lift: 0.6 });
++  g.fillStyle = N(L.deep); for (let k = -1; k <= 1; k++) { const h = new Path2D(); hole(h, HOLE_KIND[k & 3], k * 6, 4.4, 1.5, 0); g.fill(h); }
++}));
++
++// Zustände, die gait.js je Bild aus dem Spielstand liest: erschöpft nach einem Duell (Kult), im Boot (Kult; Jünger mit j davor)
++export const mood = { weary: new Set(), afloat: new Set() };
++
++// ---------- Kleidung und Gegenstand ----------
++export const TRAITS = ['redner', 'heiler', 'waechter', 'baumeister', 'spaeher', 'haendler', 'verfuehrer'];
++// Kleidung und Gegenstand je Epoche: l, r = Arme (Winkel wie in figures.js), back = hinter dem Leib, hold = davor und in den Händen.
++// K: cut schneidet ein Papierteil (SVG-Pfad oder Ecken), rod zieht einen Stab, ink zeichnet dünn, at setzt um; R, L = Hände, H = Kopf, C = Kultlicht
++const LEAF = 'M0 0Q1.9 -2.6 0 -6.4Q-1.9 -2.6 0 0Z', ring = (x, y, r, q = r) => `M${x - r} ${y}a${r} ${q} 0 1 0 ${2 * r} 0a${r} ${q} 0 1 0 ${-2 * r} 0Z`,
++  box = (x, y, w, h) => `M${x} ${y}h${w}v${h}h${-w}Z`;
++const leaves = (K, x, y, list) => { for (const [a, k, c] of list) K.at(x, y, a, k, () => K.cut(LEAF, c, { lift: 0.4 })); };
++const apron = (K, col) => K.cut('M-2.3 -2.2H2.3L3 4.6Q0 5.6 -3 4.6Z', col, { lift: 0.4 });
++const DRESS = {
++  stamm: {
++    // Muscheltrompete
++    redner: { cloth: '#a5795a', hat: 'band', robe: true, l: [0.9, -0.9], r: [1.9, 2.1],
++      hold(K) {
++        K.cut('M1.4 -7.4Q4.4 -8.4 5.6 -11.2L7 -10.6L7.8 -13L9.4 -11.8L11 -13.6L11.8 -11.6'
++          + 'Q14.6 -9.6 13.4 -6Q11.6 -3.6 8 -4.4Q4.4 -5 1.4 -6Z', '#f0d3c0', { light: CREAM });
++        K.cut(ring(11.4, -7.8, 1.7, 3), '#c4806c', { lift: 0 });
++        K.ink('M4.4 -8.6Q5.4 -7 4.8 -5.4M6.8 -10.4Q8.4 -7.6 7.2 -4.8', '#b98c72', 0.6);
++      } },
++    // Kräuterbündel und Tonschale
++    heiler: { cloth: '#8f9670', form: 'frau', l: [0.8, -0.9], r: [1.7, 2.5],
++      hold(K) {
++        leaves(K, ...K.R, [[-0.75, 1, '#7f9a68'], [0.95, 1, '#8fa878'], [-0.35, 1.2, '#a6b98c'], [0.55, 1.2, '#7f9a68'], [0.1, 1.35, '#b7c79c']]);
++        K.cut(box(K.R[0] - 1.2, K.R[1] - 1.2, 2.4, 1.5), '#c9ae82', { lift: 0.3 });
++        K.cut('M-5 0.4H3.4Q2.8 5 -0.8 5Q-4.4 5 -5 0.4Z', '#c08f72'); K.cut(ring(-0.8, 0.5, 4.2, 1), '#7f9a68', { lift: 0 });
++        leaves(K, 0, K.H[1] - 1.6, [[-1.3, 0.62, '#8fa878'], [1.3, 0.62, '#8fa878'], [-0.6, 0.6, '#b7c79c'], [0.6, 0.6, '#b7c79c'], [0, 0.62, '#8fa878']]);
++      } },
++    // Rindenschild und Speer
++    waechter: { cloth: '#8b705a', hat: 'band', l: [0.7, 0.2], r: [0.5, 0.2],
++      hold(K) {
++        K.rod([[K.R[0], 6.4], [K.R[0] + 0.6, -11]], 1.1, '#7a604c');
++        K.at(K.R[0] + 0.6, -10.6, 0, 0.75, () => K.cut(LEAF, '#a39c9c', { lift: 0.4 }));
++        K.cut(ring(-5.4, -0.4, 4.6, 7.6), '#a8784f', { light: '#dcb78c', edge: 0.6 });
++        K.ink('M-7.8 -4.6Q-8.4 0 -7.6 4M-3.2 -5.2Q-2.4 -0.6 -3.2 4.4M-5.6 -7Q-5.2 -5.4 -5.6 -4M-5.4 3.6Q-5 5 -5.4 6.4', '#6d4d36', 0.6);
++        for (const y of [-2.6, 0, 2.6]) K.cut(ring(-5.5, y, 1.05), K.C.core, { lift: 0 });
++      } },
++    // Balken auf der Schulter, Steinhammer
++    baumeister: { cloth: '#a58a68', form: 'arbeiter', hat: 'band', l: [0.9, 0.5], r: [1.9, 2.9],
++      hold(K) {
++        K.rod([[2, -5], [13.2, -9.8]], 3.5, '#a07a56'); K.rod([[-1.8, -3.6], [-12.6, 1]], 3.5, '#a07a56');
++        K.cut(ring(13.2, -9.8, 1.3, 1.8), '#e2c89c', { lift: 0 }); K.ink(ring(13.2, -9.8, 0.55, 0.85), '#a07a56', 0.35);
++        const [x, y] = K.L;
++        K.rod([[x, y - 1.6], [x - 0.6, y + 3.4]], 1.1, '#7a604c'); K.rod([[x - 3.8, y + 3.9], [x + 2.6, y + 4.3]], 3.2, '#a39c9c');
++        K.ink(`M${x - 1.2} ${y + 2.6}v3M${x + 0.2} ${y + 2.7}v3`, '#e2c89c', 0.6);
++      } },
++    // Blätterumhang, Falke auf der Faust, Hand über den Augen
++    spaeher: { cloth: '#7f8762', hat: 'band', l: [1.3, 1.9], r: [2.3, -2.36],
++      hold(K) {
++        leaves(K, 0, -4.8, [[2.5, 1, '#7f9a68'], [-2.5, 1, '#8fa878'], [2.95, 1.05, '#a6b98c'], [-2.95, 1.05, '#7f9a68']]);
++        K.rod([[2.9, -8.3], [-0.6, -9]], 1.3, K.skin);
++        K.at(K.L[0], K.L[1] - 0.6, 0, 1, () => {
++          K.cut('M-2.2 -3L-3.6 3.6L-0.8 2.6L0.6 -1Z', '#6f5a4c', { lift: 0.3 });
++          K.cut('M-2.6 -4.6Q-2.4 -9 0.6 -8.8Q2.6 -8.4 2.5 -6Q2.4 0 -0.4 0.6Q-2.6 -0.6 -2.6 -4.6Z', '#efe0c6', { lift: 0.5 });
++          K.cut('M-2.6 -5.6Q-0.2 -5 -0.4 -1Q-1.4 0.8 -2.6 1.4Q-3.6 -2 -2.6 -5.6Z', '#8d6f57', { lift: 0.4 });
++          K.cut('M-2.4 -6.4Q-1.8 -9.2 0.8 -8.9Q2.7 -8.4 2.6 -7L4.3 -6.2L2.4 -5.8Q0 -6.6 -2.4 -6.4Z', '#8d6f57', { lift: 0.3 });
++          K.cut(ring(1.2, -7.4, 0.5), '#2b1f2a', { lift: 0, light: '#2b1f2a' });
++        });
++      } },
++    // Tragjoch mit zwei Körben
++    haendler: { cloth: '#b48d63', hat: 'tuch', hatCol: '#96584a', l: [1.5, 1.8], r: [1.5, 1.8],
++      hold(K) {
++        K.rod([[-11.6, -4], [-6, -5.4], [6, -5.4], [11.6, -4]], 1.2, '#7a604c');
++        const load = { '-1': [[-1.7, '#b9604c'], [0.2, '#e4c67e'], [1.8, '#b9604c']], 1: [[-1.3, '#cf8f55'], [1.3, '#c3cbd0']] };
++        for (const d of [-1, 1]) {
++          const x = d * 10.9;
++          K.ink(`M${d * 11} -4L${d * 13.4} 0.8M${d * 11} -4L${d * 8.4} 0.8`, '#6d5644', 0.5);
++          for (const [u, c] of load[d]) K.cut(ring(x + u, 0.2, 1.6), c, { lift: 0.2 });
++          K.cut(`M${x - 3.3} 0.8H${x + 3.3}Q${x + 2.8} 5 ${x} 5Q${x - 2.8} 5 ${x - 3.3} 0.8Z`, '#c9a570');
++          K.ink(`M${x - 2.8} 2.6H${x + 2.8}`, '#8d6f45', 0.5);
++        }
++      } },
++    // große Blüte in der Hand, Blüten im Haar
++    verfuehrer: { cloth: '#8c6070', form: 'frau', l: [0.9, -1.1], r: [1.6, 2.2],
++      hold(K) {
++        const bloom = (x, y, k, c) => K.at(x, y, 0.2, k, () => {
++          for (let i = 0; i < 7; i++) K.at(0, 0, (i / 7) * TAU, 0.62, () => K.cut(LEAF, c, { lift: 0.3 }));
++          K.cut(ring(0, 0, 1.3), GOLD, { lift: 0 });
++        });
++        K.rod([[K.R[0] - 0.6, K.R[1] + 3.4], K.R, [K.R[0] + 0.8, K.R[1] - 3]], 0.9, '#7f9a68');
++        bloom(K.R[0] + 1, K.R[1] - 4.4, 1.2, '#f3c9c0'); bloom(-2.2, K.H[1] - 2.2, 0.5, '#f3c9c0');
++        bloom(0.3, K.H[1] - 3.1, 0.56, K.C.warm); bloom(2.5, K.H[1] - 2, 0.5, '#f3c9c0');
++      } },
++  },
++  mittel: {
++    // Ausrufer: Schriftrolle und Handglocke
++    redner: { cloth: '#7d6c86', l: [1.2, 1.9], r: [1.8, 2.7],
++      hold(K) {
++        beret(K, '#5f5470');
++        const [x, y] = K.L;
++        K.cut(box(x - 3, y, 6, 10), '#fbf4e2', { light: GOLD });
++        K.ink(`M${x - 1.8} ${y + 2.6}h3.6M${x - 1.8} ${y + 4.2}h2.8M${x - 1.8} ${y + 5.8}h3.6`, '#8a7560', 0.6);
++        for (const q of [0, 10]) K.rod([[x - 3.5, y + q], [x + 3.5, y + q]], 1.3, '#e6d3ab');
++        K.cut(ring(x + 1.2, y + 8, 1.1), K.C.deep, { lift: 0.2 });
++        K.at(...K.R, -0.6, 1.05, () => {
++          K.rod([[0, -1.4], [0, 1.6]], 1.2, '#6c584b'); K.cut(ring(0, 7.2, 1), '#8a6a30', { lift: 0 });
++          K.cut('M-1.3 1.4H1.3Q1.7 4.6 3.9 6.8H-3.9Q-1.7 4.6 -1.3 1.4Z', '#dba84a', { light: '#ffe9b0' });
++          K.ink('M-3 5.6H3', '#8a6a30', 0.6);
++        });
++      } },
++    // Schürze, Kräuterkorb und Phiole
++    heiler: { cloth: '#7e8f98', form: 'frau', hat: 'haube', l: [0.55, 0.2], r: [1.35, 1.95],
++      hold(K) {
++        apron(K, '#fbf6ea');
++        const [x, y] = K.L;
++        leaves(K, x - 0.6, y + 1.6, [[-0.8, 0.7, '#7c9682'], [0.7, 0.7, '#9db09a'], [0, 0.8, '#9db09a']]);
++        K.cut(`M${x - 3.6} ${y + 1.2}H${x + 2.4}L${x + 1.7} ${y + 4.6}H${x - 2.9}Z`, '#b08d5e');
++        K.ink(`M${x - 3.2} ${y + 2.8}H${x + 2}`, '#7d6140', 0.45);
++        const [u, v] = K.R;
++        K.cut(`M${u - 1.1} ${v - 3.6}H${u + 1.5}V${v - 0.2}A4 4 0 1 1 ${u - 1.1} ${v - 0.2}Z`, '#e8f0e8', { light: '#ffffff' });
++        K.cut(`M${u - 3.4} ${v + 2.6}H${u + 3.8}A3.7 3.7 0 0 1 ${u - 3.4} ${v + 2.6}Z`, '#8fb56a', { lift: 0 });
++        K.cut(box(u - 1, v - 5.2, 2.4, 1.8), '#a07c54', { lift: 0.2 }); K.cut(ring(u + 1.2, v + 1, 0.6), '#ffffff', { lift: 0 });
++      } },
++    // Eisenhut, Wappenschild, Lanze mit Wimpel
++    waechter: { cloth: '#8d929e', l: [0.7, 0.2], r: [0.5, 0.2],
++      hold(K) {
++        const [, y] = K.H;
++        K.cut(`M-3.2 ${y - 1}Q-2.6 ${y - 4.6} 0 ${y - 4.6}Q2.6 ${y - 4.6} 3.2 ${y - 1}Z`, '#a9aeb9', { light: '#eef0f4' });
++        K.cut(ring(0, y - 1.1, 5, 1.2), '#8f95a3', { light: '#eef0f4' });
++        const x = K.R[0];
++        K.rod([[x, 6.4], [x + 0.4, -14]], 1, '#8a6c50');
++        K.cut(`M${x + 0.6} -13.6L${x + 7.6} -11.8L${x + 0.6} -9.4Z`, K.C.deep, { light: K.C.warm });
++        K.cut('M-10.6 -5.8H-0.6V0.4Q-1.2 5 -5.6 7.2Q-10 5 -10.6 0.4Z', '#fdf6e4', { light: GOLD, edge: 0.7 });
++        K.cut('M-10.2 -5.4H-1V-2.4H-10.2Z', K.C.deep, { lift: 0 });
++        for (const [u, v] of [[-7.6, 0], [-3.6, 0], [-5.6, 3.4]]) K.cut(ring(u, v, 1.15), K.C.deep, { lift: 0 });
++      } },
++    // Lederschürze, Winkelmaß mit Maßstrichen: ein einziger rechter Winkel, nie ein Zickzack (Rune!)
++    baumeister: { cloth: '#9a8a78', hat: 'bast', l: [1, 1.7], r: [1.1, 2],
++      hold(K) {
++        apron(K, '#a9774c');
++        const [x, y] = K.L, [u, v] = K.R;
++        K.cut([[x - 1.5, y - 9.4], [x + 1.5, y - 9.4], [x + 1.5, y + 3.6], [x - 5.8, y + 3.6], [x - 5.8, y + 0.7], [x - 1.5, y + 0.7]],
++          '#ecd9ae', { light: GOLD });
++        const marks = [0, 1, 2, 3, 4].map((k) => `M${x - 1.3} ${y - 8 + k * 1.9}h${k % 2 ? 0.9 : 1.6}`).join('');
++        K.ink(`${marks}M${x - 4.4} ${y + 0.9}v1.2M${x - 2.7} ${y + 0.9}v1.2`, '#6f5a44', 0.45);
++        K.rod([[u, v + 2.4], [u + 0.8, v - 4.4]], 1.1, '#8a6c50'); K.rod([[u - 2.4, v - 5.1], [u + 4.4, v - 4.1]], 2.8, '#8f909b');
++      } },
++    // Kapuzenumhang und Fernrohr
++    spaeher: { cloth: '#66745f', hat: 'haube', hatCol: '#66745f', robe: true, l: [0.4, 0.1], r: [1.7, 2.5],
++      hold(K) {
++        K.cut('M-3.9 -4.4Q0 -6.2 3.9 -4.4L4.4 -1.6Q0 0.4 -4.4 -1.6Z', '#7c8b72', { lift: 0.6 });
++        K.at(1.4, K.H[1] + 0.2, -0.3, 1, () => {
++          K.cut(box(0, -1.1, 4.4, 2.2), '#a8824c'); K.cut(box(4, -1.6, 4, 3.2), '#c79c58', { light: '#ffe9b0' });
++          K.cut(box(7.6, -2.1, 4.2, 4.2), '#dcb468', { light: '#ffe9b0' }); K.cut(ring(11.8, 0, 0.8, 2), K.C.core, { lift: 0 });
++        });
++      } },
++    // Pelzkragen, Warensack und Waage
++    haendler: { cloth: '#8a5f58', robe: true, belly: 0.7, l: [0.4, 0.2], r: [1.5, 2.1],
++      back(K) {
++        const y = K.H[1];
++        K.cut(`M-6.8 3Q-8 ${y - 4} -3 ${y - 5}H3Q8 ${y - 4} 6.8 3Z`, '#c3a274');
++        K.cut(ring(0, y - 5.4, 5.4, 1.9), '#e6d7bb', { lift: 0 });
++      },
++      hold(K) {
++        beret(K, '#6d4a48'); K.cut('M-3.6 -5Q0 -3.2 3.6 -5L4 -3Q0 -1 -4 -3Z', '#efe4cf', { lift: 0.4 });
++        const [x, y] = K.R;
++        K.rod([[x, y], [x, y - 3.6]], 0.8, GOLD); K.rod([[x - 4.4, y - 2.8], [x + 4.4, y - 2.8]], 0.9, GOLD);
++        for (const d of [-1, 1]) {
++          const u = x + d * 4.4, v = y + 1.8 + d * 0.8;
++          K.ink(`M${u} ${y - 2.8}L${u - 2} ${v}M${u} ${y - 2.8}L${u + 2} ${v}`, '#4a3f42', 0.4);
++          K.cut(`M${u - 2.4} ${v}H${u + 2.4}Q${u} ${v + 3.6} ${u - 2.4} ${v}Z`, GOLD, { lift: 0.2 });
++        }
++      } },
++    // Spitzhut mit Schleier, Handspiegel
++    verfuehrer: { cloth: '#79546f', form: 'frau', l: [0.5, 0.6], r: [1.8, 2.5],
++      hold(K) {
++        const [, y] = K.H;
++        K.cut(`M0.4 ${y - 11.4}Q-8 ${y - 6} -6.4 ${y + 6}Q-4.4 ${y + 1} -2.4 ${y - 2}Z`, '#f4ecdf', { lift: 0.3 });
++        K.cut(`M-3 ${y - 1.4}L0.6 ${y - 12}L3 ${y - 1.4}Q0 ${y - 2.8} -3 ${y - 1.4}Z`, '#a5788f', { light: GOLD });
++        K.ink(`M-2.7 ${y - 2.2}Q0 ${y - 3.5} 2.7 ${y - 2.2}`, K.C.deep, 1.1);
++        const [u, v] = K.R;
++        K.rod([[u, v + 2], [u + 0.6, v - 1.6]], 1.3, GOLD); K.cut(ring(u + 1, v - 5.4, 3.7, 4.3), GOLD);
++        K.cut(ring(u + 1, v - 5.4, 2.6, 3.2), '#a9c6cf', { lift: 0 });
++        K.ink(`M${u - 0.4} ${v - 4.4}l2 -2.6M${u + 1.2} ${v - 4}l1.4 -1.8`, '#ffffff', 0.7);
++      } },
++  },
++  neu: {
++    // Anzug, Schlips und Megafon
++    redner: { cloth: '#5d6370', l: [0.9, -0.9], r: [1.9, 2.1],
++      hold(K) {
++        suit(K); K.cut('M1.8 -8L4.4 -8.8V-5L1.8 -5.8Z', '#4c5260', { lift: 0.2 });
++        K.cut('M4 -9.2L11.6 -13V-1.4L4 -4.8Z', '#eceae4', { light: '#ffffff' });
++        K.cut('M6.4 -10.4L8 -11.2V-3L6.4 -3.7Z', K.C.deep, { lift: 0 });
++        K.cut(ring(11.7, -7.2, 1.5, 5.8), '#b4b6bb', { light: '#ffffff' }); K.cut(ring(11.8, -7.2, 0.7, 3.2), '#4c5260', { lift: 0 });
++      } },
++    // weißer Kittel, Abhörschlauch, Koffer mit Blatt
++    heiler: { cloth: '#f2f0ea', form: 'frau', robe: true, sleeve: '#f2f0ea', l: [0.8, -0.9], r: [0.45, 0.1],
++      hold(K) {
++        K.ink('M0 -2.6V5', '#9aa0a6', 0.5); K.cut('M-1.5 -5.2H1.5L0 -2Z', '#8fa89a', { lift: 0 });
++        K.ink('M-1.9 -5Q-2.4 -0.6 0 -0.4Q2.4 -0.6 1.9 -5M0 -0.4V1.4', '#3d4352', 0.75);
++        K.cut(ring(0, 2, 1.1), '#c9ced4', { lift: 0.2 });
++        const [x, y] = K.R;
++        K.ink(`M${x - 0.8} ${y + 1.2}V${y - 0.4}H${x + 2.8}V${y + 1.2}`, '#3d4352', 0.9);
++        K.cut(`M${x - 3.2} ${y + 0.8}h8.6v5.4h-8.6Z`, '#c3a078', { light: '#f0dcbc' });
++        K.cut(ring(x + 1.1, y + 3.5, 2), '#fbf7ea', { lift: 0 });
++        K.at(x + 0.1, y + 4.8, 0.6, 0.46, () => K.cut(LEAF, '#5f8a5a', { lift: 0 }));
++      } },
++    // Helm mit Blende, Schutzweste, Lochschild mit Sichtfenster
++    waechter: { cloth: '#6d7583', l: [0.7, 0.2], r: [0.3, 0.1],
++      hold(K) {
++        K.cut('M-3 -5H-1.2V-3.6H1.2V-5H3L3.4 1.6H-3.4Z', '#454c5a', { lift: 0.5 });
++        for (const y of [-1.8, 0.4]) K.cut(box(-3.2, y, 6.4, 0.9), '#eef0e6', { lift: 0 });
++        const h = K.H[1];
++        K.cut(`M-3.5 ${h + 0.4}Q-4 ${h - 4.6} 0 ${h - 4.6}Q4 ${h - 4.6} 3.5 ${h + 0.4}L2.6 ${h - 1}H-2.6Z`, '#434a58', { light: '#8d95a5' });
++        K.cut(`M-2.7 ${h - 2.6}H3.6V${h - 1.2}H-2.7Z`, '#c8d3d8', { lift: 0 });
++        const x = K.R[0];
++        K.cut(box(x - 0.9, K.R[1] - 2.4, 2, 4), '#30343f', { lift: 0.2 });
++        K.rod([[x + 0.6, K.R[1] - 2.4], [x + 0.6, K.R[1] - 5]], 0.5, '#30343f');
++        K.cut('M-11 -6.6Q-6 -9.6 -1 -6.6V5.2Q-6 8.4 -11 5.2Z', '#8e97a3', { light: '#ffffff', edge: 0.6 });
++        K.cut('M-9.8 -5.6Q-6 -7.8 -2.2 -5.6V-1.6H-9.8Z', '#e6eef0', { lift: 0 });
++        K.ink('M-8.4 -2.8L-5.8 -5.8M-6 -2.8L-4 -5', '#ffffff', 0.8); K.cut('M-10.9 -0.8H-1.1V1.2H-10.9Z', K.C.deep, { lift: 0 });
++        K.ink([0, 1, 2, 3, 4].map((c) => [0, 1].map((r) => `M${-9.2 + c * 1.6} ${2.8 + r * 1.7}h0.01`).join('')).join(''), '#3d4352', 0.95);
++      } },
++    // Helm, Warnweste, Bauplan und Wasserwaage
++    baumeister: { cloth: '#8b8f96', l: [1.1, 1.5], r: [1.45, 1.85],
++      hold(K) {
++        const [, h] = K.H;
++        K.cut('M-3 -5H-1L0 -2.6L1 -5H3L3.4 2H-3.4Z', '#d59a4e', { lift: 0.4 }); K.cut(box(-3.3, -0.4, 6.6, 1), '#f6f1e0', { lift: 0 });
++        K.cut(`M-3.4 ${h - 0.9}Q-3.4 ${h - 5} 0 ${h - 5}Q3.4 ${h - 5} 3.4 ${h - 0.9}Z`, '#ecc25c', { light: '#fff1c4' });
++        K.cut(box(-4.2, h - 1.4, 8.8, 1.1), '#d9a73e', { lift: 0.2 });
++        const [x, y] = K.L, [u, v] = K.R;
++        K.cut(box(x - 4, y - 4.4, 7, 8), '#f3f1ea', { light: '#ffffff' });
++        K.ink(`M${x - 2.8} ${y + 2.4}V${y - 0.8}L${x - 0.5} ${y - 3}L${x + 1.8} ${y - 0.8}V${y + 2.4}ZM${x - 0.5} ${y + 2.4}V${y + 0.4}`, '#6c7484', 0.6);
++        K.rod([[x - 4.3, y + 3.8], [x + 3.3, y + 3.8]], 1.2, '#dcdad2');
++        K.cut(box(u - 6, v - 3.4, 12, 3), '#e3c04e', { light: '#fff1c4' });
++        K.cut(box(u - 1.8, v - 2.9, 3.6, 1.9), '#c5e08a', { lift: 0 });
++        K.ink(`M${u - 0.8} ${v - 2.9}v1.9M${u + 0.8} ${v - 2.9}v1.9`, '#4c5a34', 0.4);
++        K.cut(ring(u - 4.2, v - 1.9, 0.7), '#4c5260', { lift: 0 }); K.cut(ring(u + 4.2, v - 1.9, 0.7), '#4c5260', { lift: 0 });
++      } },
++    // Rucksack mit Antenne, Fernglas
++    spaeher: { cloth: '#7f8468', hat: 'kappe', hatCol: '#5d644c', l: [2.3, -2.36], r: [2.3, -2.36],
++      back(K) {
++        K.cut('M-5.6 -4.6H5.6L6 2.4H-6Z', '#6a6f58');
++        K.cut([[-4.8, -4.6], [-6.4, -15], [-5.7, -15], [-3.9, -4.6]], '#4c5260', { light: null });
++        K.cut(ring(-6, -15, 1.1), K.C.core, { lift: 0 });
++      },
++      hold(K) {
++        const y = K.H[1] + 0.2;
++        K.cut(box(-3, -2.4, 2.2, 2), '#6f7459', { lift: 0.2 }); K.cut(box(1, -2.4, 2.2, 2), '#6f7459', { lift: 0.2 });
++        K.cut(box(-1, y - 1, 2, 1.8), '#30343f', { lift: 0 });
++        for (const d of [-1, 1]) {
++          K.cut(ring(d * 4.3, y + 0.5, 1.2), K.skin, { lift: 0 }); K.cut(ring(d * 2.1, y - 0.3, 2), '#3d4352', { light: '#aeb6c6' });
++          K.cut(ring(d * 2.1, y - 0.3, 1.15), K.C.core, { lift: 0 });
++        }
++      } },
++    // Bauchladen mit Preisschild
++    haendler: { cloth: '#9a8f7c', hat: 'schieber', l: [0.95, -0.2], r: [0.95, -0.2],
++      hold(K) {
++        K.ink('M-2.6 -5L-6.4 -0.4M2.6 -5L6.4 -0.4', '#4c5260', 0.9);
++        const goods = [[-6.6, 2.6, 3.6, '#b9604c'], [-3.6, 2.2, 2.4, '#e4c67e'], [-1, 1.6, 4.2, '#8fae74'], [1, 2.8, 2.8, '#c99f6b'], [4.2, 2.2, 3.8, '#c3cbd0']];
++        for (const [x, w, h, c] of goods) K.cut(box(x, -0.4 - h, w, h), c, { lift: 0.3 });
++        K.cut('M-7.6 -0.6H7.6L7 3H-7Z', '#a98a68', { light: '#e6cfa8' });
++        K.cut('M5.4 1.4L9.2 0.2L13 1.4V7H5.4Z', '#fbf7ea', { light: '#ffffff' }); K.cut(ring(9.2, 1.9, 0.6), '#4c5260', { lift: 0 });
++        K.ink('M7.2 6L11.2 3', K.C.deep, 0.8); K.cut(ring(7.5, 3.6, 0.75), K.C.deep, { lift: 0 });
++        K.cut(ring(10.9, 5.6, 0.75), K.C.deep, { lift: 0 });
++      } },
++    // Sonnenbrille, Telefon am Stab, das Herz schon gesendet
++    verfuehrer: { cloth: '#5d4a64', form: 'frau', robe: false, l: [0.9, -1.1], r: [1.8, 2.2],
++      hold(K) {
++        const y = K.H[1] + 0.3, [u, v] = K.R;
++        K.cut(`M-2.7 ${y - 0.9}H2.7L2.2 ${y + 1}H0.5L0 ${y - 0.1}L-0.5 ${y + 1}H-2.2Z`, '#22242e', { lift: 0, light: '#8d93a4' });
++        K.rod([[u - 1, v + 1.6], [u + 2.4, v - 4]], 0.8, '#6c7484');
++        K.at(u + 3, v - 6.6, 0.12, 1, () => {
++          K.cut('M-2.7 -4.2H2.7V4.2H-2.7Z', '#30343f', { light: '#aeb6c6' }); K.cut(box(-2, -3.4, 4, 6.8), K.C.core, { lift: 0 });
++          K.cut('M0 2.2Q-3.4 -0.6 -1.4 -1.8Q-0.3 -2.2 0 -0.9Q0.3 -2.2 1.4 -1.8Q3.4 -0.6 0 2.2Z', K.C.deep, { lift: 0 });
++        });
++      } },
++  },
++};
++// Barett mit Feder in Kultfarbe; Hemd und Schlips
++function beret(K, col) {
++  const y = K.H[1];
++  K.cut(`M-3.4 ${y - 1.2}Q-5 ${y - 4.6} -0.4 ${y - 4.6}Q5.4 ${y - 4.8} 4.6 ${y - 2.2}Q3.6 ${y - 0.8} 3 ${y - 1.1}Q0 ${y - 2} -3.4 ${y - 1.2}Z`, col);
++  K.at(-2, y - 3, -0.5, 1, () => K.cut(LEAF, K.C.deep, { light: K.C.warm }));
++}
++function suit(K) { K.cut('M-1.7 -5.2H1.7L0 -0.4Z', '#f6f3ea', { lift: 0 }); K.cut('M-0.6 -4.8H0.6L0.8 -1.6L0 -0.4L-0.8 -1.6Z', K.C.deep, { lift: 0 }); }
++const EDGE = { stamm: '#f3e2c4', mittel: null, neu: '#f4f4f0' };   // helle Schnittkante; null = aus der Papierfarbe gemischt
++
++export function discipleArt(epoch, trait, color, pose = 'stand', frame = 0, night = false, scale = 5) {
++  const t = TRAITS.includes(trait) ? trait : 'redner', f = pose === 'walk' ? [0, 1, 2, 1][frame % 4] : 0;   // Schritt 1 und 3 sehen gleich aus
++  return art(`j${epoch}${t}${color}`, `${pose}${f}${night ? 1 : 0}${scale}`, () => bakeDisciple(epoch, t, color, pose, f, night, scale));
++}
++function bakeDisciple(epoch, t, color, pose, f, night, scale) {
++  const o = DRESS[epoch][t], pal = PALETTES[epoch], C = cultLight(color), i = TRAITS.indexOf(t) + Object.keys(DRESS).indexOf(epoch), s = [1, 0, -1][f];
++  const dim = (k) => (c) => nightTone(pal, c, night ? k : 0), dy = pose === 'walk' && f % 2 ? -0.8 : 0;   // dy hebt alles mit, wenn der Leib beim Gehen wippt
++  const q = { l: o.l, r: o.r, ...(pose === 'walk' && { feet: [-1.3 - s * 1.7, 1.3 + s * 1.7], up: [s > 0 ? 0.7 : 0, s < 0 ? 0.7 : 0], dy }) };
++  // Werkzeug zum Zeichnen
++  const tools = (fn, N) => (g, S, h) => {
++    const K = { C, skin: h.skin, H: [h.hx, h.hy - dy], L: [h.aL[2][0], h.aL[2][1] - dy], R: [h.aR[2][0], h.aR[2][1] - dy],
++      cut: (d, c, { light = EDGE[epoch], ...p } = {}) => snip(g, S, typeof d === 'string' ? new Path2D(d) : P((a) => poly(a, d)), N(c),
++        { shade: C.cut, lift: 0.7, light: light && N(light), ...p }),
++      ink: (d, c, w) => { g.strokeStyle = N(c); g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.stroke(new Path2D(d)); },
++      rod: (pts, w, c) => h.stroke(pts, w, N(c)),   // nur in hold: hinter dem Leib gibt es keine Stäbe
++      at: (x, y, a, k, draw) => { g.save(); g.translate(x, y); g.rotate(a); g.scale(k, k); draw(); g.restore(); } };
++    g.save(); g.translate(0, dy); fn(K); g.restore();
++  };
++  const { form, robe, belly, sleeve, hatCol, cloth } = o, look = { ep: epoch, pal, night, form, robe, belly, sleeve, hatCol, cloth, hat: o.hat ?? 'keiner',
++    skin: SKIN[(i * 2 + 1) % 5], hair: HAIR[(i + 2) % 5], q, sash: C, back: o.back && tools(o.back, dim(0.35)), hold: tools(o.hold, dim(0.2)) };
++  // Darunter der Standbogen
++  const stand = (c, S) => {
++    const e = (r) => P((p) => p.ellipse(0, 6.8, r, r * 0.46, 0, 0, TAU));
++    piece(c, S, e(9), C.deep, { lift: 1.3, shade: pal.shade }); piece(c, S, e(7.9), dim(0.25)(CREAM), { lift: 0, shade: pal.shade, edge: 0.3 });
++  };
++  return cutout(16.5, t === 'verfuehrer' ? 22 : 18.5, scale, (g, S) => person(g, S, look), [[C.cut, 0.85], [CREAM, 0.55]], stand);
++}
++
++// Jünger auf der Karte: 1,4-fache Größe, Standbogen, Gangart beim Reisen, auf Wasser im Boot
++export function drawDisciple(ctx, state, cult, d, t, zoom, night = 0) {
++  if (zoom < 0.4 || d.x == null) return;
++  const k = 1.4 * Math.max(1, 0.6 / zoom), id = d.id ?? 0, wet = mood.afloat.has(`j${id}`), walk = d.moving && !wet, wave = (f) => (land.calm ? 0 : Math.sin(t * f + id));
++  const f = walk ? Math.floor(t * 7 + hash2(id, 1, 1) * 4) % 4 : 0, y = d.y - (walk ? 0 : Math.max(0, wave(1.5)) * 0.5);
++  if (night > 0) bloom(ctx, d.x, d.y, 24 * k, cultLight(cult.color), night * 0.5);
++  discipleArt(state.epoch, d.trait, cult.color, walk ? 'walk' : 'stand', f, night > 0.5, sharp(k * ctx.getTransform().a)).put(ctx, d.x, y, k);
++  if (wet) drawBoat(ctx, cult.color, d.x, y + 6.6 * k, k * 0.6, night > 0.5, wave(1.9));
++}
 diff --git a/src/render/gait.js b/src/render/gait.js
 index 378ee6b..9b52952 100644
 --- a/src/render/gait.js
