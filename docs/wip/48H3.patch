@@ -1,5 +1,5 @@
 diff --git a/src/ui/figure.js b/src/ui/figure.js
-index c17f071..123b82d 100644
+index c17f071..27e0c8f 100644
 --- a/src/ui/figure.js
 +++ b/src/ui/figure.js
 @@ -1,23 +1,27 @@
@@ -60,7 +60,7 @@ index c17f071..123b82d 100644
 +    if (epoch === 'neu') { cut(P((p) => poly(p, [at(l - 6, -9), at(l + 1.5, -9), at(l + 1.5, 9), at(l - 6, 9)])), '#f4f1e8', 1.6); cut(P((p) => poly(p, [at(-6, -10), at(l - 6, -w), at(l - 3, -w + 3), at(l - 3, w - 3), at(l - 6, w), at(-6, 11)])), col, 3.6, { tex }); }
 +    else {
 +      const sleeve = (e, q) => P((p) => { p.moveTo(...at(-6, -9)); p.quadraticCurveTo(...at(l * 0.5, -12), ...at(l - 2 - e, -w)); if (q) for (let k = 1; k < 9; k++) p.lineTo(...at(l + (k % 2 ? 4.5 : -3), -w + (k / 9) * 2 * w)); else p.quadraticCurveTo(...at(l + 5 - e, 0), ...at(l - 2 - e, w)); p.lineTo(...at(l - 2 - e, w)); p.quadraticCurveTo(...at(l * 0.5, 11), ...at(-6, 10)); p.closePath(); });
-+      if (epoch === 'mittel') cut(sleeve(0), pal.gilt, 3.6, { tex }); cut(sleeve(epoch === 'mittel' ? 4.5 : 0, epoch === 'stamm'), col, epoch === 'mittel' ? 0.8 : 3.6, { tex });
++      if (epoch === 'mittel') cut(sleeve(0), pal.gilt, 3.6); cut(sleeve(epoch === 'mittel' ? 4.5 : 0, epoch === 'stamm'), col, epoch === 'mittel' ? 0.8 : 3.6, { tex });
 +    }
 +    const e = new Path2D(); for (let k = -2; k <= 2; k++) hole(e, 'punkt', ...at(l - (epoch === 'mittel' ? 11 : 8), (k * w) / 2.9), 1.5, 0); punch(e);
    };
@@ -101,7 +101,7 @@ index c17f071..123b82d 100644
 +    cut(fringe(55 * wide, -149, -50, 15, 12), robe.out, 4, { tex }); cut(fringe(47 * wide, -150, -62, 13, 12), robe.mid, 4, { tex }); half((c) => cut(fringe(47, -150, -62, 13, 12), c, 0, { tex }));
 +    cut(fringe(26 * wide, -152, -74, 7, 10), trait ? robe.in : L.paper, 3.2, { tex }); shaft(-76, 4);
 +  } else if (epoch === 'mittel') {   // bodenlange Robe mit Goldsäumen und Gürtel
-+    const trim = (w, top, bot, n, wob, col, lift) => { cut(hem(w, top, bot, n, wob), pal.gilt, lift, { tex }); cut(hem(w - 1, top, bot - 5, n, wob), col, 0.6, { tex }); };
++    const trim = (w, top, bot, n, wob, col, lift) => { cut(hem(w, top, bot, n, wob), pal.gilt, lift); cut(hem(w - 1, top, bot - 5, n, wob), col, 0.6, { tex }); };
 +    trim(63 * wide, -148, -3, 11, 3, robe.out, 5); trim(50 * wide, -150, -18, 9, 3, robe.mid, 4); half((c) => cut(hem(49, -150, -23, 9, 3), c, 0, { tex }));
 +    cut(hem(31 * wide, -152, -30, 5, 4), trait ? robe.in : L.paper, 3.2, { tex }); shaft(-34, 6);
 +    cut(P((p) => { p.moveTo(-28 * wide, -103); p.quadraticCurveTo(0, -97, 28 * wide, -103); p.lineTo(31 * wide, -94); p.quadraticCurveTo(0, -87, -31 * wide, -94); p.closePath(); }), '#6c584b', 1.8); cut(P((p) => poly(p, [[7, -94], [14, -95], [16, -56], [12, -51], [8, -56]])), '#6c584b', 1.6); cut(P((p) => { p.rect(4, -101, 13, 12); p.rect(8, -97.5, 5, 5); }), pal.gilt, 1.2);
@@ -168,8 +168,24 @@ index c17f071..123b82d 100644
      piece(g, S, P((p) => p.arc(0, -7, 3.1, 0, TAU)), SKIN[k % 4], { lift: 0.8, ...o });
      piece(g, S, P((p) => { p.arc(0, -7.4, 3.3, Math.PI, TAU); p.quadraticCurveTo(0, -9.4, -3.3, -7.4); p.closePath(); }), k % 2 ? '#4a3340' : tone(base, L.warm, 0.4), { lift: 0.4, ...o });
    });
+@@ -171,13 +213,13 @@ export function folk(epoch, color, k = 0) {
+ // Bilder als CSS-Klassen: Im HTML steht nur der Name, das Bild wird einmal gebacken.
+ const made = new Map();
+ let rules = null;
+-export function imageClass(key, draw) {
++export function imageClass(key, draw, type = 'image/webp') {   // image/jpeg packt Bilder ohne Durchsicht mehrfach schneller
+   let name = made.get(key);
+   if (name) return name;
+   name = `art${made.size}`;
+   made.set(key, name);
+   rules ||= document.head.appendChild(document.createElement('style'));
+-  let url = ''; try { const o = draw(); url = typeof o === 'string' ? o : o.toDataURL('image/webp', 0.92); } catch (e) { console.warn('Bild fehlt', key, e); }
++  let url = ''; try { const o = draw(); url = typeof o === 'string' ? o : o.toDataURL(type, 0.92); } catch (e) { console.warn('Bild fehlt', key, e); }
+   rules.sheet.insertRule(`.${name}{background-image:url(${url})}`, rules.sheet.cssRules.length);
+   return name;
+ }
 diff --git a/src/ui/papertown.js b/src/ui/papertown.js
-index ba24b6e..b56a7ad 100644
+index ba24b6e..087642c 100644
 --- a/src/ui/papertown.js
 +++ b/src/ui/papertown.js
 @@ -2,7 +2,7 @@
@@ -181,7 +197,7 @@ index ba24b6e..b56a7ad 100644
  import { hole } from '../render/patterns.js';
  
  const nightTone = (pal, c, k = 0.7) => tone(c, pal.night, k);
-@@ -183,3 +183,100 @@ export const treeSprites = (epoch) => once('t' + epoch, () => {
+@@ -183,3 +183,101 @@ export const treeSprites = (epoch) => once('t' + epoch, () => {
    }
    return out;
  });
@@ -204,11 +220,12 @@ index ba24b6e..b56a7ad 100644
 +  return out;
 +}
 +// Großer Bogen: Schatten auf die Lage dahinter, Schnittkante, Fläche. In der Stammeszeit bleibt oben die weiße Faser des Risses stehen.
-+// at = [x, y, Breite, Höhe] der Bildfläche; form(seed) liefert den Umriss, damit Riss und Fläche nicht deckungsgleich sind
-+export function bogen(g, S, epoch, form, col, rim, { at, tex, blur = 12, a = 0.5, grain = 0.6, cut = epoch === 'stamm' ? 3.2 : 1.8 }) {
++// at = [x, y, Breite, Höhe] des Schattens; form(seed) liefert den Umriss, damit Riss und Fläche nicht deckungsgleich
++// sind. saum = so weit unter y reicht die Kante: Tiefer verdeckt der Bogen seinen Schatten, dort wird keiner gemalt
++export function bogen(g, S, epoch, form, col, rim, { at, tex, blur = 12, a = 0.5, grain = 0.6, cut = epoch === 'stamm' ? 3.2 : 1.8, saum = at[3] }) {
 +  const path = form(0);
-+  castShadow(g, S, path, 0, -blur * 0.2, blur, '#1d1024', a, ...at);
-+  g.fillStyle = rim; g.fill(path); g.save(); g.clip(path); g.translate(0, cut); g.fillStyle = col; g.fill(epoch === 'stamm' ? form(1) : path); g.globalAlpha *= grain; g.fillStyle = texture(g, tex, 0.5); g.fillRect(...at); g.restore();
++  castShadow(g, S, path, 0, -blur * 0.2, blur, '#1d1024', a, at[0], at[1], at[2], Math.min(saum, at[3]));
++  g.fillStyle = rim; g.fill(path); const face = epoch === 'stamm' ? form(1) : path; g.save(); g.translate(0, cut); g.fillStyle = col; g.fill(face); g.globalAlpha *= grain; g.fillStyle = texture(g, tex, 0.5); g.fill(face); g.restore();
 +}
 +
 +// Bäume von der Seite: Stamm mit der gefalteten Krone der Karte
@@ -229,7 +246,7 @@ index ba24b6e..b56a7ad 100644
 +
 +// Burg des Mittelalters: Türme, Zinnen, Tor, Wimpel, Goldschnitt an den Dächern
 +function burg(g, S, pal, x, y, k, col, roof, light) {
-+  g.save(); g.translate(x, y); g.scale(k, k); const Z = S * k, tex = texture(g, 'buetten', 0.3), o = { shade: pal.shade, a: 0.4, edge: 0.7, tex }, win = new Path2D();
++  g.save(); g.translate(x, y); g.scale(k, k); const Z = S * k, tex = texture(g, 'buetten', 0.3), o = { shade: pal.shade, a: 0.4, edge: 0.7, tex: k > 0.7 ? tex : null }, win = new Path2D();
 +  const zinnen = (x0, x1, top, n) => P((p) => { p.moveTo(x0, 8); p.lineTo(x0, -top); const w = (x1 - x0) / (n * 2 - 1); for (let q = 0; q < n; q++) { const u = x0 + q * 2 * w; p.lineTo(u, -top - 6); p.lineTo(u + w, -top - 6); p.lineTo(u + w, -top); if (q < n - 1) p.lineTo(u + 2 * w, -top); } p.lineTo(x1, 8); p.closePath(); });
 +  const turm = (u, w, h, n) => { piece(g, Z, zinnen(u - w / 2, u + w / 2, h, n), col, { lift: 2.4, ...o }); bogenfenster(win, u, -h + 20, 2.6, 10); };
 +  const dach = (u, w, h, t) => { piece(g, Z, P((p) => { p.moveTo(u - w / 2, 8); p.lineTo(u - w / 2, -h); p.lineTo(u + w / 2, -h); p.lineTo(u + w / 2, 8); p.closePath(); }), tone(col, '#fffdf6', 0.12), { lift: 2.4, ...o }); piece(g, Z, P((p) => { p.moveTo(u, -h - t); p.quadraticCurveTo(u + w * 0.24, -h - t * 0.3, u + w * 0.72, -h + 2); p.quadraticCurveTo(u, -h + 7, u - w * 0.72, -h + 2); p.quadraticCurveTo(u - w * 0.24, -h - t * 0.3, u, -h - t); p.closePath(); }), roof, { lift: 2, ...o, light: pal.gilt, edge: 1 }); bogenfenster(win, u, -h + 24, 2.4, 9);
@@ -299,7 +316,7 @@ index 5b5bc9d..2249feb 100644
  
  export const epochClass = (epoch) => imageClass(`strip-${epoch}`, () => epochStrip(epoch, LAMP));
 diff --git a/src/ui/stage.js b/src/ui/stage.js
-index d9ccb00..fc187a8 100644
+index d9ccb00..cf1feab 100644
 --- a/src/ui/stage.js
 +++ b/src/ui/stage.js
 @@ -1,52 +1,124 @@
@@ -326,14 +343,14 @@ index d9ccb00..fc187a8 100644
 -  niederlage: { sky: ['#8f9ac8', '#56608f', '#343a66', '#1b1d3c'], hills: ['#3b3f68', '#2a2b50', '#191838'], rim: ['#8f97c4', '#6a70a0', '#4b4f80'], sun: ['#3a3d68', '#2c2e54'] },
 -};
 -const W = 760, H = 460, D = 1.5;
-+const W = 760, H = 460, D = 1.5, CX = W / 2, SUN = H * 0.44, AT = [-12, -12, W + 24, H + 24];
++const W = 760, H = 460, D = 1.5, CX = W / 2, SUN = H * 0.44;
  
  function paint(epoch, mood, cult) {
 -  const cv = makeCanvas(W * D, H * D), g = cv.getContext('2d'), m = MOOD[mood], pal = PALETTES[epoch], M = MAT[epoch], L = cultLight(cult.color), cx = W / 2, sun = H * 0.46;
 +  const cv = makeCanvas(W * D, H * D), g = cv.getContext('2d'), pal = PALETTES[epoch], K = KULISSE[epoch], tex = MAT[epoch].tex, L = cultLight(cult.color), aus = mood === 'niederlage', fest = mood === 'sieg';
 +  const col = (c, k = 0.5) => (aus ? tone(tone(c, '#4a5390', 0.6), pal.night, k) : c), sky = (fest ? K.gold : K.sky).map((c, k) => col(c, 0.2 + k * 0.12)), cut = (path, c, o = {}) => piece(g, D, path, c, { lift: 2, shade: pal.shade, a: 0.45, edge: 0.7, ...o });
 +  const light = (path, c = L.core, b = 5) => { g.save(); g.translate(-0.7, -1); g.fillStyle = rgba(pal.shade, 0.55); g.fill(path); g.restore(); if (!aus) shadow(g, D, 0, 0, b, c, 0.9); g.fillStyle = aus ? rgba('#aab2e0', 0.45) : c; g.fill(path); noShadow(g); };
-+  const land = (y, amp, fr, ph, k, seed, blur = 12) => bogen(g, D, epoch, (q) => P((p) => poly(p, [...kante(epoch, -12, W + 12, (x) => y + Math.sin(x * fr + ph) * amp + Math.sin(x * fr * 2.3 + ph) * amp * 0.3, seed + q), [W + 50, H + 12], [-12, H + 12]])), col(K.hills[k]), col(K.rim[k], 0.4), { at: AT, tex, blur });
++  const land = (y, amp, fr, ph, k, seed, blur = 12) => bogen(g, D, epoch, (q) => P((p) => poly(p, [...kante(epoch, -12, W + 12, (x) => y + Math.sin(x * fr + ph) * amp + Math.sin(x * fr * 2.3 + ph) * amp * 0.3, seed + q), [W + 50, H + 12], [-12, H + 12]])), col(K.hills[k]), col(K.rim[k], 0.4), { at: [-12, y - amp - 24, W + 24, H - y + amp + 36], tex, blur, saum: amp * 2 + 44 });
 +  const stahl = col('#596070', 0.4), eisen = col('#2f3542', 0.4), strahl = aus ? null : '#fff3cf';
    g.scale(D, D);
 -  const q = g.createRadialGradient(cx, sun, 10, cx, sun, W * 0.6); m.sky.forEach((c, k) => q.addColorStop([0, 0.26, 0.55, 1][k], c));
@@ -359,7 +376,7 @@ index d9ccb00..fc187a8 100644
 +  // Himmel
 +  if (epoch === 'stamm') {   // gerissene Bögen um die Lampe, nach innen heller
 +    g.fillStyle = sky[4]; g.fillRect(0, 0, W, H); g.globalAlpha = 0.6; g.fillStyle = texture(g, tex, 0.6); g.fillRect(0, 0, W, H); g.globalAlpha = 1;
-+    [292, 226, 172].forEach((r, k) => bogen(g, D, epoch, (q) => ringriss(CX, SUN, r - q * 3, k * 7 + q), sky[3 - k], tone(sky[3 - k], '#fff6e6', aus ? 0.3 : 0.75), { at: AT, tex, blur: 10, a: 0.4, cut: 0 }));
++    [292, 226, 172].forEach((r, k) => bogen(g, D, epoch, (q) => ringriss(CX, SUN, r - q * 3, k * 7 + q), sky[3 - k], tone(sky[3 - k], '#fff6e6', aus ? 0.3 : 0.75), { at: [CX - r - 24, -12, r * 2 + 48, H * 0.78], tex, blur: 10, a: 0.4, cut: 0 }));
 +  } else {
 +    const q = g.createRadialGradient(CX, SUN, 40, CX, SUN, W * 0.5); sky.forEach((c, k) => q.addColorStop([0, 0.16, 0.36, 0.66, 1][k], c)); g.fillStyle = q; g.fillRect(0, 0, W, H);
 +    g.globalAlpha = epoch === 'neu' ? 1 : 0.8; g.fillStyle = texture(g, epoch === 'neu' ? 'blaupause' : tex, 0.6); g.fillRect(0, 0, W, H); g.globalAlpha = 1;
@@ -410,10 +427,10 @@ index d9ccb00..fc187a8 100644
 +  }
 +  // Bretterboden aus Wellpappe im Licht zweier Scheinwerfer, vorn die Rampe
 +  function boden() {
-+    const y = Math.round(H * 0.745), v = Math.round(H * 0.875), form = () => P((p) => p.rect(-12, y, W + 24, H - y + 12)); bogen(g, D, epoch, form, col(K.hills[1]), col(K.rim[1], 0.4), { at: AT, tex: 'faser', blur: 14, grain: 0.35 });
++    const y = Math.round(H * 0.745), v = Math.round(H * 0.875), form = () => P((p) => p.rect(-12, y, W + 24, H - y + 12)); bogen(g, D, epoch, form, col(K.hills[1]), col(K.rim[1], 0.4), { at: [-12, y - 20, W + 24, v - y + 24], tex: 'faser', blur: 14, grain: 0.35, saum: 24 });
 +    g.save(); g.beginPath(); g.rect(0, y + 2, W, v - y); g.clip(); for (let k = -16; k < 16; k++) { const a = (u) => CX + u * 27, b = (u) => CX + u * 41; g.fillStyle = k & 1 ? rgba(pal.shade, 0.1) : rgba('#fff4dc', 0.1); g.beginPath(); g.moveTo(a(k), y); g.lineTo(a(k + 1), y); g.lineTo(b(k + 1), v); g.lineTo(b(k), v); g.fill(); g.fillStyle = rgba(pal.shade, 0.35); g.beginPath(); g.moveTo(a(k), y); g.lineTo(b(k), v); g.lineTo(b(k) - 1.4, v); g.fill(); } g.restore();
 +    if (!aus) for (const d of [-1, 1]) { g.fillStyle = rgba('#fff8dc', 0.42); g.beginPath(); g.ellipse(CX + d * 118, v - 16, 96, 17, 0, 0, TAU); g.fill(); }
-+    bogen(g, D, epoch, () => P((p) => p.rect(-12, v, W + 24, H - v + 12)), col(K.hills[2]), col(K.rim[2], 0.4), { at: AT, tex, blur: 12 });
++    bogen(g, D, epoch, () => P((p) => p.rect(-12, v, W + 24, H - v + 12)), col(K.hills[2]), col(K.rim[2], 0.4), { at: [-12, v - 20, W + 24, H - v + 32], tex, blur: 12, saum: 24 });
 +    light(P((p) => { for (let x = 11; x < W; x += 18) hole(p, 'punkt', x, v + 9, x % 54 === 11 ? 3 : 2, 0); }), '#fff3cf', 5);
 +  }
 +  // Seitenkulissen: Farnblätter, Fahnenbahnen, Lichttürme
@@ -449,7 +466,8 @@ index d9ccb00..fc187a8 100644
 +    else { g.strokeStyle = tone('#6a5446', pal.shade, 0.2); g.lineWidth = 1.6; g.beginPath(); for (let x = 0; x <= W; x += 6) g.lineTo(x, y(x)); g.stroke(); for (let x = 8, k = 0; x < W; x += 19, k++) { const v = y(x) - 1; if (epoch === 'mittel') cut(P((p) => poly(p, [[x - 7, v], [x + 7, v], [x + 6, v + 20], [x, v + 14], [x - 6, v + 20]])), C[k % 3], { lift: 2, light: pal.gilt }); else cut(P((p) => { p.moveTo(x, v); p.quadraticCurveTo(x + 9, v + 9, x + (k % 2 ? 4 : -4), v + 24); p.quadraticCurveTo(x - 9, v + 10, x, v); p.closePath(); }), [L.deep, '#8ea676', L.warm][k % 3], { lift: 2 }); } }
 +  }
  }
- export const stageClass = (epoch, mood, cult) => imageClass(`stage|${epoch}|${mood}|${cult.color}|${cult.id % 6}`, () => paint(epoch, mood, cult));
+-export const stageClass = (epoch, mood, cult) => imageClass(`stage|${epoch}|${mood}|${cult.color}|${cult.id % 6}`, () => paint(epoch, mood, cult));
++export const stageClass = (epoch, mood, cult) => imageClass(`stage|${epoch}|${mood}|${cult.color}|${cult.id % 6}`, () => paint(epoch, mood, cult), 'image/jpeg');
  
  // Licht auf Nachtpapier: Hintergrund für das Zeichen in der Gründung und im Buch
 -export const glowClass = () => imageClass('glow', () => {
@@ -463,12 +481,15 @@ index d9ccb00..fc187a8 100644
    return cv;
  });
 diff --git a/src/ui/title.js b/src/ui/title.js
-index 5e7359a..7cb3383 100644
+index 5e7359a..2351316 100644
 --- a/src/ui/title.js
 +++ b/src/ui/title.js
-@@ -3,7 +3,7 @@
+@@ -1,9 +1,9 @@
+ // Titelbild: ein Leuchtkasten aus vielen Bögen hintereinander. Jede Lage wird einmal samt
+ // Schatten gebacken; danach bewegen sich nur Lochscheiben, Lagen und Licht.
  import { PALETTES, cultLight, rgba, tone } from '../render/palette.js';
- import { TAU, makeCanvas, texture, shadow, noShadow, P } from '../render/paper.js';
+-import { TAU, makeCanvas, texture, shadow, noShadow, P } from '../render/paper.js';
++import { TAU, castShadow, makeCanvas, texture, shadow, noShadow, P } from '../render/paper.js';
  import { disc, hole } from '../render/patterns.js';
 -import { HOUSE, treeSprites } from './papertown.js';
 +import { HOUSE, KULISSE, baum, bogen, ferne, kante, kegel, lampe, ringriss, traverse } from './papertown.js';
@@ -493,7 +514,7 @@ index 5e7359a..7cb3383 100644
  };
  export function tageszeit(hour = +(new URLSearchParams(location.search).get('stunde') ?? new Date().getHours())) { return hour < 5 || hour >= 21 ? 'nacht' : hour < 9 ? 'morgen' : hour < 17 ? 'tag' : 'abend'; }
  export function unmountTitle() { cancelAnimationFrame(raf); clearTimeout(timer); raf = 0; rebuild = null; }
-@@ -53,47 +53,49 @@ export function mountTitle(cv, epoch, cult = null, t0 = performance.now()) {
+@@ -53,47 +53,50 @@ export function mountTitle(cv, epoch, cult = null, t0 = performance.now()) {
    const ctx = cv.getContext('2d'), menuH = cv.parentElement.querySelector('.tmenu')?.offsetHeight ?? 190, tex = M.tex;
    // Hochformat und Schreibtisch: Schrift oben, Bühne in der Mitte. Handy quer: Bühne links, Schrift über dem Menü rechts.
    const flat = isFlat(), half = flat ? W * 0.3 : W / 2, cx = flat ? W * 0.315 : W / 2, tx = flat ? W - 164 : cx, top = flat ? 44 : H * 0.285, bot = flat ? H - 24 : Math.max(top + 200, H - menuH - 34), u = Math.min(half / 187.5, (bot - top) / 366, 1.7), sun = top + 150 * u;
@@ -502,13 +523,15 @@ index 5e7359a..7cb3383 100644
    const layer = (draw, veiled = false) => { const c = makeCanvas((W + 40) * D, H * D), g = c.getContext('2d'); g.scale(D, D); g.translate(20, 0); draw(g); if (veiled && sky.veil) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = rgba(...sky.veil); g.fillRect(-20, 0, W + 40, H); } return c; };
    // Bogen mit heller Schnittkante und Schatten auf die Lage dahinter
    const sheet = (g, path, col, rim, blur = 14, a = 0.6, grain = 0.7) => {
-     shadow(g, D, 0, -blur * 0.18, blur, '#2a0f24', a); g.fillStyle = col; g.fill(path); noShadow(g); g.fillStyle = rim; g.fill(path);
+-    shadow(g, D, 0, -blur * 0.18, blur, '#2a0f24', a); g.fillStyle = col; g.fill(path); noShadow(g); g.fillStyle = rim; g.fill(path);
++    if (blur > 12) castShadow(g, D, path, 0, -blur * 0.18, blur, '#2a0f24', a, -24, -4, W + 48, H + 12); else { shadow(g, D, 0, -blur * 0.18, blur, '#2a0f24', a); g.fillStyle = col; g.fill(path); noShadow(g); }
++    g.fillStyle = rim; g.fill(path);
      g.save(); g.clip(path); g.translate(0, 1.7); g.fillStyle = col; g.fill(path); g.globalAlpha = grain; g.fillStyle = texture(g, tex, 0.5); g.fillRect(-20, -4, W + 40, H + 8); g.restore();
    };
 -  const hills = (y, amp, freq, ph, seed) => P((p) => { p.moveTo(-24, H + 9); for (let x = -24; x <= W + 24; x += 5) p.lineTo(x, y + Math.sin(x * freq + ph) * amp + Math.sin(x * freq * 2.3 + ph * 2) * amp * 0.35 + (epoch === 'stamm' ? (hash2(seed, x, 1) - 0.5) * 2.6 : 0)); p.lineTo(W + 24, H + 9); p.closePath(); });
 -  // Öffnung im Rahmenbogen (Tunnelbuch)
 -  const frame = (rx, top, bot, seed, wob) => P((p) => { p.rect(-24, -6, W + 48, H + 12); const n = 90, my = (top + bot) / 2, ry = (bot - top) / 2; for (let k = 0; k <= n; k++) { const a = -(k / n) * TAU, sq = 0.78, c = Math.cos(a), s = Math.sin(a), j = 1 + (hash2(seed, k % n, 2) - 0.5) * wob + Math.sin(a * 5 + seed) * 0.02; const x = cx + Math.sign(c) * Math.abs(c) ** sq * rx * j, y = my + Math.sign(s) * Math.abs(s) ** sq * ry * j; k ? p.lineTo(x, y) : p.moveTo(x, y); } p.closePath(); });
-+  const hills = (g, y, amp, freq, ph, seed, col, rim, blur, a) => bogen(g, D, epoch, (q) => P((p) => { for (const v of kante(epoch, -24, W + 24, (x) => y + Math.sin(x * freq + ph) * amp + Math.sin(x * freq * 2.3 + ph * 2) * amp * 0.35, seed + q * 7)) p.lineTo(...v); p.lineTo(W + 70, H + 9); p.lineTo(-24, H + 9); p.closePath(); }), col, rim, { at: [-24, -4, W + 48, H + 12], tex, blur, a });
++  const hills = (g, y, amp, freq, ph, seed, col, rim, blur, a) => bogen(g, D, epoch, (q) => P((p) => { for (const v of kante(epoch, -24, W + 24, (x) => y + Math.sin(x * freq + ph) * amp + Math.sin(x * freq * 2.3 + ph * 2) * amp * 0.35, seed + q * 7)) p.lineTo(...v); p.lineTo(W + 70, H + 9); p.lineTo(-24, H + 9); p.closePath(); }), col, rim, { at: [-24, y - amp * 1.5 - 28, W + 48, H - y + amp * 1.5 + 40], tex, blur, a, saum: amp * 3 + 52 });
 +  // Öffnung im Rahmenbogen (Tunnelbuch): gerissen, mit der Wellenschere oder in geraden Schnitten
 +  const frame = (rx, top, bot, seed, wob) => P((p) => { p.rect(-24, -6, W + 48, H + 12); const n = { stamm: 90, mittel: 264, neu: 20 }[epoch], my = (top + bot) / 2, ry = (bot - top) / 2; for (let k = 0; k <= n; k++) { const a = -(k / n) * TAU, sq = 0.78, c = Math.cos(a), s = Math.sin(a), j = epoch === 'neu' ? 1 : epoch === 'mittel' ? 1 - Math.abs(Math.sin(a * 22)) * 0.022 : 1 + (hash2(seed, k % n, 2) - 0.5) * wob + Math.sin(a * 5 + seed) * 0.02; const x = cx + Math.sign(c) * Math.abs(c) ** sq * rx * j, y = my + Math.sign(s) * Math.abs(s) ** sq * ry * j; k ? p.lineTo(x, y) : p.moveTo(x, y); } p.closePath(); });
    const punchAll = (g, p, soft = 6) => { g.save(); g.translate(-1, -1.4); g.fillStyle = rgba('#1a0b1e', 0.75); g.fill(p); g.restore(); shadow(g, D, 0, 0, soft, L.paper, 1); g.fillStyle = L.core; g.fill(p); noShadow(g); };
@@ -517,7 +540,7 @@ index 5e7359a..7cb3383 100644
      const q = g.createRadialGradient(cx, sun, 10, cx, sun, Math.min(H * 0.62, half * sky.reach)); [0, 0.2, 0.42, 0.68, 1].forEach((at, k) => q.addColorStop(at, sky.stops[k]));
 -    g.fillStyle = q; g.fillRect(-20, 0, W + 40, H); g.globalAlpha = 0.6; g.fillStyle = texture(g, tex, 0.6); g.fillRect(-20, 0, W + 40, H);
 +    g.fillStyle = q; g.fillRect(-20, 0, W + 40, H); g.globalAlpha = epoch === 'neu' ? 0.9 : 0.6; g.fillStyle = texture(g, epoch === 'neu' ? 'blaupause' : tex, 0.6); g.fillRect(-20, 0, W + 40, H); g.globalAlpha = 1;
-+    if (epoch === 'stamm') [[200, 3], [160, 2]].forEach(([r, c]) => bogen(g, D, epoch, (q) => ringriss(cx, sun, (r - q * 3) * u, r + q), tone(sky.stops[c], sky.stops[c - 1], 0.5), tone(sky.stops[c], '#fff6e6', 0.7), { at: [-24, -4, W + 48, H + 12], tex, blur: 10, a: 0.35, cut: 0 }));
++    if (epoch === 'stamm') [[200, 3], [160, 2]].forEach(([r, c]) => bogen(g, D, epoch, (q) => ringriss(cx, sun, (r - q * 3) * u, r + q), tone(sky.stops[c], sky.stops[c - 1], 0.5), tone(sky.stops[c], '#fff6e6', 0.7), { at: [cx - r * u - 24, sun - r * u - 24, r * u * 2 + 48, r * u * 2 + 48], tex, blur: 10, a: 0.35, cut: 0 }));
      if (sky.stars) { const p = new Path2D(); for (let k = 0; k < 90; k++) { const a = hash2(31, k, 1) * TAU, r = (136 + hash2(31, k, 2) ** 1.6 * 230) * u; hole(p, k % 9 ? 'punkt' : 'linse', cx + Math.cos(a) * r, sun + Math.sin(a) * r, k % 9 ? 0.8 + hash2(31, k, 3) * 1.1 : 2.6, a); } g.globalAlpha = 1; punchAll(g, p, 4); }
    });
    const far = layer((g) => {
@@ -559,7 +582,7 @@ index 5e7359a..7cb3383 100644
    }, true);
    const mats = layer((g) => {
      sheet(g, frame(half * 0.95, top, bot, 5, 0.022), M.back, tone(M.back, L.core, 0.75), 18, 0.7);
-@@ -108,8 +110,8 @@ export function mountTitle(cv, epoch, cult = null, t0 = performance.now()) {
+@@ -108,8 +111,8 @@ export function mountTitle(cv, epoch, cult = null, t0 = performance.now()) {
      // Schnittkante wirft Schatten ins Loch; dahinter liegt eine zweite, gelochte Lage
      const row = new Path2D(); for (let y = ty + 6, k = 0; y < ty + big + S + 20; y += 9.5 * u, k++) for (let x = (k % 2) * 4.75 * u - 4; x < W + 8; x += 9.5 * u) hole(row, 'punkt', x, y, 1.25 * u, 0); g.fillStyle = rgba('#e8892c', 0.38); g.fill(row);
      const rim = new Path2D(); rim.rect(-60, -60, W + 120, H + 120); rim.addPath(letters); shadow(g, D, 2.2, 3.4, 4.5, '#5a1f1c', 0.85); g.fillStyle = M.front; g.fill(rim, 'evenodd'); noShadow(g); g.restore();
@@ -570,7 +593,7 @@ index 5e7359a..7cb3383 100644
    });
    const LAGEN = [[far, 0.8], [mid, 1.6], [crowd, 2.4]], art = figureCanvas({ epoch, cult: { ...CULT, doctrine: 'weg', ...cult, id: 0 }, tier: 0, pose: 'goettlich' }, 2), ak = 0.62 * u;
    let odd = false;
-@@ -122,11 +124,11 @@ export function mountTitle(cv, epoch, cult = null, t0 = performance.now()) {
+@@ -122,11 +125,11 @@ export function mountTitle(cv, epoch, cult = null, t0 = performance.now()) {
      const put = (c, d) => ctx.drawImage(c, (-20 + sway * d) * D, 0);
      put(back, 0);
      ctx.setTransform(D, 0, 0, D, 0, 0);

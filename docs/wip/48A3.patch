@@ -102,7 +102,7 @@ index c099183..599c1d6 100644
 -
  export const holeNoise = (s, k, m) => hash2(s * 131 + 17, k, m);
 diff --git a/src/render/renderer.js b/src/render/renderer.js
-index e0d9af5..bc09bb6 100644
+index e0d9af5..b7c747f 100644
 --- a/src/render/renderer.js
 +++ b/src/render/renderer.js
 @@ -33,11 +33,12 @@ import { drawBuildingBody, drawBuildingLive, drawBuildingGlow, drawBeam, buildin
@@ -252,7 +252,7 @@ index e0d9af5..bc09bb6 100644
 -    if (ui.target) this.drawTargeting(ctx, state, ui.target, z, t);
 +    if (ui.build) this.drawBuildPreview(ctx, state, ui.build, z, ease);
 +    if (ui.target) this.drawTargeting(ctx, state, ui.target, z, ease);
-+    if (this.hint) this.dots(ctx, this.hint.x, this.hint.y, Math.max(75, 37 / z) * (1 + Math.sin(ease * 5.7) * 0.04), z, '#ffb52e', 0, 3.4);
++    if (this.hint && !ui.build && !ui.target) this.dots(ctx, this.hint.x, this.hint.y, Math.max(75, 37 / z) * (1 + Math.sin(ease * 5.7) * 0.04), z, '#ffb52e', 0, 3.4);
      this.drawMarker(ctx, t, z);
 -    this.labels.draw(ctx, state, seen.towns, state.cults.filter((c) => c.alive && c.leader.dead <= 0 && inView(leaderSpot(c))), (s) => this.territory.look(state, s, t), z, t, dt, night);
 +    this.labels.draw(ctx, state, seen.tags, state.cults.filter((c) => c.alive && c.leader.dead <= 0 && inTags(leaderSpot(c))), (s) => this.territory.look(state, s, t), z, t, dt, night);
@@ -424,7 +424,7 @@ index d2cc3c2..f0423c0 100644
    },
  };
 diff --git a/src/render/terrain.js b/src/render/terrain.js
-index b4dbf9b..a3372a5 100644
+index b4dbf9b..908d117 100644
 --- a/src/render/terrain.js
 +++ b/src/render/terrain.js
 @@ -74,7 +74,7 @@ export class TerrainCache {
@@ -457,7 +457,7 @@ index b4dbf9b..a3372a5 100644
 +    const { snow, dry, wet } = this.sky, lush = this.sky.lush * (1 - snow) * (1 - dry); if (!snow && !dry && !wet && !lush) return; const bx = [v.x0 - 8, v.y0 - 8, v.x1 + 8, v.y1 + 8], at = (id) => sheetPaths(this.sheets[LAYERS.findIndex((L) => L.id === id)].polys, ...bx), pal = this.pal;
      ctx.save(); ctx.setTransform(k, 0, 0, k, -gx, -gy); const wash = (id, col, a) => { const p = at(id); if (p) { ctx.fillStyle = rgba(col, a); ctx.fill(p.inner); } };
 -    if (wet) { wash('sand', '#2b3350', 0.13); if (!snow && !dry) { ctx.restore(); return; } }   // Regen macht das Papier dunkler
-+    if (lush) { wash('land0', '#a3b56e', (this.epoch === 'neu' ? 0.12 : 0.17) * lush); wash('grass', '#8fbd66', 0.42 * lush); wash('forest', '#5f9a56', 0.3 * lush); }
++    if (lush) { wash('land0', '#a3b56e', 0.12 * lush); wash('grass', '#8fb568', 0.3 * lush); wash('forest', '#6a9a5c', 0.2 * lush); }
 +    if (wet) wash('sand', '#2b3350', 0.13);   // Regen macht das Papier dunkler
 +    if (lush && !snow && !dry) for (const r of this.roads.near(...bx)) { ctx.fillStyle = rgba(pal.road, 0.4); ctx.fill(r.path); }
 +    if (!snow && !dry) { ctx.restore(); return; }
@@ -484,7 +484,7 @@ index b4dbf9b..a3372a5 100644
    hasDecor(k) { return tileFor(k) > 0; }  // in der Übersicht kleben die Bäume schon
  
 diff --git a/src/render/territory.js b/src/render/territory.js
-index 8d584f0..d32899c 100644
+index 8d584f0..b5ba1e1 100644
 --- a/src/render/territory.js
 +++ b/src/render/territory.js
 @@ -7,10 +7,11 @@
@@ -513,18 +513,19 @@ index 8d584f0..d32899c 100644
      for (const q of sheets) {
        const { L } = q;
        g.fillStyle = pal.core; g.fill(q.outer);
-@@ -172,6 +175,10 @@ export class Territory {
+@@ -171,7 +174,10 @@ export class Territory {
+       erase(q.inner);
        const R = q.p ? q.p.r : 70, c = g.createRadialGradient(0, 0, town, 0, 0, R * 1.05);
        c.addColorStop(0, tone(L.sheet, L.warm, 0.34)); c.addColorStop(0.5, L.sheet); c.addColorStop(1, tone(L.sheet, L.deep, 0.6));
-       g.save(); g.clip(q.inner); g.globalAlpha = COVER; g.fillStyle = c; g.fillRect(x0, y0, w, h);
-+      if (sea) {
-+        g.save(); g.translate(-s.x, -s.y); g.globalAlpha = 1; g.save(); g.clip(sea, 'evenodd'); g.fillStyle = tone(L.sheet, L.deep, 0.3); g.fillRect(s.x + x0, s.y + y0, w, h); castShadow(g, S, shore.outer, 2, 3.2, 5, pal.shade, 0.5, s.x + x0, s.y + y0, w, h); g.restore();
-+        g.strokeStyle = tone(L.warm, pal.core, 0.45); g.lineWidth = far ? 2.4 : 1.7; g.stroke(shore.outer); g.restore();
-+      }
+-      g.save(); g.clip(q.inner); g.globalAlpha = COVER; g.fillStyle = c; g.fillRect(x0, y0, w, h);
++      const wet = (fn) => { g.save(); g.translate(-s.x, -s.y); g.clip(sea, 'evenodd'); g.globalAlpha = 1; fn(s.x + x0, s.y + y0); g.restore(); };
++      g.save(); g.clip(q.inner); if (sea) wet((x, y) => { g.fillStyle = tone(pal.land1, L.deep, 0.55); g.fillRect(x, y, w, h); });
++      g.globalAlpha = COVER; g.fillStyle = c; g.fillRect(x0, y0, w, h);
++      if (sea) { wet((x, y) => castShadow(g, S, shore.outer, 2, 3.2, 5, pal.shade, 0.5, x, y, w, h)); g.save(); g.translate(-s.x, -s.y); g.globalAlpha = 1; g.strokeStyle = tone(L.warm, pal.core, 0.45); g.lineWidth = far ? 2.4 : 1.7; g.stroke(shore.outer); g.restore(); }
        g.globalAlpha = 0.6; g.fillStyle = texture(g, ep === 'stamm' ? 'faser' : ep === 'mittel' ? 'buetten' : 'raster', 0.4); g.fillRect(x0, y0, w, h);
        // dunkler Falz innen an der Kante: der Bogen liegt eine Lage tiefer
        g.globalAlpha = 0.3; g.strokeStyle = L.cut; g.lineWidth = 3.4; g.translate(-0.5, -0.8); g.stroke(q.inner); g.restore(); g.globalAlpha = 1;
-@@ -186,7 +193,7 @@ export class Territory {
+@@ -186,7 +192,7 @@ export class Territory {
      g.restore(); g.globalCompositeOperation = 'source-over';
  
      // 4. Stanzen
@@ -533,7 +534,7 @@ index 8d584f0..d32899c 100644
      for (const q of sheets) {
        const { p, L, cult, faith, grade, open } = q, shut = new Path2D();
        const free = (x, y, z) => clear(x, y, lane + z * 1.5) && !lobes.some((b) => Math.hypot(b.x - x, b.y - y) < b.r * (b.cid === q.cid ? 0.86 : 1.04) + z);
-@@ -199,7 +206,7 @@ export class Territory {
+@@ -199,7 +205,7 @@ export class Territory {
            if (r > lim(a) - edge * (far ? 1.25 : 1)) return;
            if (multi && (sectorAt(parts, a) !== p || wide(a, r) < 9 * K)) return;
            const x = Math.cos(a) * r, y = Math.sin(a) * r, u = z * (0.7 + 0.36 * faith);
@@ -542,7 +543,7 @@ index 8d584f0..d32899c 100644
            const on = holeNoise(s.id + q.cid, n, 1) < dense;
            hole(on ? open : shut, f, x, y, u, a + o);
            if (on && !far && holeNoise(s.id, n, 2) < 0.06) spots.push(s.x + x, s.y + y);
-@@ -220,8 +227,10 @@ export class Territory {
+@@ -220,8 +226,10 @@ export class Territory {
          const a = p.a0 + (p.a1 - p.a0) * (0.12 + 0.76 * hash2(s.id + q.cid, k, 21)), r = town + 6 + (rims.get(p)(a) - town - 20) * hash2(s.id + q.cid, k, 22), x = Math.cos(a) * r, y = Math.sin(a) * r;
          if (r < town || !clear(x, y, lane + 10)) continue;
          g.save(); g.translate(x, y); g.rotate(a + 0.6 * (hash2(k, s.id, 23) - 0.5)); const u = 11 + 7 * hash2(k, s.id, 24), v = 5.5 + 3 * hash2(k, s.id, 25);
@@ -555,7 +556,7 @@ index 8d584f0..d32899c 100644
        }
        yield;
      }
-@@ -234,8 +243,10 @@ export class Territory {
+@@ -234,8 +242,10 @@ export class Territory {
      // Seuche: Stockflecken fressen das Papier
      if (info.plague) for (let k = 0; k < 20; k++) {
        const a = hash2(s.id, k, 8) * TAU, r = town + Math.sqrt(hash2(s.id, k, 9)) * 50, z = 2.5 + hash2(s.id, k, 11) * 5.5, x = Math.cos(a) * r, y = Math.sin(a) * r;

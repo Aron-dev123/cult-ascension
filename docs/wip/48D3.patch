@@ -1,8 +1,8 @@
 diff --git a/src/render/gait.js b/src/render/gait.js
-index 378ee6b..f822797 100644
+index 378ee6b..9b52952 100644
 --- a/src/render/gait.js
 +++ b/src/render/gait.js
-@@ -3,93 +3,127 @@
+@@ -3,93 +3,129 @@
  //   erschöpft nach dem Duell (mood.weary) · Tod: Figur faltet sich zusammen, Laterne bleibt bis zur Wiederkehr
  //   Jünger zeigen bei der Arbeit das Zeichen ihrer Begabung
  // Reine Darstellung, schreibt nichts in den Spielstand.
@@ -61,18 +61,19 @@ index 378ee6b..f822797 100644
    const see = (v, x, y, m) => x > v.x0 - m && x < v.x1 + m && y > v.y0 - m && y < v.y1 + m;
 -  // Boot auf offenem Wasser; Brücken tragen zu Fuß (wie afloat in people.js)
 -  const float = (state, id, p) => { const wet = isWater(state.seed, p.x, p.y) && renderer.terrain.roadDist(p.x, p.y) >= 8; if (wet) mood.afloat.add(id); else mood.afloat.delete(id); return wet; };
-+  // Boot nur auf offenem Wasser: Brücken und das Papier eines Gebiets tragen zu Fuß (wie afloat in people.js). (x, y) = Füße
-+  function wet(state, x, y, t) {
-+    const T = renderer.terrain; if (T.sheetAt(x, y) >= 2 || T.roadDist(x, y) < 8) return false;
++  // Boot nur, wo es auf offenem Wasser Platz hat: Brücken und das Papier eines Gebiets tragen zu Fuß (wie afloat in people.js).
++  // (x, y) = Ort, foot = so weit darunter stehen die Füße
++  function wet(state, x, y, foot, t) {
++    const T = renderer.terrain; if (T.roadDist(x, y) < 8 || [0, -12, 12].some((q) => T.sheetAt(x + q, y + foot) >= 2)) return false;
 +    return !state.settlements.some((s) => {
-+      const d = Math.hypot(s.x - x, s.y - y); if (d > 210) return false;
++      const d = Math.hypot(s.x - x, s.y - y - foot); if (d > 210) return false;
 +      const L = renderer.territory.look(state, s, t); return d < TOWN_RADIUS[s.size] + 8 || (L.parts.length > 0 && d < L.r * 0.96);
 +    });
 +  }
 +  // Geprüft wird alle paar Schritte, sonst jede halbe Sekunde: Auch unter Stehenden kann ein Gebiet wachsen
-+  function float(state, id, x, y, t) {
++  function float(state, id, { x, y }, foot, t) {
 +    const b = boats.get(id); if (b && Math.hypot(b.x - x, b.y - y) < 4 && t - b.t < 0.5) return;
-+    boats.set(id, { x, y, t }); if (wet(state, x, y, t)) mood.afloat.add(id); else mood.afloat.delete(id);
++    boats.set(id, { x, y, t }); if (wet(state, x, y, foot, t)) mood.afloat.add(id); else mood.afloat.delete(id);
 +  }
    // Tritte sammeln: alle STEP Punkte einer, abwechselnd links und rechts
 -  function track(state) {
@@ -84,16 +85,17 @@ index 378ee6b..f822797 100644
 -      const F = c.leader, id = c.id; if (!c.alive || F.dead > 0) { walks.delete(id); mood.weary.delete(id); mood.afloat.delete(id); continue; }
 -      const p = leaderSpot(c); let w = walks.get(id); if (!w) { walks.set(id, (w = { x: p.x, y: p.y, n: 0, list: [] })); float(state, id, p); } const dx = p.x - w.x, dy = p.y - w.y, d = Math.hypot(dx, dy);
 +      const F = c.leader, id = c.id;
-+      c.disciples?.forEach((d, i) => { const p = aideSpot(c, d, i, zoom); float(state, `j${d.id}`, p.x, p.y + 9, t); });
++      c.disciples?.forEach((d, i) => float(state, `j${d.id}`, aideSpot(c, d, i, zoom), 9, t));
 +      if (!c.alive || F.dead > 0) { for (const m of [walks, boats, mood.weary, mood.afloat]) m.delete(id); continue; }
-+      const p = leaderSpot(c); float(state, id, p.x, p.y + 12 * k, t);
++      const p = leaderSpot(c); float(state, id, p, 12 * k, t);
 +      let w = walks.get(id); if (!w) walks.set(id, (w = { x: p.x, y: p.y, n: 0, list: [] }));
 +      const dx = p.x - w.x, dy = p.y - w.y, d = Math.hypot(dx, dy);
        if (d >= STEP) {
 -        const a = Math.atan2(dy, dx), s = w.n++ % 2 ? 1 : -1, wet = float(state, id, p); w.x = p.x; w.y = p.y;
 -        if (!wet && d <= 120) { w.list.push({ x: p.x - Math.sin(a) * s * 4.4, y: p.y + 13 + Math.cos(a) * s * 3, a, t: state.time }); if (w.list.length > MAX) w.list.shift(); }
 +        const a = Math.atan2(dy, dx), s = w.n++ % 2 ? 1 : -1; w.x = p.x; w.y = p.y;
-+        if (!mood.afloat.has(id) && d <= 120) w.list.push({ x: p.x - Math.sin(a) * s * 4.4, y: p.y + 13 + Math.cos(a) * s * 3, a, t: state.time });
++        const x = p.x - Math.sin(a) * s * 4.4, y = p.y + 13 + Math.cos(a) * s * 3;   // neben einer Brücke bleibt kein Tritt auf dem Wasser
++        if (!mood.afloat.has(id) && d <= 120 && !wet(state, x, y, 0, t)) w.list.push({ x, y, a, t: state.time });
 +        if (w.list.length > MAX) w.list.shift();
        }
        while (w.list.length && state.time - w.list[0].t > GLOW) w.list.shift();
