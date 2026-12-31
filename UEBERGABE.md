@@ -163,6 +163,7 @@ Funde stehen mit Dateiname und Zeile in `docs/funde/`, unten nur Stichworte.
   - ✅ **48D2** „Weniger Bewegung" (`leaders.js:141`, `gait.js:74`) · Jünger je Epoche unterscheidbar (35) · `leaders.js:150` · Vereinfachen
 - 🔨 **48D3** Frische Code-Prüfung von leaders.js und gait.js, Funde gleich beheben
 - 🔨 **31a** Frische Code-Prüfung von `src/core` und `src/game` (Prüfer, ändert nichts), Funde nach `docs/funde/31a.md`
+- 🔨 **31b** Dasselbe für `src/ui` und `style.css`, Funde nach `docs/funde/31b.md`
 - **48E Menschen:** people, figures
   - ✅ **48E1** Stil (35): Papierkante statt Comic-Umriss, niemand auf Dächern, Zählring frei
   - 🔨 **48E2** Code-Prüfung von `people.js` und `figures.js` (fehlte in 20b3), Funde beheben, Backen beim Umschlag auf Nacht (20b3, Vereinfachen)
