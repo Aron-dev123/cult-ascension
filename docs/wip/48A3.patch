@@ -1,16 +1,3 @@
-diff --git a/src/main.js b/src/main.js
-index 9da3143..8974054 100644
---- a/src/main.js
-+++ b/src/main.js
-@@ -217,7 +217,7 @@ function loop(updateKeys) {
-     if (!hud.overlayOpen && !state.outcome) { if (state.duel) g.showDuel(false); else if (state.challenge) { g.sound.play('decision'); hud.overlay(duelPreview(state, state.challenge.from, true), { cls: 'fight' }); } }
-     // Vollbilder decken die Karte ab: Sie braucht dann keine Rechenzeit
-     if (!document.body.classList.contains('titled')) { try { renderer.draw(state, cam, ui, now / 1000, dt); broken = 0; } catch (e) { if (!broken++) console.error('Zeichnen', e); } }
--    if (!hud.overlayOpen) { g.coach.place(cam, g.area || (g.area = hud.freeArea())); g.bubbles.update(g.view()); }
-+    if (!hud.overlayOpen) { renderer.hint = g.coach.place(cam, g.area || (g.area = hud.freeArea())); g.bubbles.update(g.view()); }
- 
-     saveT += dt; uiT += dt; soundT += dt; trialT += dt;
-     if (saveT > SAVE_EVERY) { saveT = 0; if (!hud.overlayOpen) g.persist(); }
 diff --git a/src/render/decor.js b/src/render/decor.js
 index 0521431..10e9e08 100644
 --- a/src/render/decor.js
@@ -650,33 +637,3 @@ index 02f31de..0566dac 100644
    const sig = `${heart}|${net.join()}|${cuts}|${cult.doctrine || ''}`, hit = nets.get(cult);
    if (hit && hit.sig === sig) return hit.list;
    const inside = new Set(net), seen = new Set([heart]), queue = [heart], list = [], links = new Map();
-diff --git a/src/ui/coach.js b/src/ui/coach.js
-index dc4d901..9ec176f 100644
---- a/src/ui/coach.js
-+++ b/src/ui/coach.js
-@@ -31,19 +31,18 @@ export class Coach {
-   // Je Bild: Ring an das Ziel legen (nur eine Verschiebung, kostet fast nichts)
-   place(cam, area) {
-     const p = $('pointer');
--    if (!this.tip) { if (!p.hidden) p.hidden = true; return; }
--    let x, y, w, h, show = false;
-+    if (!this.tip) { if (!p.hidden) p.hidden = true; return null; }
-+    let x, y, w, h, show = false, map = null;
-     if (this.el?.isConnected) {
-       const r = this.el.getBoundingClientRect(), c = this.clip?.getBoundingClientRect();
-       x = r.left + r.width / 2; y = r.top + r.height / 2; w = r.width + 10; h = r.height + 10; p.className = 'rect';
-       show = r.width > 0 && (!c || (r.top >= c.top - 6 && r.bottom <= c.bottom + 6));
-     } else if (this.tip.at) {
--      x = (this.tip.at.x - cam.x) * cam.zoom + cam.w / 2; y = (this.tip.at.y - cam.y) * cam.zoom + cam.h / 2; w = h = Math.max(74, 150 * cam.zoom); p.className = 'round';
--      const s = this.stack, under = s && s.height > 0 && x > s.left - 10 && x < s.right + 10 && y < s.bottom + 14;
--      show = !under && x > area.x0 && x < area.x1 && y > area.y0 && y < area.y1;
-+      x = (this.tip.at.x - cam.x) * cam.zoom + cam.w / 2; y = (this.tip.at.y - cam.y) * cam.zoom + cam.h / 2;       const s = this.stack, under = s && s.height > 0 && x > s.left - 10 && x < s.right + 10 && y < s.bottom + 14;
-+      if (!under && x > area.x0 && x < area.x1 && y > area.y0 && y < area.y1) map = this.tip.at;
-     }
-     if (p.hidden === show) p.hidden = !show;
--    if (!show) return;
--    p.style.width = `${w}px`; p.style.height = `${h}px`; p.style.transform = `translate(${(x - w / 2).toFixed(1)}px,${(y - h / 2).toFixed(1)}px)`;
-+    if (!show) return map;
-+    p.style.width = `${w}px`; p.style.height = `${h}px`; p.style.transform = `translate(${(x - w / 2).toFixed(1)}px,${(y - h / 2).toFixed(1)}px)`; return null;
-   }
- }

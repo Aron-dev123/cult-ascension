@@ -94,6 +94,33 @@ index 2e7c02a..08bf483 100644
    // Fehlt nur noch das Netz, zählen Nachbarorte doppelt
    const link = !claim.items[2].ok && claim.items[1].have > claim.items[1].need * 0.6 ? 2.2 : 1.4;
    return { mem, siege, link, own, places: own.filter((s) => s.f[c.id] >= 8).length, top, linked, may, throne, claim, saving: near };
+diff --git a/src/core/clock.js b/src/core/clock.js
+index 7888273..72a1eb2 100644
+--- a/src/core/clock.js
++++ b/src/core/clock.js
+@@ -16,11 +16,21 @@ function nightRate(state) {
+   return r;
+ }
+ 
++// Ein Nachtfeuer (s.lit) brennt bis zum Morgen, egal wie lang die Nacht noch wird: Hier geht es aus.
++export const TILL_DAWN = 1e9;
++const dawn = (state) => { for (const s of state.settlements) s.lit = 0; };
++
+ export function tickClock(state, dt) {
++  const before = state.phase;
+   state.phase = (state.phase + (dt * (state.phase < CLOCK.nightFrom ? 1 : nightRate(state))) / DAY_LENGTH) % 1;
+   // Die lange Nacht zieht langsam herauf und weicht langsam
+   const want = longNight(state) ? 1 : 0;
+-  if (state.dark !== want) state.dark = clamp01(state.dark + Math.sign(want - state.dark) * dt / CLOCK.fade);
++  const newDay = state.phase < before && !state.dark;
++  if (state.dark !== want) {
++    state.dark = clamp01(state.dark + Math.sign(want - state.dark) * dt / CLOCK.fade);
++    if (!state.dark && state.phase < CLOCK.nightFrom) dawn(state);   // die lange Nacht endet mitten am Tag
++  }
++  if (newDay) dawn(state);
+ }
+ 
+ // Dritter Akt einer Erhebung: Die Sonne geht nicht mehr auf.
 diff --git a/src/core/config.js b/src/core/config.js
 index be9dd04..f23b491 100644
 --- a/src/core/config.js
@@ -225,6 +252,86 @@ index 11c4a34..921df00 100644
    if (veiledFor(state, s, victim)) return 0;
    if (v.doctrine === 'schleier' && (s.faith[victim] ?? 0) >= DOCTRINE.veilFaith) return 0;
    let k = 1;
+diff --git a/src/core/duel.js b/src/core/duel.js
+index 253d423..26aa011 100644
+--- a/src/core/duel.js
++++ b/src/core/duel.js
+@@ -10,7 +10,6 @@ import { addFollowers, addFaith, addFaithEverywhere, addScar, dist, logMsg, foll
+ import { hasPact } from './diplomacy.js';
+ import { mult } from './doctrine.js';
+ import { hasBlessing } from './meta.js';
+-import { hasAide } from './disciples.js';
+ import { isStand, riseSetback, endCult, removeThrone } from './rise.js';
+ 
+ export const MOVES = ['schlag', 'schild', 'zeichen'];
+@@ -96,9 +95,9 @@ export function startDuel(state, a, b) {
+ function makeTell(state, cid, sure = false) {
+   const d = state.duel, cult = state.cults[cid];
+   const real = aiMove(state, cult, d.history);
+-  const divine = aiDivine(state, d, cult);
++  const divine = sure ? null : aiDivine(state, d, cult);   // sicher heißt: genau dieser Zug kommt
+   let truth = PERSONALITIES[cult.personality]?.tellTruth ?? DUEL.tellTruth;
+-  if (hasAide(state.cults[d.a], 'spaeher')) truth += DISCIPLE.spaeher.tell;
++  if (state.cults[d.a].disciples.some((o) => o.trait === 'spaeher' && !o.moving)) truth += DISCIPLE.spaeher.tell;
+   if (sure) truth = 1;
+   else if (divine === 'trugbild') truth = 0;   // Trugbild der KI: Die Haltung lügt sicher
+   const shown = rand(state) < truth ? real : pick(state, MOVES.filter((m) => m !== real));
+diff --git a/src/core/economy.js b/src/core/economy.js
+index 7587b70..9311a7b 100644
+--- a/src/core/economy.js
++++ b/src/core/economy.js
+@@ -3,7 +3,7 @@
+ import { SPREAD, INCOME, BUILD, FAITH, DOCTRINE, POWERS, EPOCH_RULES, DISCIPLE } from './config.js';
+ import { unaffiliated } from './state.js';
+ import { coverage, buildingStats, isDone, noCover } from './buildings.js';
+-import { mult, stealFactor } from './doctrine.js';
++import { mult, stealFactor, hasCommandment } from './doctrine.js';
+ import { strengthOf } from './disciples.js';
+ import { hasPact } from './diplomacy.js';
+ import { inNet } from './network.js';
+@@ -34,12 +34,14 @@ export function placeIncome(state, s, cid, c) {
+ export function buildingIncome(state) {
+   const sum = {}, stores = {};
+   const of = (cid) => (sum[cid] ||= { off: 0, inf: 0 });
+-  for (const b of state.buildings) {
+-    if (!isDone(state, b)) continue;
+-    if (b.type === 'tempel') of(b.cid).off += BUILD.tempel.offerings * buildingStats(b, state).mult;
+-    else if (b.type === 'statue') of(b.cid).inf += BUILD.statue.influence * buildingStats(b, state).mult;
+-    else if (b.type === 'speicher') (stores[b.cid] ||= []).push(buildingStats(b, state).mult);
+-  }
++  const add = (b, m) => {
++    if (b.type === 'tempel') of(b.cid).off += BUILD.tempel.offerings * m;
++    else if (b.type === 'statue') of(b.cid).inf += BUILD.statue.influence * m;
++    else if (b.type === 'speicher') (stores[b.cid] ||= []).push(m);
++  };
++  for (const b of state.buildings) if (isDone(state, b)) add(b, buildingStats(b, state).mult);
++  // Gebot „erinnern": Ruinen bringen halb so viel ein
++  for (const r of state.scars) if (r.kind === 'ruin' && r.until > state.time && hasCommandment(state.cults[r.cid], 'erinnern')) add(r, buildingStats(r).mult * BUILD.ruinMult);
+   for (const cid in stores) {
+     stores[cid].sort((a, b) => b - a).forEach((m, i) => {
+       of(cid).off += BUILD.speicher.perPlace * state.cults[cid].net.length * m * BUILD.speicher.next ** i;
+diff --git a/src/core/epochrules.js b/src/core/epochrules.js
+index 7730245..1956a12 100644
+--- a/src/core/epochrules.js
++++ b/src/core/epochrules.js
+@@ -3,7 +3,7 @@ import { EPOCH_RULES as R, LEADER, EVENTS, BUILD } from './config.js';
+ import { EPOCHS } from './data/epochs.js';
+ import { shuffle, rand } from './rng.js';
+ import { addFaithEverywhere, addScar, dist, logMsg, shrink } from './state.js';
+-import { isNight, untilMorning } from './clock.js';
++import { isNight, TILL_DAWN } from './clock.js';
+ import { isDone, buildingStats } from './buildings.js';
+ import { doPreach, canPreach } from './actions.js';
+ 
+@@ -45,7 +45,7 @@ export function lightFire(state, cid, sid) {
+   if (!check.ok) return check;
+   const s = state.settlements[sid];
+   state.cults[cid].offerings -= R.fireCost;
+-  s.lit = state.time + untilMorning(state);
++  s.lit = TILL_DAWN;
+   state.fx.push({ type: 'fire', cid, sid, x: s.x, y: s.y });
+   return { ok: true };
+ }
 diff --git a/src/core/events.js b/src/core/events.js
 index 4135e7a..1a580c9 100644
 --- a/src/core/events.js
@@ -290,6 +397,37 @@ index 4135e7a..1a580c9 100644
  }
  
  // Aufstand: Kommt der Anführer der stärksten Gemeinde rechtzeitig, beruhigt sich alles.
+diff --git a/src/core/meta.js b/src/core/meta.js
+index 203eb9b..19dfddc 100644
+--- a/src/core/meta.js
++++ b/src/core/meta.js
+@@ -83,10 +83,12 @@ export function checkTrials(state, meta) {
+ 
+ // ---------- Rundenende ----------
+ 
+-// Durchlauf beenden: Reliquien gutschreiben. Nach Sieg und Weiterspielen zählt nur,
+-// was seitdem dazugekommen ist.
++// Was die Runde jetzt noch an Reliquien brächte. Nach Sieg und Weiterspielen zählt nur, was seitdem dazugekommen ist.
++export const pendingRelics = (state) => Math.max(0, Math.floor(relicsFor(state.cults[0]) * omenFactor(state.omens)) - (state.relicsAwarded || 0));
++
++// Durchlauf beenden: Reliquien gutschreiben
+ export function awardRelics(state, meta) {
+-  const n = Math.max(0, Math.floor(relicsFor(state.cults[0]) * omenFactor(state.omens)) - (state.relicsAwarded || 0));
++  const n = pendingRelics(state);
+   state.relicsAwarded = (state.relicsAwarded || 0) + n;
+   meta.relics += n;
+   return n;
+@@ -100,7 +102,9 @@ export function finishRun(state, meta, date = new Date()) {
+     state.inHall = true;
+     const me = state.cults[0];
+     meta.wins[state.epoch] = (meta.wins[state.epoch] || 0) + 1;
+-    if (state.daily) meta.daily = dayKey(date);
++    // Eine Weissagung gilt für den Tag, an dem sie begann (state.day), auch über Mitternacht hinweg
++    const day = state.day ?? dayKey(date);
++    if (state.daily && day > (meta.daily || '')) meta.daily = day;
+     meta.hall.unshift({
+       name: me.name, god: me.god, leaderName: me.leaderName, sigil: me.sigil, color: me.color, doctrine: me.doctrine,
+       commandments: me.commandments, epoch: state.epoch, difficulty: state.difficulty, omens: state.omens,
 diff --git a/src/core/powers.js b/src/core/powers.js
 index 0b2fd4e..8740d89 100644
 --- a/src/core/powers.js
@@ -334,6 +472,83 @@ index 0b2fd4e..8740d89 100644
    ruf(state, cid, x, y, p, { s }) {
      for (const o of state.settlements) {
        if (o === s || dist(o, s) > p.area) continue;
+diff --git a/src/core/rise.js b/src/core/rise.js
+index 6c55947..e83defb 100644
+--- a/src/core/rise.js
++++ b/src/core/rise.js
+@@ -53,9 +53,10 @@ function throneSpot(state, x, y) {
+ }
+ 
+ export function canBuildThrone(state, cid, x, y) {
+-  const c = state.cults[cid], cost = buildCost(state, cid, 'thron'), costInfluence = BUILD.thron.costInfluence;
+-  const { spot, reason } = throneSpot(state, x, y);
+-  const site = { x: spot?.x ?? x, y: spot?.y ?? y, kraft: !!spot, hill: false, cost, costInfluence };
++  const c = state.cults[cid], costInfluence = BUILD.thron.costInfluence;
++  const { spot, reason } = throneSpot(state, x, y), at = { x: spot?.x ?? x, y: spot?.y ?? y };
++  const cost = buildCost(state, cid, 'thron', at.x, at.y);
++  const site = { ...at, kraft: !!spot, hill: false, cost, costInfluence };
+   const no = (why) => ({ ...site, ok: false, reason: why });
+   if (state.won) return no('Es gibt schon einen Gott');
+   if (c.rise) return no('Die Erhebung läuft schon');
+@@ -262,6 +263,7 @@ export function hitThrone(state, b, byCid) {
+ }
+ 
+ // Prüfung „Nicht mit mir": Eine Erhebung über 66 fällt wieder unter 40 oder scheitert ganz.
++// Wer nur zu spät kam, weil du schneller warst, zählt nicht.
+ function noteRepelled(state, c, failed = false) {
+   const r = c.rise;
+   if (c.isPlayer || r.repelled || r.peak < RISE.acts[2] || (r.p >= 40 && !failed)) return;
+@@ -357,13 +359,14 @@ export function endCult(state, c, reason) {
+   for (const s of state.settlements) if (s.holy === c.id) s.holy = null;
+   for (const o of state.cults) { delete o.pacts[c.id]; if (o.ai?.grudge === c.id) o.ai.grudge = null; }
+   if (state.challenge?.from === c.id) state.challenge = null;
++  dropDecisions(state, (d) => d.data?.rid === c.id);   // sein Überläufer hat nichts mehr zu erzählen
+ }
+ 
+ // reason: 'verlassen' | 'gefallen' | 'erloschen' | 'zu spät'
+ export function endRise(state, c, reason) {
+   const r = c.rise;
+   if (!r) return;
+-  noteRepelled(state, c, true);
++  if (reason !== 'zu spät') noteRepelled(state, c, true);
+   const b = seatOf(state, r);
+   c.rise = null;
+   if (c.ai) c.ai.riseRest = state.time + RISE.rest;
+diff --git a/src/core/rumors.js b/src/core/rumors.js
+index 1b56d38..f9ad568 100644
+--- a/src/core/rumors.js
++++ b/src/core/rumors.js
+@@ -72,7 +72,7 @@ function watch(state, seen) {
+   state.cults.forEach((c, i) => {
+     const o = seen.cults[i];
+     if (!o) {
+-      const parent = state.cults.find((p) => p !== c && p.godGen === c.godGen);
++      const parent = state.cults[c.parent];
+       if (parent) note('spaltung', parent.id, { wen: c.id, sid: c.heart });
+       return;
+     }
+diff --git a/src/core/state.js b/src/core/state.js
+index 8460fc8..85e3f83 100644
+--- a/src/core/state.js
++++ b/src/core/state.js
+@@ -193,7 +193,8 @@ function addRivals(state, start) {
+   const ep = EPOCHS[state.epoch];
+   const personalities = shuffle(state, [...PERSONALITY_IDS]);
+   const leaders = shuffle(state, [...ep.leaders]);
+-  const gods = shuffle(state, [...ep.gods]);
++  const mine = state.cults[PLAYER].god.toLowerCase();
++  const gods = shuffle(state, [...ep.gods]).filter(([god]) => god.toLowerCase() !== mine);   // erst nach dem Mischen: Karten bleiben gleich
+   const taken = [start];
+   for (let i = 0; i < diff.rivals; i++) {
+     const home = state.settlements
+@@ -229,6 +230,7 @@ export function createSplinter(state, parent, s) {
+     incomeMult: DIFFICULTY[state.difficulty].income, heart: s.id, x: s.x + 30, y: s.y + 30,
+   });
+   cult.splinter = true;
++  cult.parent = parent.id;
+   state.cults.push(cult);
+   const moved = s.f[parent.id] * 0.5;
+   s.f[parent.id] -= moved;
 diff --git a/src/core/surprises.js b/src/core/surprises.js
 index 5c69b23..82ca624 100644
 --- a/src/core/surprises.js

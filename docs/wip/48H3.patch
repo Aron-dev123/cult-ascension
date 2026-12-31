@@ -185,7 +185,7 @@ index c17f071..27e0c8f 100644
    return name;
  }
 diff --git a/src/ui/papertown.js b/src/ui/papertown.js
-index ba24b6e..087642c 100644
+index ba24b6e..431c069 100644
 --- a/src/ui/papertown.js
 +++ b/src/ui/papertown.js
 @@ -2,7 +2,7 @@
@@ -208,7 +208,7 @@ index ba24b6e..087642c 100644
 +export const KULISSE = {
 +  stamm: { sky: ['#fff4dc', '#f8d3a4', '#e59d72', '#b8646a', '#6f3f5c'], gold: ['#fffbe9', '#ffe7a8', '#ffc163', '#dd7f55', '#8d4158'], hills: ['#c98d68', '#a0604f', '#4f2d47'], rim: ['#fbe6c8', '#f3cfae', '#d59a8c'], sun: ['#dd8247', '#f3b058'], wing: ['#5d3a50', '#74485a'], wingRim: '#d99a8a', fern: ['#a4676a', '#8b5160'], dunst: '#e8a06c', licht: '#ffe2a0' },
 +  mittel: { sky: ['#fffdf4', '#e6f0ee', '#b9d5df', '#88aec8', '#557da6'], gold: ['#fffef6', '#fff1c6', '#f3dc9c', '#a9c3c4', '#5f86ab'], hills: ['#a5ba8b', '#76987a', '#2f4663'], rim: ['#f3efcf', '#e4dfae', '#d9b04e'], sun: ['#d9a942', '#f4d98c'], wing: ['#2c4a5e', '#3a6068'], wingRim: '#d9b04e', fern: ['#8f9cb0', '#74829c'], dunst: '#b7d0da', licht: '#fff0bd' },
-+  neu: { sky: ['#e9f0f0', '#a9c2cf', '#64889f', '#365b7a', '#1f3a58'], gold: ['#fffdf0', '#f3e2b4', '#a9a894', '#4b6f88', '#27466a'], hills: ['#8a8f99', '#b89468', '#2a2f3b'], rim: ['#d6d9dc', '#ecd3a8', '#8d949f'], sun: ['#b98f5e', '#ecd9b4'], wing: ['#2b303c', '#3b4250'], wingRim: '#9aa1ad', fern: ['#7f93a3', '#5d7387'], dunst: '#7fa0b4', licht: '#fff3cf' },
++  neu: { sky: ['#e9f0f0', '#a9c2cf', '#64889f', '#365b7a', '#1f3a58'], gold: ['#fffdf0', '#ffe9b0', '#dcb670', '#54708b', '#25436a'], hills: ['#8a8f99', '#b89468', '#2a2f3b'], rim: ['#d6d9dc', '#ecd3a8', '#8d949f'], sun: ['#b98f5e', '#ecd9b4'], wing: ['#2b303c', '#3b4250'], wingRim: '#9aa1ad', fern: ['#7f93a3', '#5d7387'], dunst: '#7fa0b4', licht: '#fff3cf' },
 +};
 +
 +// Oberkante eines Bogens über die Breite, f(x) = Höhe: gerissen, mit der Wellenschere oder gerade mit 45°-Ecken
@@ -316,7 +316,7 @@ index 5b5bc9d..2249feb 100644
  
  export const epochClass = (epoch) => imageClass(`strip-${epoch}`, () => epochStrip(epoch, LAMP));
 diff --git a/src/ui/stage.js b/src/ui/stage.js
-index d9ccb00..cf1feab 100644
+index d9ccb00..f011045 100644
 --- a/src/ui/stage.js
 +++ b/src/ui/stage.js
 @@ -1,52 +1,124 @@
@@ -418,7 +418,7 @@ index d9ccb00..cf1feab 100644
 +    if (aus) return light(P((p) => { for (let i = -2; i <= 2; i++) hole(p, 'punkt', x + i * 6, y - 3 - (i % 2), 1.5, 0); }));
 +    const flamme = (s) => P((p) => { p.moveTo(x, y - 46 * s); p.bezierCurveTo(x + 4 * s, y - 28 * s, x + 20 * s, y - 20 * s, x + 14 * s, y - 2); p.lineTo(x - 14 * s, y - 2); p.bezierCurveTo(x - 20 * s, y - 18 * s, x - 5 * s, y - 24 * s, x, y - 46 * s); p.closePath(); });
 +    [[1.12, '#c9563a'], [0.82, '#f08c3e'], [0.52, '#ffd98a']].forEach(([s, c]) => cut(flamme(s), c, { lift: 1.4, tex: texture(g, tex, 0.4) }));
-+    light(P((p) => { for (let i = 0; i < 12; i++) hole(p, 'punkt', x + Math.sin(i * 2.1) * (6 + i * 2.4), y - 54 - i * 9, 1.9 - i * 0.09, 0); }), '#fff0bd', 4);
++    light(P((p) => { for (let i = 0; i < 6; i++) hole(p, 'punkt', x + Math.sin(i * 2.1) * (6 + i * 2.4), y - 54 - i * 8, 1.8 - i * 0.16, 0); }), '#fff0bd', 4);
 +  }
 +  // Turnierschranke: Pfosten, gestreifter Balken, jeder dritte Pfosten mit Kultwimpel
 +  function schranke(y) {
@@ -456,7 +456,7 @@ index d9ccb00..cf1feab 100644
 +    }
 +    if (epoch !== 'neu') return;
 +    const v = H * 0.875 - 16, spots = [[-196, -128, 78], [-62, -112, 70], [62, 112, 70], [196, 128, 78]];
-+    if (!aus) for (const [a, b, r] of fest ? [...spots, [-20, 30, 90], [20, -30, 90]] : spots) kegel(g, CX + a, 38, CX + b, v, 7, r);
++    if (!aus) for (const [a, b, r] of fest ? [...spots, [-20, 30, 90], [20, -30, 90]] : spots) kegel(g, CX + a, 38, CX + b, v, 7, r, fest ? 0.28 : 0.4);
 +    traverse(g, D, -9, 13, W + 9, 13, 18, stahl); for (const [a, b] of spots) lampe(g, D, CX + a, 22, aus && a === 62 ? 0.95 : -Math.atan2(b - a, v - 20), 1, eisen, strahl);
 +  }
 +  // Sieg: Blätter, Wimpel oder Schnipsel

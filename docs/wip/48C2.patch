@@ -1,3 +1,57 @@
+diff --git a/docs/funde/20b3.md b/docs/funde/20b3.md
+index 3f9e8d5..cecfcd9 100644
+--- a/docs/funde/20b3.md
++++ b/docs/funde/20b3.md
+@@ -14,24 +14,24 @@ Geprüft: `leaders.js`, `gait.js`, `birds.js`, `wildlife.js`, `scenery.js`, `wea
+ - [x] **wichtig** `src/render/scenery.js:304` (Glühwürmchen), `:285` (Wellen, Schaum), `wildlife.js:151` (Tiere), `birds.js:46` (Vögel) Auf großen Schirmen lebt nur der obere Teil des Bildes: Die Obergrenzen werden Zeile für Zeile von oben nach unten aufgebraucht, unten bleibt nichts übrig. Gemessen bei 1920 × 1080, Zoom 0,9, über 45 bis 72 Kartenausschnitte: Die 34 Glühwürmchen sind im Median nach den oberen 10 % der Bildhöhe aufgebraucht (dort sitzt die Kopfzeile), in 56 von 72 Ausschnitten sind mehr als 30 % des Wassers unterhalb der letzten Welle leer, bei den Tieren fehlen im Median 73 (Stammeszeit) und 84 (Mittelalter) von rund 100. Beim Schwenken erscheinen und verschwinden dadurch Tiere mitten im Bild (rund 50 auf 900 Einheiten Weg). Auf einem Bildschirmfoto bei Nacht bestätigt: Die Wellen enden bei halber Bildhöhe, die Wälder darunter bleiben ohne Glühwürmchen. Am Handy (390 × 844) selten. Behebung: vorher nach festem Rang je Ding ausdünnen (`hash2(…) < Grenze / (Bildfläche × mittlere Dichte)`), dann hängt die Auswahl nur vom Zoom ab und verteilt sich gleichmäßig.
+ - [x] **gering** `src/render/scenery.js:189` Bricht ein Geysir nach einem Wunder aus, flackert der Dampf beim Abklingen sechs Sekunden lang, statt langsamer zu steigen: `o.t * (0.32 + k * 0.4)` mit fallendem `k`, bei t = 900 s springt die Phase je Bild um einen ganzen Umlauf; auch `n` und damit alle Abstände wechseln. Gleiche Ursache wie beim Regen. Behebung: Phase je Landmarke aufsummieren (`m.steam += dt * …`), `n` fest lassen und Überzählige ausblenden.
+ - [x] **gering** `src/render/scenery.js:192` und `:53` Der Blitzbaum glimmt nach einem Himmelsfeuer nicht, wenn in den 40 Sekunden davor schon ein anderes Wunder, ein Tod oder ein Wegbruch in Reichweite war: `alarmNear` liefert den ältesten Treffer, und nur dessen `id` wird mit `zorn` verglichen. Er fängt dann erst verspätet an, wenn der ältere Alarm abgelaufen ist. Behebung: `land.alarms` von hinten durchsuchen und für den Blitzbaum gezielt nach `id === 'zorn'` fragen.
+-- [ ] **gering** `src/render/leaders.js:141`, `scenery.js:233`, `gait.js:74`, `marvels.js` (SHOW) (leaders und gait erledigt, scenery und marvels offen) Mit „Weniger Bewegung“ (Beschreibung: „Ohne Zierbewegungen“) drehen sich die Rangscheiben weiter, das Gefolge gestikuliert, die Steine am Kraftort kreisen, Boot, Absichtsschild und Wunderlinge wippen; nur Wasser, Tiere, Vögel, Menschen und Wetter lesen `land.calm`. Nachgestellt: Bei ruhendem Spiel bewegen sich an einem Kraftort noch 24 von 165 Bildchen je Bild. Behebung: in diesen Dateien `t` durch `land.calm ? 0 : t` ersetzen, in `stones` auch `info.dt`.
+-- [ ] **gering** `src/render/marvels.js:120` (`a = 44 / r.len`) Die ausgeschnittene Abkürzung liegt auf Häusern: Der Streifen wird über Orten gemalt und beginnt 44 Einheiten vor der Ortsmitte, große Orte reichen aber bis 62, mittlere bis 46. Betrifft 27 % der möglichen Abkürzungen; 4 % führen zudem quer durch einen dritten Ort (über zwölf Karten nachgerechnet). Behebung: je Ende mit `SETTLEMENT_RADIUS[size] + 6` beginnen und den Streifen in fremden Orten aussparen oder solche Paare in `core/surprises.js` ausschließen.
+-- [ ] **gering** `src/render/particles.js:54` Triebe und Nachglimmen (30 bis 40 s) verschwinden schlagartig statt zu verblassen, wenn viel los ist: Bei 36 Akten fliegt der älteste raus, also immer der langlebige, auch zugunsten von Effekten weit außerhalb des Bildes. Gemessen in 25 Spielminuten bei Tempo 3: 5 bis 12 Mal mit bis zu 35 s Restzeit; bei Tempo 1 nie. Behebung: beim Verdrängen den Akt mit der kürzesten Restzeit nehmen oder langlebige Spuren in eine eigene Liste legen.
++- [x] **gering** `src/render/leaders.js:141`, `scenery.js:233`, `gait.js:74`, `marvels.js` (SHOW) Mit „Weniger Bewegung“ (Beschreibung: „Ohne Zierbewegungen“) drehen sich die Rangscheiben weiter, das Gefolge gestikuliert, die Steine am Kraftort kreisen, Boot, Absichtsschild und Wunderlinge wippen; nur Wasser, Tiere, Vögel, Menschen und Wetter lesen `land.calm`. Nachgestellt: Bei ruhendem Spiel bewegen sich an einem Kraftort noch 24 von 165 Bildchen je Bild. Behebung: in diesen Dateien `t` durch `land.calm ? 0 : t` ersetzen, in `stones` auch `info.dt`.
++- [x] **gering** `src/render/marvels.js:120` (`a = 44 / r.len`) Die ausgeschnittene Abkürzung liegt auf Häusern: Der Streifen wird über Orten gemalt und beginnt 44 Einheiten vor der Ortsmitte, große Orte reichen aber bis 62, mittlere bis 46. Betrifft 27 % der möglichen Abkürzungen; 4 % führen zudem quer durch einen dritten Ort (über zwölf Karten nachgerechnet). Behebung: je Ende mit `SETTLEMENT_RADIUS[size] + 6` beginnen und den Streifen in fremden Orten aussparen oder solche Paare in `core/surprises.js` ausschließen.
++- [x] **gering** `src/render/particles.js:54` Triebe und Nachglimmen (30 bis 40 s) verschwinden schlagartig statt zu verblassen, wenn viel los ist: Bei 36 Akten fliegt der älteste raus, also immer der langlebige, auch zugunsten von Effekten weit außerhalb des Bildes. Gemessen in 25 Spielminuten bei Tempo 3: 5 bis 12 Mal mit bis zu 35 s Restzeit; bei Tempo 1 nie. Behebung: beim Verdrängen den Akt mit der kürzesten Restzeit nehmen oder langlebige Spuren in eine eigene Liste legen.
+ 
+ ## Vereinfachen
+ Gemessen im Browser ohne Bildschirm (1920 × 1080, Zoom 0,9, ungedrosselt): die Ebenen dieser Dateien (ohne die Anführer) zusammen rund 2 von 5 bis 6 ms Rechenzeit je Bild, davon `tiere` 1 ms, `wasser` 0,5 bis 0,7 ms, alles andere unter 0,2 ms. Es lohnt also vor allem dort.
+ - [x] `wildlife.js:151` und `:199` Jede Herde im Bild wird bewegt und sortiert, auch wenn das Kontingent von 24 Tieren längst voll ist (am Desktop rund 100 Tiere gerechnet, 24 gezeigt); ebenso rechnet der Verkehr `place`, Kraftort-Abstand und Vorausfahrende (je Straße n²) für alle Wagen jeder sichtbaren Straße. Mit der Ausdünnung nach festem Rang (siehe Fehler oben) fällt das mit weg.
+-- [ ] `wildlife.js:169` ff. (`car`, `cart`, `pack`, `boatArt`, `wake`) Nur Tiere achten auf `mayBake()`, alles andere backt ungebremst. Beim Umschlag auf Nacht entstehen in einem einzigen Bild 22 Leinwände für Wagen und Boote, zusammen mit den Menschen (`figures.js:256`, ohne Ersatzbild wird trotz leerem Budget gebacken) bis zu 144. Das Ersatzmuster aus `beast` (Tagbild zeigen, bis Platz ist) für alle nutzen.
+-- [ ] `particles.js:243` (`crack`, 30 bis 34 s), `:185` (`steps`, 26 s), `:220` (`sprouts`, 40 s) Nach dem Aufgehen ändert sich nur noch die Deckkraft, trotzdem werden Zacken, Pfade und `blocked` je Bild neu gerechnet. Wie bei `traces` den fertigen Pfad an `e` hängen; bei `sprouts` die freien Plätze einmal bestimmen.
+-- [ ] `particles.js:116` `rgba(pal.shade, 0.35)` zerlegt je Schnipsel (bis 160 je Bild) dieselbe Farbe neu. Einmal vor der Schleife bilden, oder `rgba` in `palette.js` wie `tone` zwischenspeichern.
+-- [ ] `scenery.js:33` `stamp` baut je Aufruf den Schlüsseltext neu (Wagen, Boote, Lichtstreifen, Schwebesteine, Vögel: am Desktop 100 bis 140 Mal je Bild, am Handy 36, gemessen). `beast` und `foams` umgehen das schon je auf eigene Art; ein gemeinsamer kleiner Vorrat je Art mit Zahlenindex ersetzt beide Sonderwege.
+-- [ ] `scenery.js:375` Der Blütensaum meldet 450 × 450 Einheiten zum Neumalen, sobald der Gebietsradius um eine einzige Einheit wächst (8 bis 12 Mal in 20 Spielsekunden gemessen). Radius in Stufen von etwa 5 in die Signatur nehmen.
+-- [ ] `birds.js:46` Je Bild zehn neue `Path2D`, auch wenn kein Vogel fliegt (gemessen). Sätze erst beim ersten Flügelschlag anlegen.
++- [x] `wildlife.js:169` ff. (`car`, `cart`, `pack`, `boatArt`, `wake`) Nur Tiere achten auf `mayBake()`, alles andere backt ungebremst. Beim Umschlag auf Nacht entstehen in einem einzigen Bild 22 Leinwände für Wagen und Boote, zusammen mit den Menschen (`figures.js:256`, ohne Ersatzbild wird trotz leerem Budget gebacken) bis zu 144. Das Ersatzmuster aus `beast` (Tagbild zeigen, bis Platz ist) für alle nutzen.
++- [x] `particles.js:243` (`crack`, 30 bis 34 s), `:185` (`steps`, 26 s), `:220` (`sprouts`, 40 s) Nach dem Aufgehen ändert sich nur noch die Deckkraft, trotzdem werden Zacken, Pfade und `blocked` je Bild neu gerechnet. Wie bei `traces` den fertigen Pfad an `e` hängen; bei `sprouts` die freien Plätze einmal bestimmen.
++- [x] `particles.js:116` `rgba(pal.shade, 0.35)` zerlegt je Schnipsel (bis 160 je Bild) dieselbe Farbe neu. Einmal vor der Schleife bilden, oder `rgba` in `palette.js` wie `tone` zwischenspeichern.
++- [x] `scenery.js:33` `stamp` baut je Aufruf den Schlüsseltext neu (Wagen, Boote, Lichtstreifen, Schwebesteine, Vögel: am Desktop 100 bis 140 Mal je Bild, am Handy 36, gemessen). `beast` und `foams` umgehen das schon je auf eigene Art; ein gemeinsamer kleiner Vorrat je Art mit Zahlenindex ersetzt beide Sonderwege.
++- [x] `scenery.js:375` Der Blütensaum meldet 450 × 450 Einheiten zum Neumalen, sobald der Gebietsradius um eine einzige Einheit wächst (8 bis 12 Mal in 20 Spielsekunden gemessen). Radius in Stufen von etwa 5 in die Signatur nehmen.
++- [x] `birds.js:46` Je Bild zehn neue `Path2D`, auch wenn kein Vogel fliegt (gemessen). Sätze erst beim ersten Flügelschlag anlegen.
+ - [x] `leaders.js:150` `sc = … > 4.6 ? 5 : 3.4` ist toter Code: Bei höchstem Zoom 1,8 und höchstens 2 Gerätepixeln je Punkt kommt höchstens 4,03 heraus. Folge: Ganz nah werden Anführer aus dem kleineren Bild um 19 % vergrößert und leicht unscharf. Schwelle auf etwa 3,5 senken oder den Zweig streichen.
+ - [x] `particles.js:102` und `:445` (`later`, `burn`), `renderer.js:194`, `effects.js` (`this.scars.addLocal`) Tot, seit die Logik `state.scars` immer führt: `addLocal` kehrt dann sofort um. Samt `Scars.local` streichen.
+-- [ ] `wildlife.js:147` `1 + (Math.floor(now * 5) & 1) * 0` ist immer 1: Hunde, die einem Propheten folgen, stehen eingefroren im Schritt, das Wedeln (Haltung 2) ist abgeschaltet. Entweder das `* 0` weg oder die Rechnung.
+-- [ ] `wildlife.js:122` `{ ...sp, water: sp.water }` kopiert die Art je Fluchtversuch ohne Wirkung; `sp` genügt. `birds.js:17` und `wildlife.js:242`: Beide Zweige von `flip ? … : …` sind gleich.
+-- [ ] `scenery.js:56` (`foot`), `wildlife.js:25` (`under`), `marvels.js:18` (`ground`), `figures.js:47` (`groundShadow`): viermal fast derselbe Bodenschatten. Ebenso `once(key, make)` in `leaders.js`, `gait.js`, `marvels.js`, `structures.js`: als Methode von `Store` genügt es einmal.
++- [x] `wildlife.js:147` `1 + (Math.floor(now * 5) & 1) * 0` ist immer 1: Hunde, die einem Propheten folgen, stehen eingefroren im Schritt, das Wedeln (Haltung 2) ist abgeschaltet. Entweder das `* 0` weg oder die Rechnung.
++- [x] `wildlife.js:122` `{ ...sp, water: sp.water }` kopiert die Art je Fluchtversuch ohne Wirkung; `sp` genügt. `birds.js:17` und `wildlife.js:242`: Beide Zweige von `flip ? … : …` sind gleich.
++- [ ] (`foot`, `under` und `ground` sind eins; offen: `groundShadow` und `once` als Methode von `Store`, beides `figures.js`) `scenery.js:56` (`foot`), `wildlife.js:25` (`under`), `marvels.js:18` (`ground`), `figures.js:47` (`groundShadow`): viermal fast derselbe Bodenschatten. Ebenso `once(key, make)` in `leaders.js`, `gait.js`, `marvels.js`, `structures.js`: als Methode von `Store` genügt es einmal.
+ 
+ Geprüft ohne Befund: Schreiben in den Spielstand (Zustand vor und nach jedem Bild verglichen, alle Wunder, alle Effekte, neun von zehn Wunderlingen, Winter, Dürre, Regen, Tod, Vernichtung, alle Ränge, drei Epochen, Tag und Nacht, drei Zoomstufen), Ausnahmen, NaN in Koordinaten, hängen gebliebenes `save`, `globalAlpha` oder Mischmodus, doppelte Zuhörer nach neuer Runde, Reste der vorigen Runde. Die Bildervorräte haben Obergrenzen; der Vorrat der Anführer reicht auch bei vier gehenden Kulten im höchsten Rang.
+ 
+diff --git a/docs/funde/35.md b/docs/funde/35.md
+index f81ba78..f3a5eca 100644
+--- a/docs/funde/35.md
++++ b/docs/funde/35.md
+@@ -65,7 +65,7 @@ Emoji, Systemschrift und Farben außerhalb der Reihe sind mir in keinem Bild auf
+ - [ ] **gering** (alle, compare-mobil-stamm-weit) Weiße Sicheln stehen auf rotem Gebiet senkrecht und wirken wie Halbmonde. Vorschlag: Form flacher und breiter, oder als Schuppenreihe verbinden.
+ - [ ] **gering** (Stamm, gallery-mobil-stamm-spuren) Die Enthüllung zeigt ein weißes Blatt mit roter Scheibe wie eine zerrissene Flagge. Vorschlag: Kultzeichen statt Scheibe.
+ - [ ] **gering** (alle, compare-mobil-mittel-mittel) Das Ortszeichen klebt am Namen und am Farbfeld, bei „Steinenbach" berührt es fast den Buchstaben. Vorschlag: rund 4 Pixel Luft auf beiden Seiten.
+-- [ ] **gering** (Stamm, gallery-mobil-stamm-wetter) Frühling und Sommer sind kaum zu unterscheiden. Vorschlag: Blütenteppich im Frühling, satteres Grün im Sommer.
++- [x] **gering** (Stamm, gallery-mobil-stamm-wetter) (Blütenteppich in `scenery.js`; das Sommergrün macht Bereich A) Frühling und Sommer sind kaum zu unterscheiden. Vorschlag: Blütenteppich im Frühling, satteres Grün im Sommer.
+ - [ ] **gering** (alle, menu-mobil-1-titel) Die Lichterkette über dem Titel sitzt schief, links bleibt mehr Rand als rechts. Vorschlag: mittig setzen.
+ 
+ Fertig
 diff --git a/src/render/birds.js b/src/render/birds.js
 index 9ee350b..46aff6d 100644
 --- a/src/render/birds.js
@@ -76,7 +130,7 @@ index 9ee350b..46aff6d 100644
  }
  // Papierflieger der Neuzeit
 diff --git a/src/render/marvels.js b/src/render/marvels.js
-index e127d91..366791c 100644
+index e127d91..dea5413 100644
 --- a/src/render/marvels.js
 +++ b/src/render/marvels.js
 @@ -2,12 +2,14 @@
@@ -109,7 +163,7 @@ index e127d91..366791c 100644
  const blade = (o) => part('schere', o.ep, o.n, 7, 24, (K) => { K.pc(P((p) => poly(p, [[-1.8, 2], [-1.2, -21], [1.8, 2]])), '#d5d9e2', { lift: 0.8 }); K.line([[0, 2], [2.6, 12]], 1.6, '#b4452f'); K.g.lineWidth = 1.8; K.g.strokeStyle = K.N('#b4452f'); K.g.beginPath(); K.g.ellipse(3.2, 16, 3, 4.4, -0.2, 0, TAU); K.g.stroke(); });
  
 -// ---------- Auftritte: (ctx, o) mit o = { state, w, x, y, t, ep, n = Nacht?, night, fx, dir, age, left } ----------
-+// ---------- Auftritte: (ctx, o) mit o = { state, w, x, y, t, ep, n = Nacht?, night, fx, dir, k = aufgeklappt 0..1 } ----------
++// ---------- Auftritte: (ctx, o) mit o = { state, w, x, y, t, ep, n = Nacht?, night, zoom, dir, k = aufgeklappt 0..1 } ----------
  const SHOW = {
    schildkroete(c, o) {
      const s = Math.sin(o.t * 1.1), d = o.dir; c.save(); c.translate(o.x, o.y); c.scale(d, 1);
