@@ -162,7 +162,8 @@ Funde stehen mit Dateiname und Zeile in `docs/funde/`, unten nur Stichworte.
   - ✅ **48D1** `gait.js:50`, `:49`, `:69` · `leaders.js:137`, `:118` · am Thron stehen drei Anführer übereinander (35)
   - ✅ **48D2** „Weniger Bewegung" (`leaders.js:141`, `gait.js:74`) · Jünger je Epoche unterscheidbar (35) · `leaders.js:150` · Vereinfachen
 - 🔨 **48D3** Frische Code-Prüfung von leaders.js und gait.js, Funde gleich beheben
-- 🔨 **31a** Frische Code-Prüfung von `src/core` und `src/game` (Prüfer, ändert nichts), Funde nach `docs/funde/31a.md`
+- ✅ **31a** Frische Code-Prüfung von `src/core` und `src/game`: 4 wichtige, 17 geringe Funde in `docs/funde/31a.md`
+- 🔨 **32a** Diese Funde beheben, danach Balancing neu messen (Seeds ab 2001, docs/BALANCING.md)
 - 🔨 **31b** Dasselbe für `src/ui` und `style.css`, Funde nach `docs/funde/31b.md`
 - **48E Menschen:** people, figures
   - ✅ **48E1** Stil (35): Papierkante statt Comic-Umriss, niemand auf Dächern, Zählring frei
