@@ -1,0 +1,357 @@
+diff --git a/src/core/actions.js b/src/core/actions.js
+index 81a7612..94ca3bb 100644
+--- a/src/core/actions.js
++++ b/src/core/actions.js
+@@ -70,8 +70,8 @@ export function preachPlan(state, cid, s, power = 1) {
+   return { free, steals, total };
+ }
+ 
+-// Ergebnis einer vollendeten Predigt. power < 1: Sendung oder Redner.
+-export function doPreach(state, cid, s, power = 1) {
++// Ergebnis einer vollendeten Predigt. power < 1: Sendung oder Redner. tireMax: müder als so macht sie nicht (Redner).
++export function doPreach(state, cid, s, power = 1, tireMax = Infinity) {
+   const cult = state.cults[cid];
+   const plan = preachPlan(state, cid, s, power);
+   addFollowers(s, cid, plan.total);
+@@ -83,7 +83,8 @@ export function doPreach(state, cid, s, power = 1) {
+     if (doubt) addFaith(s, +k, -doubt * stealFactor(state, s, +k, cid));
+   }
+   addFaith(s, cid, PREACH.faithGain * Math.min(1, power));
+-  s.fatigue[cid] = (s.fatigue[cid] || 0) + Math.min(1, power);
++  const tired = s.fatigue[cid] || 0;
++  s.fatigue[cid] = Math.max(tired, Math.min(tireMax, tired + Math.min(1, power)));
+   cult.stats.converted += plan.total;
+   cult.stats.stolen = (cult.stats.stolen || 0) + stolen;
+   if (stolen > 0) addScandal(state, cid, Math.min(EPOCH_RULES.scandalStealMax, stolen * EPOCH_RULES.scandalPerSteal));
+diff --git a/src/core/ai/goals.js b/src/core/ai/goals.js
+index f5e0865..b85ab9e 100644
+--- a/src/core/ai/goals.js
++++ b/src/core/ai/goals.js
+@@ -7,14 +7,21 @@ import { commandPreach, commandMove, canPreachAt, preachPlan } from '../actions.
+ import { canChallenge, power, winChance, autoDuel } from '../duel.js';
+ import { canGiveGift, giveGift } from '../epochrules.js';
+ import { canUse } from '../powers.js';
+-import { throneOf, canBuildThrone, buildThrone, startRise } from '../rise.js';
++import { throneOf, canBuildThrone, buildThrone, startRise, riseStatus } from '../rise.js';
++import { throneGuard } from '../disciples.js';
+ import { intend, goTo, speedOf, netLoss, warnPlayer, keepOfferings } from './mind.js';
+ 
+ // ---------- Eigene Erhebung ----------
+ 
+-export function holdThrone(state, c) {
++export function holdThrone(state, c, P, V) {
+   if (!c.rise) return false;
+   const b = throneOf(state, c.id);
++  // Fehlen Anhänger, steht die Erhebung still. Hält ein Jünger den Thron, geht der Anführer welche suchen.
++  if (!riseStatus(state, c.id).stalled) c.ai.stall = null;
++  else {
++    c.ai.stall ??= state.time;
++    if (state.time - c.ai.stall > AI.stallPatience && throneGuard(c, b.id)) return chooseGoal(state, c, P, V);
++  }
+   goTo(state, c, b, 60);
+   intend(c, 'erheben', { bid: b.id });
+   return true;
+@@ -49,15 +56,16 @@ export function claimThrone(state, c, P, V) {
+ // ---------- Fremde Erhebung ----------
+ 
+ // Ab dem zweiten Akt am Thron stören, je nach Wesen: in Wellen, dazwischen kümmert sich
+-// jeder wieder um die eigenen Leute. Nie stehen alle zugleich dort.
++// jeder wieder um die eigenen Leute. Nie stehen alle zugleich dort. Bei mehreren Erhebungen
++// trifft es die am weitesten; wer schon unterwegs ist, bringt seinen Gang zu Ende.
+ export function disturbRise(state, c, P, V) {
+   const m = V.mem;
+-  const foe = state.cults.find((o) => V.may[o.id] && o.rise?.act >= 1);
++  const foe = state.cults.find((o) => V.may[o.id] && o.rise?.act >= 1 && o.rise.bid === m.disturb?.bid) || V.siege;
+   if (!foe) { m.disturb = null; return false; }
+   const b = throneOf(state, foe.id);
+   // disturb = { bid, until }: until steht erst fest, wenn er angekommen ist
+   if (m.disturb?.bid !== b.id) {
+-    const there = state.cults.filter((o) => o.ai?.disturb?.bid === b.id).length;
++    const there = state.cults.filter((o) => o.alive && o.ai?.disturb?.bid === b.id).length;
+     if (there >= DIFFICULTY[state.difficulty].disturbers || state.time < (m.disturbRest || 0) || !chance(state, AI.disturbChance * P.disrupt * (foe.rise.act === 2 ? 2 : 1))) return false;
+     m.disturb = { bid: b.id, until: 0 };
+     if (foe.isPlayer) warnPlayer(state, c, `${c.leaderName} macht sich auf den Weg zu deinem Thron. „${P.sayings.drohung}"`);
+diff --git a/src/core/ai/mind.js b/src/core/ai/mind.js
+index 2e7c02a..08bf483 100644
+--- a/src/core/ai/mind.js
++++ b/src/core/ai/mind.js
+@@ -6,6 +6,7 @@
+ //   wish, nope {type: time}   worauf gespart wird, was gerade keinen Platz findet
+ //   plot { id, x, y, sid, cid, at }   angekündigter Angriff mit einem Wunder
+ //   disturb, disturbRest, hunt, lastChallenge, sendAt, warnAt
++//   stall                     seit wann die eigene Erhebung stillsteht, weil Anhänger fehlen
+ import { AI, BUILD, LEADER, RISE } from '../config.js';
+ import { DIFFICULTY } from '../data/personalities.js';
+ import { dist, logMsg } from '../state.js';
+@@ -75,8 +76,8 @@ export function survey(state, c, mem = c.ai) {
+   // Wie nah ist der Anspruch? Ab da wird für den Thron gespart (die KI erst kurz vor ihrer Mindestzeit).
+   const early = c.ai && state.time < DIFFICULTY[state.difficulty].riseFrom * 0.9;
+   const near = !early && c.tier === 2 && !throne && !c.rise && claim.items[1].have >= claim.items[1].need * AI.saveFrom && claim.items[2].have >= RISE.places - 1;
+-  // Fremde Erhebung, gegen die jetzt alles zählt: Dann wird Einfluss für den Zorn aufgehoben
+-  const siege = state.cults.find((o) => may[o.id] && o.rise?.act >= 1) || null;
++  // Fremde Erhebung, gegen die jetzt alles zählt (bei mehreren die am weitesten): Dann wird Einfluss für den Zorn aufgehoben
++  const siege = state.cults.filter((o) => may[o.id] && o.rise?.act >= 1).sort((a, b) => b.rise.p - a.rise.p)[0] || null;
+   // Fehlt nur noch das Netz, zählen Nachbarorte doppelt
+   const link = !claim.items[2].ok && claim.items[1].have > claim.items[1].need * 0.6 ? 2.2 : 1.4;
+   return { mem, siege, link, own, places: own.filter((s) => s.f[c.id] >= 8).length, top, linked, may, throne, claim, saving: near };
+diff --git a/src/core/config.js b/src/core/config.js
+index be9dd04..f23b491 100644
+--- a/src/core/config.js
++++ b/src/core/config.js
+@@ -189,7 +189,7 @@ export const COMMANDMENT = {
+   pilgrimEvery: 40,      // wandern: Sekunden zwischen zwei Pilgern
+   silence: 0.5,          // schweigen: Abwerbung gegen dich
+   dreadFaith: 4,         // fürchten: Glaube, den jeder Einsatz überall kostet
+-  healPop: 0.08,         // heilen: neue Bewohner nach überstandener Seuche
++  healPop: 0.08,         // heilen: neue Bewohner, sobald eine Seuche endet
+   healTime: 2,           // heilen: Seuche läuft doppelt so schnell ab
+ };
+ 
+@@ -202,7 +202,7 @@ export const DISCIPLE = {
+   speed: 120,
+   doubtBelow: 25, doubtTime: 20,
+   recruitPause: 45,      // Sekunden zwischen zwei Berufungen
+-  redner: { every: 12, power: 0.5 },
++  redner: { every: 12, power: 0.5, tireMax: 1 },   // tireMax: weiter ermüdet er einen Ort nicht
+   heiler: { faith: 10 },
+   waechter: { block: 0.6, hold: 0.8 },
+   hold: 0.5,             // jeder andere Jünger hält den Thron mit halbem Tempo
+@@ -352,6 +352,7 @@ export const AI = {
+   offerPause: 60,       // Pause zwischen zwei Paktangeboten an dich
+   saveFrom: 0.85,       // ab diesem Anteil des Anspruchs wird für den Thron gespart
+   disturbChance: 0.1, disturbTime: 50, disturbRest: 60,
++  stallPatience: 40,    // steht die eigene Erhebung so lange still, sucht der Anführer neue Anhänger
+ };
+ 
+ // ---------- Rahmen: Segen, Omen, Reliquien ----------
+@@ -360,7 +361,7 @@ export const META = {
+   equipMax: 4,
+   omenMax: 2,
+   omenRelics: 0.25,      // je Omen mehr Reliquien
+-  shyTime: 360,          // Segen „unscheinbar"
++  shyTime: 720,          // Segen „unscheinbar"
+   nightPreach: 1.3,      // Segen „nachtauge"
+   pactBonus: 0.2,        // Segen „zunge"
+   startChoices: 3,
+diff --git a/src/core/data/trials.js b/src/core/data/trials.js
+index b17644f..7af5b42 100644
+--- a/src/core/data/trials.js
++++ b/src/core/data/trials.js
+@@ -1,5 +1,6 @@
+ // Rahmen über die Runde hinaus: Segen, Omen und Prüfungen.
+ // check(cult, state) prüft den Spielerkult; stats siehe makeCult in state.js.
++import { META } from '../config.js';
+ import { anyName } from './epochs.js';
+ 
+ export const BLESSINGS = {
+@@ -9,7 +10,7 @@ export const BLESSINGS = {
+   ruf: { name: 'Weiter Ruf', desc: '+15 % Einfluss', cost: 50 },
+   gefaehrte: { name: 'Treuer Gefährte', desc: 'Ein Jünger von Anfang an, zusätzlich zu den Plätzen', cost: 90 },
+   zunge: { name: 'Silberzunge', desc: 'Pakte: +20 Punkte Annahme, doppelte Dauer', cost: 50 },
+-  unscheinbar: { name: 'Unscheinbar', desc: 'Rivalen greifen dich 6 Minuten lang nicht an', cost: 60 },
++  unscheinbar: { name: 'Unscheinbar', desc: `Rivalen greifen dich ${META.shyTime / 60} Minuten lang nicht an und werben dir niemanden ab`, cost: 60 },
+   grundstein: { name: 'Grundstein', desc: `Einmal gratis bauen: ${anyName('tempel')}`, cost: 70 },
+   narben: { name: 'Heilende Narben', desc: 'Auf eigenen Ruinen kostet der gleiche Bau die Hälfte', cost: 40 },
+   viertes: { name: 'Viertes Gebot', desc: 'Vier statt drei Gebote zur Wahl', cost: 70 },
+diff --git a/src/core/disciples.js b/src/core/disciples.js
+index b6b09c6..8d90a14 100644
+--- a/src/core/disciples.js
++++ b/src/core/disciples.js
+@@ -14,6 +14,7 @@ import { isDone, buildingStats } from './buildings.js';
+ import { traderIncome, seduction } from './economy.js';
+ import { throneOf } from './rise.js';
+ import { moveToward } from './movement.js';
++import { endPlague } from './events.js';
+ 
+ export function discipleSlots(state, cult) {
+   const schools = state.buildings.filter((b) => b.cid === cult.id && b.type === 'schule' && isDone(state, b)).length;
+@@ -28,11 +29,15 @@ function freeNames(state, n) {
+   return Array.from({ length: n }, (_, i) => free[i] || `Namenlos ${state.nextId + i}`);
+ }
+ 
++function join(cult, d) {
++  cult.disciples.push(d);
++  cult.stats.maxDisciples = Math.max(cult.stats.maxDisciples, cult.disciples.length);
++}
++
+ export function addDisciple(state, cult, trait, name = freeNames(state, 1)[0]) {
+   const L = cult.leader;
+   const d = { id: state.nextId++, name, trait, sid: null, bid: null, x: L.x - 20, y: L.y + 16, moving: false, doubt: 0, t: 0 };
+-  cult.disciples.push(d);
+-  cult.stats.maxDisciples = Math.max(cult.stats.maxDisciples, cult.disciples.length);
++  join(cult, d);
+   state.fx.push({ type: 'disciple', kind: 'neu', cid: cult.id, did: d.id, x: d.x, y: d.y });
+   return d;
+ }
+@@ -150,9 +155,9 @@ function work(state, cult, d, dt) {
+     d.t += dt;
+     if (d.t < DISCIPLE.redner.every) return;
+     d.t = 0;
+-    if (canPreachAt(state, cult.id, s.id)) doPreach(state, cult.id, s, DISCIPLE.redner.power * strengthOf(state, cult, d));
++    if (canPreachAt(state, cult.id, s.id)) doPreach(state, cult.id, s, DISCIPLE.redner.power * strengthOf(state, cult, d), DISCIPLE.redner.tireMax);
+   } else if (d.trait === 'heiler') {
+-    s.plague = 0;
++    endPlague(state, s);
+   } else if (d.trait === 'haendler') {
+     cult.offerings += traderIncome(state, cult, d) * dt;
+   } else if (d.trait === 'verfuehrer') {
+@@ -179,7 +184,7 @@ function doubt(state, cult, d, dt) {
+   cult.disciples = cult.disciples.filter((o) => o !== d);
+   cult.recruitAt = state.time + DISCIPLE.recruitPause;
+   d.doubt = 0; d.t = 0;
+-  to.disciples.push(d);
++  join(to, d);
+   state.fx.push({ type: 'defect', cid: cult.id, to: to.id, did: d.id, x: d.x, y: d.y });
+   if (cult.isPlayer) logMsg(state, `${d.name} hat in ${s.name} den Glauben verloren und folgt jetzt ${to.leaderName}!`, 'bad');
+   else if (to.isPlayer) logMsg(state, `${d.name} verlässt ${cult.leaderName} und schließt sich dir an!`, 'good');
+diff --git a/src/core/doctrine.js b/src/core/doctrine.js
+index 11c4a34..921df00 100644
+--- a/src/core/doctrine.js
++++ b/src/core/doctrine.js
+@@ -9,6 +9,7 @@ import { ask, OUTCOMES } from './decisions.js';
+ import { hasBlessing } from './meta.js';
+ import { hasPact } from './diplomacy.js';
+ import { aidePower } from './disciples.js';
++import { isShy } from './info.js';
+ 
+ // Produkt aller Faktoren aus Lehre und Geboten, z. B. mult(cult, 'wordOfMouth')
+ export function mult(cult, key) {
+@@ -27,7 +28,7 @@ export const knowsNumbers = (state, viewer, target) => viewer === target || stat
+ // ein Pakt oder der Schleier über dem Ort auf (siehe powers.js).
+ export function stealFactor(state, s, victim, thief) {
+   const v = state.cults[victim];
+-  if (hasPact(state, thief, victim)) return 0;
++  if (hasPact(state, thief, victim) || isShy(state, victim)) return 0;
+   if (veiledFor(state, s, victim)) return 0;
+   if (v.doctrine === 'schleier' && (s.faith[victim] ?? 0) >= DOCTRINE.veilFaith) return 0;
+   let k = 1;
+diff --git a/src/core/events.js b/src/core/events.js
+index 4135e7a..1a580c9 100644
+--- a/src/core/events.js
++++ b/src/core/events.js
+@@ -74,12 +74,12 @@ function landSpot(state) {
+   return { x: state.kraftorte[0].x, y: state.kraftorte[0].y };
+ }
+ 
+-// Größter Ort, dessen stärkste Gemeinde kaum noch glaubt
+-function riotPlace(state) {
+-  return state.settlements
+-    .filter((s) => { const c = dominantCult(s); return c !== null && s.f[c] >= 5 && s.faith[c] < EVENTS.riotFaith && !s.riot; })
+-    .sort((a, b) => b.pop - a.pop)[0] || null;
++// Kocht es hier? Die stärkste Gemeinde glaubt kaum noch.
++function restless(s) {
++  const c = dominantCult(s);
++  return c !== null && s.f[c] >= 5 && s.faith[c] < EVENTS.riotFaith && !s.riot;
+ }
++const riotPlace = (state) => state.settlements.filter(restless).sort((a, b) => b.pop - a.pop)[0] || null;   // der größte
+ 
+ export function tickEvents(state, dt) {
+   for (const s of state.settlements) { tickPlague(state, s, dt); tickRiot(state, s); }
+@@ -90,7 +90,10 @@ export function tickEvents(state, dt) {
+   if (!n.ready && state.time >= n.at - seen) prepare(state);
+   if (n.ready && !state.forecast && state.time < n.at && lead(state, n.kind) > 0) {
+     state.forecast = { kind: n.kind, name: EVENT_NAME[n.kind], at: n.at, sid: n.sid, x: n.x, y: n.y };
+-    if (HARMFUL.includes(n.kind)) logMsg(state, `Vorzeichen: ${EVENT_NAME[n.kind]}${n.sid !== null ? ` in ${state.settlements[n.sid].name}` : ''} in ${Math.ceil(n.at - state.time)} s.`, 'warn');
++    if (HARMFUL.includes(n.kind)) {
++      const s = n.sid !== null ? state.settlements[n.sid] : null, mine = n.kind === 'aufstand' && dominantCult(s) === 0;
++      logMsg(state, `Vorzeichen: ${EVENT_NAME[n.kind]}${s ? ` in ${s.name}` : ''} in ${Math.ceil(n.at - state.time)} s.${mine ? ` Ab Glaube ${EVENTS.riotFaith} bleibt es dort ruhig.` : ''}`, 'warn');
++    }
+   }
+   if (state.time < n.at) return;
+   state.forecast = null;
+@@ -150,6 +153,8 @@ const WORLD_EVENT = {
+     happen(state, 'fund', tx.fund, 'info', { x, y });
+   },
+   aufstand(state, tx, s) {
++    // Wer nach dem Vorzeichen den Glauben gehoben hat, hat den Aufstand abgewendet
++    if (s && !restless(s)) { logMsg(state, `In ${s.name} bleibt es ruhig. Man glaubt dort wieder.`, dominantCult(s) === 0 ? 'good' : 'info'); return; }
+     s ||= riotPlace(state);
+     if (!s) return;
+     s.riot = state.time + EVENTS.riotTime;
+@@ -182,10 +187,19 @@ function tickPlague(state, s, dt) {
+   if (s.plague <= 0) return;
+   const top = dominantCult(s);
+   const healer = top !== null && hasCommandment(state.cults[top], 'heilen');
+-  s.plague = Math.max(0, s.plague - dt * (healer ? COMMANDMENT.healTime : 1));
+   shrink(s, EVENTS.plagueLoss * dt);
+   for (const c in s.faith) addFaith(s, c, -EVENTS.plagueFaith * dt);
+-  if (s.plague <= 0 && healer) s.pop *= 1 + COMMANDMENT.healPop;
++  const left = s.plague - dt * (healer ? COMMANDMENT.healTime : 1);
++  if (left > 0) s.plague = left; else endPlague(state, s);
++}
++
++// Eine Seuche endet, von selbst oder geheilt. Gebot „heilen": Danach ziehen neue Bewohner zu. Rückgabe: Gab es eine?
++export function endPlague(state, s) {
++  if (s.plague <= 0) return false;
++  s.plague = 0;
++  const top = dominantCult(s);
++  if (top !== null && hasCommandment(state.cults[top], 'heilen')) s.pop *= 1 + COMMANDMENT.healPop;
++  return true;
+ }
+ 
+ // Aufstand: Kommt der Anführer der stärksten Gemeinde rechtzeitig, beruhigt sich alles.
+diff --git a/src/core/powers.js b/src/core/powers.js
+index 0b2fd4e..8740d89 100644
+--- a/src/core/powers.js
++++ b/src/core/powers.js
+@@ -13,6 +13,8 @@ import { hitThrone, throneShaken } from './rise.js';
+ import { split } from './faith.js';
+ import { updateNet } from './network.js';
+ import { variants } from './rumors.js';
++import { isShy } from './info.js';
++import { endPlague } from './events.js';
+ 
+ export const POWER_IDS = ['vision', 'fuelle', 'schleier', 'zeichen', 'zorn', 'ruf', 'zwietracht', 'wegbruch'];
+ export const ATTACKS = ['zorn', 'zwietracht', 'wegbruch'];
+@@ -47,9 +49,9 @@ export function inRange(cult, id, x, y) {
+ 
+ // ---------- Zielen ----------
+ 
+-const foe = (state, cid, o) => o !== cid && !hasPact(state, cid, o);
++const foe = (state, cid, o) => o !== cid && !hasPact(state, cid, o) && !isShy(state, o);
+ 
+-// Träfe ein Angriff am Ort s diesen Kult? (kein Pakt, kein Schleier)
++// Träfe ein Angriff am Ort s diesen Kult? (kein Pakt, kein Segen „unscheinbar", kein Schleier)
+ const exposed = (state, cid, s, k) => foe(state, cid, k) && !veiledFor(state, s, k);
+ 
+ // Bei Gleichstand zählt das Letzte: Gebäude stehen oft im Ring, gleich weit vom Ort entfernt.
+@@ -146,8 +148,7 @@ const EFFECT = {
+     let gained = 0;
+     for (const s of state.settlements) {
+       if (Math.hypot(s.x - x, s.y - y) > p.radius) continue;
+-      const healed = s.plague > 0;
+-      s.plague = 0;
++      const healed = endPlague(state, s);
+       let n = convertFree(state, cid, s, p.convert * m * (healed ? 2 : 1));
+       for (const k in s.f) {
+         if (+k === cid || (s.faith[k] ?? 50) >= 50) continue;   // nur Zweifler
+@@ -183,7 +184,7 @@ const EFFECT = {
+     return { gained: gain(state, cid, s, gained), boosted: m > 1 };
+   },
+ 
+-  // Aus 700 Umkreis ziehen 6 % der Bewohner jeder Gruppe als Pilgerzug in den Zielort.
++  // Aus 700 Umkreis ziehen 10 % der Bewohner jeder Gruppe als Pilgerzug in den Zielort.
+   ruf(state, cid, x, y, p, { s }) {
+     for (const o of state.settlements) {
+       if (o === s || dist(o, s) > p.area) continue;
+diff --git a/src/core/surprises.js b/src/core/surprises.js
+index 5c69b23..82ca624 100644
+--- a/src/core/surprises.js
++++ b/src/core/surprises.js
+@@ -14,6 +14,7 @@ import { logMsg, addFaith, addFollowers, unaffiliated, dist, nearest } from './s
+ import { EVENT_NAME } from './data/events.js';
+ import { fill } from './data/stories.js';
+ import { taleOf, noteDeed } from './legend.js';
++import { endPlague } from './events.js';
+ 
+ export const WONDER = {
+   first: [240, 360], gap: [360, 540], retry: 30,      // gap: von Beginn zu Beginn
+@@ -298,7 +299,7 @@ const KINDS = {
+       for (const s of state.settlements) {
+         if (w.wet.includes(s.id) || dist(s, w) > q.town) continue;
+         w.wet.push(s.id);
+-        s.plague = 0;
++        endPlague(state, s);
+         s.pop = Math.max(s.pop, Math.min(s.pop * (1 + q.pop), s.cap));
+         if (w.wet.length === 1) logMsg(state, fill(WONDER_TEXT.wolke.mitte, { ort: s.name }), 'good');
+       }

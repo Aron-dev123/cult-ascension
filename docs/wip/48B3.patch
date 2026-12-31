@@ -39,7 +39,7 @@ index aba7aba..7a79c49 100644
    g.strokeStyle = N(CRAFT.dough); g.lineWidth = 0.5; g.beginPath(); g.moveTo(-0.5, 1.4); g.lineTo(-0.6, 2.8); g.moveTo(0.6, 1.4); g.lineTo(0.7, 2.8); g.stroke();
    piece(g, S, P((p) => { p.moveTo(-3.6, neu ? 0.4 : -2); p.quadraticCurveTo(-1.4, -1.2, 0.4, -1.4); p.quadraticCurveTo(hx - 0.6, hy - 0.4, hx, hy); p.lineTo(hx + 0.5, hy + 0.9); p.quadraticCurveTo(2.8, 1.9, 0, 1.9); p.quadraticCurveTo(-2.8, 1.9, -3.6, neu ? 0.4 : -2); p.closePath(); }), N(c), { lift: 0.6, shade: pal.shade, edge: 0.3 }); piece(g, S, oval(hx, hy, 1.1), N(c), { lift: 0, shade: pal.shade, edge: 0.25 });
 diff --git a/src/render/sprites.js b/src/render/sprites.js
-index a5fc96d..6c2f65d 100644
+index a5fc96d..1b7d4f6 100644
 --- a/src/render/sprites.js
 +++ b/src/render/sprites.js
 @@ -8,7 +8,7 @@ import { hole } from './patterns.js';
@@ -47,21 +47,70 @@ index a5fc96d..6c2f65d 100644
  import { Store, nightTone, figureSprite, clearFigures, figureMemory, pace } from './figures.js';
  import { drawPeople, drawWanderer, figure } from './people.js';
 -import { HOUSE, settle, covered, lifeSig, clearLayouts, drawVillage } from './villages.js';
-+import { HOUSE, settle, settleNext, covered, lifeSig, clearLayouts, drawVillage } from './villages.js';
++import { HOUSE, settle, settleNext, covered, lifeSig, clearLayouts, paintVillage, baked } from './villages.js';
  import { leaderArt, drawLeader, drawDisciple, HALO, clearLeaders, leaderMemory } from './leaders.js';
  import { resetWorks, buildingMemory } from './structures.js';
  import { clearTags } from './labels.js';
-@@ -22,8 +22,8 @@ const towns = new Store(4e6);
+@@ -18,31 +18,44 @@ export { nightTone, HOUSE, leaderArt, drawLeader, drawDisciple, HALO, figureSpri
+ const SCALE = [1, 2, 3.4];
+ 
+ // ---------- Orte ----------
+-const towns = new Store(4e6);
++// Ein Stempel kostet 20 bis 50 ms, am Handy ein Mehrfaches. Er entsteht deshalb in Scheiben, je Bild ein paar Schritte (pump). So lange bleibt
++// der alte stehen oder eine andere Zoomstufe. Ist er fertig, zählt baked hoch: renderer.watch sieht das am Kurzzeichen und malt den Ort neu
++const towns = new Store(4e6), jobs = new Map();
  // Speicher aller Figuren und Bauwerke in Bytes (Anzeige für den Prüfstand)
  export const objectMemory = () => towns.px * 4 + figureMemory() + buildingMemory() + leaderMemory();
- let bakes = 0;
+-let bakes = 0;
 -export function clearLayoutCache() { towns.clear(); clearTags(); clearProps(); clearLayouts(); clearFigures(); clearLeaders(); }
 -export const resetBakes = () => { bakes = 0; resetWorks(); pace.frame(); };
-+export function clearLayoutCache() { towns.clear(); shafts.clear(); clearTags(); clearProps(); clearLayouts(); clearFigures(); clearLeaders(); }
-+export const resetBakes = () => { bakes = 0; resetWorks(); pace.frame(); settleNext(); };
++export function clearLayoutCache() { towns.clear(); jobs.clear(); baked.clear(); shafts.clear(); clearTags(); clearProps(); clearLayouts(); clearFigures(); clearLeaders(); }
++export const resetBakes = () => { resetWorks(); pace.frame(); settleNext(); pump(); };
  
  function townSprite(state, s, info, lod, night) {
    // plot.key steht für Lage, Grundriss, Wahrzeichen und Zahl der Häuser; im Streit zählt auch, wohin die Sektoren zeigen
+   const plot = settle(state, s), key = `${state.epoch}${s.id}:${lod}:${night ? 1 : 0}`, sig = `${info.parts.map((p) => `${p.cid},${p.share},${Math.round(p.faith / 25)}${p.grade ? '' : '!'}`).join('|')}${info.parts.length > 1 ? `@${Math.round(info.parts[0].a0 * 20)}` : ''}|${s.holy ?? '-'}|${plot.key}|${Object.values(covered(state, s)).join(';')}|${lifeSig(state, s, night, lod)}`;
+   const hit = towns.get(key);
+-  if (hit && hit.sig === sig) { hit.stale = false; return hit; }
+-  if (bakes >= (lod ? 1 : 2) && !pace.full) { if (hit) hit.stale = true; return hit; }
+-  bakes++;
+-  if (hit) { towns.map.delete(key); towns.px -= hit.cv.width * hit.cv.height; }
+-  const half = plot.reach, sp = bake(half, half, SCALE[lod], (ctx, S) => drawVillage(ctx, S, state, s, info, night, lod));
+-  sp.sig = sig; return towns.set(key, sp);
++  if (hit?.sig === sig) return hit;
++  // Läuft schon einer mit älterem Stand, wird er erst fertig: Sonst käme ein Ort, an dem sich ständig etwas ändert, nie dran
++  if (!jobs.has(key) || pace.full) {
++    const half = plot.reach, job = { key, id: s.id, sig, lod, urgent: !hit, sp: null }, open = () => { let g; job.sp = bake(half, half, SCALE[lod], (c) => { g = c; }); return g; };
++    job.steps = paintVillage(open, SCALE[lod], state, s, info, night, lod); job.steps.next(); jobs.set(key, job); if (pace.full) { while (!job.steps.next().done); return finish(job); }
++  }
++  if (hit) return hit; for (const l of [1, 2, 0]) { const e = towns.map.get(`${state.epoch}${s.id}:${l}:${night ? 1 : 0}`); if (e) return e; }
++}
++function finish(job) {
++  const old = towns.map.get(job.key); if (old) { towns.map.delete(job.key); towns.px -= old.cv.width * old.cv.height; }
++  jobs.delete(job.key); baked.set(job.id, (baked.get(job.id) ?? 0) + 1); job.sp.sig = job.sig; return towns.set(job.key, job.sp);
++}
++// Einige Schritte je Bild; wo noch kein Stempel in dieser Stufe steht, zuerst und mehr. Scheitert ein Schritt, bleibt der Stempel, wie er ist
++function pump() {
++  const t0 = performance.now(); let left = 6, ms = 4;
++  for (const j of jobs.values()) if (j.urgent) { left = 14; ms = 9; break; }
++  while (jobs.size && left > 0 && performance.now() - t0 < ms) {
++    let job = null; for (const j of jobs.values()) if (!job || (j.urgent && !job.urgent)) job = j;
++    try { while (left > 0 && performance.now() - t0 < ms) { left -= job.lod ? 1 : 0.2; if (job.steps.next().done) { finish(job); break; } } } catch (e) { console.error('Ort zeichnen', e); if (job.sp) finish(job); else jobs.delete(job.key); }
++  }
+ }
+ 
+ export function drawSettlement(ctx, state, s, info, lod, night) {
+-  // false = noch nicht gebacken, der Aufrufer versucht es im nächsten Bild wieder
+-  let ok = true;
+-  if (night < 1) { const a = townSprite(state, s, info, lod, false); if (a) a.put(ctx, s.x, s.y); else ok = false; if (a?.stale) ok = false; }
+-  if (night > 0) { ctx.globalAlpha = night; const a = townSprite(state, s, info, lod, true); if (a) a.put(ctx, s.x, s.y); else ok = false; if (a?.stale) ok = false; ctx.globalAlpha = 1; }
+-  return ok;
++  if (night < 1) townSprite(state, s, info, lod, false)?.put(ctx, s.x, s.y);
++  if (night > 0) { ctx.globalAlpha = night; townSprite(state, s, info, lod, true)?.put(ctx, s.x, s.y); ctx.globalAlpha = 1; }
++  return true;   // nie „noch einmal versuchen“: Wird ein Stempel fertig, meldet es das Kurzzeichen
+ }
+ 
+ // ---------- Kraftort: Schacht durch alle Bögen bis zur Lampe ----------
 diff --git a/src/render/structures.js b/src/render/structures.js
 index 94081ba..42614aa 100644
 --- a/src/render/structures.js
@@ -185,7 +234,7 @@ index 94081ba..42614aa 100644
  }
 -export { STUFF, oval };
 diff --git a/src/render/villages.js b/src/render/villages.js
-index 8b27328..7fbf609 100644
+index 8b27328..b7fa1ce 100644
 --- a/src/render/villages.js
 +++ b/src/render/villages.js
 @@ -17,14 +17,13 @@ import { fixedRoads, hasBounty, heartCults, isFeast, isRiot } from './view.js';
@@ -276,7 +325,7 @@ index 8b27328..7fbf609 100644
  }
  // Girlanden: zwei Leinen quer durch den Ort, eine hinter und eine vor dem Tanzplatz, in Bögen von Pfosten zu Pfosten.
  // Jeder Bogen läuft von links nach rechts, damit die Wimpel immer frei nach unten hängen
-@@ -254,27 +256,39 @@ function uproar(q, p, spots, things, masts) {
+@@ -254,35 +256,49 @@ function uproar(q, p, spots, things, masts) {
    const tafeln = spots.filter((o) => inside(R, o.x, o.y, 19, 29)).reduce((a, b) => (cost(b) < cost(a) ? b : a), { x: c.x, y: c.y + 9 });
    return { sperren, karren, fackeln, toepfe, tafeln, banner: masts.filter((e) => !over(tafeln, e, 6, 27)).slice(0, 1) };
  }
@@ -324,16 +373,53 @@ index 8b27328..7fbf609 100644
  }
  // Fenster bei Nacht: 1 bis 3 gehen am Abend nacheinander an, 4 = es wird geschlafen, nur wenige sind wach. Vier Bilder je Nacht,
  // jeder Ort um einige Sekunden versetzt. In hellen Orten (Nachtfeuer, Feuerstelle) und bei Finsternis brennen alle
-@@ -282,7 +296,7 @@ const PANES = [0, 0.38, 0.72, 1, 0.24];
+ const PANES = [0, 0.38, 0.72, 1, 0.24];
  function panesAt(state, s, top) { const p = (state.phase ?? 0.25) + hash2(s.id, 6, 82) * 0.035; if (p < 0.51 || p > 0.985 || isLit(state, s, top === null ? -1 : +top)) return 3; return p < 0.585 ? 1 : p < 0.63 ? 2 : p < 0.75 ? 3 : 4; }
  // Kurzzeichen: Ändert es sich, muss der Ort neu gemalt werden (Stempel hier, Standbild in renderer.watch).
- // night = false lässt Fenster und Nachtfeuer weg: Der Tagstempel bleibt abends, wie er ist. lod 0 = Fernsicht: nur, was drawVillage dort zeigt
+-// night = false lässt Fenster und Nachtfeuer weg: Der Tagstempel bleibt abends, wie er ist. lod 0 = Fernsicht: nur, was drawVillage dort zeigt
 -export const lifeSig = (state, s, night = true, lod = 1) => { const l = lifeOf(state, s); return `~${lod ? `${l.feld}${l.gaben}${l.duerr}${l.voll ? 1 : 0}${l.vorrat}${l.seuche ? 's' : ''}${night ? `n${l.fenster}` : ''}` : ''}${l.fest ? 'f' : ''}${l.aufruhr ? 'a' : ''}${night && l.hell ? '!' : ''}h${l.herz.map((c) => c.id)}${s.lord ? `L${s.lord.charter}` : ''}`; };
-+export const lifeSig = (state, s, night = true, lod = 1) => { asked.add(s.id); const l = lifeOf(state, s); return `~${lod ? `${l.feld}${l.gaben}${l.duerr}${l.voll ? 1 : 0}${l.vorrat}${l.seuche ? 's' : ''}${night ? `n${l.fenster}` : ''}` : ''}${l.fest ? 'f' : ''}${l.aufruhr ? 'a' : ''}${night && l.hell ? '!' : ''}h${l.herz.map((c) => c.id)}${s.lord ? `L${s.lord.charter}` : ''}`; };
++// night = false lässt Fenster und Nachtfeuer weg: Der Tagstempel bleibt abends, wie er ist. lod 0 = Fernsicht: nur, was drawVillage dort zeigt.
++// Ohne night (so fragt renderer.watch) zählt mit, wie viele Stempel dieses Orts fertig wurden: Mit jedem muss das Standbild neu
++export const baked = new Map();
++export const lifeSig = (state, s, night = null, lod = 1) => { asked.add(s.id); const l = lifeOf(state, s), n = night === null ? `#${baked.get(s.id) ?? 0}` : ''; night ??= true; return `${n}~${lod ? `${l.feld}${l.gaben}${l.duerr}${l.voll ? 1 : 0}${l.vorrat}${l.seuche ? 's' : ''}${night ? `n${l.fenster}` : ''}` : ''}${l.fest ? 'f' : ''}${l.aufruhr ? 'a' : ''}${night && l.hell ? '!' : ''}h${l.herz.map((c) => c.id)}${s.lord ? `L${s.lord.charter}` : ''}`; };
  
  // ---------- Mitte und Kleinteile ----------
  export const CENTERS = {
-@@ -377,9 +391,9 @@ export function drawVillage(ctx, S, state, s, info, night, detail = 2) {
+@@ -354,21 +370,26 @@ function hearth(g, L, c, R, hell, k) {
+ const adorn = (life, main, rival, holy) => new Set([...new Set([life.fest && 'girlanden', life.aufruhr && 'tafeln', rival && 'banner', (life.herz.length || holy) && 'laternen', main?.share >= 0.25 && 'banner'].filter(Boolean))].slice(0, 2));
+ 
+ // Zeichnet einen ganzen Ort um (0, 0). info = Anteile aus territory.look; detail 0 weit, 1 mittel, 2 nah
+-export function drawVillage(ctx, S, state, s, info, night, detail = 2) {
++export function drawVillage(ctx, ...rest) { const steps = paintVillage(() => ctx, ...rest); while (!steps.next().done); }
++// Dasselbe in Schritten: Nach jedem yield darf es im nächsten Bild weitergehen (sprites.js). Bis zum ersten wird nur der Stand gelesen,
++// danach ist egal, was sich dort ändert. open() liefert die Fläche, erst wenn wirklich gemalt wird
++export function* paintVillage(open, S, state, s, info, night, detail = 2) {
+   const ep = state.epoch, pal = PALETTES[ep], R = TOWN_RADIUS[s.size], light = (p) => cultLight(state.cults[p.cid].color), main = info.parts[0], own = main ? light(main) : cultLight('#ffcf4a');
+-  const { town, plan, houses, mark, places, riot, masts, solo, chalk, seats, ropes } = settle(state, s), off = covered(state, s), life = lifeOf(state, s), seat = s.lord ? seats.find((k) => !off.houses.includes(k)) : null;
++  const { town, plan, houses, mark, places, riot, masts, solo, chalk, seats, ropes } = settle(state, s), off = covered(state, s), life = lifeOf(state, s), seat = s.lord ? seats.find((k) => !off.houses.includes(k)) : null, charter = s.lord ? s.lord.charter : null;
++  const holy = s.holy != null && state.cults[s.holy] ? cultLight(state.cults[s.holy].color) : null, heart = life.herz.length ? cultLight(life.herz[0].color) : null;
++  yield; const ctx = open();
+   // Nachts liegt der Boden dunkel und kühl (F), was darauf steht, hebt sich im Mondlicht ab (K). Warm ist nur echtes Licht
+   const flat = (dim) => kit(ctx, S, ep, own, { night, lit: !!main, dim, warm: 0 }), F = flat(0.8), acre = flat(0.62), N = F.N, K = kit(ctx, S, ep, own, { night, lit: !!main, dim: 0.36, moon: 0.3, warm: main ? 0.04 : 0 });
+-  const holy = s.holy != null && state.cults[s.holy] ? cultLight(state.cults[s.holy].color) : null;
+   // Platz: heller Bogen mit eigener Schnittkante; geweiht = Goldkante mit feinem Lochkranz
+   const rim = sheetPath(ep, 0, 0, R + 7.6, R + 7.6, s.id + 1); piece(ctx, S, rim, N(ep === 'neu' ? '#f6f5f0' : '#fffaf0', 0.7), { lift: 2, shade: pal.shade, edge: 0.7, light: N('#ffffff', 0.5), dark: holy ? N('#8d6420', 0.4) : null });
+   if (holy) { ctx.lineWidth = 1.8; ctx.strokeStyle = N('#dba63a', 0.25); ctx.stroke(sheetPath(ep, 0, 0, R + 6.8, R + 6.8, s.id + 1)); if (!life.herz.length) { const q = new Path2D(), n = Math.round(R * 1.5); for (let k = 0; k < n; k++) hole(q, 'punkt', Math.cos((k / n) * TAU) * (R + 4), Math.sin((k / n) * TAU) * (R + 4), 0.75, 0); ctx.fillStyle = night ? holy.core : holy.deep; ctx.fill(q); } }
+   // Herzort: ein zweiter Bogen mit Kante in Kultfarbe liegt auf dem Rand
+-  const heart = life.herz.length ? cultLight(life.herz[0].color) : null; if (heart) { const p = sheetPath(ep, 0, 0, R + 4.4, R + 4.4, s.id + 3); piece(ctx, S, p, N('#ffffff', 0.5), { lift: 1.8, shade: pal.shade, edge: 0.5 }); ctx.lineWidth = 2.6; ctx.strokeStyle = heart.cut; ctx.stroke(p); ctx.lineWidth = 1.5; ctx.strokeStyle = night ? heart.warm : heart.deep; ctx.stroke(p); }
+-  const floor = sheetPath(ep, 0, 0, R + 1.6, R + 1.6, s.id + 5); piece(ctx, S, floor, N(GROUND[ep]), { lift: 1, shade: pal.shade, edge: 0.6, light: N('#ffffff', 0.6), tex: K.tex(0.34, ep === 'neu' ? 'raster' : K.M.tex) });
+-  ctx.save(); ctx.clip(floor); if (town.terraces) terraces(F, S, town.terraces, R, s.id); ctx.restore();
++  if (heart) { const p = sheetPath(ep, 0, 0, R + 4.4, R + 4.4, s.id + 3); piece(ctx, S, p, N('#ffffff', 0.5), { lift: 1.8, shade: pal.shade, edge: 0.5 }); ctx.lineWidth = 2.6; ctx.strokeStyle = heart.cut; ctx.stroke(p); ctx.lineWidth = 1.5; ctx.strokeStyle = night ? heart.warm : heart.deep; ctx.stroke(p); }
++  yield; const floor = sheetPath(ep, 0, 0, R + 1.6, R + 1.6, s.id + 5); piece(ctx, S, floor, N(GROUND[ep]), { lift: 1, shade: pal.shade, edge: 0.6, light: N('#ffffff', 0.6), tex: K.tex(0.34, ep === 'neu' ? 'raster' : K.M.tex) });
++  if (town.terraces) { yield; ctx.save(); ctx.clip(floor); terraces(F, S, town.terraces, R, s.id); ctx.restore(); }
++  yield;
+   // Wege laufen unter dem Ring hindurch bis über den hellen Rand; im Hafen liegt das Becken darüber
+-  ctx.save(); ctx.clip(rim); streets(F, S, town, plan, R); if (town.terraces) stairs(F, town.terraces, town.streets, R); ctx.restore();
++  ctx.save(); ctx.clip(rim); streets(F, S, town, plan, R); if (town.terraces) stairs(F, town.terraces, town.streets, R); ctx.restore(); yield;
+   ctx.save(); ctx.clip(floor); if (town.bay) harbour(F, S, town.bay, R, s.id);
+   if (night && main) hearth(ctx, own, town.platz, R, life.hell, Math.min(1, info.sum) * Math.round(main.faith / 25) * 0.25);
+   if (main && detail) rosette(K, state, info.parts, town.platz);
+@@ -377,9 +398,9 @@ export function drawVillage(ctx, S, state, s, info, night, detail = 2) {
    ctx.restore();
    if (life.fest && detail > 1) { const L = main ? own : cultLight('#ffcf4a'); ctx.save(); ctx.clip(floor); confetti(K, town.platz.x, town.platz.y, R * 0.72, s.id * 5, [L.deep, L.warm, CRAFT.cloth[0], CRAFT.glaze]); ctx.restore(); }
    // Anteil der Gläubigen = Anteil leuchtender Häuser. Wo der Glaube schwindet (unter 30), bleiben die meisten dunkel
@@ -341,11 +427,20 @@ index 8b27328..7fbf609 100644
 +  const at = (h) => (info.parts.length ? sectorAt(info.parts, Math.atan2(h.y, h.x)) : null), shows = (h) => !off.houses.includes(h.k) && (detail || !h.sub), first = new Set(info.parts.map((p) => houses.find((h) => shows(h) && h.k !== seat && at(h) === p))), items = [], rival = info.parts[1]?.share >= 0.15 ? info.parts[1] : null, put = (x, y, go) => items.push({ y, go() { ctx.save(); ctx.translate(x, y); go(); ctx.restore(); } });
    const shown = adorn(life, main, rival, holy);
 -  for (const h of houses) { if (off.houses.includes(h.k) || (h.sub && !detail)) continue; const y = h.y + h.r * 0.55; if (h.k === seat) { put(h.x, y, () => { const c = s.lord.charter; manor(K, h.r * 1.16, c !== null && state.cults[c] ? cultLight(state.cults[c].color) : null); }); continue; } items.push({ y, go() { const p = at(h), weak = p?.grade === 0, on = p && (hash2(s.id, h.k, 12) < info.sum * (weak ? 0.3 : 1.05) || first.has(h)); if (h.sub) { const w = h.r * 1.3; F.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w + 1.4, h.r * 0.86 + 1.4, h.k), ep === 'neu' ? '#f6f5f0' : '#fffaf0', { lift: 1.8, light: N('#ffffff', 0.5) }); F.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w, h.r * 0.86, h.k + 3), GROUND[ep], { lift: 0, tex: K.tex(0.34) }); } HOUSE[ep](ctx, S, pal, h, on ? light(p) : null, night, night && detail > 0 && hash2(s.id, h.k, 16) >= PANES[life.fenster]); if (!detail) return; ctx.save(); ctx.translate(h.x, y); if (on && detail > 1 && h.k % 3 === 1) { ctx.save(); ctx.translate(0, -h.r * (ep === 'neu' ? 0.62 : 0.98)); hatch(K, state.cults[p.cid], light(p), h.r * 0.3); ctx.restore(); } if (rival && detail > 1 && h.k % 3 === 0) poster(K, light(info.parts[h.k % 2]), h.r, h.v); if (weak && hash2(s.id, h.k, 13) < 0.8) shutters(K, h.r, h.v); if (life.seuche && hash2(s.id, h.k, 14) < 0.72) drape(K, h.r, h.v); ctx.restore(); } }); }
-+  for (const h of houses) { if (!shows(h)) continue; const y = h.y + h.r * 0.55; if (h.k === seat) { put(h.x, y, () => { const c = s.lord.charter; manor(K, h.r * 1.16, c !== null && state.cults[c] ? cultLight(state.cults[c].color) : null); }); continue; } items.push({ y, go() { const p = at(h), weak = p?.grade === 0, on = p && (hash2(s.id, h.k, 12) < info.sum * (weak ? 0.3 : 1.05) || first.has(h)); if (h.sub) { const w = h.r * 1.3; F.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w + 1.4, h.r * 0.86 + 1.4, h.k), ep === 'neu' ? '#f6f5f0' : '#fffaf0', { lift: 1.8, light: N('#ffffff', 0.5) }); F.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w, h.r * 0.86, h.k + 3), GROUND[ep], { lift: 0, tex: K.tex(0.34) }); } HOUSE[ep](ctx, S, pal, h, on ? light(p) : null, night, night && detail > 0 && hash2(s.id, h.k, 16) >= PANES[life.fenster]); if (!detail) return; ctx.save(); ctx.translate(h.x, y); if (on && detail > 1 && h.k % 3 === 1) { ctx.save(); ctx.translate(0, -h.r * (ep === 'neu' ? 0.62 : 0.98)); hatch(K, state.cults[p.cid], light(p), h.r * 0.3); ctx.restore(); } if (rival && detail > 1 && h.k % 3 === 0) poster(K, light(info.parts[h.k % 2]), h.r, h.v); if (weak && hash2(s.id, h.k, 13) < 0.8) shutters(K, h.r, h.v); if (life.seuche && hash2(s.id, h.k, 14) < 0.72) drape(K, h.r, h.v); ctx.restore(); } }); }
++  for (const h of houses) { if (!shows(h)) continue; const y = h.y + h.r * 0.55; if (h.k === seat) { put(h.x, y, () => { manor(K, h.r * 1.16, charter !== null && state.cults[charter] ? cultLight(state.cults[charter].color) : null); }); continue; } items.push({ y, go() { const p = at(h), weak = p?.grade === 0, on = p && (hash2(s.id, h.k, 12) < info.sum * (weak ? 0.3 : 1.05) || first.has(h)); if (h.sub) { const w = h.r * 1.3; F.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w + 1.4, h.r * 0.86 + 1.4, h.k), ep === 'neu' ? '#f6f5f0' : '#fffaf0', { lift: 1.8, light: N('#ffffff', 0.5) }); F.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w, h.r * 0.86, h.k + 3), GROUND[ep], { lift: 0, tex: K.tex(0.34) }); } HOUSE[ep](ctx, S, pal, h, on ? light(p) : null, night, night && detail > 0 && hash2(s.id, h.k, 16) >= PANES[life.fenster]); if (!detail) return; ctx.save(); ctx.translate(h.x, y); if (on && detail > 1 && h.k % 3 === 1) { ctx.save(); ctx.translate(0, -h.r * (ep === 'neu' ? 0.62 : 0.98)); hatch(K, state.cults[p.cid], light(p), h.r * 0.3); ctx.restore(); } if (rival && detail > 1 && h.k % 3 === 0) poster(K, light(info.parts[h.k % 2]), h.r, h.v); if (weak && hash2(s.id, h.k, 13) < 0.8) shutters(K, h.r, h.v); if (life.seuche && hash2(s.id, h.k, 14) < 0.72) drape(K, h.r, h.v); ctx.restore(); } }); }
    // Banner des herrschenden Kults, im Streit eines je Lager; dazu Strichlisten mit Kreide
    if (detail && shown.has('banner')) (rival ? masts : life.aufruhr ? riot.banner : life.fest ? solo : masts.slice(0, main.share >= 0.45 ? 2 : 1)).forEach((o, k) => { const c = rival && k ? info.parts[1] : main; put(o.x, o.y, () => mast(K, state.cults[c.cid], light(c), !!rival)); });
    if (detail > 1 && rival) chalk.forEach((o, k) => { const c = info.parts[k], n = Math.max(2, Math.min(10, Math.round(c.share * 12))); tally(K, light(c), o.x - (n > 5 ? 7 : 3), o.y + 2, n); });
-@@ -399,7 +413,7 @@ export function drawVillage(ctx, S, state, s, info, night, detail = 2) {
+@@ -387,7 +408,7 @@ export function drawVillage(ctx, S, state, s, info, night, detail = 2) {
+   if (mark) put(mark.x, mark.y, () => { const k = GRAND[s.size] * (detail ? 1 : 1.3); ctx.scale(k, k); MARKS[mark.id].art(K); });
+   if (detail) {
+     // Felder liegen flach unter allem, Vorrat und Kleinkram stehen zwischen den Häusern; Kleinstes nur nah
+-    for (const f of town.fields) if (!off.fields.includes(f.k)) { ctx.save(); ctx.translate(f.x, f.y); field(acre, f.w, f.h, s.id * 7 + f.k, { grow: life.feld, rich: life.gaben, dry: life.duerr, full: life.voll }); ctx.restore(); }
++    for (const f of town.fields) if (!off.fields.includes(f.k)) { yield; ctx.save(); ctx.translate(f.x, f.y); field(acre, f.w, f.h, s.id * 7 + f.k, { grow: life.feld, rich: life.gaben, dry: life.duerr, full: life.voll }); ctx.restore(); }
+     if (town.store) put(town.store.x, town.store.y, () => { const { k } = town.store; ctx.scale(k, k); stock(K, life.vorrat, life.voll); });
+     // Liegt etwas an, tritt der Kleinkram zurück: in der mittleren Stufe ganz, beim Fest auch die Wäsche
+     const busy = life.fest || life.aufruhr || life.seuche;
+@@ -399,9 +420,9 @@ export function drawVillage(ctx, S, state, s, info, night, detail = 2) {
      if (life.aufruhr) { for (const [k, o] of riot.sperren.entries()) put(o.x, o.y, () => { ctx.scale(o.k, o.k); barricade(K, hash2(s.id, k, 15)); }); if (riot.karren) put(riot.karren.x, riot.karren.y, () => wreck(K)); for (const o of riot.fackeln) put(o.x, o.y, () => torch(K)); }
      const { bay, stage } = town; if (bay) { const l = R - bay.c; for (const [k, t] of (s.size ? [-0.42, 0.4] : [0.12]).entries()) { const x = bay.x * bay.c + bay.v[0] * t * R, y = bay.y * bay.c + bay.v[1] * t * R, m = l * 0.7; items.push({ y: y + Math.max(0, bay.y * m) - 2, go() { jetty(K, x, y, bay.x, bay.y, m); } }); for (const e of s.size > 1 ? [-1, 1] : [k ? -1 : 1]) { const u = m * 0.7 + 1.5, z = e * 10.4; if (inside(R, x + bay.x * u + bay.v[0] * z, y + bay.y * u + bay.v[1] * z, 7, ep === 'mittel' ? 13 : 5)) put(x + bay.x * u + bay.v[0] * z, y + bay.y * u + bay.v[1] * z, () => boat(K, 0, 0, e, k + e)); } } }
      // Landungssteg jenseits des Rings im echten Wasser
@@ -354,6 +449,9 @@ index 8b27328..7fbf609 100644
    }
    // Laternen: am Herzort ein Kranz, sonst vier am geweihten Ort; die Tore bleiben frei, keine ragt in den Anteilsring
    if (shown.has('laternen')) { const n = heart ? [5, 7, 9][s.size] : 4; for (let k = 0; k < n; k++) { const a = ((k + 0.5) / n) * TAU - Math.PI / 2; if (heart && places.tore.some((t) => gapOf(t.a, a) < 0.2)) continue; put(...pulled(R, Math.cos(a) * (R + 2), Math.sin(a) * (R + 2), 3, 12.6), () => wreathLamp(K, heart ? cultLight(life.herz[k % life.herz.length].color) : holy)); } }
+-  items.sort((a, b) => a.y - b.y).forEach((i) => i.go());
++  for (const i of items.sort((a, b) => a.y - b.y)) { yield; i.go(); }
+ }
 diff --git a/src/render/works.js b/src/render/works.js
 index c0e0aea..b02c6f0 100644
 --- a/src/render/works.js

@@ -321,7 +321,7 @@ index 3a19708..241b127 100644
  }
  
 diff --git a/src/render/scenery.js b/src/render/scenery.js
-index 10e7142..fdad69f 100644
+index 10e7142..bb21532 100644
 --- a/src/render/scenery.js
 +++ b/src/render/scenery.js
 @@ -6,6 +6,7 @@
@@ -501,7 +501,7 @@ index 10e7142..fdad69f 100644
  const bloomArt = (ep, night, v, dry) => stamp(`saum${v}${dry ? 'd' : ''}`, ep, night, [-9, -13, 9, 6], (K) => {
    const { M } = K; if (dry) { for (const [x, a] of [[-3, 0.4], [2, 2.6], [0.6, 1.2]]) K.leaf(x, 1 + (v % 2), 6, a + v, ['#a58d6c', '#94806a'][v % 2], 0.3); return; }
    if (ep === 'neu') K.pc(P((p) => poly(p, [[-3.4, -1.6], [3.4, -1.6], [2.8, 3.6], [-2.8, 3.6]])), v % 2 ? M.stone : M.roof2, { lift: 1.2 });
-@@ -374,15 +387,55 @@ const bloomArt = (ep, night, v, dry) => stamp(`saum${v}${dry ? 'd' : ''}`, ep, n
+@@ -374,15 +387,56 @@ const bloomArt = (ep, night, v, dry) => stamp(`saum${v}${dry ? 'd' : ''}`, ep, n
  function hem(c, state, info, r, T) {
    if (!info.lod) return; const n = info.night > 0.5;
    for (const s of state.settlements) {
@@ -544,11 +544,12 @@ index 10e7142..fdad69f 100644
 +    this.blocks.set(key, list); return list;
 +  }
 +  draw(c, state, info, r) {
-+    if (!this.full) return; const { view: v, epoch: ep } = info, n = info.night > 0.5, m = 20, last = WORLD.size / 300 - 1, k = info.lod ? 1 : 1.25, off = this.T.avoid.filter((o) => inBox(v, o.x, o.y, o.r + m)).map((o) => [o.x, o.y, (o.r + 8) ** 2]);
++    // In der Fernsicht genügt die Hälfte, dafür größer
++    if (!this.full) return; const { view: v, epoch: ep } = info, n = info.night > 0.5, m = 20, last = WORLD.size / 300 - 1, far = !info.lod, k = far ? 1.4 : 1, off = this.T.avoid.filter((o) => inBox(v, o.x, o.y, o.r + m)).map((o) => [o.x, o.y, (o.r + 8) ** 2]);
 +    // Gebiete samt Zungen zu ihren Bauwerken bleiben frei
 +    for (const s of state.settlements) if (inBox(v, s.x, s.y, 260)) { const b = rimOf(r, state, s); if (b) { off.push([s.x, s.y, (b.r * 1.06 + 13) ** 2]); for (const o of b.lobes) off.push([s.x + o.x, s.y + o.y, (o.r * 1.1 + 13) ** 2]); } }
 +    for (let j = Math.max(0, Math.floor((v.y0 - m) / 300)); j <= Math.min(last, Math.floor((v.y1 + m) / 300)); j++) for (let i = Math.max(0, Math.floor((v.x0 - m) / 300)); i <= Math.min(last, Math.floor((v.x1 + m) / 300)); i++)
-+      for (const [x, y, hue, q, size, h] of this.block(i, j)) if (h < this.full && inBox(v, x, y, m) && !off.some((o) => (o[0] - x) ** 2 + (o[1] - y) ** 2 < o[2])) petals(hue * 4 + q, ep, n, hue, q).put(c, x, y, size * k);
++      for (const [x, y, hue, q, size, h] of this.block(i, j)) if (h < this.full && !(far && q & 1) && inBox(v, x, y, m) && !off.some((o) => (o[0] - x) ** 2 + (o[1] - y) ** 2 < o[2])) petals(hue * 4 + q, ep, n, hue, q).put(c, x, y, size * k);
 +  }
 +}
 +
@@ -559,7 +560,7 @@ index 10e7142..fdad69f 100644
    const { view: v, pal, epoch: ep } = info, W = WORLD.size, E = 24; if (v.x0 > E + 6 && v.y0 > E + 6 && v.x1 < W - E - 6 && v.y1 < W - E - 6) return; const n = info.night > 0.5, N = (h, k = 0.5) => (n ? tone(h, pal.night, k) : h);
    const ring = (d, e) => { const p = new Path2D(); p.rect(-e, -e, W + e * 2, W + e * 2); p.rect(d, d, W - d * 2, W - d * 2); return p; };
    // Lagenkanten der Bögen, dann der Kasten; nachts leuchtet die Fuge
-@@ -395,33 +448,38 @@ function frame(c, info) {
+@@ -395,33 +449,38 @@ function frame(c, info) {
  // ---------- Einbau ----------
  // renderer.kraftSpin(i) → Drehung der schwebenden Steine am Kraftort i in rad/s (für Prüfungen)
  export function installScenery(renderer) {
