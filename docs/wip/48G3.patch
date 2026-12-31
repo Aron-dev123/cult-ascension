@@ -1,0 +1,793 @@
+diff --git a/src/core/clock.js b/src/core/clock.js
+index 7888273..8d632f4 100644
+--- a/src/core/clock.js
++++ b/src/core/clock.js
+@@ -16,6 +16,16 @@ function nightRate(state) {
+   return r;
+ }
+ 
++// Es wird erst etwas nach Sonnenuntergang Nacht und etwas vor Sonnenaufgang wieder hell: dort ist nightness() 0,5
++const DUSK = Math.asin(0.55) / (Math.PI * 2);
++
++// Sekunden, bis die Nacht anfängt oder aufhört (isNight wechselt), Finsternis und lange Nacht nicht mitgerechnet
++export function untilTurn(state) {
++  const p = state.phase, n = CLOCK.nightFrom, from = n + DUSK, to = 1 - DUSK, r = nightRate(state);
++  const night = p < from ? from - Math.max(p, n) : p < to ? to - p : 1 - p + DUSK, day = p < n ? n - p : p < to ? 0 : n;
++  return (day + night / r) * DAY_LENGTH;
++}
++
+ export function tickClock(state, dt) {
+   state.phase = (state.phase + (dt * (state.phase < CLOCK.nightFrom ? 1 : nightRate(state))) / DAY_LENGTH) % 1;
+   // Die lange Nacht zieht langsam herauf und weicht langsam
+diff --git a/src/core/config.js b/src/core/config.js
+index be9dd04..911a7b3 100644
+--- a/src/core/config.js
++++ b/src/core/config.js
+@@ -368,3 +368,14 @@ export const META = {
+ };
+ 
+ export const OMEN = { offerings: 0.75, think: 0.7, faith: 5 };
++
++// ---------- Warnungen ----------
++// Nur Meldungen an dich, sie ändern nichts am Lauf der Partie
++
++export const WARN = {
++  followers: 8,          // an kleineren Gemeinden lohnt keine Meldung über schwachen Glauben
++  gap: 90,               // Sekunden Ruhe zwischen zwei Meldungen über schwachen Glauben
++  again: 240, calm: 5,   // derselbe Ort erst nach so vielen Sekunden wieder, und wenn der Glaube so weit über der Grenze war
++  echo: 10,              // läuft die Uhr zur Spaltung so bald nach der letzten Meldung neu an, reicht die alte
++  shaky: 5,              // so nah an der Grenze gilt eine Weihe als gefährdet (Glaube und Prozent der Bewohner)
++};
+diff --git a/src/core/data/doctrines.js b/src/core/data/doctrines.js
+index c2ad4ab..197a5d6 100644
+--- a/src/core/data/doctrines.js
++++ b/src/core/data/doctrines.js
+@@ -2,12 +2,13 @@
+ // Platzhalter wie {zorn} füllt named() aus epochs.js mit dem Namen der Epoche.
+ import { DOCTRINE, DOCTRINE_MODS, COMMANDMENT, COMMANDMENT_MODS } from '../config.js';
+ 
+-const less = (factor) => `${Math.round((1 - factor) * 100)} %`;   // 0.7 → „30 %"
++const less = (factor) => `${Math.round((1 - factor) * 100)} %`;   // 0.7 → „30 %"
++const more = (factor) => less(2 - factor);                         // 1.6 → „60 %"
+ 
+ export const DOCTRINES = {
+   wurzel: {
+     name: 'Lehre der Wurzel', motto: 'Wir gehen nicht weg. Wir waren schon immer hier.',
+-    rule: 'Gebäude kosten 20 % weniger. Deine geweihten Orte wehren Abwerbung zur Hälfte ab.',
++    rule: 'Gebäude kosten 20 % weniger. Aus deinen geweihten Orten werben Rivalen nur halb so viele Anhänger ab.',
+     drawback: 'Dein Anführer geht 12 % langsamer.',
+     move: { id: 'fels', name: 'Fels', desc: 'Diese und die nächste Runde nimmst du keinen Schaden.' },
+   },
+@@ -25,20 +26,20 @@ export const DOCTRINES = {
+   },
+   fest: {
+     name: 'Lehre des Festes', motto: 'Erst essen, dann erleuchten.',
+-    rule: 'Du kannst an Orten ein Fest feiern (25 Opfergaben): Glaube +25, Ermüdung weg, 60 s vierfache Mundpropaganda.',
++    rule: 'Du kannst an Orten ein Fest feiern (25 Opfergaben): Glaube +25, alle sind wieder wach, und 60 s lang bringen deine Leute viermal so viele neue mit.',
+     drawback: 'Opfergaben-Einkommen −5 %. Irgendwer muss den Kuchen bezahlen.',
+     move: { id: 'rausch', name: 'Rausch', desc: 'Du ahmst deinen Gegner nach, und der Gleichstand zählt als dein Sieg.' },
+   },
+   schleier: {
+     name: 'Lehre des Schleiers', motto: 'Frag nicht. Du bekämst eine Antwort.',
+     rule: 'Rivalen sehen deine Zahlen nicht und werben dir nur dort jemanden ab, wo dein Glaube unter 65 liegt.',
+-    drawback: 'Mundpropaganda halbiert. Geheimnisse sprechen sich schlecht herum.',
++    drawback: 'Deine Leute bringen von selbst nur halb so viele neue mit. Geheimnisse sprechen sich schlecht herum.',
+     move: { id: 'trugbild', name: 'Trugbild', desc: 'Dein Gegner schlägt blind zu, und seine Haltung verrät diese Runde die Wahrheit.' },
+   },
+   waage: {
+     name: 'Lehre der Waage', motto: 'Jeder hat recht. Manche nur weniger.',
+     rule: `Pakte kosten die Hälfte, gelten doppelt so lange, bringen beiden Seiten ${DOCTRINE.pactOfferings * 60} Opfergaben je Minute und halten auch, wenn du dich erhebst. Bei Entscheidungen siehst du einen dritten Weg.`,
+-    drawback: 'Deine Predigten werben Rivalen nur halb so viele ab.',
++    drawback: 'Deine Predigten werben Rivalen nur halb so viele Anhänger ab.',
+     move: { id: 'ausgleich', name: 'Ausgleich', desc: 'Eure Lebenspunkte werden gemittelt.' },
+   },
+ };
+@@ -47,10 +48,10 @@ export const DOCTRINE_IDS = Object.keys(DOCTRINES);
+ export const FREE_DOCTRINES = ['wurzel', 'glut', 'weg'];
+ 
+ export const COMMANDMENTS = {
+-  teilen: { name: 'Du sollst teilen', desc: 'Mundpropaganda ×1,6, aber Opfergaben −10 %.' },
++  teilen: { name: 'Du sollst teilen', desc: `Mundpropaganda: Deine Leute bringen von selbst ${more(COMMANDMENT_MODS.teilen.wordOfMouth)} mehr neue mit. Dafür Opfergaben −10 %.` },
+   wachen: { name: 'Du sollst wachen', desc: `Deine Gebäude an Orten mit Glaube ab ${COMMANDMENT.guardFaith} überstehen je einmal {zorn.akk}.` },
+   wandern: { name: 'Du sollst wandern', desc: 'Alle 40 s bricht aus deinem Herzort ein bekehrter Pilger in den nächsten fremden Ort auf.' },
+-  schweigen: { name: 'Du sollst schweigen', desc: 'Rivalen werben dir nur halb so viele ab. Deine eigenen Predigten wirken 18 % schwächer.' },
++  schweigen: { name: 'Du sollst schweigen', desc: 'Rivalen werben dir nur halb so viele Anhänger ab. Deine eigenen Predigten wirken 18 % schwächer.' },
+   bauen: { name: 'Du sollst bauen', desc: 'Ausbau kostet 35 % weniger, Bauzeit halbiert.' },
+   fuerchten: { name: 'Du sollst fürchten', desc: `{zorn}, {zwietracht} und {wegbruch} kosten ${less(COMMANDMENT_MODS.fuerchten.dreadCost)} weniger. Jeder Einsatz kostet dich überall ${COMMANDMENT.dreadFaith} Glaube.` },
+   erinnern: { name: 'Du sollst erinnern', desc: 'Stirbst du, verlierst du nur halb so viele Anhänger. Ruinen wirken wie ein halbes Gebäude weiter.' },
+diff --git a/src/core/data/events.js b/src/core/data/events.js
+index 0b4bd45..6769138 100644
+--- a/src/core/data/events.js
++++ b/src/core/data/events.js
+@@ -6,7 +6,7 @@ export const EVENT_TEXT = {
+     fest: (s) => `In ${s} wird das Erntefeuer entzündet. Die Herzen sind offen.`,
+     pilger: 'Eine Sippe auf Wanderschaft zieht durchs Land.',
+     komet: 'Ein Feuerstern zieht über den Himmel!',
+-    duerre: 'Dürre! Die Vorräte schrumpfen.',
++    duerre: 'Dürre! Die Opfergaben schrumpfen.',
+     finsternis: 'Die Sonne wird gefressen! Solange es dunkel ist, kosten Wunder die Hälfte.',
+     fund: 'Zwischen den Felsen glitzert etwas. Wer zuerst da ist, dem gehört es.',
+     aufstand: (s) => `In ${s} rufen sie: „Wo ist euer Prophet, wenn man ihn braucht?"`,
+@@ -17,7 +17,7 @@ export const EVENT_TEXT = {
+     fest: (s) => `Markttag in ${s}. Die Leute sind gesellig und neugierig.`,
+     pilger: 'Ein Pilgerzug kommt über die Pässe.',
+     komet: 'Ein Komet steht am Himmel! Man flüstert von Zeichen.',
+-    duerre: 'Missernte! Die Vorräte schrumpfen.',
++    duerre: 'Missernte! Die Opfergaben schrumpfen.',
+     finsternis: 'Sonnenfinsternis! Solange es dunkel ist, kosten Wunder die Hälfte.',
+     fund: 'Ein Köhler hat eine alte Truhe gesehen. Wer zuerst da ist, dem gehört sie.',
+     aufstand: (s) => `Mistgabeln in ${s}! Die Menge will jemanden sprechen. Sofort.`,
+diff --git a/src/core/data/personalities.js b/src/core/data/personalities.js
+index 10b39db..f458340 100644
+--- a/src/core/data/personalities.js
++++ b/src/core/data/personalities.js
+@@ -113,7 +113,7 @@ export const PERSONALITIES = {
+   },
+   prasser: {
+     name: 'Prasser',
+-    desc: 'Kauft Gunst und Gefolgschaft mit Festen und Geschenken. In der Dürre schwach.',
++    desc: 'Kauft sich Anhänger mit Festen und Geschenken. In mageren Zeiten schwach.',
+     free: 1.3, steal: 0.9, build: 1.1, power: 1.2, duel: 0.3, peace: 0.7, treachery: 0.15,
+     duelStyle: [0.4, 0.2, 0.4],
+     spread: 0.7, care: 1.0, rise: 1.06, disrupt: 0.8, generous: 2.0, mood: 'mild',
+diff --git a/src/core/data/stories.js b/src/core/data/stories.js
+index fd35e1b..97347ce 100644
+--- a/src/core/data/stories.js
++++ b/src/core/data/stories.js
+@@ -289,7 +289,7 @@ export const VARIANTS = {
+     fest: ['{s} feiert, weil die Beeren reif sind. Oder überreif. Die Stimmung ist bestens.', 'In {s} wird getrommelt, bis die Nachbarn mittrommeln. Alle hören gern zu.'],
+     pilger: ['Eine Sippe sucht ein neues Feuer. Höflich, aber mit viel Gepäck.', 'Wanderer kommen über den Hügel. Sie fragen nach dem Weg und nach dem Sinn.'],
+     komet: ['Ein Stern mit Schweif! Die Alten sagen, der sei schon immer zu spät gekommen.', 'Am Himmel brennt etwas und fällt nicht herunter. Das gibt zu denken.'],
+-    duerre: ['Der Fluss ist nur noch eine Meinung. Dürre! Die Vorräte schrumpfen.', 'Kein Regen, kein Korn. Die Gruben leeren sich schneller, als man zählen kann.'],
++    duerre: ['Der Fluss ist nur noch eine Meinung. Dürre! Die Opfergaben schrumpfen.', 'Kein Regen, kein Korn. Die Opfergaben schrumpfen schneller, als man zählen kann.'],
+     finsternis: ['Jemand hat die Sonne zugedeckt! Solange es dunkel ist, kosten Wunder die Hälfte.', 'Mittag ohne Licht. Die Ziegen gehen schlafen. Wunder kosten jetzt die Hälfte.'],
+     fund: ['Ein Fuchs hat etwas Glänzendes ausgegraben. Es gehört dem, der zuerst da ist.', 'Kinder erzählen von einem Loch voller Glitzer. Wer zuerst kommt, darf hineingreifen.'],
+     aufstand: ['In {s} trommeln sie, aber nicht vor Freude. Man will ein Wort hören. Jetzt.', '{s} murrt so laut, dass die Vögel umziehen.'],
+@@ -300,7 +300,7 @@ export const VARIANTS = {
+     fest: ['In {s} ist Kirmes. Der Bürgermeister hat den Hut verloren und ist sehr zugänglich.', '{s} feiert die Ernte mit drei Spielleuten, die einander nicht mögen. Die Ohren sind offen.'],
+     pilger: ['Pilger mit Blasen an den Füßen und Fragen im Kopf sind unterwegs.', 'Ein Pilgerzug singt sich durchs Land. Den Text kennt nur die erste Reihe.'],
+     komet: ['Ein Schweifstern! Drei Gelehrte erklären ihn, jeder anders.', 'Am Himmel steht ein Komet. Die Leute schauen hoch und dann zu ihren Propheten.'],
+-    duerre: ['Das Korn ist kurz geblieben, die Gesichter lang. Missernte! Die Vorräte schrumpfen.', 'Hagel, Käfer und schlechte Laune: Missernte. Die Vorräte schrumpfen.'],
++    duerre: ['Das Korn ist kurz geblieben, die Gesichter lang. Missernte! Die Opfergaben schrumpfen.', 'Hagel, Käfer und schlechte Laune: Missernte. Die Opfergaben schrumpfen.'],
+     finsternis: ['Die Sonne schließt mitten am Tag. Solange es dunkel ist, kosten Wunder die Hälfte.', 'Sonnenfinsternis! Der Nachtwächter ist verwirrt, und Wunder kosten die Hälfte.'],
+     fund: ['Im Wald steht eine Kiste ohne Besitzer. Das ändert sich, sobald jemand ankommt.', 'Ein Fuhrmann hat etwas Schweres verloren und schämt sich. Wer es zuerst findet, behält es.'],
+     aufstand: ['{s} hat eine Liste mit Beschwerden. Sie ist an die Tür genagelt. An deine, sagen viele.', 'In {s} läuten sie Sturm. Man will reden, und zwar laut.'],
+@@ -324,7 +324,7 @@ export const VARIANTS = {
+     aufruhr: ['Der Aufstand in {s} hat dich jeden fünften Anhänger dort gekostet.', '{s} hat vergeblich auf dich gewartet. Jeder fünfte Anhänger dort ist gegangen.', 'In {s} ist die Geduld aus. Jeder fünfte Anhänger dort sucht sich etwas Neues.'],
+     geheilt: ['{s} ist geheilt. Die Menschen jubeln dir zu!', '{s} steht wieder auf und will dich umarmen. Alle auf einmal.', 'In {s} ist die Seuche vorbei. Man benennt eine Suppe nach dir.'],
+     geweiht: ['{s} ist dir geweiht.', '{s} gehört jetzt zu dir, mit allen Hühnern.', 'In {s} hängt dein Zeichen über jeder Tür. {s} ist dir geweiht.', '{s} hat sich entschieden: für dich.'],
+-    entweiht: ['{s} ist nicht länger geweiht.', '{s} nimmt dein Zeichen von der Tür. Der Ort ist nicht länger geweiht.', 'In {s} schaut man an dir vorbei. Die Weihe ist dahin.'],
++    entweiht: ['{s} ist nicht länger geweiht.', '{s} nimmt dein Zeichen von der Tür, die Weihe ist dahin.', 'In {s} schaut man an dir vorbei, die Weihe ist weg.'],
+     rueckkehr: ['Du kehrst in {s} zurück!', 'In {s} klopft es von innen. Du bist wieder da!', '{s} staunt: Du bist zurück und möchtest frühstücken.'],
+     zwietracht: ['Jemand sät Zweifel in {s}! Glaube −{n}.', 'In {s} flüstert es hinter jeder Hand. Glaube −{n}.', '{s} glaubt plötzlich an das Gegenteil. Glaube −{n}.'],
+   },
+diff --git a/src/core/data/traits.js b/src/core/data/traits.js
+index 50cb3e3..49621a8 100644
+--- a/src/core/data/traits.js
++++ b/src/core/data/traits.js
+@@ -4,7 +4,7 @@ import { DISCIPLE } from '../config.js';
+ export const TRAITS = {
+   redner: { name: 'Redner', desc: 'Predigt alle 12 s mit halber Kraft.', quip: 'Redet gern. Hört nie auf. Perfekt.' },
+   heiler: { name: 'Heiler', desc: 'Keine Seuche am Ort, Glaubensziel +10.', quip: 'Hat warme Hände und kalte Umschläge.' },
+-  waechter: { name: 'Wächter', desc: 'Abwerbung dort −60 %. Hält den Thron mit 80 % Tempo, andere Jünger nur mit 50 %.', quip: 'Steht. Schaut. Mehr braucht es oft nicht.' },
++  waechter: { name: 'Wächter', desc: 'Rivalen werben dir dort 60 % weniger Anhänger ab. Hält den Thron mit 80 % Tempo, andere Jünger nur mit 50 %.', quip: 'Steht. Schaut. Mehr braucht es oft nicht.' },
+   baumeister: { name: 'Baumeister', desc: 'Gebäude im Umkreis 300: Bau und Ausbau −30 %, Wirkung +25 %.', quip: 'Kann eine Wand ansehen, bis sie gerade steht.' },
+   spaeher: { name: 'Späher', desc: 'Zeigt Absichten der Rivalen im Umkreis 700. Hinweise im Duell stimmen öfter.', quip: 'War schon da, bevor du gerufen hast.' },
+   haendler: { name: 'Händler', desc: `+${DISCIPLE.haendler.offerings * 60} Opfergaben je Minute. Fundorte werden ${DISCIPLE.haendler.early} s früher gemeldet.`, quip: 'Verkauft dir deine eigene Sandale. Mit Gewinn.' },
+diff --git a/src/core/diplomacy.js b/src/core/diplomacy.js
+index 4711d82..e0d75fa 100644
+--- a/src/core/diplomacy.js
++++ b/src/core/diplomacy.js
+@@ -77,7 +77,15 @@ export function renouncePact(state, a, b) {
+   addFaithEverywhere(state, a, -DIPLO.breakFaith);
+ }
+ 
++// Deine abgelaufenen Pakte austragen und melden (die der Rivalen gelten einfach nicht mehr)
++function expirePacts(state) {
++  const me = state.cults[0], over = Object.keys(me.pacts).filter((k) => me.pacts[k] <= state.time), names = [];
++  for (const k of over) { delete me.pacts[k]; if (state.cults[k].alive) names.push(state.cults[k].leaderName); }
++  if (names.length) logMsg(state, `${names.length === 1 ? 'Der Pakt' : 'Die Pakte'} mit ${new Intl.ListFormat('de').format(names)} ${names.length === 1 ? 'ist' : 'sind'} abgelaufen. Ab jetzt werbt ihr euch wieder Anhänger ab.`, 'warn');
++}
++
+ export function tickDiplomacy(state) {
++  expirePacts(state);
+   for (const c of state.cults) {
+     if (!c.alive || !c.ai?.betray) continue;
+     const { target, at } = c.ai.betray;
+diff --git a/src/core/economy.js b/src/core/economy.js
+index 7587b70..26b5387 100644
+--- a/src/core/economy.js
++++ b/src/core/economy.js
+@@ -1,6 +1,6 @@
+ // Wirtschaft: Was ein Ort, ein Gebäude und ein Kult je Sekunde bringen. Nur Rechnen, nichts ändern.
+ // Die Simulation (sim.js) und die Anzeige (incomeOf in info.js) benutzen dieselben Formeln.
+-import { SPREAD, INCOME, BUILD, FAITH, DOCTRINE, POWERS, EPOCH_RULES, DISCIPLE } from './config.js';
++import { SPREAD, INCOME, BUILD, FAITH, PREACH, DOCTRINE, POWERS, EPOCH_RULES, DISCIPLE } from './config.js';
+ import { unaffiliated } from './state.js';
+ import { coverage, buildingStats, isDone, noCover } from './buildings.js';
+ import { mult, stealFactor } from './doctrine.js';
+@@ -11,6 +11,12 @@ import { inNet } from './network.js';
+ // Anteil der Gemeinde, der bei schwachem Glauben je Sekunde geht
+ export const defectRate = (faith) => (faith < FAITH.defectBelow ? FAITH.defectRate * ((FAITH.defectBelow - faith) / FAITH.defectBelow) : 0);
+ 
++// So viel Müdigkeit vergeht je Sekunde, nahe einem eigenen Heilhaus doppelt so schnell. c: Gebäude-Wirkung am Ort
++export const restRate = (c) => PREACH.fatigueDecayPerSec * (c?.heilhaus > 0 ? BUILD.heilhaus.fatigue : 1);
++
++// Sekunden, bis die Zuhörer hier wieder ganz wach sind
++export const restTime = (state, s, cid) => (s.fatigue[cid] || 0) / restRate(coverage(state, s)[s.id][cid]);
++
+ // Ungebundene, die Mundpropaganda und Tempel dieses Kults hier je Sekunde gewinnen.
+ // c: Gebäude-Wirkung am Ort aus coverage()
+ export function conversion(state, s, cid, c, free = unaffiliated(s)) {
+diff --git a/src/core/faith.js b/src/core/faith.js
+index a1b0f93..bc5e57d 100644
+--- a/src/core/faith.js
++++ b/src/core/faith.js
+@@ -1,6 +1,6 @@
+ // Glaube: Zielwert mit Aufschlüsselung, Abfall, Ketzerei.
+ import { FAITH, BUILD, DISCIPLE, HERESY, OMEN, EPOCH_RULES } from './config.js';
+-import { logMsg, createSplinter } from './state.js';
++import { logMsg, createSplinter, canSplinter } from './state.js';
+ import { coverage, noCover } from './buildings.js';
+ import { aidePower } from './disciples.js';
+ import { inNet } from './network.js';
+@@ -40,12 +40,18 @@ export function tickFaith(state, s, cid, c, dt) {
+   s.faith[cid] = f + Math.sign(d) * Math.min(Math.abs(d), speed);
+ }
+ 
++const restless = (s, cid) => s.f[cid] >= HERESY.minFollowers && s.faith[cid] < HERESY.faithBelow;
++const patience = (state, cid) => HERESY.time * mult(state.cults[cid], 'heresyTime');
++
++// Sekunden bis zur Spaltung, null = hier droht keine
++export const heresyLeft = (state, s, cid) => (restless(s, cid) && canSplinter(state) ? Math.max(0, patience(state, cid) - (s.heresy[cid] || 0)) : null);
++
+ // Lange schwacher Glaube in einer großen Gemeinde führt zur Spaltung.
+ export function tickHeresy(state, s, dt) {
+   for (const k in s.f) {
+-    const weak = s.f[k] >= HERESY.minFollowers && s.faith[k] < HERESY.faithBelow;
++    const weak = restless(s, k);
+     const t = Math.max(0, (s.heresy[k] || 0) + (weak ? dt : -dt));
+-    if (weak && t >= HERESY.time * mult(state.cults[k], 'heresyTime')) split(state, state.cults[k], s);
++    if (weak && t >= patience(state, k)) split(state, state.cults[k], s);
+     else if (t > 0) s.heresy[k] = t;
+     else delete s.heresy[k];
+   }
+diff --git a/src/core/info.js b/src/core/info.js
+index 9a92f8d..d24d6bc 100644
+--- a/src/core/info.js
++++ b/src/core/info.js
+@@ -6,11 +6,11 @@ import { BUILDING_TYPES, unlockLevel, isUnlocked, isDone } from './buildings.js'
+ import { POWER_IDS } from './powers.js';
+ import { hasBlessing } from './meta.js';
+ 
+-export { faithTarget } from './faith.js';
++export { faithTarget, heresyLeft } from './faith.js';
+ export { atThrone, riseClaim, riseStatus, throneOf } from './rise.js';
+-export { holyStatus, netRoads } from './network.js';
++export { holyStatus, netGap, netRoads } from './network.js';
+ export { knowsNumbers } from './doctrine.js';
+-export { incomeOf } from './economy.js';
++export { incomeOf, restTime } from './economy.js';
+ 
+ // Was wird als Nächstes frei? { kind: 'buildings'|'powers', id, name, at, left } oder null. only: nur diese Art
+ export function nextUnlock(state, cid, only = null) {
+@@ -50,7 +50,7 @@ export function intentText(state, cult) {
+     case 'stoeren': return `Will ${i.cid === 0 ? 'deine Erhebung' : `die Erhebung von ${who}`} stören`;
+     case 'angriff': return `Will ${who ?? 'einen Rivalen'}${place ? ` bei ${place}` : ''} mit einem Wunder treffen`;
+     case 'heilen': return `Eilt nach ${place}, um die Seuche zu heilen`;
+-    case 'geschenk': return `Bringt dem Herrn von ${place} Geschenke`;
++    case 'geschenk': return `Bringt Geschenke an den Hof von ${place}`;
+     case 'duell': return `Sucht das Duell gegen ${who}`;
+     default: return 'Wartet ab';
+   }
+diff --git a/src/core/network.js b/src/core/network.js
+index 75b05d8..0e633c8 100644
+--- a/src/core/network.js
++++ b/src/core/network.js
+@@ -10,7 +10,8 @@ function tickHoly(state, s, dt) {
+     const cid = +k;
+     const share = s.f[k] / Math.max(1, s.pop);
+     if (s.holy === cid) {
+-      if (share < HOLY.loseShare || s.faith[k] < HOLY.loseFaith) unhallow(state, s);
++      if (share < HOLY.loseShare) unhallow(state, s, `Dir folgen dort weniger als ${Math.round(HOLY.loseShare * 100)} %.`);
++      else if (s.faith[k] < HOLY.loseFaith) unhallow(state, s, `Der Glaube ist unter ${HOLY.loseFaith} gefallen.`);
+       continue;
+     }
+     const good = share >= HOLY.share && s.faith[k] >= HOLY.faith && state.cults[cid].alive;
+@@ -22,18 +23,18 @@ function tickHoly(state, s, dt) {
+ }
+ 
+ function hallow(state, s, cid) {
+-  if (s.holy !== null) unhallow(state, s);
++  if (s.holy !== null) unhallow(state, s, `Dort gilt jetzt das Zeichen von ${state.cults[cid].leaderName}.`);
+   s.holy = cid;
+   delete s.holyT[cid];
+   state.fx.push({ type: 'holy', cid, sid: s.id, x: s.x, y: s.y });
+   if (cid === 0) logMsg(state, variants('geweiht', state, { s: s.name }), 'good');
+ }
+ 
+-function unhallow(state, s) {
++function unhallow(state, s, why) {
+   const cid = s.holy;
+   s.holy = null;
+   state.fx.push({ type: 'unholy', cid, sid: s.id, x: s.x, y: s.y });
+-  if (cid === 0) logMsg(state, variants('entweiht', state, { s: s.name }), 'bad');
++  if (cid === 0) logMsg(state, `${variants('entweiht', state, { s: s.name })} ${why}`, 'bad');
+ }
+ 
+ const holyPlaces = (state, cid) => state.settlements.filter((s) => s.holy === cid);
+@@ -75,15 +76,16 @@ function aiHeart(state, c) {
+ 
+ // ---------- Pilgernetz ----------
+ 
+-const isCut = (state, r) => r.cut > state.time;
++const isCut = (state, r, at = state.time) => r.cut > at;
+ 
+ // Breitensuche vom Herzort über unbeschädigte Straßen und eigene geweihte Orte.
+ // Die Lehre des Weges darf dabei je einen Ort überspringen, der niemandem geweiht ist.
+-export function findNet(state, cult) {
++// at = Zeitpunkt, zu dem die Straßen gelten (gesperrte heilen von selbst)
++export function findNet(state, cult, at = state.time) {
+   const heart = state.settlements[cult.heart];
+   if (!heart || heart.holy !== cult.id) return [];
+   const links = state.settlements.map(() => []);
+-  for (const r of state.roads) if (!isCut(state, r)) { links[r.a].push(r.b); links[r.b].push(r.a); }
++  for (const r of state.roads) if (!isCut(state, r, at)) { links[r.a].push(r.b); links[r.b].push(r.a); }
+   const seen = new Set([heart.id]), todo = [heart.id];
+   const visit = (id) => { if (!seen.has(id)) { seen.add(id); todo.push(id); } };
+   while (todo.length) {
+@@ -96,6 +98,14 @@ export function findNet(state, cult) {
+   return [...seen].sort((a, b) => a - b);
+ }
+ 
++// Warum hängt ein geweihter Ort nicht am Netz?
++export function netGap(state, cult, sid) {
++  const heart = state.settlements[cult.heart];
++  if (heart?.holy !== cult.id) return heart ? `Der Herzort ${heart.name} ist nicht geweiht` : 'Du hast noch keinen Herzort';
++  const healed = state.roads.filter((r) => isCut(state, r)).map((r) => r.cut).sort((a, b) => a - b).find((t) => findNet(state, cult, t).includes(sid));
++  return healed ? `Der Weg ist unterbrochen, noch ${Math.ceil(healed - state.time)} s` : 'Auf dem Weg zum Herzort fehlt ein geweihter Ort';
++}
++
+ export function updateNet(state, cult) {
+   const net = findNet(state, cult);
+   for (const sid of net) {
+@@ -103,8 +113,8 @@ export function updateNet(state, cult) {
+     const s = state.settlements[sid];
+     state.fx.push({ type: 'netlink', cid: cult.id, sid, x: s.x, y: s.y });
+   }
+-  const lost = cult.net.filter((sid) => !net.includes(sid) && state.settlements[sid].holy === cult.id).length;
+-  if (lost && cult.isPlayer) logMsg(state, lost === 1 ? 'Ein geweihter Ort hat die Verbindung zum Pilgernetz verloren.' : `${lost} geweihte Orte haben die Verbindung zum Pilgernetz verloren.`, 'bad');
++  const lost = cult.net.filter((sid) => !net.includes(sid) && state.settlements[sid].holy === cult.id);
++  if (lost.length && cult.isPlayer) logMsg(state, `${lost.length === 1 ? `${state.settlements[lost[0]].name} hat` : `${lost.length} geweihte Orte haben`} die Verbindung zum Pilgernetz verloren: ${netGap(state, cult, lost[0])}.`, 'bad');
+   cult.net = net;
+   cult.stats.maxNet = Math.max(cult.stats.maxNet, net.length);
+ }
+diff --git a/src/core/rumors.js b/src/core/rumors.js
+index 1b56d38..8fd82a5 100644
+--- a/src/core/rumors.js
++++ b/src/core/rumors.js
+@@ -189,6 +189,12 @@ function rumorsFor(state, d) {
+ 
+ export function rumorText(state, r, vals, opening = '') { return (r.epoch === 'alle' ? opening : '') + fill(r.text, vals); }
+ 
++// Stimmt die Tat noch? Freibrief, Weihe und Rang können inzwischen wieder weg sein
++function stillTrue(state, d) {
++  const s = state.settlements[d.sid];
++  return d.what === 'freibrief' ? s.lord?.charter === d.who : d.what === 'weihe' ? s.holy === d.who : d.what === 'aufstieg' ? state.cults[d.who].tier >= d.n : true;
++}
++
+ function tickRumors(state, tale) {
+   if (state.time < tale.rumorAt) return;
+   // Gewicht: wichtig, frisch, noch nicht erzählt; Taten von dir und an dir gehen vor
+@@ -205,10 +211,13 @@ function tickRumors(state, tale) {
+       const starts = OPENINGS[state.epoch].filter((o) => o !== tale.last.opening);
+       const opening = r.epoch === 'alle' ? pick(tale, starts) : '';
+       if (opening) tale.last.opening = opening;
+-      const text = rumorText(state, r, vals, opening);
+-      state.rumors.push({ t: state.time, text, cid: d.who, sid: d.sid ?? null });
+-      if (state.rumors.length > TALE.rumors) state.rumors.shift();
+-      state.fx.push({ type: 'rumor', text, cid: d.who, sid: d.sid ?? null });
++      // Überholtes bleibt ungesagt. Die Würfel davor und danach fallen trotzdem, sonst verschöben sich die Wunderlinge
++      if (stillTrue(state, d)) {
++        const text = rumorText(state, r, vals, opening);
++        state.rumors.push({ t: state.time, text, cid: d.who, sid: d.sid ?? null });
++        if (state.rumors.length > TALE.rumors) state.rumors.shift();
++        state.fx.push({ type: 'rumor', text, cid: d.who, sid: d.sid ?? null });
++      }
+       tale.rumorAt = state.time + range(tale, ...TALE.rumorGap);
+       return;
+     }
+diff --git a/src/core/sim.js b/src/core/sim.js
+index 2102184..5af6f22 100644
+--- a/src/core/sim.js
++++ b/src/core/sim.js
+@@ -1,6 +1,6 @@
+ // Simulationsschritt: Uhr, Bewegung, Predigten, Wanderer (30×/s); Glaube, Einkommen und alle
+ // Regelsysteme (alle 0,5 s in econTick).
+-import { SIM, LEADER, WORLD, BUILD, PREACH, TIERS, COMMANDMENT } from './config.js';
++import { SIM, LEADER, WORLD, BUILD, TIERS, COMMANDMENT } from './config.js';
+ import { rand, pick } from './rng.js';
+ import { unaffiliated, followersOf, addFollowers, addFaithEverywhere, dominantCult, nearest, addWanderer, logMsg, dist } from './state.js';
+ import { tickClock } from './clock.js';
+@@ -8,7 +8,7 @@ import { tickAI } from './ai.js';
+ import { speedOf } from './ai/mind.js';
+ import { tickDiplomacy } from './diplomacy.js';
+ import { declineChallenge } from './duel.js';
+-import { doPreach, convertWanderer, inPreachRange, canPreachAt } from './actions.js';
++import { doPreach, convertWanderer, inPreachRange, canPreach } from './actions.js';
+ import { coverage, buildingStats, noCover, isDone, checkUnlocks, leaveRuin } from './buildings.js';
+ import { tickEvents, tickSpot } from './events.js';
+ import { tickDecisions } from './decisions.js';
+@@ -17,10 +17,11 @@ import { moveDisciples, tickDisciples } from './disciples.js';
+ import { moveToward, cutSlow } from './movement.js';
+ import { tickFaith, tickHeresy } from './faith.js';
+ import { tickNetwork } from './network.js';
+-import { buildingIncome, conversion, cultIncome, defectRate, placeIncome } from './economy.js';
++import { buildingIncome, conversion, cultIncome, defectRate, placeIncome, restRate } from './economy.js';
+ import { tickEpoch, winterNight } from './epochrules.js';
+ import { tickRise, endCult, leaveBunds } from './rise.js';
+ import { tickTales, variants } from './rumors.js';
++import { tickWarnings } from './warnings.js';
+ import { POWER_IDS } from './powers.js';
+ 
+ const WANDER_SPEED = 45;
+@@ -75,7 +76,9 @@ function updateLeader(state, cult, dt) {
+   L.channel += dt;
+   if (L.channel < LEADER.preachTime) return;
+   // Ein inzwischen geschlossener Pakt, Schleier oder Freibrief verhindert die Predigt
+-  if (canPreachAt(state, cult.id, s.id)) doPreach(state, cult.id, s);
++  const may = canPreach(state, cult.id, s.id);
++  if (may.ok) doPreach(state, cult.id, s);
++  else if (cult.isPlayer) logMsg(state, `Deine Predigt in ${s.name} fällt aus. ${may.reason}.`, 'warn');
+   L.task = null;
+   L.channel = 0;
+ }
+@@ -165,13 +168,14 @@ export function econTick(state, dt) {
+   tickEpoch(state, dt);
+   tickRise(state, dt);
+   if (state.scars.some((r) => r.until <= state.time)) state.scars = state.scars.filter((r) => r.until > state.time);
++  tickWarnings(state);
+   tickTales(state, dt);
+ }
+ 
+ function tickSettlement(state, s, cover, income, dt) {
+   const inn = Object.values(cover).some((c) => c.herberge > 0);
+-  // Ermüdung durch Predigten klingt ab, nahe einem eigenen Heilhaus doppelt so schnell
+-  for (const k in s.fatigue) s.fatigue[k] = Math.max(0, s.fatigue[k] - PREACH.fatigueDecayPerSec * (cover[k]?.heilhaus > 0 ? BUILD.heilhaus.fatigue : 1) * dt);
++  // Ermüdung durch Predigten klingt ab
++  for (const k in s.fatigue) s.fatigue[k] = Math.max(0, s.fatigue[k] - restRate(cover[k]) * dt);
+   if (s.pop < s.cap * (inn ? 1 + BUILD.herberge.capBonus : 1)) s.pop += s.pop * (SIM.popGrowthPerMin / 60) * dt;
+   winterNight(state, s, dt);
+ 
+diff --git a/src/core/state.js b/src/core/state.js
+index 8460fc8..95c7efa 100644
+--- a/src/core/state.js
++++ b/src/core/state.js
+@@ -215,10 +215,13 @@ function addRivals(state, start) {
+ 
+ const minDist = (s, list) => Math.min(...list.map((o) => dist(o, s)));
+ 
++// Ist auf der Karte noch Platz für Abtrünnige?
++export const canSplinter = (state) => !!freeColor(state) && state.cults.filter((c) => c.alive && c.splinter).length < HERESY.maxSplinters;
++
+ // Ketzerei: ein Teil der Anhänger spaltet sich als eigener KI-Kult ab.
+ export function createSplinter(state, parent, s) {
++  if (!canSplinter(state)) return null;
+   const color = freeColor(state);
+-  if (!color || state.cults.filter((c) => c.alive && c.splinter).length >= HERESY.maxSplinters) return null;
+   const ep = EPOCHS[state.epoch];
+   const leaderName = pick(state, ep.leaders.filter((n) => !state.cults.some((c) => c.leaderName === n))) || 'Abtrünniger';
+   const personality = pick(state, ['eiferer', 'intrigant', 'spiegel']);
+diff --git a/src/game/fx.js b/src/game/fx.js
+index 0a372f5..5a707a5 100644
+--- a/src/game/fx.js
++++ b/src/game/fx.js
+@@ -12,7 +12,17 @@ const SEEN = new Set(['build', 'destroy', 'ruin', 'fire', 'feast', 'gift', 'cut'
+ const FORYOU = new Set(['drohung', 'triumph', 'erhebung']);
+ const BUZZ = { unlock: 18, holy: 25, decision: 20, ascend: [30, 50, 70], rise: [60, 60, 60, 60, 140], riseAct: [40, 60, 90], riseHit: 90, death: 160, scandal: [60, 40, 60], betray: 80, victory: [60, 60, 60, 60, 240], defeat: 260 };
+ 
++// Ein Hinweis mit swing zeigt auf einen Ort: Liegt der außerhalb des Bilds oder hinter einer Karte, schwenkt die Karte einmal hin
++function swing(g) {
++  const { tip, el } = g.coach, a = g.area, { cam, ui } = g;
++  if (!tip?.swing || !tip.at || tip.at === g.swung || el || !a || ui.build || ui.target) return;
++  g.swung = tip.at;
++  const x = (tip.at.x - cam.x) * cam.zoom + cam.w / 2, y = (tip.at.y - cam.y) * cam.zoom + cam.h / 2, r = 40;
++  if (x < a.x0 + r || x > a.x1 - r || y < a.y0 + r || y > a.y1 - r) g.focus(tip.at.x, tip.at.y);
++}
++
+ export function handleFx(g) {
++  swing(g);
+   const { state, hud, sound, ui, cam } = g, me = 0;
+   const visible = (e) => e.x !== undefined && Math.abs(e.x - cam.x) * cam.zoom < cam.w / 2 && Math.abs(e.y - cam.y) * cam.zoom < cam.h / 2;
+   const name = (cid) => state.cults[cid].leaderName;
+diff --git a/src/ui/build.js b/src/ui/build.js
+index c14210c..f72230d 100644
+--- a/src/ui/build.js
++++ b/src/ui/build.js
+@@ -16,7 +16,7 @@ const perMin = (v) => dec(v * 60, 0);
+ export function effect(state, type, m = 1) {
+   const c = BUILD[type];
+   switch (type) {
+-    case 'altar': return `Glaube +${Math.round(c.faith * m)} in der Nähe, ${state.epoch === 'stamm' ? 'hält Orte nachts hell' : `Mundpropaganda ×${dec(1 + (c.wordOfMouth - 1) * m)}`}.`;
++    case 'altar': return `Glaube +${Math.round(c.faith * m)} in der Nähe, ${state.epoch === 'stamm' ? 'hält Orte nachts hell' : `Mundpropaganda ×${dec(1 + (c.wordOfMouth - 1) * m)}: Deine Leute bringen von selbst mehr neue mit`}.`;
+     case 'tempel': return `Bekehrt nach und nach Freie (folgen noch niemandem), Glaube +${Math.round(c.faith * m)}, ${perMin(c.offerings * m)} Opfergaben je Minute.`;
+     case 'statue': return `Ab ${perMin(c.influence * m)} Einfluss je Minute${state.epoch === 'neu' ? ', öffnet dein Sendegebiet' : ', halbiert den Druck der Rivalen'}.`;
+     case 'herberge': return `Lockt Wanderer an und bekehrt sie. Orte dürfen ${pct(c.capBonus)} größer werden.`;
+@@ -91,11 +91,12 @@ function wrath(state, b) {
+ }
+ 
+ export const ACTS = ['Der Ruf', 'Die Zeichen', 'Die lange Nacht'];
++export const actName = (k) => `Akt ${k + 1}: ${ACTS[k]}`;
+ function throneCard(state, b, top) {
+   const mine = b.cid === 0, own = state.cults[b.cid], r = riseStatus(state, b.cid), here = atThrone(state.cults[0], b);
+   if (r) {
+     return `${top}<div class="scroll"><p>${mine ? 'Bleib in seinem Lichtkreis, bis die Erhebung vollendet ist.' : `${esc(own.leaderName)} erhebt sich hier. Wer im Lichtkreis steht, bremst um ${pct(RISE.disturb)}.`}</p>
+-      <div class="tags">${tag('thron', `${Math.floor(r.p)} von 100`, 'gold')}${tag('uhr', ACTS[r.act])}${r.held ? tag('haken', r.held === 'leader' ? 'gehalten' : 'ein Jünger hält ihn') : tag('zu', 'unbewacht', 'bad')}${r.disturb ? tag('zorn', `${r.disturb} Störer`, 'bad') : ''}</div>
++      <div class="tags">${tag('thron', `${Math.floor(r.p)} von 100`, 'gold')}${tag('uhr', actName(r.act))}${r.held ? tag('haken', r.held === 'leader' ? (mine ? 'du hältst ihn' : 'wird gehalten') : 'ein Jünger hält ihn') : tag('zu', 'unbewacht', 'bad')}${r.disturb ? tag('zorn', `${r.disturb} Störer`, 'bad') : ''}</div>
+       ${here ? `<p class="fine">${icon('ich', 'ink')} ${mine ? 'Du stehst im Lichtkreis.' : 'Du stehst im Lichtkreis und bremst.'}</p>` : `<div class="row">${btn('go-throne', mine ? 'Hingehen' : 'Hingehen und stören', { ic: 'gehen', cls: 'primary', id: b.id })}</div>`}${mine ? guardRow(state, b) : wrath(state, b)}</div>`;
+   }
+   if (!mine) return `${top}<div class="scroll"><p>Hier will ${esc(own.leaderName)} zum Gott aufsteigen. Noch schweigt der Thron.</p>${wrath(state, b)}</div>`;
+diff --git a/src/ui/cults.js b/src/ui/cults.js
+index e976a8a..e9fa300 100644
+--- a/src/ui/cults.js
++++ b/src/ui/cults.js
+@@ -18,6 +18,7 @@ export function chanceOf(state, a, b) {
+   if (!chances.has(key)) { if (chances.size > 200) chances.clear(); chances.set(key, winChance(pa, pb)); }
+   return chances.get(key);
+ }
++export const pactMinutes = (state, cid) => Math.round(pactTime(state, 0, cid) / 60);
+ const number = (state, c) => (knowsNumbers(state, 0, c.id) ? Math.floor(c.followers) : '?');
+ 
+ // Beiname nach Taten, z. B. „Ludger mit den vollen Scheunen"
+@@ -46,10 +47,10 @@ export function leaderCard(state, c, ui) {
+     <p><b>${P.name}.</b> ${P.desc}</p>
+     <div class="line">${icon('absicht', 'ink')}<span>${sees ? `${intentText(state, c)}.` : named(`Was ${esc(c.leaderName)} vorhat, verrät dir ein {warte} in der Nähe oder ein Späher unter deinen Jüngern.`, state.epoch)}</span></div>
+     <button class="line tap" data-act="toggle" data-id="lehre" aria-expanded="${open}">${icon(`l_${c.doctrine}`, 'ink')}<span><b>${D.name}</b>${open ? `<br>${named(`${D.rule} ${D.drawback}`, state.epoch)}` : ''}</span>${icon('auf', `ink chev${open ? ' up' : ''}`)}</button>
+-    ${c.commandments.length || c.disciples.length ? `<div class="tags">${c.commandments.map((g) => tag(`g_${g}`, COMMANDMENTS[g].name)).join('')}${c.disciples.map((d) => tag(d.trait, TRAITS[d.trait].name)).join('')}</div>` : ''}
+-    ${pact ? `<div class="line good">${icon('pakt', 'ink')}<span>Pakt, noch ${mmss(state.cults[0].pacts[c.id] - state.time)}. Ihr werbt euch niemanden ab.</span></div>` : ''}
++    ${c.commandments.length || c.disciples.length ? `<div class="tags">${c.commandments.map((g) => tag(`g_${g}`, COMMANDMENTS[g].name)).join('')}${c.disciples.map((d) => tag(d.trait, `Jünger: ${TRAITS[d.trait].name}`)).join('')}</div>` : ''}
++    <div class="line${pact ? ' good' : ''}">${icon('pakt', 'ink')}<span>${pact ? `Pakt, noch ${mmss(state.cults[0].pacts[c.id] - state.time)}` : `Ein Pakt bringt ${pactMinutes(state, c.id)} Minuten Frieden`}: kein Abwerben, kein Duell, keine Wunder gegeneinander.</span></div>
+     <div class="row">${pact ? btn('break-pact', 'Pakt brechen', { id: c.id, ic: 'pakt' })
+-      : btn('offer-pact', `Pakt ${cost(prop.cost, 'einfluss')}`, { id: c.id, sub: `Annahme ${pct(acceptChance(state, 0, c.id))}, ${Math.round(pactTime(state, 0, c.id) / 60)} Min.`, why: prop.ok ? null : prop.reason })}
++      : btn('offer-pact', `Pakt ${cost(prop.cost, 'einfluss')}`, { id: c.id, sub: `Annahme ${pct(acceptChance(state, 0, c.id))}`, why: prop.ok ? null : prop.reason })}
+       ${btn('challenge', 'Duell', { id: c.id, ic: 'duell', cls: duel.ok ? 'primary' : '', sub: duel.ok ? `Siegchance ${pct(chanceOf(state, 0, c.id))}` : '', why: duel.ok ? null : duel.reason, key: 'X' })}</div>
+     ${duel.ok ? '' : `<p class="fine">${icon('duell', 'ink')} ${esc(duel.reason)}.</p>`}
+     <div class="row">${btn('show-cult', 'Zeigen', { id: c.id, ic: 'ort' })}${btn('go-leader', 'Hingehen', { id: c.id, ic: 'gehen' })}</div></div>`;
+diff --git a/src/ui/founding.js b/src/ui/founding.js
+index 5257bb1..9a59d90 100644
+--- a/src/ui/founding.js
++++ b/src/ui/founding.js
+@@ -105,7 +105,7 @@ export function foundStep3(d, meta) {
+   const bless = meta.owned.length ? `<div class="chips">${meta.owned.map((id) => `<button class="chipb ${eq.includes(id) ? 'sel' : ''}" data-act="equip" data-id="${id}">${icon(`b_${id}`, 'ink')}<span><b>${BLESSINGS[id].name}</b><small>${BLESSINGS[id].desc}</small></span></button>`).join('')}</div>` : '<p class="fine">Noch hast du keinen Segen. Für Reliquien nach jeder Runde bekommst du welche.</p>';
+   return page(d, 3, `<div class="docs">${cards}</div>
+     <div class="cols"><div class="sheet card"><h3>Segen <small>${eq.length} von ${META.equipMax}</small></h3><div class="slots">${slots}</div>${bless}</div>
+-    <div class="sheet card"><h3>Omen <small>bis zu ${META.omenMax}, je ${pct(META.omenRelics)} mehr Reliquien</small></h3><div class="chips">${Object.entries(OMENS).map(([id, o]) => `<button class="chipb ${omens.includes(id) ? 'sel' : ''}" data-act="omen" data-id="${id}"${day ? ' data-why="Die Tagesweissagung legt die Omen fest"' : ''}>${icon(`o_${id}`, 'ink')}<span><b>${o.name}</b><small>${o.desc}</small></span></button>`).join('')}</div></div></div>
++    <div class="sheet card"><h3>Omen <small>bis zu ${META.omenMax}, machen es schwerer, je ${pct(META.omenRelics)} mehr Reliquien</small></h3><div class="chips">${Object.entries(OMENS).map(([id, o]) => `<button class="chipb ${omens.includes(id) ? 'sel' : ''}" data-act="omen" data-id="${id}"${day ? ' data-why="Die Tagesweissagung legt die Omen fest"' : ''}>${icon(`o_${id}`, 'ink')}<span><b>${o.name}</b><small>${o.desc}</small></span></button>`).join('')}</div></div></div>
+     ${eq.includes('wahl') ? startHtml(d) : ''}`);
+ }
+ 
+diff --git a/src/ui/hud.js b/src/ui/hud.js
+index 5af0210..cd3145f 100644
+--- a/src/ui/hud.js
++++ b/src/ui/hud.js
+@@ -2,18 +2,21 @@
+ import { TIERS, CLOCK } from '../core/config.js';
+ import { riseClaim, riseStatus, incomeOf } from '../core/info.js';
+ import { named } from '../core/data/epochs.js';
+-import { dayPhase, isNight, nightness, untilMorning, isEclipse, longNight } from '../core/clock.js';
++import { dayPhase, isNight, nightness, untilTurn, isEclipse, longNight } from '../core/clock.js';
+ import { $, esc, fmt, morph, mmss, sign, btn } from './dom.js';
+ import { icon } from './icons.js';
+ import { cultSigil } from './sigil.js';
+ import { applySkin, isWide } from './skin.js';
+ import { mountTitle, unmountTitle } from './title.js';
++import { pactMinutes } from './cults.js';
+ 
+ export const RES = {
+-  followers: ['anhaenger', 'Anhänger', 'Menschen, die an dich glauben. Sie bringen Opfergaben, Einfluss und den Aufstieg.'],
++  followers: ['anhaenger', 'Anhänger', 'Menschen, die an dich glauben. Sie bringen dir Opfergaben, Einfluss und ab und zu neue Freunde.'],
+   offerings: ['opfer', 'Opfergaben', 'Damit baust und schenkst du. Sie wachsen mit Anhängern und ihrem Glauben.'],
+   influence: ['einfluss', 'Einfluss', 'Bezahlt Wunder, Pakte und den Thron. {statue.plural} bringen am meisten.'],
+ };
++// Was die Scheibe oben gerade zeigt. Nach der Nacht dämmert schon der Morgen, bevor die neue Phase beginnt
++const dayName = (state) => { const p = dayPhase(state), n = CLOCK.nightFrom; return isNight(state) ? 'Nacht' : p < n * 0.35 || p > n * 1.5 ? 'Morgen' : p > n * 0.8 ? 'Abend' : 'Tag'; };
+ export const dots = (n, on, cls = '') => `<span class="pips ${cls}">${Array.from({ length: n }, (_, k) => `<i class="${k < on ? 'on' : ''}"></i>`).join('')}</span>`;
+ 
+ // Was bis zum nächsten Rang fehlt. Neben Uhr und Werten ist wenig Platz: Erst fällt das „noch" weg, dann wird aus dem Wort das Symbol.
+@@ -85,7 +88,7 @@ export class Hud {
+     // Tagesscheibe: oben im Fenster steht, was gerade am Himmel ist
+     const dark = isEclipse(state) || longNight(state), ph = dark ? 0.75 : dayPhase(state);
+     this.set('disc', Math.round((ph - 0.25) * 180) * 2, (d) => { $('b-clock').querySelector('.disc').style.transform = `rotate(${d}deg)`; });
+-    this.set('clock', dark ? 'dunkel' : isNight(state) ? 'Nacht' : ph < CLOCK.nightFrom * 0.35 ? 'Morgen' : ph > CLOCK.nightFrom * 0.8 ? 'Abend' : 'Tag', (v) => { $('clock-t').textContent = v; });
++    this.set('clock', dark ? 'dunkel' : dayName(state), (v) => { $('clock-t').textContent = v; });
+     this.set('night', nightness(state) > 0.5, (v) => document.body.classList.toggle('nacht', v));
+     this.set('speed', ui.paused ? 'pause' : `tempo${ui.speed}`, (v) => { $('b-speed').innerHTML = icon(v); $('b-speed').setAttribute('aria-label', ui.paused ? 'Weiter' : `Tempo ${ui.speed}`); document.body.classList.toggle('pausiert', ui.paused); });
+     const tabs = { me: ui.sheet === 'me', build: ui.sheet === 'build' || ui.build, powers: ui.sheet === 'powers' || ui.target, cults: ui.sheet === 'cults' || ui.selLeader !== null };
+@@ -104,9 +107,8 @@ export class Hud {
+     if (!what) { el.classList.add('hidden'); return; }
+     if (what === 'clock') {
+       const night = isNight(state), dark = isEclipse(state) || longNight(state);
+-      const left = night ? untilMorning(state) : Math.max(0, CLOCK.nightFrom - dayPhase(state)) * CLOCK.dayLength;
+       const rule = state.epoch === 'stamm' ? 'Nachts sinkt der Glaube in dunklen Orten.' : 'Nachts ziehen Kulte mit Laternen durchs Land.';
+-      morph(el, `<b>${dark ? 'Dunkelheit' : night ? 'Nacht' : 'Tag'}</b><span class="num">${longNight(state) ? '' : `noch ${mmss(dark && isEclipse(state) ? state.eclipse - state.time : left)}`}</span><p>${dark ? 'Solange es dunkel ist, kosten Wunder die Hälfte.' : rule}</p>`);
++      morph(el, `<b>${dark ? 'Dunkelheit' : dayName(state)}</b><span class="num">${longNight(state) ? '' : dark ? `noch ${mmss(state.eclipse - state.time)}` : `${night ? 'Morgen' : 'Nacht'} in ${mmss(untilTurn(state))}`}</span><p>${dark ? 'Solange es dunkel ist, kosten Wunder die Hälfte.' : rule}</p>`);
+     } else {
+       const [ic, name, text] = RES[what], r = incomeOf(state, 0)[what] * 60;
+       morph(el, `${icon(ic, 'ink')}<b>${name}</b><span class="num ${r < -0.05 ? 'bad' : r > 0.05 ? 'good' : ''}">${Math.abs(r) <= 0.05 ? 'bleibt gleich' : `${sign(Math.abs(r) < 10 ? r : Math.round(r))} je Minute`}</span><p>${named(text, state.epoch)}</p>`);
+@@ -195,7 +197,7 @@ export class Hud {
+       el.classList.toggle('hidden', key === null);
+       if (key === null) return;
+       const c = state.cults[key];
+-      el.innerHTML = `<div class="mini">${cultSigil(c, 0)}</div><p><b>${esc(c.leaderName)}</b> bietet dir einen Pakt an: Ihr werbt euch niemanden mehr ab.</p><div class="row">${btn('pact-no', 'Ablehnen')}${btn('pact-yes', 'Annehmen', { cls: 'primary' })}</div>`;
++      el.innerHTML = `<div class="mini">${cultSigil(c, 0)}</div><p><b>${esc(c.leaderName)}</b> bietet dir einen Pakt an: ${pactMinutes(state, key)} Minuten lang kein Abwerben, kein Duell, keine Wunder gegeneinander.</p><div class="row">${btn('pact-no', 'Ablehnen')}${btn('pact-yes', 'Annehmen', { cls: 'primary' })}</div>`;
+     });
+   }
+ 
+diff --git a/src/ui/me.js b/src/ui/me.js
+index 7c19f54..7869be9 100644
+--- a/src/ui/me.js
++++ b/src/ui/me.js
+@@ -46,7 +46,7 @@ export function meSheet(state, ui) {
+     <h4>${icon('netz', 'ink')}Pilgernetz</h4>
+     <p>${me.net.length ? `<b>${me.net.length}</b> ${me.net.length === 1 ? 'Ort hängt' : 'Orte hängen'} am Herzort ${esc(heart?.name ?? '')}.` : heart ? `Der Herzort ${esc(heart.name)} ist noch nicht geweiht. Solange ruht dein Netz.` : 'Du hast noch keinen Herzort.'}${holy.length > me.net.length ? ` ${holy.length - me.net.length} geweihte ohne Anschluss.` : ''}</p>
+     <h4>${icon('thron', 'ink')}Weg zum Gott</h4>
+-    ${state.won ? '<p>Du hast es geschafft. Der Himmel ist jetzt dein Büro.</p>' : r ? `<p>Die Erhebung steht bei <b>${Math.floor(r.p)} %</b>${r.eta ? `, beim jetzigen Tempo noch ${mmss(r.eta)}` : ''}. Hingabe im Netz: Tempo ${pct(r.devotion)}.</p>`
++    ${state.won ? '<p>Du hast es geschafft. Der Himmel ist jetzt dein Büro.</p>' : r ? `<p>Die Erhebung steht bei <b>${Math.floor(r.p)} %</b>${r.eta ? `, beim jetzigen Tempo noch ${mmss(r.eta)}` : ''}. Je fester der Glaube in deinem Netz, desto schneller: Tempo jetzt ${pct(r.devotion)}.</p>`
+       : `${nextRank(state)}${claimList(claim)}<p class="fine">${claim.ok ? (claim.throne === null ? `Baue jetzt den Thron (${E.buildings.thron.name}) auf einem Kraftort.` : 'Geh zu deinem Thron und beginne die Erhebung.') : 'Dann darfst du auf einem Kraftort den Thron bauen und dich erheben.'}</p>`}
+     ${claim.ok && !r && !state.won && claim.throne === null ? `<div class="row">${btn('build-pick', 'Thron bauen', { ic: 'thron', cls: 'primary', type: 'thron' })}</div>` : ''}
+     <h4>${icon(RULE_ICON[state.epoch], 'ink')}${E.rule.name}</h4><p>${E.rule.desc} <span class="bad">${E.rule.risk}</span></p></div>`;
+diff --git a/src/ui/meta.js b/src/ui/meta.js
+index e711667..1bb0850 100644
+--- a/src/ui/meta.js
++++ b/src/ui/meta.js
+@@ -38,7 +38,7 @@ export function guidePage(epoch = null) {
+       ${step('predigen', '1. Gewinne Anhänger', 'Tippe auf einen Ort und predige. Werden die Leute müde, zieh weiter. Bauten halten ihren Glauben wach.')}
+       ${step('gebot', `2. Werde ${TIERS[1].name}`, `Ab ${TIERS[1].at} Anhängern. Du wählst ein Gebot, ein Jünger folgt dir, und du wirkst dein erstes Wunder.`)}
+       ${step('duell', `3. Werde ${TIERS[2].name}`, `Ab ${TIERS[2].at} Anhängern. Es gibt noch ein Gebot und noch einen Jünger, und du darfst Rivalen zum Duell fordern.`)}
+-      ${step('netz', '4. Verbinde deine Orte', `Folgen dir ${pct(HOLY.share)} eines Orts mit Glaube ${HOLY.faith}, wird er geweiht. Geweihte Orte an Straßen zu deinem Herzort bilden dein Pilgernetz.`)}
++      ${step('netz', '4. Verbinde deine Orte', `Folgen dir ${pct(HOLY.share)} eines Orts ${HOLY.time} s lang mit Glaube ${HOLY.faith}, wird er geweiht. Geweihte Orte an Straßen zu deinem Herzort bilden dein Pilgernetz.`)}
+       ${step('thron', '5. Erhebe dich', `Mit ${RISE.followers} Anhängern und ${RISE.places} Orten im Netz baust du auf einem Kraftort den Thron${epoch ? ` (${named('{thron}', epoch)})` : ''}. Halte ihn gut ${Math.floor(RISE.time / 60)} Minuten, dann bist du ein Gott.`)}</div>
+     <div class="sheet card"><h4>${icon('finsternis', 'ink')}So verlierst du</h4>
+       ${line('thron', 'Ein Rivale vollendet seine Erhebung zuerst. Stell dich an seinen Thron, das bremst.')}
+@@ -53,7 +53,7 @@ export function guidePage(epoch = null) {
+ 
+ export function blessingsPage(meta) {
+   const eq = meta.equipped;
+-  return book('segen', relics(meta.relics), `<p class="lead">Segen gelten für jede neue Runde. Bis zu ${META.equipMax} kannst du zugleich anlegen.</p>
++  return book('segen', relics(meta.relics), `<p class="lead">Reliquien bekommst du nach jeder Runde und für Prüfungen. Damit kaufst du Segen: Sie helfen dir in jeder neuen Runde, bis zu ${META.equipMax} zugleich.</p>
+     <div class="slots">${Array.from({ length: META.equipMax }, (_, k) => (eq[k] ? win(`b_${eq[k]}`, 'gold') : '<span class="win empty"></span>')).join('')}</div>
+     <div class="grid">${Object.entries(BLESSINGS).sort(([a], [b]) => meta.owned.includes(b) - meta.owned.includes(a)).map(([id, b]) => {
+     const own = meta.owned.includes(id), on = eq.includes(id), full = eq.length >= META.equipMax;
+diff --git a/src/ui/risebar.js b/src/ui/risebar.js
+index 2d6bbbd..33419f7 100644
+--- a/src/ui/risebar.js
++++ b/src/ui/risebar.js
+@@ -5,7 +5,7 @@ import { atThrone, riseStatus, throneOf } from '../core/info.js';
+ import { $, esc, morph, btn, mmss } from './dom.js';
+ import { icon } from './icons.js';
+ import { cultSigil } from './sigil.js';
+-import { ACTS } from './build.js';
++import { actName } from './build.js';
+ 
+ // [Symbol, Text, gut oder schlecht für dich]
+ function stateOf(state, c, r, here) {
+@@ -14,7 +14,7 @@ function stateOf(state, c, r, here) {
+   if (r.stalled) return ['anhaenger', 'Stockt: zu wenige Anhänger', mine ? 'bad' : 'good'];
+   if (!r.held) return ['zu', mine ? 'Thron verlassen, es sinkt' : 'Thron unbewacht', mine ? 'bad' : 'good'];
+   if (r.disturb) return ['zorn', !mine && here && r.disturb === 1 ? 'Du bremst' : r.disturb === 1 ? 'Ein Störer bremst' : `${r.disturb} Störer bremsen`, mine ? 'bad' : 'good'];
+-  return ['haken', `${r.held === 'leader' ? 'Gehalten' : 'Jünger hält'}${r.eta ? `, noch ${mmss(r.eta)}` : ''}`, mine ? 'good' : 'bad'];
++  return ['haken', `${r.held !== 'leader' ? 'Jünger hält den Thron' : mine ? 'Du hältst den Thron' : 'Hält den Thron'}${r.eta ? `, noch ${mmss(r.eta)}` : ''}`, mine ? 'good' : 'bad'];
+ }
+ 
+ export function riseBar(state) {
+@@ -26,7 +26,7 @@ export function riseBar(state) {
+     return `<div class="rise sheet ${c.isPlayer ? 'mine' : 'foe'}" data-k="${c.id}"><button class="rbody" data-act="show-throne" data-id="${id}" title="Thron zeigen"><span class="mini">${cultSigil(c, 2)}</span>
+       <span class="rname"><b class="passt"><span>${c.isPlayer ? 'Deine Erhebung' : esc(c.leaderName)}</span>${c.isPlayer ? '' : ' <span>erhebt sich</span>'}</b><strong>${Math.floor(r.p)} %</strong></span>
+       <span class="rtrack" style="--c:${c.color}"><i style="width:${r.p.toFixed(1)}%"></i>${marks.map((m) => `<u style="left:${m}%"></u>`).join('')}</span>
+-      <span class="rsub ${cls}">${icon(ic, 'ink')}<span class="passt"><span>${text}</span> <em>${ACTS[r.act]}</em></span></span></button>
++      <span class="rsub ${cls}">${icon(ic, 'ink')}<span class="passt"><span>${text}</span> <em>${actName(r.act)}</em></span></span></button>
+       ${here ? '' : btn('go-throne', c.isPlayer ? 'Hingehen' : 'Stören', { id, cls: c.isPlayer && r.held ? '' : 'primary' })}</div>`;
+   }).join(''));
+ }
+diff --git a/src/ui/town.js b/src/ui/town.js
+index 040e278..1a2f211 100644
+--- a/src/ui/town.js
++++ b/src/ui/town.js
+@@ -1,6 +1,6 @@
+ // Karte eines Orts: Anteile, Glaube, Weihe und nur die Handlungen, die gerade Sinn haben.
+-import { HOLY, EPOCH_RULES, DOCTRINE, CLOCK } from '../core/config.js';
+-import { faithTarget, holyStatus, knowsNumbers } from '../core/info.js';
++import { HOLY, FAITH, WARN, EPOCH_RULES, DOCTRINE, CLOCK } from '../core/config.js';
++import { faithTarget, heresyLeft, holyStatus, knowsNumbers, netGap, restTime } from '../core/info.js';
+ import { EPOCHS } from '../core/data/epochs.js';
+ import { TRAITS } from '../core/data/traits.js';
+ import { unaffiliated, dominantCult } from '../core/state.js';
+@@ -27,8 +27,10 @@ export function sharesHtml(state, s) {
+ }
+ 
+ function chips(state, s) {
+-  const me = state.cults[0], t = state.time, P = EPOCHS[state.epoch].powers, out = [];
+-  if (me.heart === s.id) out.push(tag('herz', 'Herzort', 'gold'));
++  const me = state.cults[0], t = state.time, P = EPOCHS[state.epoch].powers, out = [], split = heresyLeft(state, s, 0);
++  if (split !== null) out.push(tag('zwietracht', `Unruhe: Spaltung in ${Math.ceil(split)} s, heb den Glauben`, 'bad'));
++  if (s.f[0] >= 1 && s.faith[0] < FAITH.defectBelow) out.push(tag('glaube', `Glaube unter ${FAITH.defectBelow}: Leute gehen weg`, 'bad'));
++  if (me.heart === s.id) out.push(tag('herz', me.net.length > 1 ? 'Herzort' : 'Herzort: Mitte deines Pilgernetzes', 'gold'));
+   if (s.holy === 0) out.push(inNet(me, s.id) ? tag('netz', 'im Pilgernetz', 'gold') : tag('weihe', 'geweiht, ohne Anschluss', 'warn'));
+   else if (s.holy !== null) out.push(tag('weihe', `geweiht von ${esc(state.cults[s.holy].leaderName)}`));
+   if (s.riot > t) out.push(tag('aufstand', `Aufstand, noch ${Math.ceil(s.riot - t)} s`, 'bad'));
+@@ -48,10 +50,15 @@ function faithHtml(state, s, open) {
+   const h = holyStatus(state, s, 0), need = [];
+   if (h.share < HOLY.share) need.push(`${pct(HOLY.share)} der Bewohner (jetzt ${Math.floor(h.share * 100)} %)`);
+   if (h.faith < HOLY.faith) need.push(`Glaube ${HOLY.faith} (jetzt ${Math.floor(h.faith)})`);
+-  const holy = h.holy ? '' : `<div class="line">${icon('weihe', 'ink')}<span>${h.ok ? `Weihe in ${Math.ceil((1 - h.progress) * HOLY.time)} s` : `Zur Weihe braucht es ${need.join(' und ')}`}</span>${h.progress > 0 ? `<span class="perf" style="--p:${h.progress.toFixed(2)}"></span>` : ''}</div>`;
++  // Wozu die Weihe gut ist, steht da, bis der erste Ort geweiht ist
++  const why = state.settlements.some((o) => o.holy === 0) ? '' : ' Geweihte Orte bilden dein Pilgernetz. Ohne das wird niemand Gott.';
++  const note = (ic, text, more = '') => `<div class="line">${icon(ic, 'ink')}<span>${text}</span>${more}</div>`;
++  const holy = !h.holy ? note('weihe', h.ok ? `Weihe in ${Math.ceil((1 - h.progress) * HOLY.time)} s.${why}` : `Zur Weihe braucht es ${need.join(' und ')}.${why}`, h.progress > 0 ? `<span class="perf" style="--p:${h.progress.toFixed(2)}"></span>` : '')
++    : `${inNet(state.cults[0], s.id) ? '' : note('netz', `${netGap(state, state.cults[0], s.id)}.`)}${h.share < HOLY.loseShare + WARN.shaky / 100 || Math.min(f, value) < HOLY.loseFaith + WARN.shaky ? note('weihe', `Weihe in Gefahr: Sie hält nur ab ${pct(HOLY.loseShare)} der Bewohner (jetzt ${Math.floor(h.share * 100)} %) und Glaube ${HOLY.loseFaith}.`) : ''}`;
+   return `<button class="faith" data-act="toggle" data-id="faith" aria-expanded="${open}"><span>${icon('glaube', 'ink')}Glaube <b>${Math.round(f)}</b> ${dir}</span>${icon('auf', `ink chev${open ? ' up' : ''}`)}
+-      <span class="meter"><i style="width:${f.toFixed(0)}%"></i><u style="left:${value.toFixed(0)}%"></u><s style="left:${HOLY.faith}%"></s></span></button>
+-    ${open ? `<ul class="parts">${parts.map((p) => `<li><span>${p.label}</span><b class="${p.value < 0 ? 'bad' : ''}">${sign(p.value)}</b></li>`).join('')}<li class="sum"><span>Ziel</span><b>${dec(value, 0)}</b></li></ul>` : ''}${holy}`;
++      <span class="meter"><i style="width:${f.toFixed(0)}%"></i><s style="left:${FAITH.defectBelow}%;border-color:#ff7a66"></s><u style="left:${value.toFixed(0)}%"></u><s style="left:${HOLY.faith}%"></s></span></button>
++    ${open ? `<ul class="parts">${parts.map((p) => `<li><span>${p.label}</span><b class="${p.value < 0 ? 'bad' : ''}">${sign(p.value)}</b></li>`).join('')}<li class="sum"><span>Ziel</span><b>${dec(value, 0)}</b></li></ul>
++      <p class="fine">Unter ${FAITH.defectBelow} gehen Leute weg. Für die Weihe müssen dir ${HOLY.time} s lang ${pct(HOLY.share)} der Bewohner mit Glaube ${HOLY.faith} folgen. Unter ${pct(HOLY.loseShare)} oder Glaube ${HOLY.loseFaith} ist sie wieder weg.</p>` : ''}${holy}`;
+ }
+ 
+ function lordHtml(state, s) {
+@@ -65,8 +72,9 @@ export function townActions(state, s) {
+   const me = state.cults[0], mine = (s.f[0] || 0) >= 1, E = EPOCHS[state.epoch], out = [], rare = [], task = me.leader.task;
+   const dead = me.leader.dead > 0 ? 'Du kehrst erst zurück' : null, may = canPreach(state, 0, s.id);
+   const plan = preachPlan(state, 0, s), tired = s.fatigue[0] || 0, busy = task?.kind === 'preach' && task.sid === s.id;
+-  const gain = `bekehrt etwa ${dec(plan.total, plan.total < 3 ? 1 : 0)}${tired >= 1 ? ', die Leute sind müde' : ''}`;
+-  out.push(tile('preach-here', 'predigen', busy ? (me.leader.channel > 0 ? 'Predigt läuft' : 'Unterwegs') : 'Predigen', gain, { sid: s.id, why: dead || (may.ok ? null : may.reason), cls: busy ? 'wide busy' : 'wide primary', key: 'P' }));
++  const rest = tired >= 1 ? restTime(state, s, 0) : 0, gain = `bekehrt etwa ${dec(plan.total, plan.total < 3 ? 1 : 0)}${rest ? `, die Leute sind müde, in ${rest < 90 ? `${Math.ceil(rest)} s` : `${Math.round(rest / 60)} Min.`} wieder wach` : ''}`;
++  // Vor sehr müden Leuten lohnt es kaum: Dann ist der Knopf nicht mehr der empfohlene
++  out.push(tile('preach-here', 'predigen', busy ? (!may.ok ? 'Predigt fällt aus' : me.leader.channel > 0 ? 'Predigt läuft' : 'Unterwegs') : 'Predigen', gain, { sid: s.id, why: dead || (may.ok ? null : may.reason), cls: busy ? 'wide busy' : tired < 2 || plan.total >= 1 ? 'wide primary' : 'wide', key: 'P' }));
+   if (state.epoch === 'stamm' && mine && !(s.lit > state.time) && (isNight(state) || dayPhase(state) > CLOCK.nightFrom * 0.7) && !isLit(state, s, 0)) {
+     const c = canLightFire(state, 0, s.id); out.push(tile('fire', 'nachtfeuer', E.rule.action.name, `${cost(EPOCH_RULES.fireCost)} hell bis morgens`, { sid: s.id, why: c.ok ? null : c.reason, key: 'N' }));
+   }
+diff --git a/src/ui/tutorial.js b/src/ui/tutorial.js
+index cb3898d..5a1a34a 100644
+--- a/src/ui/tutorial.js
++++ b/src/ui/tutorial.js
+@@ -1,7 +1,7 @@
+ // Kurze Hinweise, einer nach dem anderen und nur im passenden Moment. Jeder zeigt auf ein Ziel:
+ // sel = Knopf auf dem Schirm (der erste sichtbare gilt), at = Stelle auf der Karte.
+ // Der Fortschritt liegt im Spielstand (state.tut), die Spiellogik liest ihn nie.
+-import { BUILD, HOLY, RISE, EPOCH_RULES } from '../core/config.js';
++import { BUILD, FAITH, HOLY, RISE, EPOCH_RULES } from '../core/config.js';
+ import { EPOCHS } from '../core/data/epochs.js';
+ import { TRAITS } from '../core/data/traits.js';
+ import { riseClaim, throneOf } from '../core/info.js';
+@@ -38,6 +38,7 @@ const EPOCH_STEP = {
+ };
+ 
+ // urgent = drängt sich vor, wenn es gerade zählt; time = so viele Sekunden sichtbar, dann genügt es
++// swing = die Karte schwenkt einmal zum Ziel, falls es nicht zu sehen ist (fx.js)
+ const STEPS = [
+   { id: 'predigen', when: () => true, done: (st) => st.cults[0].followers >= FIRST,
+     text: (E, st, ui) => (st.cults[0].leader.task?.kind === 'preach' ? `Sie hören dir zu. Noch ein paar Predigten, bis dir <b>${FIRST}</b> folgen.`
+@@ -48,11 +49,11 @@ const STEPS = [
+     sel: ['[data-act="build-confirm"]', '[data-act="build-pick"][data-type="altar"]', '#b-build'] },
+   { id: 'weiter', when: (st) => st.cults[0].stats.built > 0 || (home(st).fatigue[0] || 0) >= 2, done: (st) => mine(st).length >= 2,
+     text: (E, st, ui) => { const n = next(st); return ui.selected === n?.id ? 'Hier kennt dich noch niemand. <b>Predige</b>, dein Anführer läuft hin.' : `Zu Hause werden sie müde. Tippe auf <b>${esc(n?.name ?? 'den nächsten Ort')}</b> und predige dort.`; },
+-    sel: ['[data-act="preach-here"]'], only: (st, ui) => ui.selected === next(st)?.id, at: (st) => next(st) },
++    sel: ['[data-act="preach-here"]'], only: (st, ui) => ui.selected === next(st)?.id, at: (st) => next(st), swing: true },
+   { id: 'glaube', when: (st) => mine(st).length >= 2 && st.time > 60, done: () => false, time: 13,
+-    text: () => 'Sinkt der <b>Glaube</b>, laufen Leute weg. Predigten und Heiligtümer heben ihn.', sel: ['.faith'], at: (st) => mine(st).sort((a, b) => a.faith[0] - b.faith[0])[0] },
++    text: () => `Fällt der <b>Glaube</b> unter ${FAITH.defectBelow}, laufen Leute weg. Predigten und Heiligtümer heben ihn.`, sel: ['.faith'], at: (st) => mine(st).sort((a, b) => a.faith[0] - b.faith[0])[0] },
+   { id: 'weihe', when: (st) => mine(st).some((s) => s.f[0] / s.pop > 0.35), done: (st) => st.settlements.some((s) => s.holy === 0), time: 40,
+-    text: () => `Folgen dir ${pct(HOLY.share)} mit Glaube ${HOLY.faith}, wird der Ort <b>geweiht</b>.`, sel: [], at: (st) => mine(st).sort((a, b) => b.f[0] / b.pop - a.f[0] / a.pop)[0] },
++    text: () => `Folgen dir ${pct(HOLY.share)} mit Glaube ${HOLY.faith} und bleibt das ${HOLY.time} s so, wird der Ort <b>geweiht</b>.`, sel: [], at: (st) => mine(st).sort((a, b) => b.f[0] / b.pop - a.f[0] / a.pop)[0] },
+   { id: 'verlieren', when: (st) => st.cults[0].stats.peak >= 1, done: () => false, time: 13,
+     text: () => 'Laufen dir jetzt <b>alle</b> davon, hast du verloren. Auch die Rivalen wollen Gott werden.', sel: ['#r-followers'] },
+   { id: 'gebot', when: (st) => st.cults[0].commandments.length > 0, done: (st, ui) => ui.sheet === 'me', time: 13,
+@@ -109,7 +110,7 @@ export function tutorialTick(state, ui, { learned = null, visible = true } = {})
+   if (!id) return null;
+   if (id !== t.cur) { t.cur = id; t.seen = 0; }
+   const s = stepOf(state, id), E = EPOCHS[state.epoch];
+-  return { key: id, text: s.text(E, state, ui), sel: s.only && !s.only(state, ui) ? [] : s.sel || [], at: s.at?.(state) || null };
++  return { key: id, text: s.text(E, state, ui), sel: s.only && !s.only(state, ui) ? [] : s.sel || [], at: s.at?.(state) || null, swing: !!s.swing };
+ }
+ // ✕ legt nur diesen Hinweis weg. Rückgabe: true beim ersten Mal (dann verrät eine Meldung, wo man alle abschaltet)
+ export function dismissHint(state, learned = null) {

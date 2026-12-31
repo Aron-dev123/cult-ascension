@@ -1,0 +1,373 @@
+diff --git a/src/render/effects.js b/src/render/effects.js
+index 533be4a..73d14cb 100644
+--- a/src/render/effects.js
++++ b/src/render/effects.js
+@@ -48,5 +48,5 @@ export const FX = {
+   // Neuer Akt: der Thron legt einen Kranz um sich, nicht der Anführer
+   riseAct(F, e, at, cult, state) { if (!cult) return; const p = risesOf(state).find((r) => r.cult === cult) ?? at; F.punch(p.x, p.y, 74, cult.color, { life: 2.6 }); F.wave(p.x, p.y, cult, 420, 2.6, false); F.fold(p.x, p.y, 104, { color: cult.color, cult, n: 16, life: 1.8 }); F.glow(p.x, p.y, cult.color, 240, 2); },
+   riseHit(F, e, at) { F.crack(at.x, at.y, 0.8, 130, { life: 6, over: true }); F.burst(at.x, at.y, WEAR.ember, 22, 150, 1); F.glow(at.x, at.y, LIGHT.ember, 120, 0.9); },
+-  riseEnd(F, e, at, cult) { if (e.win ?? e.won) { FX.rise.call(this, F, e, at, cult); return; } F.tear(at.x, at.y, 0.5, 220, { color: col(cult), width: 18 }); F.rain(at.x, at.y, 150, col(cult), 34, 3, 'schnipsel', 0.2); F.rain(at.x, at.y, 120, LIGHTPAPER, 14, 3, 'zettel', 0.3); },
++  riseEnd(F, e, at, cult) { if (e.won) { FX.rise.call(this, F, e, at, cult); return; } F.tear(at.x, at.y, 0.5, 220, { color: col(cult), width: 18 }); F.rain(at.x, at.y, 150, col(cult), 34, 3, 'schnipsel', 0.2); F.rain(at.x, at.y, 120, LIGHTPAPER, 14, 3, 'zettel', 0.3); },
+ };
+diff --git a/src/render/light.js b/src/render/light.js
+index ee87706..89988b9 100644
+--- a/src/render/light.js
++++ b/src/render/light.js
+@@ -2,16 +2,12 @@
+ import { LIGHT, hexToRgb, mix, rgba } from './palette.js';
+ import { makeCanvas } from './paper.js';
+ 
+-export const DAY_LENGTH = 360;  // Spielsekunden je Tag
+ const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+ 
+-// Phase 0 = Morgen, 0.25 Mittag, 0.5 Abend, 0.75 Mitternacht
+-export const dayState = (time) => lightAt((time / DAY_LENGTH) % 1);
+-export function lightAt(phase) {
++// Abendrot und Morgenrot 0..1. Phase 0 = Morgen, 0.25 Mittag, 0.5 Abend, 0.75 Mitternacht
++export function duskAt(phase) {
+   const s = Math.sin(phase * Math.PI * 2);
+-  const night = clamp01((-s - 0.15) / 0.6);
+-  const dusk = clamp01(1 - Math.abs(s) / 0.4) * (1 - night);
+-  return { phase, night, dusk };
++  return clamp01(1 - Math.abs(s) / 0.4) * (1 - clamp01((-s - 0.15) / 0.6));
+ }
+ 
+ // Weicher Lichtfleck je Farbe, einmal vorgerendert
+diff --git a/src/render/patterns.js b/src/render/patterns.js
+index c099183..23d35a4 100644
+--- a/src/render/patterns.js
++++ b/src/render/patterns.js
+@@ -2,7 +2,7 @@
+ // aus seinem Zeichen (Form und Ring), Dichte aus den Strahlen, Drehung aus rot.
+ // assignPatterns sorgt je Partie dafür, dass nie zwei Kulte dieselbe Sprache sprechen.
+ import { hash2 } from '../core/rng.js';
+-import { TAU, makeCanvas, shadow, noShadow, P } from './paper.js';
++import { TAU, makeCanvas, P } from './paper.js';
+ import { cultLight, rgba, tone } from './palette.js';
+ 
+ export const PATTERN_NAMES = ['strahlen', 'spirale', 'wellen', 'augen', 'dreiecke', 'schuppen', 'doppelpunkte', 'blattpaare'];
+@@ -125,17 +125,4 @@ export function disc(cult, R, { inner = 0.3, k = 1, scale = 3, color = null, rim
+   return d;
+ }
+ 
+-// Weicher Schatten einer Scheibe
+-const discShadows = new Map();
+-export function discShadow(color) {
+-  let c = discShadows.get(color);
+-  if (!c) {
+-    c = makeCanvas(128, 128); const g = c.getContext('2d');
+-    g.setTransform(1, 0, 0, 1, 64, 64); shadow(g, 1, 0, 0, 14, color, 0.55); g.fillStyle = rgba(color, 0.55);
+-    g.beginPath(); g.arc(0, 0, 46, 0, TAU); g.fill(); noShadow(g);
+-    discShadows.set(color, c);
+-  }
+-  return c;
+-}
+-
+ export const holeNoise = (s, k, m) => hash2(s * 131 + 17, k, m);
+diff --git a/src/render/renderer.js b/src/render/renderer.js
+index e0d9af5..8fdbc67 100644
+--- a/src/render/renderer.js
++++ b/src/render/renderer.js
+@@ -37,7 +37,7 @@ import { Birds } from './birds.js';
+ import { Scars } from './scars.js';
+ import { Rise } from './rise.js';
+ import { installMarvels, clearMarvels } from './marvels.js';
+-import { installScenery } from './scenery.js';
++import { installScenery, land } from './scenery.js';
+ import { installWildlife } from './wildlife.js';
+ import { installWeather } from './weather.js';
+ import { installGait, clearGait } from './gait.js';
+@@ -46,6 +46,7 @@ import { buildingStats, siteInfo, reach } from '../core/buildings.js';
+ 
+ const TAU = Math.PI * 2;
+ const NIGHTS = 24, DUSKS = 8, TILE = 160, STRIPS = 10;   // Stufen der Überblendung, Mischkachel, Streifen je Vollbild
++const PATIENCE = 30;   // so viele flüssige Sekunden, bis Zierde und Schärfe zurückkommen
+ const DUSK = [176, 82, 58], TABLE = '#191423';   // Abendrot; Leuchttisch neben der Welt (wie frame() in scenery.js)
+ const duskAt = (d) => `rgba(${DUSK},${(d / DUSKS) * 0.14})`;
+ const unwind = (c) => { for (let i = 0; i < 40; i++) c.restore(); };   // räumt offene save() und clip() eines gescheiterten Zeichners ab
+@@ -144,8 +145,8 @@ export class Renderer {
+     installMarvels(this);
+     installScenery(this); installWildlife(this); installWeather(this); installGait(this);
+     this.sky = { night: 0, dusk: 0, disc: 0, at: -1 }; this.fullFor = 0;
+-    // Bleibt das Bild länger zäh (unter ~33 Bildern/s), entfallen Funkeln und Vögel, danach sinkt die Auflösung
+-    this.slowFor = 0; this.lowFx = false; this.maxDpr = 2;
++    this.hint = null;    // Ziel des Hinweises auf der Karte {x, y}: Lochring unter den Schildern
++    this.slowFor = this.fastFor = 0; this.lowFx = false; this.maxDpr = 2; this.patience = PATIENCE; this.raised = -1e9;   // siehe pace()
+   }
+ 
+   worldKey(state) { const r = fixedRoads(state); return `${state.seed}|${state.epoch}|${state.settlements.length}|${r ? r.length : 0}|${state.settlements[0]?.x}`; }
+@@ -158,6 +159,7 @@ export class Renderer {
+     clearLayoutCache(); clearBuildingCache(); clearMarvels(); clearGait(); assignPatterns(state.cults);
+     this.changed.length = 0; this.failed.clear(); this.sigs.clear(); this.built.clear(); this.lastCut.clear(); this.walk.clear();
+     this.particles.clear(); this.scars.clear(); this.rise.clear(); this.labels.clear(); this.sky.at = -1;
++    this.slowFor = this.fastFor = 0; this.lowFx = false; this.patience = PATIENCE; if (this.maxDpr < 2) { this.maxDpr = 2; this.resize(this.cam); }
+   }
+ 
+   // Platz für Bodenkacheln und Gebiete passend zum Schirm
+@@ -305,11 +307,13 @@ export class Renderer {
+     for (const list of [this.terrain.dirty, this.territory.dirty, this.changed]) for (const r of list.splice(0)) mark(r);
+   }
+ 
+-  // Tageszeit weich nachführen: Finsternis und lange Nacht kommen in rund drei Sekunden
++  // Tageszeit weich nachführen: Finsternis und lange Nacht kommen in rund drei Sekunden. Löst eine die andere ab, geht erst deren
++  // Scheibe, dann kommt die neue: So springt die Farbe der Kante nie
+   weather(state, dt) {
+     const w = skyOf(state), s = this.sky, jump = s.at < 0 || Math.abs(state.time - s.at) > 4; s.at = state.time;
+     const go = (a, b, v) => (jump ? b : a + Math.max(-dt * v, Math.min(dt * v, b - a)));
+-    s.night = go(s.night, w.night, 0.4); s.disc = go(s.disc, w.disc, 0.4); s.dusk = w.dusk * (1 - s.night); s.long = w.long;
++    s.night = go(s.night, w.night, 0.4); s.dusk = w.dusk * (1 - s.night);
++    if (jump || s.disc === 0) s.long = w.long; s.disc = go(s.disc, s.long === w.long ? w.disc : 0, 0.4);
+   }
+ 
+   draw(state, cam, ui, t, dt) {
+@@ -324,9 +328,11 @@ export class Renderer {
+     // Auf Gerätepixel gerastet, damit Standbild und Bewegtes deckungsgleich bleiben
+     const px = Math.round(cam.x * k - this.canvas.width / 2), py = Math.round(cam.y * k - this.canvas.height / 2);
+     const at = { x: (px + this.canvas.width / 2) / k, y: (py + this.canvas.height / 2) / k, zoom: z, w: cam.w, h: cam.h };
+-    const v = visibleRect(at, 70), wide = visibleRect(at, 200);
+-    const inside = (o, r) => o.x > r.x0 && o.x < r.x1 && o.y > r.y0 && o.y < r.y1, inView = (o) => inside(o, v);
+-    const seen = { towns: state.settlements.filter(inView), lit: state.settlements.filter((s) => inside(s, wide)), buildings: state.buildings.filter(inView).sort((a, b) => a.y - b.y) };
++    const v = visibleRect(at, 70), wide = visibleRect(at, 200), inside = (o, r) => o.x > r.x0 && o.x < r.x1 && o.y > r.y0 && o.y < r.y1, inView = (o) => inside(o, v);
++    // Was zu einem Ort gehört, reicht über ihn hinaus: Leute, Feuer und Tafeln bis 130 Einheiten, Schilder nach Bildpunkten. Die Orte in der Mitte
++    // kommen zuerst, denn die Zahl der Leute je Bild ist begrenzt
++    const list = (r) => state.settlements.filter((s) => inside(s, r)), far = (s) => Math.hypot(s.x - at.x, s.y - at.y), tags = visibleRect(at, 90 + 90 / z), inTags = (o) => inside(o, tags);
++    const seen = { towns: list(visibleRect(at, 130)).sort((a, b) => far(a) - far(b)), tags: list(tags), lit: list(wide), buildings: state.buildings.filter((b) => inside(b, wide)).sort((a, b) => a.y - b.y) };
+     this.info = { view: v, zoom: z, level, lod, night: this.sky.night, dusk: this.sky.dusk, t, dt, epoch: state.epoch, pal, lowFx: this.lowFx, k, renderer: this };
+ 
+     // Bauschritte je Bild nach der letzten Bilddauer: schnelle Geräte bauen zügig, langsame ruckeln nicht
+@@ -341,20 +347,20 @@ export class Renderer {
+     const night = this.info.night = this.still(ctx, px, py, k, this.sky, steps, t);
+ 
+     ctx.setTransform(k, 0, 0, k, -px, -py);
+-    const P = this.particles, info = this.info;
++    const P = this.particles, info = this.info, ease = land.calm ? 0 : t;   // ease = Uhr der Zierde: „Weniger Bewegung“ hält sie an
+     if (P.busy) P.avoid = [...seen.towns.map((s) => ({ x: s.x, y: s.y, r: TOWN_RADIUS[s.size] + 6 })), ...seen.buildings.map((b) => ({ x: b.x, y: b.y, r: (FOOTPRINT[b.type] ?? 30) * 0.9 }))];
+     P.drawGround(ctx, pal, v, night);
+-    this.terrain.roads.drawNets(ctx, state, v, z, t, night);
+-    this.scars.drawLive(ctx, state, v, t);
++    this.terrain.roads.drawNets(ctx, state, v, z, ease, night);
++    this.scars.drawLive(ctx, state, v, ease);
+     this.breathe(ctx, state, seen, t, night, lod);
+-    state.kraftorte.forEach((o, i) => inView(o) && shineKraftort(ctx, o, t, i, night * 0.3));
++    state.kraftorte.forEach((o, i) => inView(o) && shineKraftort(ctx, o, ease, i, night * 0.3));
+     this.each('ground', ctx, info);
+-    this.rise.drawPaths(ctx, state, v, z, t, night);
++    this.rise.drawPaths(ctx, state, v, z, ease, night);
+     drawSpot(ctx, state, v, pal, night, t, z);
+     const sel = state.settlements[ui.selected];
+-    if (sel) this.dots(ctx, sel.x, sel.y, TOWN_RADIUS[sel.size] + 25, z, '#ffffff', t * 0.15, 2.4);
++    if (sel) this.dots(ctx, sel.x, sel.y, TOWN_RADIUS[sel.size] + 25, z, '#ffffff', ease * 0.15, 2.4);
+     const selB = state.buildings.find((b) => b.id === ui.selBuilding);
+-    if (selB) this.drawRadius(ctx, state, selB, z, t, true);
++    if (selB) this.drawRadius(ctx, state, selB, z, ease, true);
+     for (const b of seen.buildings) drawBuildingLive(ctx, state, b, t, night, z);
+     if (level !== 'weit') for (const s of seen.towns) drawPeople(ctx, state, s, this.territory.look(state, s, t), t, night, info);
+     if (level !== 'weit') drawPilgrims(ctx, state, info);
+@@ -362,7 +368,7 @@ export class Renderer {
+     drawMarks(ctx, state, seen.towns, (s) => this.territory.look(state, s, t), pal, night, t, z);
+     if (level !== 'weit') this.drawDisciples(ctx, state, inView, t, z, night);
+     for (const c of [...state.cults].reverse()) {   // du zuletzt, also obenauf
+-      if (!c.alive || !inView(leaderSpot(c))) continue;
++      if (!c.alive || !inTags(leaderSpot(c))) continue;
+       this.drawPreachProgress(ctx, c, z);
+       drawLeader(ctx, c, pal, t, z, state.epoch, night);
+     }
+@@ -370,15 +376,16 @@ export class Renderer {
+     if (!this.lowFx && level !== 'weit') this.birds.draw(ctx, pal, v, t, night);
+     P.draw(ctx, z, pal, v, night);
+     P.drawGlows(ctx, night, v);
+-    this.rise.drawLive(ctx, state, v, z, level, t, night);
++    this.rise.drawLive(ctx, state, v, z, level, ease, night);
+     this.each('sky', ctx, info);
+     if (this.sky.disc > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); this.rise.drawDisc(ctx, this.canvas.width, dpr, this.topInset, this.sky.disc, this.sky.long ? '#c9a0ff' : '#ffcf8a'); ctx.setTransform(k, 0, 0, k, -px, -py); }
+ 
+     // Bedienhilfen und Schrift bleiben bei jeder Tageszeit gut lesbar
+-    if (ui.build) this.drawBuildPreview(ctx, state, ui.build, z, t);
+-    if (ui.target) this.drawTargeting(ctx, state, ui.target, z, t);
++    if (ui.build) this.drawBuildPreview(ctx, state, ui.build, z, ease);
++    if (ui.target) this.drawTargeting(ctx, state, ui.target, z, ease);
++    if (this.hint) this.dots(ctx, this.hint.x, this.hint.y, Math.max(75, 37 / z) * (1 + Math.sin(ease * 5.7) * 0.04), z, '#ffb52e', 0, 3.4);
+     this.drawMarker(ctx, t, z);
+-    this.labels.draw(ctx, state, seen.towns, state.cults.filter((c) => c.alive && c.leader.dead <= 0 && inView(leaderSpot(c))), (s) => this.territory.look(state, s, t), z, t, dt, night);
++    this.labels.draw(ctx, state, seen.tags, state.cults.filter((c) => c.alive && c.leader.dead <= 0 && inTags(leaderSpot(c))), (s) => this.territory.look(state, s, t), z, t, dt, night);
+     this.torn = false;
+   }
+ 
+@@ -391,12 +398,17 @@ export class Renderer {
+     });
+   }
+ 
+-  // Zähes Gerät: erst Zierde weglassen, dann weniger Pixel
++  // Bleibt das Bild länger zäh (unter 33 Bildern/s), entfallen erst Vögel, Wolken und Funkeln, dann sinkt die Auflösung. Läuft es lange flüssig
++  // (über 40), kommt beides nacheinander zurück. War das zu früh, dauert der nächste Versuch doppelt so lang: Es soll nicht hin und her gehen
+   pace(dt, cam) {
+     if (dt <= 0) return;
++    const down = () => { if (this.t - this.raised < 60) this.patience = Math.min(480, this.patience * 2); this.slowFor = this.fastFor = 0; };
+     this.slowFor = dt > 0.03 ? this.slowFor + dt : Math.max(0, this.slowFor - dt);
+-    if (this.slowFor > 4 && !this.lowFx) { this.lowFx = true; this.slowFor = 0; }
+-    else if (this.slowFor > 6 && this.maxDpr > 1.5 && this.dpr > 1.5) { this.maxDpr = 1.5; this.slowFor = 0; this.resize(cam); }
++    if (this.slowFor > 4 && !this.lowFx) { this.lowFx = true; down(); }
++    else if (this.slowFor > 6 && this.maxDpr > 1.5 && this.dpr > 1.5) { this.maxDpr = 1.5; down(); this.resize(cam); }
++    if (!this.lowFx && this.maxDpr === 2) return;
++    this.fastFor = dt < 0.025 ? this.fastFor + dt : Math.max(0, this.fastFor - dt * 5); if (this.fastFor < this.patience) return;
++    this.fastFor = 0; this.raised = this.t; if (this.maxDpr < 2) { this.maxDpr = 2; this.resize(cam); } else this.lowFx = false;
+   }
+ 
+   // Das Licht lebt: Dorflampen atmen, bei schwachem Glauben flackern sie, einzelne Löcher funkeln
+@@ -405,9 +417,9 @@ export class Renderer {
+     for (const s of seen.towns) {
+       const i = this.territory.look(state, s, t), p = i.parts[0];
+       if (!p) continue;
+-      const f = p.faith / 100, flick = f < 0.45 ? Math.abs(Math.sin(t * 7 + s.id) * Math.sin(t * 3.1)) : 0.7 + 0.3 * Math.sin(t * 1.4 + s.id);
++      const f = p.faith / 100, flick = land.calm ? (f < 0.45 ? 0.45 : 0.7) : f < 0.45 ? Math.abs(Math.sin(t * 7 + s.id) * Math.sin(t * 3.1)) : 0.7 + 0.3 * Math.sin(t * 1.4 + s.id);
+       glow(ctx, s.x, s.y, 26 + 10 * flick, cultLight(state.cults[p.cid].color).deep, (0.2 + night * 0.45) * flick);
+-      if (this.lowFx || !lod) continue;
++      if (this.lowFx || !lod || land.calm) continue;
+       const spots = this.territory.patch(s.id, lod)?.spots, speed = f < 0.45 ? 5 : 1.7;
+       if (spots) for (let k = 0; k < spots.length && n < 24; k += 2) { const w = Math.sin(t * speed + k * 2.3); if (w > 0.6) { n++; glow(ctx, spots[k], spots[k + 1], 8 + w * 5, LIGHT.lamp, (w - 0.6) * (1 + night)); } }
+     }
+diff --git a/src/render/rise.js b/src/render/rise.js
+index e3fcd5f..dc01b75 100644
+--- a/src/render/rise.js
++++ b/src/render/rise.js
+@@ -56,7 +56,7 @@ export class Rise {
+   // alles lesbar. Als Pfad gezeichnet, damit die Schnitte in jeder Nähe scharf sind.
+   drawStill(c, state, v) {
+     for (const r of risesOf(state)) {
+-      if (r.act < 1 || r.x + R < v.x0 || r.x - R > v.x1 || r.y + R < v.y0 || r.y - R > v.y1) continue;
++      const E = R * 1.06; if (r.act < 1 || r.x + E < v.x0 || r.x - E > v.x1 || r.y + E < v.y0 || r.y - E > v.y1) continue;   // der Saum reicht über R hinaus
+       const u = Math.round(reveal(r) * 5) / 5; if (u <= 0) continue; const e = portrait(r.cult);
+       c.save(); c.translate(r.x, r.y); if (u < 1) { c.beginPath(); c.arc(0, 0, R * 1.06 * u, 0, TAU); c.clip(); }
+       c.fillStyle = 'rgba(24,18,46,0.5)'; c.fill(e.veil); c.lineJoin = 'round'; c.lineWidth = 3.4; c.strokeStyle = e.L.cut;
+@@ -83,7 +83,7 @@ export class Rise {
+   }
+   // Finsternis und lange Nacht: helle Scheibenkante am oberen Bildrand (Gerätepixel, top = Höhe der Kopfzeile)
+   drawDisc(c, W, dpr, top, a, color) {
+-    if (a <= 0) return; const key = `${W}|${color}`;
++    if (a <= 0) return; const key = `${W}|${dpr}|${color}`;
+     if (this.edge?.key !== key) {
+       const h = Math.round(74 * dpr), cv = makeCanvas(W, h), g = cv.getContext('2d'), r = Math.min(W * 0.85, 290 * dpr), cy = 26 * dpr - r, cx = W / 2;
+       const q = g.createRadialGradient(cx, cy, r * 0.985, cx, cy, r + 38 * dpr); q.addColorStop(0, rgba(LIGHT.core, 0.85)); q.addColorStop(0.12, rgba(color, 0.5)); q.addColorStop(1, rgba(color, 0)); g.fillStyle = q; g.fillRect(0, 0, W, h);
+diff --git a/src/render/roads.js b/src/render/roads.js
+index 3c050f9..9a0267e 100644
+--- a/src/render/roads.js
++++ b/src/render/roads.js
+@@ -12,35 +12,16 @@ import { netRoads, roadCut, roadHealed, roadsOf } from './view.js';
+ const WIDTH = { stamm: 4.6, mittel: 5, neu: 6.5 }, ROUGH = { stamm: 2.6, mittel: 0.8, neu: 0 };
+ const at = (r, t) => { const u = 1 - t; return [u * u * r.ax + 2 * u * t * r.cx + t * t * r.bx, u * u * r.ay + 2 * u * t * r.cy + t * t * r.by]; };
+ 
+-// Ersatz, solange die Logik keine Straßen liefert: jeder Ort mit seinen zwei nächsten Nachbarn
+-function fallback(seed, settlements, high) {
+-  const roads = [], seen = new Set();
+-  for (const a of settlements) {
+-    const near = settlements.filter((b) => b !== a).sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y)).slice(0, 2);
+-    for (const b of near) {
+-      const key = Math.min(a.id, b.id) * 1000 + Math.max(a.id, b.id), len = Math.hypot(b.x - a.x, b.y - a.y);
+-      if (seen.has(key) || len > 700) continue;
+-      seen.add(key);
+-      const bend = (hash2(seed + 21, a.id, b.id) - 0.5) * 0.35 * len;
+-      const r = { id: roads.length, a: a.id, b: b.id, ax: a.x, ay: a.y, bx: b.x, by: b.y, len, cx: (a.x + b.x) / 2 - ((b.y - a.y) / len) * bend, cy: (a.y + b.y) / 2 + ((b.x - a.x) / len) * bend };
+-      let w = 0;
+-      for (let t = 0.1; t < 0.95; t += 0.05) if (high(...at(r, t)) < WATER_LEVEL) w++;
+-      if (w <= 1) roads.push(r);
+-    }
+-  }
+-  return roads;
+-}
+-
+ export class Roads {
+-  // list = state.roads oder null; high(x, y) = Geländehöhe
++  // list = dauerhafte Straßen; high(x, y) = Geländehöhe
+   constructor(seed, epoch, settlements, list, high) {
+-    this.epoch = epoch; this.w = WIDTH[epoch]; this.settlements = settlements;
+-    this.list = (list || fallback(seed, settlements, high)).map((q, k) => this.shape(q, seed + k, high));
+-    this.byId = new Map(this.list.map((r) => [r.id, r]));
++    this.epoch = epoch; this.w = WIDTH[epoch]; this.settlements = settlements; this.high = high;
++    this.list = (list ?? []).map((q, k) => this.shape(q, seed + k));
++    this.byId = new Map(this.list.map((r) => [r.id, r]));   // dazu die Abkürzungen, solange es sie gibt
+   }
+ 
+-  shape(q, seed, high) {
+-    const r = { id: q.id, a: q.a, b: q.b, ax: q.ax, ay: q.ay, bx: q.bx, by: q.by, cx: q.cx ?? (q.ax + q.bx) / 2, cy: q.cy ?? (q.ay + q.by) / 2, seed };
++  shape(q, seed) {
++    const { high } = this, r = { id: q.id, a: q.a, b: q.b, ax: q.ax, ay: q.ay, bx: q.bx, by: q.by, cx: q.cx ?? (q.ax + q.bx) / 2, cy: q.cy ?? (q.ay + q.by) / 2, seed };
+     const len = Math.hypot(q.bx - q.ax, q.by - q.ay) || 1, n = Math.max(2, Math.ceil(len / 10));
+     r.pts = Array.from({ length: n + 1 }, (_, k) => at(r, k / n));
+     r.x0 = Math.min(r.ax, r.bx, r.cx) - 14; r.x1 = Math.max(r.ax, r.bx, r.cx) + 14; r.y0 = Math.min(r.ay, r.by, r.cy) - 14; r.y1 = Math.max(r.ay, r.by, r.cy) + 14;
+@@ -166,8 +147,15 @@ export class Roads {
+   }
+ 
+   // ---------- Je Bild ----------
++  // Abkürzungen des Scherenkinds kommen und gehen; gezeichnet werden sie in marvels.js, das Netz läuft auch über sie
++  shortcuts(state) {
++    const now = roadsOf(state)?.filter((q) => q.cutout) ?? []; if (!now.length && this.byId.size === this.list.length) return;
++    for (const q of now) if (!this.byId.has(q.id)) this.byId.set(q.id, this.shape(q, q.id));
++    if (this.byId.size > this.list.length + now.length) this.byId = new Map([...this.list.map((r) => [r.id, r]), ...now.map((q) => [q.id, this.byId.get(q.id)])]);
++  }
+   // Pilgernetz: Lochpunkte aus Licht wandern zum Herzort. Je Kult genau zwei bis drei Striche.
+   drawNets(ctx, state, v, zoom, t, night) {
++    this.shortcuts(state);
+     for (const cult of state.cults) {
+       const net = netRoads(state, cult); if (!net.length) continue;
+       const path = new Path2D(); let any = false;
+diff --git a/src/render/view.js b/src/render/view.js
+index 02f31de..0566dac 100644
+--- a/src/render/view.js
++++ b/src/render/view.js
+@@ -1,34 +1,23 @@
+ // Lesebrille der Grafik: übersetzt den Spielzustand (Vertrag: PLAN.md Abschnitt 4) in das,
+ // was gezeichnet wird. Fehlt ein Feld, gibt es einen stillen Ersatzwert; nichts hier ändert den Zustand.
+-import * as core from '../core/clock.js';
+-import { dayState, lightAt } from './light.js';
++import { dayPhase, nightness, darkHours, longNight } from '../core/clock.js';
++import { duskAt } from './light.js';
+ 
+-const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
++// ---------- Zeit: Die Uhr der Spiellogik bestimmt, wann Nacht ist ----------
++export { isEclipse as eclipseOn, longNight } from '../core/clock.js';
+ 
+-// ---------- Zeit ----------
+-// Die Uhr der Spiellogik bestimmt, wann Nacht ist. useClock(null) schaltet auf die einfache Uhr nach state.time zurück.
+-let clock = core;
+-export const useClock = (c) => { clock = c; };
+-
+-export const eclipseOn = (state) => (state.eclipse || 0) > state.time;
+-export const longNight = (state) => state.cults.some((c) => c.alive && c.rise && c.rise.act === 2);
+-
+-// { phase 0..1, night 0..1, dusk 0..1, disc 0..1 = Finsternis oder lange Nacht, long }
++// { night 0..1, dusk 0..1, disc 0 | 1 = Finsternis oder lange Nacht, long }
+ export function skyOf(state) {
+-  const own = clock && state.phase !== undefined, d = own ? lightAt(clock.dayPhase(state)) : dayState(state.time), long = longNight(state), dark = eclipseOn(state) || long;
+-  const night = own ? clamp01(clock.nightness(state)) : dark ? 1 : d.night;
+-  return { phase: d.phase, night, dusk: d.dusk * (1 - night), disc: dark ? 1 : 0, long };
++  const night = nightness(state);
++  return { night, dusk: duskAt(dayPhase(state)) * (1 - night), disc: darkHours(state) ? 1 : 0, long: longNight(state) };
+ }
+-export const nightnessOf = (state) => skyOf(state).night;
+ 
+ // ---------- Zoomstufen (STYLE.md 12) ----------
+ export const levelOf = (zoom) => (zoom < 0.45 ? 'weit' : zoom < 1.15 ? 'mittel' : 'nah');
+ 
+ // ---------- Orte ----------
+ export const holyOf = (s) => s.holy ?? null;                       // Kultnummer oder null
+-export const isHoly = (s, cid) => s.holy !== undefined && s.holy !== null && s.holy === cid;
+ export const veilOf = (state, s) => (s.veil && s.veil.until > state.time ? s.veil.cid : null);
+-export const hasVeil = (state, s) => veilOf(state, s) !== null;
+ export const isLit = (state, s) => (s.lit || 0) > state.time;
+ export const isFeast = (state, s) => (s.feast || 0) > state.time;
+ export const isRiot = (state, s) => (s.riot || 0) > state.time;
+@@ -59,12 +48,12 @@ export const HEAL = 90;  // so lange bleibt der Flicken auf einem geheilten Weg
+ export const roadHealed = (state, r) => !!r?.cut && r.cut <= state.time && state.time - r.cut < HEAL;
+ 
+ // Straßen des Netzes eines Kults, zum Herzort gerichtet: [{ id, flip }]; flip = die Strecke läuft von b nach a.
+-// Rechnet nur neu, wenn sich Netz, Herzort oder Schnitte ändern.
++// Rechnet nur neu, wenn sich Netz, Herzort, Schnitte oder Abkürzungen ändern.
+ const nets = new WeakMap();
+ export function netRoads(state, cult) {
+   const roads = roadsOf(state), heart = heartOf(state, cult), net = cult.net;
+   if (!cult.alive || !roads || heart === null || !Array.isArray(net) || net.length < 2) return [];
+-  let cuts = 7; for (const r of roads) if (r.cut > state.time) cuts = (cuts * 31 + r.id + 1) | 0;
++  let cuts = 7; for (const r of roads) if (r.cutout || r.cut > state.time) cuts = (cuts * 31 + r.id + 1) | 0;
+   const sig = `${heart}|${net.join()}|${cuts}|${cult.doctrine || ''}`, hit = nets.get(cult);
+   if (hit && hit.sig === sig) return hit.list;
+   const inside = new Set(net), seen = new Set([heart]), queue = [heart], list = [], links = new Map();

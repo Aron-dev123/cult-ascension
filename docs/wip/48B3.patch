@@ -1,0 +1,506 @@
+diff --git a/src/render/props.js b/src/render/props.js
+index aba7aba..7a79c49 100644
+--- a/src/render/props.js
++++ b/src/render/props.js
+@@ -86,7 +86,6 @@ export const treaty = (color) => once(`pakt${color}`, () => bake(18, 22, 4, (g,
+   const L = cultLight(color), p = P((q) => poly(q, [[-15, -18], [14, -19], [15, 17], [-14, 19]])); piece(g, S, p, '#f8f0dd', { lift: 0, shade: '#2a2342', edge: 0.6 }); g.strokeStyle = 'rgba(42,35,66,0.75)'; g.lineWidth = 0.9; g.stroke(p); g.fillStyle = 'rgba(42,35,66,0.5)'; for (let k = 0; k < 6; k++) g.fillRect(-10, -13.4 + k * 3.8, k % 3 === 2 ? 13 : 19, 1.5);
+   piece(g, S, oval(4, 11.4, 4.6), L.deep, { lift: 1, shade: L.cut, light: L.warm }); g.fillStyle = L.core; g.fill(oval(4, 11.4, 1.7));
+ }));
+-export const scrapColor = (k) => WEAR.scrap[Math.floor(hash2(k, 3, 1) * 4) & 3];
+ 
+ // ---------- Ortsleben (villages.js): Zeichnungen im Bausatz K um den Fußpunkt (0, 0) ----------
+ // Felder, Vorräte und Kleinkram werden in den Ortsstempel gebacken; nur Hühner und Tauben bewegen sich (marks.js)
+@@ -180,8 +179,8 @@ export const YARD = {
+     gefaess: { w: 4.6, u: 10, d: 2, art(K) { K.box(-0.6, 0.8, 6, 9.4, 3, { front: tone(CRAFT.clay, K.M.sheet, 0.3), top: K.M.sheet }); K.win(rect(-2.8, -7.4, 3, 4.4), 0.5); K.pc(rect(1, -6.8, 0.9, 1.6), K.M.dark, { lift: 0 }); K.pc(rect(-2.6, -1.6, 4, 1.1), K.M.dark, { lift: 0 }); } }, huehner: HENS,
+   },
+ };
+-// Huhn oder Taube, Schritt 0 steht, 1 pickt, Blick nach rechts
+-export const bird = (ep, k, frame, night) => once(`vogel${ep === 'neu' ? 'n' : ''}${k}${frame}${night ? 1 : 0}`, () => bake(6, 6, 5, (g, S) => {
++// Huhn oder Taube in drei Farben (k % 3), Schritt 0 steht, 1 pickt, Blick nach rechts
++export const bird = (ep, k, frame, night) => once(`vogel${ep}${k % 3}${frame}${night ? 1 : 0}`, () => bake(6, 6, 5, (g, S) => {
+   const pal = PALETTES[ep], N = (c) => (night ? tone(c, pal.night, 0.55) : c), neu = ep === 'neu', c = (neu ? CRAFT.dove : CRAFT.hen)[k % 3], hx = frame ? 3 : 1.9, hy = frame ? 1.2 : -2.6; g.fillStyle = rgba(pal.shade, 0.3); g.beginPath(); g.ellipse(0.4, 2.8, 3, 0.9, 0, 0, TAU); g.fill();
+   g.strokeStyle = N(CRAFT.dough); g.lineWidth = 0.5; g.beginPath(); g.moveTo(-0.5, 1.4); g.lineTo(-0.6, 2.8); g.moveTo(0.6, 1.4); g.lineTo(0.7, 2.8); g.stroke();
+   piece(g, S, P((p) => { p.moveTo(-3.6, neu ? 0.4 : -2); p.quadraticCurveTo(-1.4, -1.2, 0.4, -1.4); p.quadraticCurveTo(hx - 0.6, hy - 0.4, hx, hy); p.lineTo(hx + 0.5, hy + 0.9); p.quadraticCurveTo(2.8, 1.9, 0, 1.9); p.quadraticCurveTo(-2.8, 1.9, -3.6, neu ? 0.4 : -2); p.closePath(); }), N(c), { lift: 0.6, shade: pal.shade, edge: 0.3 }); piece(g, S, oval(hx, hy, 1.1), N(c), { lift: 0, shade: pal.shade, edge: 0.25 });
+diff --git a/src/render/sprites.js b/src/render/sprites.js
+index a5fc96d..6c2f65d 100644
+--- a/src/render/sprites.js
++++ b/src/render/sprites.js
+@@ -8,7 +8,7 @@ import { hole } from './patterns.js';
+ import { glow } from './light.js';
+ import { Store, nightTone, figureSprite, clearFigures, figureMemory, pace } from './figures.js';
+ import { drawPeople, drawWanderer, figure } from './people.js';
+-import { HOUSE, settle, covered, lifeSig, clearLayouts, drawVillage } from './villages.js';
++import { HOUSE, settle, settleNext, covered, lifeSig, clearLayouts, drawVillage } from './villages.js';
+ import { leaderArt, drawLeader, drawDisciple, HALO, clearLeaders, leaderMemory } from './leaders.js';
+ import { resetWorks, buildingMemory } from './structures.js';
+ import { clearTags } from './labels.js';
+@@ -22,8 +22,8 @@ const towns = new Store(4e6);
+ // Speicher aller Figuren und Bauwerke in Bytes (Anzeige für den Prüfstand)
+ export const objectMemory = () => towns.px * 4 + figureMemory() + buildingMemory() + leaderMemory();
+ let bakes = 0;
+-export function clearLayoutCache() { towns.clear(); clearTags(); clearProps(); clearLayouts(); clearFigures(); clearLeaders(); }
+-export const resetBakes = () => { bakes = 0; resetWorks(); pace.frame(); };
++export function clearLayoutCache() { towns.clear(); shafts.clear(); clearTags(); clearProps(); clearLayouts(); clearFigures(); clearLeaders(); }
++export const resetBakes = () => { bakes = 0; resetWorks(); pace.frame(); settleNext(); };
+ 
+ function townSprite(state, s, info, lod, night) {
+   // plot.key steht für Lage, Grundriss, Wahrzeichen und Zahl der Häuser; im Streit zählt auch, wohin die Sektoren zeigen
+diff --git a/src/render/structures.js b/src/render/structures.js
+index 94081ba..683c1a5 100644
+--- a/src/render/structures.js
++++ b/src/render/structures.js
+@@ -7,7 +7,7 @@ import { TAU, bake, makeCanvas, piece, P, poly, shadow, noShadow } from './paper
+ import { hole, patternOf, eachHole, HOLE_KIND as HOLE } from './patterns.js';
+ import { Store, figureSprite, folkFrame, variantOf } from './figures.js';
+ import { discipleSlots } from '../core/disciples.js';
+-import { kit, WORK, throne, throneStep, FOOTPRINT, HEIGHT, STUFF, oval } from './works.js';
++import { kit, WORK, throne, throneStep, FOOTPRINT, HEIGHT } from './works.js';
+ import { glow } from './light.js';
+ import { land } from './scenery.js';
+ import { levelOf } from './view.js';
+@@ -118,6 +118,8 @@ function rags(ctx, b, color, night) {
+ 
+ // ---------- Bewegliche Teile ----------
+ const once = (key, make) => parts.get(key) ?? parts.set(key, make());
++// Gedächtnis der Darstellung je Bauwerk: wohin die Warte leuchtet, wer gerade zu Besuch ist. Steht nicht im Spielstand
++const minds = new WeakMap(), mindOf = (b) => minds.get(b) ?? minds.set(b, { gaeste: [], warte: null }).get(b), clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+ // Drehscheibe mit eigenem Licht und Goldrand
+ function wheelArt(c, r, inner = 0) {
+   return once(`w${c.color}${patternOf(c)}${c.sigil.rot}${r}${inner}`, () => bake(r + 3, r + 3, r < 11 ? 5 : 3.4, (g, S) => {
+@@ -154,10 +156,10 @@ export function drawBuildingLive(ctx, state, b, t, night = 0, zoom = ctx.getTran
+   const q = geometry(ep, b.type, b.type === 'thron' ? 0 : b.level, st);
+   if (near && b.type === 'speicher') stock(ctx, c, b, y, night); else if (near && b.type === 'schule') seats(ctx, state, c, b, y, night);
+   if (near && !calm && b.type !== 'thron') guests(ctx, state, c, b, y, t, night);
+-  // Der Lichtschlitz der Warte sucht den nächsten Rivalen; ist keiner in der Nähe, kreist er
+-  if (q.sweep) { const f = foeNear(state, b), a = f ? Math.atan2((f.y - y) / 0.46, f.x - x) + Math.sin(t * 1.3 + b.id) * 0.09 : t * 0.8 + b.id; ctx.save(); ctx.translate(x + q.sweep[0], y + q.sweep[1]); ctx.scale(1, 0.46); ctx.rotate(a); const k = f ? 2.1 : 1.05 + b.level * 0.12; ctx.globalAlpha = f ? 0.95 : (Math.sin(a) < 0 ? 0.3 : 0.85) * (0.75 + night * 0.25);
+-    if (f) { ctx.fillStyle = rgba(cultLight(c.color).cut, 0.4 - night * 0.2); ctx.beginPath(); ctx.moveTo(4, -2.6); ctx.lineTo(90, -20); ctx.lineTo(90, 20); ctx.lineTo(4, 2.6); ctx.fill(); }
+-    slitArt(c.color).put(ctx, 23 * k, 0, k); ctx.restore(); ctx.globalAlpha = 1; }
++  // Lichtschlitz der Warte: p = 0 kreist er, hinter dem Turm schwächer; p = 1 liegt er lang und hell auf dem Rivalen, darunter dunkler Grund
++  if (q.sweep) { const { a, p } = aim(state, b, y, t), k0 = 1.05 + b.level * 0.12, k = k0 + (2.1 - k0) * p, free = (0.3 + 0.55 * clamp(0.5 + Math.sin(a) * 3, 0, 1)) * (0.75 + night * 0.25); ctx.save(); ctx.translate(x + q.sweep[0], y + q.sweep[1]); ctx.scale(1, 0.46); ctx.rotate(a + Math.sin(t * 1.3 + b.id) * 0.09 * p); ctx.globalAlpha = 0.95 * p;
++    if (p > 0.02) { ctx.fillStyle = rgba(cultLight(c.color).cut, 0.4 - night * 0.2); ctx.beginPath(); ctx.moveTo(4, -2.6); ctx.lineTo(90, -20); ctx.lineTo(90, 20); ctx.lineTo(4, 2.6); ctx.fill(); }
++    ctx.globalAlpha = free + (0.95 - free) * p; slitArt(c.color).put(ctx, 23 * k, 0, k); ctx.restore(); ctx.globalAlpha = 1; }
+   if (q.wheel) { const [u, v, r, s] = q.wheel, put = (e, a, k = 1) => { ctx.save(); ctx.translate(x + u, y + v); ctx.scale(1, s); ctx.rotate(a); e.put(ctx, 0, 0, k); ctx.restore(); }; put(wheelArt(c, r), t * 0.3 + b.id); if (q.double) put(wheelArt(c, Math.round(r * 0.6), 1), -t * 0.5); }
+   if (q.flame) drawFlame(ctx, c.color, x + q.flame[0], y + q.flame[1], q.flame[2], t, b.id);
+   if (!near) return;
+@@ -166,7 +168,15 @@ export function drawBuildingLive(ctx, state, b, t, night = 0, zoom = ctx.getTran
+   if (q.sheets) for (let k = 0; k < 6; k++) { const a = t * 0.35 + (k / 6) * TAU, u = Math.cos(a) * q.sheets[2]; if (Math.sin(a) < 0 && Math.abs(u) < 13) continue; ctx.save(); ctx.translate(x + u, y + q.sheets[1] + Math.sin(a) * 8 + Math.sin(t * 1.7 + k) * 1.6); ctx.rotate(Math.sin(t + k * 2) * 0.3); sheetArt(c).put(ctx, 0, 0, 0.9); ctx.restore(); }
+ }
+ 
+-const foeNear = (state, b) => { let best = null, bd = 820; for (const c of state.cults) { if (!c || c.id === b.cid || !c.alive || !c.leader || c.leader.dead > 0) continue; const d = Math.hypot(c.leader.x - b.x, c.leader.y - b.y); if (d < bd) { bd = d; best = c.leader; } } return best; };
++// Der nächste Rivale. Wen die Warte schon hat (seen = Kultnummer), den behält sie, bis er deutlich weiter weg ist als ein anderer
++const foeNear = (state, b, seen) => { let best = null, bd = 820; for (const c of state.cults) { if (!c || c.id === b.cid || !c.alive || !c.leader || c.leader.dead > 0) continue; const d = Math.hypot(c.leader.x - b.x, c.leader.y - b.y) * (c.id === seen ? 0.88 : 1); if (d < bd) { bd = d; best = c; } } return best; };
++// Blick der Warte: dreht höchstens 2,6 rad/s und braucht eine knappe Sekunde vom Kreisen zum Anleuchten. Beim ersten Bild, nach einer
++// Lücke und bei „Weniger Bewegung“ (t steht) gilt das Ziel sofort
++function aim(state, b, y, t) {
++  const m = mindOf(b), foe = foeNear(state, b, m.warte?.foe), to = foe && Math.atan2((foe.leader.y - y) / 0.46, foe.leader.x - b.x), w = (m.warte ??= { t: -9 }), dt = t - w.t; w.t = t; w.foe = foe?.id;
++  if (!t || dt < 0 || dt > 0.6) { w.a = foe ? to : t * 0.8 + b.id; w.p = foe ? 1 : 0; return w; }
++  w.p = clamp(w.p + (foe ? dt : -dt) * 1.3, 0, 1); w.a += foe ? clamp(Math.atan2(Math.sin(to - w.a), Math.cos(to - w.a)) * Math.min(1, dt * 5), -2.6 * dt, 2.6 * dt) : dt * 0.8; return w;
++}
+ // Speicher: je 60 Opfergaben liegt ein Paket mehr davor, höchstens zehn
+ const crate = (c, k, night) => once(`k${c.color}${k}${night ? 1 : 0}`, () => bake(7, 7, 5, (g) => { const L = cultLight(c.color), N = (h) => (night ? tone(h, '#1c1838', 0.45) : h), p = k ? P((o) => { o.moveTo(-4.6, 4.4); o.quadraticCurveTo(-5.4, -2.6, -1.6, -3.6); o.lineTo(-2.2, -5.6); o.lineTo(2.2, -5.6); o.lineTo(1.6, -3.6); o.quadraticCurveTo(5.4, -2.6, 4.6, 4.4); o.closePath(); }) : P((o) => o.rect(-4.6, -3.8, 9.2, 8.2)); piece(g, 5, p, N(k ? '#e4cf9f' : '#c9a777'), { lift: 0.9, shade: '#2a2342', edge: 0.5, light: '#fff6e2' }); g.fillStyle = N(L.deep); if (k) g.fillRect(-2.4, -4.4, 4.8, 1.5); else { g.fillRect(-0.9, -3.8, 1.8, 8.2); g.fillRect(-4.6, -0.6, 9.2, 1.6); } }));
+ function stock(ctx, c, b, y, night) {
+@@ -178,20 +188,26 @@ function seats(ctx, state, c, b, y, night) {
+   if (!c.disciples || !state.buildings) return; const n = Math.max(c.disciples.length, discipleSlots(state, c)), w = 11;
+   for (let k = 0; k < n; k++) { const x = b.x + (k - (n - 1) / 2) * w, v = y + 30; ctx.fillStyle = rgba('#1c1430', 0.3); ctx.beginPath(); ctx.ellipse(x + 1, v + 1, 4.8, 2.2, 0, 0, TAU); ctx.fill(); ctx.fillStyle = night > 0.5 ? '#5b4f5e' : '#b08a62'; ctx.beginPath(); ctx.ellipse(x, v - 1.4, 4.2, 2, 0, 0, TAU); ctx.fill(); if (k < c.disciples.length) figureSprite(state.epoch, variantOf(k * 7 + 3), 'sit', 0, c.color, night > 0.5, 3.4).put(ctx, x, v - 6, 0.86, k % 2 === 1); }
+ }
+-// Besucher gehen ein und aus: mehr, je stärker der Glaube im nächsten Ort ist
++// Besucher gehen ein und aus: mehr, je stärker der Glaube im nächsten Ort ist. Ob einer kommt und woher, steht für seinen ganzen Umlauf
++// fest: Sinkt der Glaube oder wird es dunkel, geht er noch zu Ende
+ function guests(ctx, state, c, b, y, t, night) {
+-  if (!state.settlements?.length) return;
+-  let s = null, bd = 300; for (const o of state.settlements) { const d = Math.hypot(o.x - b.x, o.y - b.y); if (d < bd && (o.f?.[b.cid] || 0) >= 1) { bd = d; s = o; } } if (!s) return;
+-  const r = FOOTPRINT[b.type] ?? 24, n = Math.min(4, Math.round(((s.faith[b.cid] ?? 0) / 25) * (night > 0.5 ? 0.5 : 1))), way = Math.atan2(s.y - b.y, s.x - b.x);
+-  // Der Weg führt vorn herum zur Tür: Liegt der Ort hinter dem Bau, kommen sie von der Seite, nie über das Dach; los geht es vor dem Zählring des Orts
+-  const vorn = Math.sin(way) > 0.25, far = Math.max(r + 10, Math.min(r + 40, bd - TOWN_RADIUS[s.size] - 32));
+-  for (let k = 0; k < n; k++) {
+-    const cyc = (t * 0.075 + hash2(b.id, k, 31)) % 1, inn = cyc < 0.4 ? cyc / 0.4 : cyc < 0.55 ? 1 : cyc < 0.95 ? 1 - (cyc - 0.55) / 0.4 : 0, stay = cyc >= 0.4 && cyc < 0.55;
+-    if (stay || inn === 0) continue; const a = (vorn ? way : Math.cos(way) < 0 ? 2.9 : 0.24) + (hash2(b.id, k, 32) - 0.5) * (vorn ? 1.1 : 0.4), x0 = b.x + Math.cos(a) * far, y0 = y + Math.max(r * 0.5 + 9, 12 + Math.sin(a) * far * 0.8), x1 = b.x + (k - 1.5) * 4, y1 = y + r * 0.5 + 7, x = x0 + (x1 - x0) * inn, v = y0 + (y1 - y0) * inn, left = cyc < 0.4 ? x1 < x0 : x1 > x0;
+-    ctx.globalAlpha = Math.min(1, (inn < 0.5 ? inn : 1 - inn) * 9); figureSprite(state.epoch, variantOf(b.id * 11 + k * 5), 'walk', folkFrame('walk', t, k * 3), c.color, night > 0.5, 3.2).put(ctx, x, v - 5, 0.9, left);
++  if (!state.settlements?.length) return; const { gaeste } = mindOf(b), r = FOOTPRINT[b.type] ?? 24; let way = null;
++  for (let k = 0; k < 4; k++) {
++    const u = t * 0.075 + hash2(b.id, k, 31), runde = Math.floor(u), cyc = u - runde; let g = gaeste[k]; if (g?.runde !== runde) { way ??= wayOf(state, b, r, night); g = gaeste[k] = { runde, da: k < way.n, x: way.x(k), y: way.y(k) }; }
++    const inn = cyc < 0.4 ? cyc / 0.4 : cyc < 0.55 ? 1 : cyc < 0.95 ? 1 - (cyc - 0.55) / 0.4 : 0; if (!g.da || inn === 0 || (cyc >= 0.4 && cyc < 0.55)) continue;
++    const x1 = (k - 1.5) * 4, y1 = r * 0.5 + 7, left = cyc < 0.4 ? x1 < g.x : x1 > g.x;
++    ctx.globalAlpha = Math.min(1, (inn < 0.5 ? inn : 1 - inn) * 9); figureSprite(state.epoch, variantOf(b.id * 11 + k * 5), 'walk', folkFrame('walk', t, k * 3), c.color, night > 0.5, 3.2).put(ctx, b.x + g.x + (x1 - g.x) * inn, y + g.y + (y1 - g.y) * inn - 5, 0.9, left);
+   }
+   ctx.globalAlpha = 1;
+ }
++// Wie viele kommen gerade (n) und wo gehen sie los (x, y neben dem Bau)?
++function wayOf(state, b, r, night) {
++  let s = null, bd = 300; for (const o of state.settlements) { const d = Math.hypot(o.x - b.x, o.y - b.y); if (d < bd && (o.f?.[b.cid] || 0) >= 1) { bd = d; s = o; } } if (!s) return { n: 0, x: () => 0, y: () => 0 };
++  const n = Math.min(4, Math.round(((s.faith[b.cid] ?? 0) / 25) * (night > 0.5 ? 0.5 : 1))), way = Math.atan2(s.y - b.y, s.x - b.x);
++  // Der Weg führt vorn herum zur Tür: Liegt der Ort hinter dem Bau, kommen sie von der Seite, nie über das Dach; los geht es vor dem Zählring des Orts
++  const vorn = Math.sin(way) > 0.25, far = Math.max(r + 10, Math.min(r + 40, bd - TOWN_RADIUS[s.size] - 32)), a = (k) => (vorn ? way : Math.cos(way) < 0 ? 2.9 : 0.24) + (hash2(b.id, k, 32) - 0.5) * (vorn ? 1.1 : 0.4);
++  return { n, x: (k) => Math.cos(a(k)) * far, y: (k) => Math.max(r * 0.5 + 9, 12 + Math.sin(a(k)) * far * 0.8) };
++}
+ 
+ // Lichtkegel der Säulen: geworfene Lochschablone des Kults
+ function beam(cult) {
+@@ -208,14 +224,14 @@ export function drawBeam(ctx, state, b, night) {
+   // zeigt vom nächsten Ort weg, damit der Kegel keine Häuser überstrahlt
+   let near = null, nd = 1e9; for (const s of state.settlements) { const d = Math.hypot(s.x - b.x, s.y - b.y); if (d < nd) { nd = d; near = s; } }
+   const c = state.cults[b.cid], a = (near ? Math.atan2(b.y - near.y, b.x - near.x) : 0) + (hash2(b.id, 3, 3) - 0.5) * 0.7, [hx, hy] = geometry(state.epoch, 'statue', b.level).head, k = 0.92 + b.level * 0.12;
+-  ctx.save(); ctx.translate(b.x + hx, b.y + hy); ctx.rotate(a); ctx.globalAlpha = 0.5 + night * 0.28; beam(c).put(ctx, 80 * k, 0, k); ctx.restore(); ctx.globalAlpha = 1;
++  ctx.save(); ctx.translate(b.x + hx, b.y + hy - liftOf(b)); ctx.rotate(a); ctx.globalAlpha = 0.5 + night * 0.28; beam(c).put(ctx, 80 * k, 0, k); ctx.restore(); ctx.globalAlpha = 1;
+ }
+ 
+ // Nächtlicher Lichthof eines Heiligtums, liegt im Standbild
+ export function drawBuildingGlow(ctx, state, b, night) {
+   if (siteProgress(state, b) !== null) return;
+   const h = geometry(state.epoch, b.type, b.type === 'thron' ? 0 : b.level, risen(state, b)).head ?? [0, -6];
+-  ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x + h[0], b.y + h[1], ((FOOTPRINT[b.type] ?? 24) + 30) * (1 + b.level * 0.1), cultLight(state.cults[b.cid].color).deep, night * 0.3); ctx.globalCompositeOperation = 'source-over';
++  ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x + h[0], b.y + h[1] - liftOf(b), ((FOOTPRINT[b.type] ?? 24) + 30) * (1 + b.level * 0.1), cultLight(state.cults[b.cid].color).deep, night * 0.3); ctx.globalCompositeOperation = 'source-over';
+ }
+ 
+ // Bild eines Gebäudes für die Oberfläche (Baumenü): im beleuchteten Fenster, passend eingerahmt
+@@ -229,4 +245,3 @@ export function buildingIcon(epoch, type, cult, size = 64, level = 0) {
+   const k = (size * 0.9) / Math.max(x1 - x0, y1 - y0, 1); g.imageSmoothingQuality = 'high'; g.drawImage(q, x0, y0, x1 - x0, y1 - y0, size / 2 - ((x1 - x0) * k) / 2, size / 2 - ((y1 - y0) * k) / 2, (x1 - x0) * k, (y1 - y0) * k);
+   return cv.toDataURL();
+ }
+-export { STUFF, oval };
+diff --git a/src/render/villages.js b/src/render/villages.js
+index 8b27328..e7a780c 100644
+--- a/src/render/villages.js
++++ b/src/render/villages.js
+@@ -17,14 +17,13 @@ import { fixedRoads, hasBounty, heartCults, isFeast, isRiot } from './view.js';
+ import { YARD, field, stock, drape, rags, pot, shutters, table, confetti, barricade, wreck, torch, mast, hatch, poster, tally, manor, wreathLamp } from './props.js';
+ 
+ const GROUND = { stamm: '#efe4d1', mittel: '#f3ecdc', neu: '#dedfde' };
+-const many = (d) => P(d);
+ 
+ // ---------- Häuser: Fußpunkt (0, 0), r = halbe Breite. Farbe v wechselt je Haus ----------
+ const sticks = (K, r, y) => { for (const d of [-1, 1, 0.2]) K.line([[-d * r * 0.1, y + r * 0.2], [d * r * 0.22, y - r * 0.26]], 0.9, K.M.wood); };
+ export const HOUSES = {
+   stamm: [
+     (K, r, v) => { K.cast(-r * 0.7, r * 0.8, 0, r * 1.5); K.cyl(0, 0, r * 0.82, r * 0.62, v ? K.M.wall : K.M.wall2, { top: null }); K.win(P((p) => arch(p, r * 0.05, r * 0.2, r * 0.4, r * 0.62)), 0.9); K.cone(0, -r * 0.5, r * 1.14, r * 0.92, v ? K.M.roof : K.M.roof2); K.cone(0, -r * 0.94, r * 0.68, r * 0.62, tone(v ? K.M.roof : K.M.roof2, '#fffdf0', 0.24), { n: 5 }); sticks(K, r, -r * 1.56); },
+-    (K, r, v) => { K.saddle(0, r * 0.1, r * 2.1, r * 0.62, r * 0.86, { wall: K.M.wall2, roof: v ? K.M.roof2 : K.M.roof, hip: 0.7 }); K.win(P((p) => arch(p, -r * 0.1, r * 0.1, r * 0.38, r * 0.5)), 0.9); K.win(many((p) => { for (const u of [-0.72, 0.58]) p.rect(u * r, -r * 0.3, r * 0.22, r * 0.2); })); },
++    (K, r, v) => { K.saddle(0, r * 0.1, r * 2.1, r * 0.62, r * 0.86, { wall: K.M.wall2, roof: v ? K.M.roof2 : K.M.roof, hip: 0.7 }); K.win(P((p) => arch(p, -r * 0.1, r * 0.1, r * 0.38, r * 0.5)), 0.9); K.win(P((p) => { for (const u of [-0.72, 0.58]) p.rect(u * r, -r * 0.3, r * 0.22, r * 0.2); })); },
+     (K, r, v) => { K.cast(-r * 0.8, r * 0.8, 0, r * 1.2); K.dome(0, 0, r, r * 1.22, v ? K.M.wall : K.M.roof2, { ribs: 4 }); K.win(P((p) => { p.moveTo(-r * 0.26, r * 0.28); p.quadraticCurveTo(-r * 0.24, -r * 0.42, 0, -r * 0.5); p.quadraticCurveTo(r * 0.24, -r * 0.42, r * 0.26, r * 0.28); p.closePath(); }), 0.9); K.pc(oval(0, -r * 1.18, r * 0.28, r * 0.11), K.M.wood, { lift: 0.6 }); },
+     (K, r, v) => { K.cast(-r * 0.6, r * 0.6, 1, r * 1.6); for (const d of [-0.7, 0.7]) K.line([[d * r, r * 0.12], [d * r * 0.8, -r * 0.6]], 1.4, K.M.wood); for (const d of [-0.3, 0.3]) K.line([[d * r * 0.7, r * 0.26], [d * r * 0.5, -r * 0.56]], 0.8, K.M.roof2); K.pc(rect(-r * 0.86, -r * 0.66, r * 1.72, r * 0.16), K.M.wood, { lift: 1 }); K.wall(0, -r * 0.62, r * 1.3, r * 0.56, v ? K.M.wall : K.M.wall2); K.win(rect(-r * 0.2, -r * 1.08, r * 0.4, r * 0.42), 0.8); K.cone(0, -r * 1.06, r * 1.04, r * 0.84, K.M.roof, { n: 6 }); },
+     (K, r, v) => { const one = (x, y, s) => { K.cyl(x, y, r * 0.52 * s, r * 0.46, K.M.wall, { top: null }); K.win(P((p) => arch(p, x, y + r * 0.13, r * 0.26, r * 0.42)), 0.7); K.cone(x, y - r * 0.38, r * 0.76 * s, r * 0.8 * s, v ? K.M.roof2 : K.M.roof, { n: 5 }); }; K.cast(-r * 0.8, r * 0.9, 0, r); one(-r * 0.46, -r * 0.16, 1); one(r * 0.48, r * 0.08, 0.9); },
+@@ -47,7 +46,7 @@ export const HOUSES = {
+     (K, r, v, c) => { const h = r * 1.2, b = K.box(-r * 0.16, r * 0.2, r * 1.3, h, r * 0.9, { front: c, top: tone(c, '#ffffff', 0.4), tex: 'raster' }); panes(K, -r * 0.16, r * 0.2, r * 1.3, h, 3, 2); for (const d of [-0.1, 0.36]) K.line([[d * r, b.top - r * 0.06], [d * r, b.top - r * 0.3]], 0.7, K.M.stone); K.cyl(r * 0.14, b.top - r * 0.26, r * 0.34, r * 0.46, K.M.wall2, { top: K.M.sheet }); K.line([[-r * 0.6, b.top - r * 0.1], [-r * 0.6, b.top - r * 0.76]], 0.7, K.M.dark); },
+   ],
+ };
+-function panes(K, x, y, w, h, n, rows) { K.win(many((p) => { for (let q = 0; q < rows; q++) for (let k = 0; k < n; k++) p.rect(x - w / 2 + (w * (k + 0.24)) / n, y - h + (h * (q + 0.24)) / rows, (w / n) * 0.52, (h / rows) * 0.44); })); }
++function panes(K, x, y, w, h, n, rows) { K.win(P((p) => { for (let q = 0; q < rows; q++) for (let k = 0; k < n; k++) p.rect(x - w / 2 + (w * (k + 0.24)) / n, y - h + (h * (q + 0.24)) / rows, (w / n) * 0.52, (h / rows) * 0.44); })); }
+ 
+ const CARD = ['#e9e4d8', '#b9bbc0', '#c7a47c', '#d8d3c8', '#a9abb1'];
+ // Ein Haus zeichnen; h = { x, y, r, v, k }; L = Licht des Kults oder null; dark = gläubig, aber die Fenster sind schon aus (nur Glut).
+@@ -136,8 +135,9 @@ export const PLANS = {
+ };
+ 
+ // ---------- Bebauung ----------
+-const hits = (pts, x0, y0, x1, y1) => pts.reduce((n, [x, y]) => n + (x > x0 && x < x1 && y > y0 && y < y1 ? 1 : 0), 0);
+-const touch = (pts, x0, y0, x1, y1) => { for (const [x, y] of pts) if (x > x0 && x < x1 && y > y0 && y < y1) return true; return false; };
++// Wegpunkte in einem Rechteck: wie viele (hits) oder ob überhaupt (touch). Läuft je Ort zehntausendfach, deshalb schlichte Schleifen
++const hits = (pts, x0, y0, x1, y1, most = 1e9) => { let n = 0; for (let k = 0; k < pts.length && n < most; k++) { const p = pts[k]; if (p[0] > x0 && p[0] < x1 && p[1] > y0 && p[1] < y1) n++; } return n; };
++const touch = (pts, x0, y0, x1, y1) => hits(pts, x0, y0, x1, y1, 1) > 0;
+ const clash = (a, b, m = 1.1) => ((a.x - b.x) / ((a.r + b.r) * m)) ** 2 + ((a.y - b.y) / ((a.r + b.r) * m * 0.76)) ** 2 < 1;
+ // Alle Bauplätze eines Orts in fester Reihenfolge: Wächst der Ort, kommen hinten welche dazu, keiner zieht um
+ function plot(q) {
+@@ -155,7 +155,7 @@ function plot(q) {
+     if (Math.abs(x - platz.x) < r + 7.6 && y - platz.y > -r * 0.55 - 5.4 && y - platz.y < r * 1.3 + 4.4) return false;
+     if (mark && Math.abs(x - mark.x) < M.w + r * 0.94 && y + r * 0.55 > mark.y - M.up * 0.66 && y - r * 1.4 < mark.y + M.dn - 2) return false;
+     if (q.plan === 'ring' && Math.hypot(x, (y - 1) * 1.04) < 18.4 + r * 0.7) return false;
+-    return !hits(lines, x - r - 2.6, y - r * 0.8 - 1.4, x + r + 2.6, y + r * 0.55 + 3.6);
++    return !touch(lines, x - r - 2.6, y - r * 0.8 - 1.4, x + r + 2.6, y + r * 0.55 + 3.6);
+   };
+   const slots = [], put = (list, room, ok, m, base) => { for (const [x, y] of list) { if (slots.length >= room) return; const k = slots.length, h = { x: x + (hash2(id, k, 7) - 0.5) * 1.6, y: y + (hash2(id, k, 8) - 0.5) * 1.6, r: base + hash2(id, k, 3) * 1.6, rot: 0, v: hash2(id, k, 5), k }; if (ok(h) && !slots.some((o) => clash(o, h, m))) slots.push(h); } };
+   put(d.houses, ROOM[q.size], free, 1.04, q.size ? 8.5 : 7.9);
+@@ -163,8 +163,8 @@ function plot(q) {
+   put(Array.from({ length: 220 }, (_, k) => { const r = 14 + (R - 16) * Math.sqrt((k + 1) / 220), a = k * 2.39996 + id; return [Math.cos(a) * r, Math.sin(a) * r]; }), ROOM[q.size], free, 1, q.size ? 8.1 : 7.5);
+   const inner = slots.length;
+   // Vorstadt: einzelne Häuser am Weg, außerhalb des Anteilsrings, auf eigenem kleinem Bogen; nie im Wasser oder hinter dem Ortsschild
+-  const beyond = ({ x, y, r }) => { const w = r * 1.3, t = r * 1.5, b = r * 1.05, nx = Math.max(0, Math.abs(x) - w), ny = y > 0 ? Math.max(0, y - t) : Math.max(0, -y - b); return Math.hypot(nx, ny) >= R + RIM && Math.abs(x) + w < REACH - 2 && y - r * 1.9 > 2 - REACH && y + b < REACH - 3 && !(y < -R - 10 && Math.abs(x) < 46) && q.dry(x - w, y + b) && q.dry(x + w, y + b) && q.dry(x, y - r * 0.4) && !hits(lines, x - w - 4.4, y - r * 0.7 - 3, x + w + 4.4, y + b + 4.4); };
+-  const stage = bay && [24, 30, 36].every((k) => !q.dry(bay.x * (k + R), bay.y * (k + R))) && !hits(lines, bay.x * (R + 28) - 15, bay.y * (R + 28) - 15, bay.x * (R + 28) + 15, bay.y * (R + 28) + 15) ? { x: bay.x, y: bay.y } : null; if (stage) for (let k = 0; k < 6; k++) lines.push([stage.x * (R + 18 + k * 4), stage.y * (R + 18 + k * 4)]);
++  const beyond = ({ x, y, r }) => { const w = r * 1.3, t = r * 1.5, b = r * 1.05, nx = Math.max(0, Math.abs(x) - w), ny = y > 0 ? Math.max(0, y - t) : Math.max(0, -y - b); return Math.hypot(nx, ny) >= R + RIM && Math.abs(x) + w < REACH - 2 && y - r * 1.9 > 2 - REACH && y + b < REACH - 3 && !(y < -R - 10 && Math.abs(x) < 46) && q.dry(x - w, y + b) && q.dry(x + w, y + b) && q.dry(x, y - r * 0.4) && !touch(lines, x - w - 4.4, y - r * 0.7 - 3, x + w + 4.4, y + b + 4.4); };
++  const stage = bay && [24, 30, 36].every((k) => !q.dry(bay.x * (k + R), bay.y * (k + R))) && !touch(lines, bay.x * (R + 28) - 15, bay.y * (R + 28) - 15, bay.x * (R + 28) + 15, bay.y * (R + 28) + 15) ? { x: bay.x, y: bay.y, b: bay.y < 0 ? Math.min(R + 33, (REACH - 15 + bay.x * 9) / -bay.y) : R + 33 } : null; if (stage) for (let k = 0; k < 6; k++) lines.push([stage.x * (R + 18 + k * 4), stage.y * (R + 18 + k * 4)]);
+   put(q.ways.flatMap((w, i) => alongWay(w.pts, R + 20, REACH, [16, 19, 23, 28]).map((h, k) => [h[0], h[1], h[2] + (i % 2) * 6 + (k % 2) * 9])).sort((a, b) => a[2] - b[2]), inner + OUTSKIRTS[q.size], beyond, 1.4, 7.4); slots.forEach((h, k) => { h.sub = k >= inner; });
+   const base = { ...d, mark, box: M, platz, slots, inner, lines, over, stage };
+   base.fields = acres(q, base); return { ...base, ...yard(q, base) };
+@@ -201,8 +201,10 @@ function yard(q, t) {
+   return { store: shed, props: put.filter((p) => p !== shed) };
+ }
+ export function layoutOf(s) {
+-  const known = sites.get(s.id), q = known && known.x === s.x && known.y === s.y && known.size === s.size ? known : bare(s), n = Math.round(2.2 + Math.round(s.pop / 8) * 0.72), key = `${s.id}|${s.size}|${q.key}|${n}|${s.plan ?? ''}`; let l = layouts.get(s.id); if (l?.key === key) return l;
+-  const { R } = q, p = l?.site === q || (l && q.key === '-' && l.site.key === '-' && l.site.R === R && l.site.plan === q.plan) ? l.town : plot(q), houses = p.slots.slice(0, Math.max(3, n)).sort((a, b) => a.y - b.y), spots = [], M = p.box, m = p.mark, things = p.store ? [p.store, ...p.props] : p.props;
++  const known = sites.get(s.id), q = known && known.x === s.x && known.y === s.y && known.size === s.size ? known : bare(s), { R } = q; let l = layouts.get(s.id); const same = l?.site === q || (l && q.key === '-' && l.site.key === '-' && l.site.R === R && l.site.plan === q.plan), p = same ? l.town : plot(q);
++  // Schrumpft der Ort, bleibt das letzte Haus noch eine Stufe stehen: Sonst käme und ginge es mit jedem Wanderer
++  const want = 2.2 + Math.round(s.pop / 8) * 0.72, most = Math.max(3, Math.round(want)), n = Math.min(p.slots.length, same && most < l.n && want > l.n - 0.95 ? l.n : most), key = `${s.id}|${s.size}|${q.key}|${n}|${s.plan ?? ''}`; if (l?.key === key) return l;
++  const houses = p.slots.slice(0, n).sort((a, b) => a.y - b.y), spots = [], M = p.box, m = p.mark, things = p.store ? [p.store, ...p.props] : p.props;
+   // Freie Stellen für Menschen: Platz und Straßen ohne Häuser, dazu ein Streifen vor dem Ort
+   for (let k = 0; k < 420 && spots.length < 60; k++) {
+     const a = k * 2.39996 + s.id, d = 8 + (R + 30) * Math.sqrt((k % 140) / 140), x = Math.cos(a) * d, y = Math.sin(a) * d; if (d > R + 1 ? y < R * 0.3 || Math.hypot(Math.abs(x) - 6, Math.max(0, y - 17)) < R + RIM || !q.dry(x, y + 4) : !inside(R, x, y, 5, 17)) continue;
+@@ -213,7 +215,7 @@ export function layoutOf(s) {
+   // Orte im Ort: Platz, Tore an den Wegen (a = Richtung nach draußen), eine Stelle am Wasser, Felder (Mitte und halbe Maße)
+   const { bay } = p, w = q.wet, shore = bay ? { x: bay.x * (bay.c - 6), y: bay.y * (bay.c - 6) } : w && w.d > R + 27 ? { x: w.x * (w.d - 7), y: w.y * (w.d - 7) } : null;
+   const places = { platz: { x: p.platz.x, y: p.platz.y + 10 }, tore: q.ways.map((o) => ({ x: o.gate[0], y: o.gate[1], a: o.a })), wasser: shore, felder: p.fields };
+-  const reach = Math.min(REACH, Math.max(R + 26, p.stage ? R + 42 : 0, ...houses.map((h) => Math.max(Math.abs(h.x) + h.r * 1.4 + 4, Math.abs(h.y) + h.r * 1.9 + 3)), ...p.fields.map((f) => Math.max(Math.abs(f.x) + f.w + 5, Math.abs(f.y) + f.h + 6)), ...things.filter((o) => o.out).map((o) => Math.max(Math.abs(o.x) + o.w + 4, Math.abs(o.y) + o.u + 4))));
++  const reach = Math.min(REACH, Math.max(R + 26, p.stage ? Math.max(R + 42, 15 - p.stage.y * p.stage.b - p.stage.x * 9) : 0, ...houses.map((h) => Math.max(Math.abs(h.x) + h.r * 1.4 + 4, Math.abs(h.y) + h.r * 1.9 + 3)), ...p.fields.map((f) => Math.max(Math.abs(f.x) + f.w + 5, Math.abs(f.y) + f.h + 6)), ...things.filter((o) => o.out).map((o) => Math.max(Math.abs(o.x) + o.w + 4, Math.abs(o.y) + o.u + 4))));
+   // Freie Stellen rings um den Ort für Zeichen (Körbe, Nachtfeuer): nicht auf Feldern, Vorstadthäusern und Wegen
+   const rim = [], open = (a) => { const { x, y } = rimSpot(R, a, RIMMED.w, RIMMED.u); return !p.fields.some((f) => Math.abs(f.x - x) < f.w + 15 && y - 17 < f.y + f.h && y + 12 > f.y - f.h - 3) && !houses.some((h) => h.sub && Math.abs(h.x - x) < h.r * 1.3 + 14 && y - 17 < h.y + h.r && y + 12 > h.y - h.r * 1.5) && !things.some((o) => o.out && Math.abs(o.x - x) < o.w + 14 && y - 17 < o.y + o.d && y + 12 > o.y - o.u) && !touch(p.lines, x - 12, y - 6, x + 12, y + 12); };
+   for (let k = 0; k < 5; k++) { const want = -0.42 + (k / 4) * (Math.PI + 0.84); for (let e = 0; e < 14; e++) { const a = want + (e % 2 ? -1 : 1) * Math.ceil(e / 2) * 0.09; if (rim.every((o) => Math.abs(o - a) > 0.5) && open(a)) { rim.push(a); break; } } }
+@@ -230,7 +232,7 @@ export function layoutOf(s) {
+   const ropes = garlands(R, c, places.tanz.r, s.id), free = (o) => Math.min(...ropes.map(([a]) => Math.abs(o.y - 24 - a[1]))), solo = [...masts].sort((a, b) => free(b) - free(a)).slice(0, 1);
+   // Herrensitz: das nördlichste der ersten sieben Häuser, das unter dem Ring Platz hat; die übrigen springen ein, wenn ein Heiligtum es verdeckt
+   const rank = (h) => (inside(R, h.x + h.r * 0.5, h.y, h.r, h.r * 3) ? 0 : 2) + (h.k < 7 ? 0 : 1), seats = [...homes].sort((a, b) => rank(a) - rank(b) || a.y - b.y).map((h) => h.k);
+-  l = { key, site: q, town: p, plan: q.plan, mark: m, masts, solo, chalk, seats, houses, spots, places, reach, rim, ropes, riot: uproar(q, p, spots, things, masts) }; places.aufruhr = l.riot.sperren[0] ?? places.platz; layouts.set(s.id, l); return l;
++  l = { key, n, site: q, town: p, plan: q.plan, mark: m, masts, solo, chalk, seats, houses, spots, places, reach, rim, ropes, riot: uproar(q, p, spots, things, masts) }; places.aufruhr = l.riot.sperren[0] ?? places.platz; layouts.set(s.id, l); return l;
+ }
+ // Girlanden: zwei Leinen quer durch den Ort, eine hinter und eine vor dem Tanzplatz, in Bögen von Pfosten zu Pfosten.
+ // Jeder Bogen läuft von links nach rechts, damit die Wimpel immer frei nach unten hängen
+@@ -254,12 +256,17 @@ function uproar(q, p, spots, things, masts) {
+   const tafeln = spots.filter((o) => inside(R, o.x, o.y, 19, 29)).reduce((a, b) => (cost(b) < cost(a) ? b : a), { x: c.x, y: c.y + 9 });
+   return { sperren, karren, fackeln, toepfe, tafeln, banner: masts.filter((e) => !over(tafeln, e, 6, 27)).slice(0, 1) };
+ }
+-export const clearLayouts = () => { layouts.clear(); sites.clear(); };
++export const clearLayouts = () => { layouts.clear(); sites.clear(); asked.clear(); later = []; };
+ // Lage lesen und Bebauung liefern: vor dem Zeichnen aufrufen. halfOf = halbe Kante des Ortsstempels
+ export const settle = (state, s) => { siteOf(state, s); return layoutOf(s); };
+ export const halfOf = (state, s) => settle(state, s).reach;
+-// Vorstadthäuser und Felder aller Orte in Weltkoordinaten [{ x, y, r }], damit dort keine Bäume stehen (für terrain.avoid)
+-export const outskirts = (state) => state.settlements.flatMap((s) => { const l = settle(state, s); return [...l.houses.filter((h) => h.sub).map((h) => ({ x: s.x + h.x, y: s.y + h.y, r: h.r * 1.3 + 5 })), ...l.town.fields.flatMap((f) => [-0.62, 0, 0.62].map((u) => ({ x: s.x + f.x + f.w * u, y: s.y + f.y + 3, r: f.h + 7 }))), ...[l.town.store, ...l.town.props].filter((o) => o?.out).map((o) => ({ x: s.x + o.x, y: s.y + o.y, r: o.w + 8 }))]; });
++// Vorstadthäuser und Felder aller Orte in Weltkoordinaten [{ x, y, r }], damit dort keine Bäume stehen (für terrain.avoid).
++// Sofort berechnet wird, wer im Bild ist: Nach dem hat renderer.watch gerade gefragt (lifeSig). Für die übrigen steht ein grober Kreis,
++// bis settleNext() sie nachgeholt hat, einen je Bild; ohne Bild (Prüfungen) gilt alles sofort
++const asked = new Set(); let later = [];
++const ready = (s) => { const q = sites.get(s.id); return !!q && q.x === s.x && q.y === s.y && layouts.get(s.id)?.site === q; };
++export function settleNext() { while (later.length) { const [state, s] = later.pop(); if (!ready(s)) { settle(state, s); return; } } }
++export const outskirts = (state) => (later = [], state.settlements).flatMap((s) => { if (asked.size && !asked.has(s.id) && !ready(s)) { later.push([state, s]); return [{ x: s.x, y: s.y, r: REACH }]; } const l = settle(state, s); return [...l.houses.filter((h) => h.sub).map((h) => ({ x: s.x + h.x, y: s.y + h.y, r: h.r * 1.3 + 5 })), ...l.town.fields.flatMap((f) => [-0.62, 0, 0.62].map((u) => ({ x: s.x + f.x + f.w * u, y: s.y + f.y + 3, r: f.h + 7 }))), ...[l.town.store, ...l.town.props].filter((o) => o?.out).map((o) => ({ x: s.x + o.x, y: s.y + o.y, r: o.w + 8 }))]; });
+ // Was einem Heiligtum im Weg steht, wird nicht gezeichnet: Nummern der Häuser und Felder
+ export function covered(state, s) {
+   const near = state.buildings.filter((b) => Math.hypot(b.x - s.x, b.y - s.y) < 170); if (!near.length) return { houses: [], fields: [] };
+@@ -269,12 +276,19 @@ export function covered(state, s) {
+ // ---------- Ortsleben: was Felder und Vorräte gerade zeigen ----------
+ // feld 0 frisch gehackt … 3 reif, 4 abgeerntet: wächst über den Tag, volle Kassen des führenden Kults (gaben 0–2) helfen nach.
+ // Im Morgengrauen (ab 0,985) zählt schon der neue Tag. duerr 1 = angekündigt, 2 = da; voll = Wunder „Fülle"; vorrat 0–5 = Opfergaben, die der Ort je Sekunde bringt
+-const STEPS = [0.05, 0.14, 0.28, 0.48, 0.75], CALM = { statue: 0 };
++const STEPS = [0.05, 0.14, 0.28, 0.48, 0.75], PURSE = [60, 240], CALM = { statue: 0 };
++// Stufe eines Werts mit Spielraum: hinauf genau an der Schwelle, hinunter erst ein Stück darunter und nach wait Sekunden. Gemerkt je Kult (Kasse)
++// und je Ort (Vorrat): Ein Wert, der an der Schwelle pendelt, ließe sonst alle paar Sekunden neu backen, die Kasse gleich alle Orte des Kults
++const held = new WeakMap(), count = (v, list, k) => list.reduce((n, q) => n + (v >= q * k ? 1 : 0), 0);
++function level(who, v, list, now, wait = 0) {
++  const up = count(v, list, 1), low = count(v, list, 0.8), m = held.get(who) ?? held.set(who, { n: up, since: null }).get(who);
++  if (up > m.n) m.n = up; if (low >= m.n) m.since = null; else { m.since ??= now; if (now - m.since >= wait) { m.n = low; m.since = null; } } return m.n;
++}
+ export function lifeOf(state, s) {
+   let top = null; for (const c in s.f) if (s.f[c] >= 1 && state.cults[c] && (top === null || s.f[c] > s.f[top])) top = c;
+-  const kasse = top === null ? 90 : state.cults[top].offerings, gaben = kasse < 60 ? 0 : kasse < 240 ? 1 : 2, voll = hasBounty(state, s), day = ((state.phase ?? 0.25) + hash2(s.id, 5, 81) * 0.05) % 1, duerr = state.drought?.until > state.time ? 2 : state.forecast?.kind === 'duerre' ? 1 : 0;
++  const gaben = top === null ? 1 : level(state.cults[top], state.cults[top].offerings, PURSE, state.time, 10), voll = hasBounty(state, s), day = ((state.phase ?? 0.25) + hash2(s.id, 5, 81) * 0.05) % 1, duerr = state.drought?.until > state.time ? 2 : state.forecast?.kind === 'duerre' ? 1 : 0;
+   const feld = voll ? 3 : day > 0.62 && day < 0.985 ? 4 : Math.max(0, Math.min(gaben ? 3 : 2, Math.floor((day < 0.985 ? day : day - 1) * 5.4 + gaben * 0.7))), plain = voll ? { ...s, bounty: 0 } : s; let off = 0; for (const c in s.f) if (s.f[c] > 0.5 && state.cults[c]) off += placeIncome(state, plain, +c, CALM).off;
+-  return { feld, gaben, duerr, voll, vorrat: STEPS.filter((v) => off >= v).length, seuche: s.plague > 0, fenster: panesAt(state, s, top), hell: isLit(state, s, top === null ? -1 : +top), herz: heartCults(state, s.id), fest: isFeast(state, s), aufruhr: isRiot(state, s) };
++  return { feld, gaben, duerr, voll, vorrat: level(s, off, STEPS, state.time), seuche: s.plague > 0, fenster: panesAt(state, s, top), hell: isLit(state, s, top === null ? -1 : +top), herz: heartCults(state, s.id), fest: isFeast(state, s), aufruhr: isRiot(state, s) };
+ }
+ // Fenster bei Nacht: 1 bis 3 gehen am Abend nacheinander an, 4 = es wird geschlafen, nur wenige sind wach. Vier Bilder je Nacht,
+ // jeder Ort um einige Sekunden versetzt. In hellen Orten (Nachtfeuer, Feuerstelle) und bei Finsternis brennen alle
+@@ -282,7 +296,7 @@ const PANES = [0, 0.38, 0.72, 1, 0.24];
+ function panesAt(state, s, top) { const p = (state.phase ?? 0.25) + hash2(s.id, 6, 82) * 0.035; if (p < 0.51 || p > 0.985 || isLit(state, s, top === null ? -1 : +top)) return 3; return p < 0.585 ? 1 : p < 0.63 ? 2 : p < 0.75 ? 3 : 4; }
+ // Kurzzeichen: Ändert es sich, muss der Ort neu gemalt werden (Stempel hier, Standbild in renderer.watch).
+ // night = false lässt Fenster und Nachtfeuer weg: Der Tagstempel bleibt abends, wie er ist. lod 0 = Fernsicht: nur, was drawVillage dort zeigt
+-export const lifeSig = (state, s, night = true, lod = 1) => { const l = lifeOf(state, s); return `~${lod ? `${l.feld}${l.gaben}${l.duerr}${l.voll ? 1 : 0}${l.vorrat}${l.seuche ? 's' : ''}${night ? `n${l.fenster}` : ''}` : ''}${l.fest ? 'f' : ''}${l.aufruhr ? 'a' : ''}${night && l.hell ? '!' : ''}h${l.herz.map((c) => c.id)}${s.lord ? `L${s.lord.charter}` : ''}`; };
++export const lifeSig = (state, s, night = true, lod = 1) => { asked.add(s.id); const l = lifeOf(state, s); return `~${lod ? `${l.feld}${l.gaben}${l.duerr}${l.voll ? 1 : 0}${l.vorrat}${l.seuche ? 's' : ''}${night ? `n${l.fenster}` : ''}` : ''}${l.fest ? 'f' : ''}${l.aufruhr ? 'a' : ''}${night && l.hell ? '!' : ''}h${l.herz.map((c) => c.id)}${s.lord ? `L${s.lord.charter}` : ''}`; };
+ 
+ // ---------- Mitte und Kleinteile ----------
+ export const CENTERS = {
+@@ -377,9 +391,9 @@ export function drawVillage(ctx, S, state, s, info, night, detail = 2) {
+   ctx.restore();
+   if (life.fest && detail > 1) { const L = main ? own : cultLight('#ffcf4a'); ctx.save(); ctx.clip(floor); confetti(K, town.platz.x, town.platz.y, R * 0.72, s.id * 5, [L.deep, L.warm, CRAFT.cloth[0], CRAFT.glaze]); ctx.restore(); }
+   // Anteil der Gläubigen = Anteil leuchtender Häuser. Wo der Glaube schwindet (unter 30), bleiben die meisten dunkel
+-  const at = (h) => (info.parts.length ? sectorAt(info.parts, Math.atan2(h.y, h.x)) : null), first = new Set(info.parts.map((p) => houses.find((h) => at(h) === p))), items = [], rival = info.parts[1]?.share >= 0.15 ? info.parts[1] : null, put = (x, y, go) => items.push({ y, go() { ctx.save(); ctx.translate(x, y); go(); ctx.restore(); } });
++  const at = (h) => (info.parts.length ? sectorAt(info.parts, Math.atan2(h.y, h.x)) : null), shows = (h) => !off.houses.includes(h.k) && (detail || !h.sub), first = new Set(info.parts.map((p) => houses.find((h) => shows(h) && h.k !== seat && at(h) === p))), items = [], rival = info.parts[1]?.share >= 0.15 ? info.parts[1] : null, put = (x, y, go) => items.push({ y, go() { ctx.save(); ctx.translate(x, y); go(); ctx.restore(); } });
+   const shown = adorn(life, main, rival, holy);
+-  for (const h of houses) { if (off.houses.includes(h.k) || (h.sub && !detail)) continue; const y = h.y + h.r * 0.55; if (h.k === seat) { put(h.x, y, () => { const c = s.lord.charter; manor(K, h.r * 1.16, c !== null && state.cults[c] ? cultLight(state.cults[c].color) : null); }); continue; } items.push({ y, go() { const p = at(h), weak = p?.grade === 0, on = p && (hash2(s.id, h.k, 12) < info.sum * (weak ? 0.3 : 1.05) || first.has(h)); if (h.sub) { const w = h.r * 1.3; F.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w + 1.4, h.r * 0.86 + 1.4, h.k), ep === 'neu' ? '#f6f5f0' : '#fffaf0', { lift: 1.8, light: N('#ffffff', 0.5) }); F.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w, h.r * 0.86, h.k + 3), GROUND[ep], { lift: 0, tex: K.tex(0.34) }); } HOUSE[ep](ctx, S, pal, h, on ? light(p) : null, night, night && detail > 0 && hash2(s.id, h.k, 16) >= PANES[life.fenster]); if (!detail) return; ctx.save(); ctx.translate(h.x, y); if (on && detail > 1 && h.k % 3 === 1) { ctx.save(); ctx.translate(0, -h.r * (ep === 'neu' ? 0.62 : 0.98)); hatch(K, state.cults[p.cid], light(p), h.r * 0.3); ctx.restore(); } if (rival && detail > 1 && h.k % 3 === 0) poster(K, light(info.parts[h.k % 2]), h.r, h.v); if (weak && hash2(s.id, h.k, 13) < 0.8) shutters(K, h.r, h.v); if (life.seuche && hash2(s.id, h.k, 14) < 0.72) drape(K, h.r, h.v); ctx.restore(); } }); }
++  for (const h of houses) { if (!shows(h)) continue; const y = h.y + h.r * 0.55; if (h.k === seat) { put(h.x, y, () => { const c = s.lord.charter; manor(K, h.r * 1.16, c !== null && state.cults[c] ? cultLight(state.cults[c].color) : null); }); continue; } items.push({ y, go() { const p = at(h), weak = p?.grade === 0, on = p && (hash2(s.id, h.k, 12) < info.sum * (weak ? 0.3 : 1.05) || first.has(h)); if (h.sub) { const w = h.r * 1.3; F.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w + 1.4, h.r * 0.86 + 1.4, h.k), ep === 'neu' ? '#f6f5f0' : '#fffaf0', { lift: 1.8, light: N('#ffffff', 0.5) }); F.pc(sheetPath(ep, h.x, h.y + h.r * 0.42, w, h.r * 0.86, h.k + 3), GROUND[ep], { lift: 0, tex: K.tex(0.34) }); } HOUSE[ep](ctx, S, pal, h, on ? light(p) : null, night, night && detail > 0 && hash2(s.id, h.k, 16) >= PANES[life.fenster]); if (!detail) return; ctx.save(); ctx.translate(h.x, y); if (on && detail > 1 && h.k % 3 === 1) { ctx.save(); ctx.translate(0, -h.r * (ep === 'neu' ? 0.62 : 0.98)); hatch(K, state.cults[p.cid], light(p), h.r * 0.3); ctx.restore(); } if (rival && detail > 1 && h.k % 3 === 0) poster(K, light(info.parts[h.k % 2]), h.r, h.v); if (weak && hash2(s.id, h.k, 13) < 0.8) shutters(K, h.r, h.v); if (life.seuche && hash2(s.id, h.k, 14) < 0.72) drape(K, h.r, h.v); ctx.restore(); } }); }
+   // Banner des herrschenden Kults, im Streit eines je Lager; dazu Strichlisten mit Kreide
+   if (detail && shown.has('banner')) (rival ? masts : life.aufruhr ? riot.banner : life.fest ? solo : masts.slice(0, main.share >= 0.45 ? 2 : 1)).forEach((o, k) => { const c = rival && k ? info.parts[1] : main; put(o.x, o.y, () => mast(K, state.cults[c.cid], light(c), !!rival)); });
+   if (detail > 1 && rival) chalk.forEach((o, k) => { const c = info.parts[k], n = Math.max(2, Math.min(10, Math.round(c.share * 12))); tally(K, light(c), o.x - (n > 5 ? 7 : 3), o.y + 2, n); });
+@@ -399,7 +413,7 @@ export function drawVillage(ctx, S, state, s, info, night, detail = 2) {
+     if (life.aufruhr) { for (const [k, o] of riot.sperren.entries()) put(o.x, o.y, () => { ctx.scale(o.k, o.k); barricade(K, hash2(s.id, k, 15)); }); if (riot.karren) put(riot.karren.x, riot.karren.y, () => wreck(K)); for (const o of riot.fackeln) put(o.x, o.y, () => torch(K)); }
+     const { bay, stage } = town; if (bay) { const l = R - bay.c; for (const [k, t] of (s.size ? [-0.42, 0.4] : [0.12]).entries()) { const x = bay.x * bay.c + bay.v[0] * t * R, y = bay.y * bay.c + bay.v[1] * t * R, m = l * 0.7; items.push({ y: y + Math.max(0, bay.y * m) - 2, go() { jetty(K, x, y, bay.x, bay.y, m); } }); for (const e of s.size > 1 ? [-1, 1] : [k ? -1 : 1]) { const u = m * 0.7 + 1.5, z = e * 10.4; if (inside(R, x + bay.x * u + bay.v[0] * z, y + bay.y * u + bay.v[1] * z, 7, ep === 'mittel' ? 13 : 5)) put(x + bay.x * u + bay.v[0] * z, y + bay.y * u + bay.v[1] * z, () => boat(K, 0, 0, e, k + e)); } } }
+     // Landungssteg jenseits des Rings im echten Wasser
+-    if (stage) { const d = R + (main ? 20 : 7), x = stage.x * d, y = stage.y * d, b = R + 33; items.push({ y, go() { jetty(K, x, y, stage.x, stage.y, R + 38 - d); boat(K, stage.x * b - stage.y * 9, stage.y * b + stage.x * 9, stage.x < 0 ? -1 : 1, s.id); } }); }
++    if (stage) { const d = R + (main ? 20 : 7), x = stage.x * d, y = stage.y * d, { b } = stage; items.push({ y, go() { jetty(K, x, y, stage.x, stage.y, R + 38 - d); boat(K, stage.x * b - stage.y * 9, stage.y * b + stage.x * 9, stage.x < 0 ? -1 : 1, s.id); } }); }
+   }
+   // Laternen: am Herzort ein Kranz, sonst vier am geweihten Ort; die Tore bleiben frei, keine ragt in den Anteilsring
+   if (shown.has('laternen')) { const n = heart ? [5, 7, 9][s.size] : 4; for (let k = 0; k < n; k++) { const a = ((k + 0.5) / n) * TAU - Math.PI / 2; if (heart && places.tore.some((t) => gapOf(t.a, a) < 0.2)) continue; put(...pulled(R, Math.cos(a) * (R + 2), Math.sin(a) * (R + 2), 3, 12.6), () => wreathLamp(K, heart ? cultLight(life.herz[k % life.herz.length].color) : holy)); } }
+diff --git a/src/render/works.js b/src/render/works.js
+index c0e0aea..b02c6f0 100644
+--- a/src/render/works.js
++++ b/src/render/works.js
+@@ -2,7 +2,6 @@
+ // Neutrales Papier, von innen in Kultfarbe beleuchtet. Jede Zeichnung meldet ihre beweglichen Teile zurück:
+ // { wheel: [x, y, r, Stauchung] (+ double: zweite, gegenläufige Scheibe), flame: [x, y, k], head: [x, y], sweep: [x, y, r], page: [x, y, w, h], flags: [[x, y, k, Seite]] }
+ import { PALETTES, STUFF, tone, rgba } from './palette.js';
+-export { STUFF };
+ import { hash2 } from '../core/rng.js';
+ import { TAU, piece, P, poly, shadow, noShadow, texture } from './paper.js';
+ import { hole } from './patterns.js';
+@@ -16,7 +15,6 @@ export const HEIGHT = { altar: 60, tempel: 66, statue: 88, herberge: 56, heilhau
+ export const oval = (x, y, rx, ry = rx) => P((p) => p.ellipse(x, y, rx, ry, 0, 0, TAU));
+ export const rect = (x, y, w, h) => P((p) => p.rect(x, y, w, h));
+ export const arch = (p, x, y, w, h) => { const r = w / 2; p.moveTo(x - r, y); p.lineTo(x - r, y - h + r); p.arc(x, y - h + r, r, Math.PI, 0); p.lineTo(x + r, y); p.closePath(); };
+-const many = (draw) => P(draw);
+ 
+ // Grundbogen je Epoche: gerissen, mit der Wellenschere, mit 45°-Ecken
+ export function sheetPath(ep, x, y, rx, ry, seed = 1) {
+@@ -107,7 +105,7 @@ export function kit(g, S, ep, L, { night = false, lit = true, dim = 0.5, warm =
+   // Standfläche: je Ausbaustufe ein Bogen mehr, Stufe 3 mit Goldkante und Lochkranz. Im Mondlicht liegt sie dunkler als der Bau
+   K.ground = (r, lv, ry = 0.72) => {
+     for (let q = lv; q >= 0; q--) K.pc(sheetPath(ep, 0, 3, r + q * 3.6, r * ry + q * 3.2, q * 5 + r), N(q % 2 ? M.sheet2 : M.sheet, moon ? 0.74 : dim), { raw: true, lift: q === lv ? 3 : 1.4, tex: ep === 'neu' ? K.tex(0.3, 'raster') : K.tex(0.3), gilt: lv === 2 && q === 2, edge: 0.55 });
+-    if (lv) K.dots(many((p) => { const n = Math.round(r * 0.9), R = r + 1.8 + (lv - 1) * 3.6, c = ep === 'neu' ? 0.94 : 1; for (let k = 0; k < n; k++) { const a = (k / n) * TAU; if (ep === 'neu' && Math.abs(Math.cos(a)) > 0.62 && Math.abs(Math.sin(a)) > 0.62) continue; hole(p, 'punkt', Math.cos(a) * R * c, 3 + Math.sin(a) * (r * ry + 1.6 + (lv - 1) * 3.2) * c, 0.75, 0); } }));
++    if (lv) K.dots(P((p) => { const n = Math.round(r * 0.9), R = r + 1.8 + (lv - 1) * 3.6, c = ep === 'neu' ? 0.94 : 1; for (let k = 0; k < n; k++) { const a = (k / n) * TAU; if (ep === 'neu' && Math.abs(Math.cos(a)) > 0.62 && Math.abs(Math.sin(a)) > 0.62) continue; hole(p, 'punkt', Math.cos(a) * R * c, 3 + Math.sin(a) * (r * ry + 1.6 + (lv - 1) * 3.2) * c, 0.75, 0); } }));
+   };
+   K.steps = (x, y, w, n = 3, col = M.sheet2) => { for (let q = n - 1; q >= 0; q--) K.pc(rect(x - w / 2 - q * 1.4, y - 0.4 + q * 1.8, w + q * 2.8, 2.2), q % 2 ? tone(col, sh, 0.1) : col, { lift: 0.7 }); };
+   K.bench = (x, y, w) => { K.pc(rect(x - w / 2, y - 2.4, w, 1.6), M.wood, { lift: 0.8 }); K.pc(rect(x - w / 2 + 0.8, y - 1, 1, 1.8), M.wood, { lift: 0 }); K.pc(rect(x + w / 2 - 1.8, y - 1, 1, 1.8), M.wood, { lift: 0 }); };
+@@ -118,7 +116,7 @@ export function kit(g, S, ep, L, { night = false, lit = true, dim = 0.5, warm =
+ }
+ 
+ const row = (n, w, f) => { for (let k = 0; k < n; k++) f(n === 1 ? 0 : (k / (n - 1) - 0.5) * w, k); };
+-const archRow = (K, n, w, y, aw, ah, big = 0) => K.win(many((p) => row(n, w, (x) => arch(p, x, y, aw, ah))), big);
++const archRow = (K, n, w, y, aw, ah, big = 0) => K.win(P((p) => row(n, w, (x) => arch(p, x, y, aw, ah))), big);
+ 
+ // Sitzstufen im offenen Halbkreis, hinten höher
+ function amphi(K, n, col, col2, seat) {
+@@ -155,7 +153,7 @@ export const WORK = {
+     neu(K, lv) {
+       const h = 13 + lv * 2.5, b = K.box(-1.5, 8, 25, h, 13, { front: K.M.roof2, top: K.M.sheet, tex: 'wellpappe', gilt: lv > 1 });
+       K.win(rect(-11.5, 8 - h + 5.6, 20, 4.4 + lv), 1.6); K.pc(rect(-13, 8 - h + 10.6 + lv, 23, 1.8), K.M.sheet, { lift: 1 });
+-      const y = b.top - 0.6; if (lv) { K.box(-1, b.top - 1, 17, 7 + lv, 4, { front: K.M.wall, cast: false, gilt: lv > 1 }); K.dots(many((p) => { for (let q = 0; q < 2; q++) for (let k = 0; k < 6; k++) p.rect(-7.6 + k * 2.3, b.top - 6.4 + q * 2.4, 1.5, 1.2); })); for (const d of [-1, 1]) K.flag(d * 11 - (d > 0 ? 0 : 1), b.top - 1, 11 + lv * 3, d, 7); }
++      const y = b.top - 0.6; if (lv) { K.box(-1, b.top - 1, 17, 7 + lv, 4, { front: K.M.wall, cast: false, gilt: lv > 1 }); K.dots(P((p) => { for (let q = 0; q < 2; q++) for (let k = 0; k < 6; k++) p.rect(-7.6 + k * 2.3, b.top - 6.4 + q * 2.4, 1.5, 1.2); })); for (const d of [-1, 1]) K.flag(d * 11 - (d > 0 ? 0 : 1), b.top - 1, 11 + lv * 3, d, 7); }
+       for (let k = 0; k < 6; k++) K.pc(P((p) => { const x = -15.6 + k * 4.7; p.moveTo(x, y); p.lineTo(x + 4.7, y); p.lineTo(x + 4.7, y + 5); p.arc(x + 2.35, y + 5, 2.35, 0, Math.PI); p.closePath(); }), k % 2 || !K.lit ? '#fbf6ea' : K.L.deep, { lift: 1, edge: 0.3, raw: !!(k % 2 === 0 && K.lit) });
+       if (!lv) { K.line([[-1, b.top - 1], [-1, b.top - 5]], 1.4, K.M.stone); K.pc(oval(-1, b.top - 8, 5.4), K.M.wall, { lift: 1.2 }); K.win(oval(-1, b.top - 8, 3.4), 1); }
+       if (lv > 1) K.line([[-1, b.top - 10], [-1, b.top - 16]], 1.6, K.M.stone);
+@@ -178,7 +176,7 @@ export const WORK = {
+     },
+     mittel(K, lv) {
+       const { M } = K, gilt = lv > 1, dh = 12 + lv * 4, R = 19 + lv;
+-      for (const d of [-1, 1]) { K.saddle(d * 25, 13, 21, 9 + lv, 7.5, { gilt }); K.win(many((p) => { for (const u of [-5.4, 0, 5.4]) arch(p, d * 25 + u, 12, 3.2, 6.4); })); }
++      for (const d of [-1, 1]) { K.saddle(d * 25, 13, 21, 9 + lv, 7.5, { gilt }); K.win(P((p) => { for (const u of [-5.4, 0, 5.4]) arch(p, d * 25 + u, 12, 3.2, 6.4); })); }
+       if (lv) for (const d of [-1, 1]) { K.cyl(d * 34, 13, 5, 17 + lv * 5, M.wall); K.win(P((p) => arch(p, d * 34, 6, 2.6, 6))); K.cone(d * 34, -3.4 - lv * 5, 6.8, 11, M.roof, { n: 4, gilt }); }
+       K.cast(-R, R, 10, 40, 0.24); K.cyl(0, 10, R, dh + 2, M.wall, { top: M.sheet2 }); archRow(K, 5, R * 1.62, 7 - dh * 0.32, 3.4, dh * 0.56);
+       const y = 8 - dh; K.cyl(0, y + 1, R + 1.6, 2, M.sheet, { gilt }); K.dome(0, y - 0.4, R - 1, 19 + lv * 2, M.roof, { gilt });
+@@ -192,7 +190,7 @@ export const WORK = {
+       if (lv) for (const d of [-1, 1]) { K.box(d * 31, 17, 13, 24 + lv * 5, 7, { front: M.wall2, top: M.sheet, gilt }); K.win(rect(d * 31 - 4.6, 1 - lv * 5, 9.2, 13 + lv * 3), 1.4); }
+       K.cast(-W + 4, W - 6, 13, H, 0.26);
+       for (let k = 0; k < n; k++) { const rx = W - 6 - k * 3.9, h = H - k * 4.6, p = P((q) => { q.moveTo(-rx, 13); q.lineTo(-rx, 13 - h + rx * 0.72); q.quadraticCurveTo(-rx, 13 - h, 0, 13 - h); q.quadraticCurveTo(rx, 13 - h, rx, 13 - h + rx * 0.72); q.lineTo(rx, 13); q.closePath(); }); K.pc(p, k % 2 ? M.wall2 : M.wall, { lift: 1.7, gilt: gilt && k === 0, tex: K.tex(0.26, k % 2 ? 'raster' : 'zeitung') }); K.tint(p, -rx, 0, rx, 0, [[0, '#fffdf4', 0.25], [0.5, '#fffdf4', 0], [1, K.pal.shade, 0.24]]); if (k === n - 1) { const i = P((q) => { const a = rx - 3, b = h - 3.6; q.moveTo(-a, 13); q.lineTo(-a, 13 - b + a * 0.72); q.quadraticCurveTo(-a, 13 - b, 0, 13 - b); q.quadraticCurveTo(a, 13 - b, a, 13 - b + a * 0.72); q.lineTo(a, 13); q.closePath(); }); K.win(i, 3); } }
+-      K.box(0, 20, W * 1.36, 6, 9, { front: M.roof2, top: M.sheet, cast: false, tex: 'wellpappe' }); K.steps(0, 21, 14, 2); K.dots(many((p) => row(9, W * 1.2, (x) => p.rect(x - 1, 16, 2, 1.8))));
++      K.box(0, 20, W * 1.36, 6, 9, { front: M.roof2, top: M.sheet, cast: false, tex: 'wellpappe' }); K.steps(0, 21, 14, 2); K.dots(P((p) => row(9, W * 1.2, (x) => p.rect(x - 1, 16, 2, 1.8))));
+       for (const d of [-1, 1]) K.pc(P((p) => poly(p, [[d * 6 - 2, 14], [d * 6 - 1.4, 8.5], [d * 6 + 1.4, 8.5], [d * 6 + 2, 14]])), M.dark, { lift: 0.8 });
+       if (lv) for (const d of [-1, 1]) K.flag(d * 31, -7 - lv * 5 - (lv > 1 ? 2 : 0), 12, d, 9);
+       return { wheel: [0, 13 - H * 0.42, gilt ? 10 : 7.4, 1], double: gilt };
+@@ -249,7 +247,7 @@ export const WORK = {
+     },
+     mittel(K, lv) {
+       const { M } = K, w = 60 + lv * 2, h = 10 + lv * 5, gilt = lv > 1; if (lv) for (const d of [-1, 1]) K.flag(d * (w / 2 + 3), 13, 26 + lv * 6, d);
+-      const r = K.saddle(0, 14, w, h, 14, { gilt }); for (let q = 0; q <= lv; q++) K.win(many((p) => row(10, w - 8, (x, k) => { if (q || Math.abs(x) > 6) p.rect(x - 1.3, 14 - 6.8 - q * 5.4, 2.6, 3.3); })));
++      const r = K.saddle(0, 14, w, h, 14, { gilt }); for (let q = 0; q <= lv; q++) K.win(P((p) => row(10, w - 8, (x, k) => { if (q || Math.abs(x) > 6) p.rect(x - 1.3, 14 - 6.8 - q * 5.4, 2.6, 3.3); })));
+       row(4 + (lv ? 1 : 0), w * 0.74, (x) => { if (gilt && Math.abs(x) < 4) return; K.gab(x, r.eave - 3.6, 6.4, 3.4, 4.2, 3.4, { cast: false, over: 1.2, roof: M.roof2, gilt }); K.win(rect(x - 1.3, r.eave - 6.8, 2.6, 2.8)); });
+       K.win(P((p) => arch(p, 0, 14, 6, 7.6)), 1.4);
+       if (gilt) { K.gab(0, 13.4, 16, h + 9, 11, 7, { cast: false, gilt }); K.win(P((p) => arch(p, 0, 13.6, 7, 9)), 1.4); archRow(K, 2, 7, 0, 2.6, 5); }
+@@ -258,9 +256,9 @@ export const WORK = {
+     },
+     neu(K, lv) {
+       const { M } = K, w = 56 + lv * 2, h = 16 + lv * 8, gilt = lv > 1, b = K.box(-3, 14, w, h, 14, { front: M.wall, top: M.sheet, gilt });
+-      for (let q = 0; q < 2 + lv; q++) { const y = 14 - 9.4 - q * 7.4; K.win(many((p) => row(11, w - 6, (x) => p.rect(x - 4.6, y, 3.2, 3.8)))); K.pc(rect(-3 - w / 2 - 0.6, y + 4.6, w + 1.2, 1.3), M.wall2, { lift: 0.8 }); }
++      for (let q = 0; q < 2 + lv; q++) { const y = 14 - 9.4 - q * 7.4; K.win(P((p) => row(11, w - 6, (x) => p.rect(x - 4.6, y, 3.2, 3.8)))); K.pc(rect(-3 - w / 2 - 0.6, y + 4.6, w + 1.2, 1.3), M.wall2, { lift: 0.8 }); }
+       K.pc(rect(-12, 3.6, 18, 10.4), M.roof2, { lift: 0.6, tex: K.tex(0.24, 'wellpappe') }); K.win(rect(-9, 6.6, 12, 7.4), 1.4); K.pc(P((p) => poly(p, [[-17, 8], [-14, 3], [9, 3], [12, 8]])), M.sheet2, { lift: 2.2, gilt }); K.line([[-15, 19], [-15, 8]], 1, M.stone); K.line([[10, 19], [10, 8]], 1, M.stone); for (const x of [-24, 19]) K.bench(x, 19.4, 10);
+-      K.box(12, b.top - 2, 11, 4, 5, { front: M.wall2, cast: false }); if (lv) { K.box(-15, b.top - 1.4, 18, 7, 3, { front: M.dark, top: M.stone, cast: false, gilt }); K.win(many((p) => { for (let k = 0; k < 5; k++) p.rect(-22 + k * 3.1, b.top - 6.4, 2, 3.4); })); for (const x of [-w / 2 - 1, w / 2 + 1]) K.flag(x, b.top - 1, 11, x < 0 ? -1 : 1, 8); }
++      K.box(12, b.top - 2, 11, 4, 5, { front: M.wall2, cast: false }); if (lv) { K.box(-15, b.top - 1.4, 18, 7, 3, { front: M.dark, top: M.stone, cast: false, gilt }); K.win(P((p) => { for (let k = 0; k < 5; k++) p.rect(-22 + k * 3.1, b.top - 6.4, 2, 3.4); })); for (const x of [-w / 2 - 1, w / 2 + 1]) K.flag(x, b.top - 1, 11, x < 0 ? -1 : 1, 8); }
+       return { wheel: gilt ? [3, b.top - 9, 6.6, 1] : null };
+     },
+   },
+@@ -269,7 +267,7 @@ export const WORK = {
+     stamm(K, lv) {
+       const { M } = K, R = 18 + lv * 1.6, h = 17 + lv * 4, gilt = lv > 1; K.cast(-R, R, 9, 26, 0.26); if (lv) for (const d of [-1, 1]) K.flag(d * 24, 9, 24 + lv * 4, d, 8);
+       const fan = (y, l, n, sp, c) => { for (let k = 0; k < n; k++) { const o = k % 2 ? -Math.ceil(k / 2) : Math.ceil(k / 2), a = -Math.PI / 2 + o * sp; K.leaf(Math.cos(a) * 3, y + 2, l - Math.abs(o) * 1.6, a, Math.abs(o) % 2 ? M.leaf2 : c); } };
+-      K.dome(0, 9, R, h, M.wall, { ribs: 4, gilt }); K.win(P((p) => { p.moveTo(-5.4, 13.6); p.quadraticCurveTo(-4, 2, 0, -1.6); p.quadraticCurveTo(4, 2, 5.4, 13.6); p.closePath(); }), 1.8); K.win(many((p) => { for (const u of [-11, 11]) hole(p, 'auge', u, 6, 1.5, 0); }));
++      K.dome(0, 9, R, h, M.wall, { ribs: 4, gilt }); K.win(P((p) => { p.moveTo(-5.4, 13.6); p.quadraticCurveTo(-4, 2, 0, -1.6); p.quadraticCurveTo(4, 2, 5.4, 13.6); p.closePath(); }), 1.8); K.win(P((p) => { for (const u of [-11, 11]) hole(p, 'auge', u, 6, 1.5, 0); }));
+       for (const d of [-1, 1]) for (let k = 0; k < 2 + (lv ? 1 : 0); k++) K.leaf(d * (R * 0.2 + k * 3), 9 - h * (0.98 - k * 0.14), 17 + lv * 1.5 - k * 2, Math.PI / 2 - d * (0.78 + k * 0.32), k % 2 ? M.leaf2 : M.leaf, 0.26);
+       fan(9 - h, 13 + lv * 3, 5 + lv * 2, 0.42, M.leaf); for (const d of [-1, 1]) { K.line([[d * 22, 14], [d * 22, 4], [d * 29, 4], [d * 29, 14]], 1, M.wood); for (let k = 0; k < 3; k++) K.leaf(d * 22 + d * (1.4 + k * 2.2), 4.4, 5.4, Math.PI / 2, k % 2 ? M.leaf2 : M.leaf, 0.24); }
+       return { wheel: gilt ? [0, 4 - h, 5.6, 1] : null };
+@@ -277,7 +275,7 @@ export const WORK = {
+     // Spital: Haus mit Säulengang und Kräutergarten
+     mittel(K, lv) {
+       const { M } = K, gilt = lv > 1, h = 11 + lv * 4; if (lv) for (const d of [-1, 1]) K.flag(d * 28, 4, 24 + lv * 4, d, 8);
+-      K.saddle(2, 3, 46, h, 11, { gilt }); K.win(many((p) => row(7, 38, (x) => arch(p, x + 2, -2 - (lv ? 3 : 0), 2.8, 4.6))));
++      K.saddle(2, 3, 46, h, 11, { gilt }); K.win(P((p) => row(7, 38, (x) => arch(p, x + 2, -2 - (lv ? 3 : 0), 2.8, 4.6))));
+       K.gab(-15, 7, 17, h + 5 + lv * 2, 9, 8, { gilt, roof: M.roof2 }); K.win(P((p) => arch(p, -15, 6.8, 6.4, 8.6)), 1.4); if (!gilt) K.win(oval(-15, -h - 5, 2)); else archRow(K, 2, 7, -6, 2.4, 4.6);
+       K.pc(sheetPath('mittel', 8, 14, 21, 8.4, 4), '#b9b59f', { lift: 1 }); for (let q = 0; q < 2; q++) for (let k = 0; k < 6; k++) { const x = -7 + k * 6 + q * 2, y = 12.4 + q * 6; for (const a of [-2.2, -0.9, -1.57]) K.leaf(x, y + 1, 5.2 + lv * 0.6, a, (k + q) % 2 ? M.leaf : M.leaf2); }
+       if (lv) { K.line([[11, 9], [11, -1], [27, -1], [27, 9]], 1.2, M.wood); for (let k = 0; k < 6; k++) K.leaf(11 + k * 3.1, -1.6, 6, 0.4 + (k % 2) * 1.6, k % 2 ? M.leaf : M.leaf2); }
+@@ -286,7 +284,7 @@ export const WORK = {
+     // Klinik: heller Kasten mit leuchtendem Dachkreis
+     neu(K, lv) {
+       const { M, g } = K, gilt = lv > 1, h = 13 + lv * 7, b = K.box(-3, 12, 44, h, 22, { front: '#f3f0e8', top: M.sheet, gilt });
+-      for (let q = 0; q <= lv; q++) K.win(many((p) => row(8, 36, (x) => { if (q || Math.abs(x) > 6) p.rect(x - 4.6, 12 - 9 - q * 7.2, 3.6, 3.8); }))); K.win(rect(-7.4, 3.4, 9, 8.6), 1.4); K.pc(rect(-10.5, 1.2, 15, 2.4), M.sheet2, { lift: 1.6, gilt });
++      for (let q = 0; q <= lv; q++) K.win(P((p) => row(8, 36, (x) => { if (q || Math.abs(x) > 6) p.rect(x - 4.6, 12 - 9 - q * 7.2, 3.6, 3.8); }))); K.win(rect(-7.4, 3.4, 9, 8.6), 1.4); K.pc(rect(-10.5, 1.2, 15, 2.4), M.sheet2, { lift: 1.6, gilt });
+       const y = b.top - 5.2, ring = (r, k) => P((p) => { p.ellipse(2, y, r, r * 0.42, 0, 0, TAU); p.moveTo(2 + r * k, y); p.ellipse(2, y, r * k, r * 0.42 * k, 0, 0, TAU, true); }); K.pc(oval(2, y, 15.5, 6.2), M.wall2, { lift: 0.8 }); if (K.lit) { K.win(ring(13.2, 0.7), 1.2); } else K.pc(ring(13.2, 0.7), M.stone, { lift: 0 });
+       for (const [x, yy, s] of [[-27, 15, 1], [20, 16, 1.1], [26, 13, 0.9]]) { K.box(x, yy, 6 * s, 3.4, 3, { front: M.wall2, cast: false }); for (const a of [-2.3, -0.8, -1.57, -1.95, -1.2]) K.leaf(x + 0.6, yy - 3.6, 8.4 * s + lv, a, a < -1.6 ? M.leaf2 : M.leaf); }
+       if (lv) { for (const x of [-22, 17]) { for (const a of [-2.4, -0.7, -1.57]) K.leaf(x, b.top - 1, 7 + lv, a, M.leaf); } K.flag(-24.5, b.top, 16, -1, 8); K.flag(27, b.top - 8, 14, 1, 8); }
+@@ -300,7 +298,7 @@ export const WORK = {
+       for (const [x, y, t] of [[-6, -1, -4], [6, -1, 4]]) K.line([[x * 1.6, y], [t, -H]], 1.7, tone(M.wood, K.pal.shade, 0.25)); for (const d of [-1, 1]) K.line([[d * 12, 8], [d * 7, -H]], 2.1, M.wood);
+       for (let q = 0; q <= lv; q++) { const y = -H * (0.3 + q * 0.24), u = 12 - 5 * (0.3 + q * 0.24); K.line([[-u, y], [u, y - 1]], 1.1, M.roof2); }
+       for (const x of [-2.2, 2.2]) K.line([[x, 10], [x * 0.8, -H]], 0.8, M.roof2); for (let y = 7; y > -H; y -= 4.4) K.line([[-2, y], [2, y]], 0.7, M.roof2);
+-      K.cyl(0, -H + 2, 12.5, 3, M.wall2, { top: M.sheet2, gilt }); K.cyl(0, -H, 9, 9, M.wall); K.win(many((p) => row(4, 11, (x) => p.rect(x - 1.2, -H - 4.6, 2.4, 4.6)))); K.cone(0, -H - 8, 14, 13, M.roof, { gilt }); K.cone(0, -H - 13.5, 8, 9, M.roof2, { n: 5 });
++      K.cyl(0, -H + 2, 12.5, 3, M.wall2, { top: M.sheet2, gilt }); K.cyl(0, -H, 9, 9, M.wall); K.win(P((p) => row(4, 11, (x) => p.rect(x - 1.2, -H - 4.6, 2.4, 4.6)))); K.cone(0, -H - 8, 14, 13, M.roof, { gilt }); K.cone(0, -H - 13.5, 8, 9, M.roof2, { n: 5 });
+       if (lv) for (const d of [-1, 1]) K.flag(d * 12, -H, 13, d, 8); return { sweep: [0, -H - 2.4, 1], wheel: gilt ? [0, -H - 27, 6.4, 1] : null };
+     },
+     // Glockenturm mit offener Stube
+@@ -313,7 +311,7 @@ export const WORK = {
+     },
+     // Sendemast mit Schüsseln und Kanzel
+     neu(K, lv) {
+-      const { M } = K, H = [44, 58, 70][lv], gilt = lv > 1; K.box(-1, 9, 24, 6, 13, { front: M.roof2, top: M.sheet2, tex: 'wellpappe', gilt }); K.win(many((p) => row(5, 16, (x) => p.rect(x - 2, 5, 2.2, 2.2)))); K.cast(-2, 2, 2, H, 0.32);
++      const { M } = K, H = [44, 58, 70][lv], gilt = lv > 1; K.box(-1, 9, 24, 6, 13, { front: M.roof2, top: M.sheet2, tex: 'wellpappe', gilt }); K.win(P((p) => row(5, 16, (x) => p.rect(x - 2, 5, 2.2, 2.2)))); K.cast(-2, 2, 2, H, 0.32);
+       const at = (t, d) => [d * (8 - 6.2 * t), 2 - H * t], n = 5 + lv; for (let k = 0; k < n; k++) for (const d of [-1, 1]) K.line([at(k / n, d), at((k + 1) / n, -d)], 0.75, M.stone); for (const d of [-1, 1]) K.line([at(0, d), at(1, d)], 1.5, M.wall2);
+       const y = 2 - H * 0.62; K.box(-1, y + 2, 17, 6.6, 8, { front: M.wall, cast: false, gilt }); K.win(rect(-7.6, y - 2.6, 13, 2.8));
+       const dish = (x, yy, r, d) => { K.pc(P((p) => p.ellipse(x, yy, r * 0.62, r, d * 0.5, 0, TAU)), M.sheet, { lift: 1.4 }); K.pc(P((p) => p.ellipse(x + d * 0.8, yy - 0.3, r * 0.42, r * 0.74, d * 0.5, 0, TAU)), M.wall2, { lift: 0 }); K.line([[x, yy], [x + d * r * 0.9, yy - r * 0.5]], 0.7, M.dark); };
+@@ -330,7 +328,7 @@ export const WORK = {
+         K.pc(p, M.wall, { lift: 2, tex: K.tex() }); g.save(); g.clip(p); for (let k = 0; k < 6; k++) { const yy = y - h * (0.08 + k * 0.17); g.strokeStyle = k === 2 || k === 4 ? (gi ? K.gold : K.N(M.roof)) : rgba(K.pal.shade, 0.24); g.lineWidth = k === 2 || k === 4 ? 2 : 0.8; g.beginPath(); g.moveTo(x - r * 1.3, yy); g.quadraticCurveTo(x, yy + r * 0.44, x + r * 1.3, yy); g.stroke(); } g.restore(); K.tint(p, x - r, 0, x + r, 0, [[0, '#fffdf4', 0.36], [0.45, '#fffdf4', 0], [1, K.pal.shade, 0.38]]);
+         K.win(oval(x, y - h, r * 0.68, r * 0.24), 1); K.pc(P((q) => q.ellipse(x + r * 0.3, y - h - r * 0.42, r * 0.86, r * 0.3, -0.42, 0, TAU)), M.roof2, { lift: 1.6, gilt: gi, tex: K.tex() }); K.pc(oval(x + r * 0.22, y - h - r * 0.62, r * 0.13), M.wood, { lift: 0.5 });
+       };
+-      if (lv) pot(-14, 7, 9 + lv, 15 + lv * 3, gilt); if (gilt) pot(15, 6, 10, 19, gilt); pot(1, 14, 15 + lv, 24 + lv * 4, gilt); K.win(many((p) => { for (const u of [-6, 0, 6]) hole(p, 'dreieck', 1 + u, 4 - lv, 1.5, -Math.PI / 2); })); for (const [x, y] of [[-17, 17], [18, 18]]) { K.rock(x, y, 7, 6, x + 30, M.wall2); }
++      if (lv) pot(-14, 7, 9 + lv, 15 + lv * 3, gilt); if (gilt) pot(15, 6, 10, 19, gilt); pot(1, 14, 15 + lv, 24 + lv * 4, gilt); K.win(P((p) => { for (const u of [-6, 0, 6]) hole(p, 'dreieck', 1 + u, 4 - lv, 1.5, -Math.PI / 2); })); for (const [x, y] of [[-17, 17], [18, 18]]) { K.rock(x, y, 7, 6, x + 30, M.wall2); }
+       return { wheel: gilt ? [1, -31, 5.8, 1] : null };
+     },
+     // Zehntscheune: Mansarddach, großes Tor, Kranbalken
+@@ -347,7 +345,7 @@ export const WORK = {
+     // Stiftung: Tresorschachtel mit runder Tür und Einwurfschlitz
+     neu(K, lv) {
+       const { M, g } = K, gilt = lv > 1, w = 36, h = 25 + lv * 5, y = 14; if (lv) { K.box(-19, 12, 16, 15 + lv * 3, 11, { front: M.roof2, top: M.sheet, tex: 'wellpappe' }); K.win(rect(-25, 1 - lv * 3, 10, 1.8)); K.flag(-24, -3 - lv * 3, 14, -1, 8); }
+-      const b = K.box(1, y, w, h, 16, { front: M.wall2, top: M.sheet, gilt }); g.strokeStyle = K.N(tone(M.wall2, '#ffffff', 0.5)); g.lineWidth = 1; g.strokeRect(1 - w / 2 + 2.4, y - h + 2.4, w - 4.8, h - 4.8); K.dots(many((p) => { for (const u of [-1, 1]) for (const v of [0, 1]) hole(p, 'punkt', 1 + u * (w / 2 - 4.6), y - 4.6 - v * (h - 9.2), 0.95, 0); }));
++      const b = K.box(1, y, w, h, 16, { front: M.wall2, top: M.sheet, gilt }); g.strokeStyle = K.N(tone(M.wall2, '#ffffff', 0.5)); g.lineWidth = 1; g.strokeRect(1 - w / 2 + 2.4, y - h + 2.4, w - 4.8, h - 4.8); K.dots(P((p) => { for (const u of [-1, 1]) for (const v of [0, 1]) hole(p, 'punkt', 1 + u * (w / 2 - 4.6), y - 4.6 - v * (h - 9.2), 0.95, 0); }));
+       const cy = y - h / 2, r = 9.4 + lv * 0.8; K.pc(oval(1, cy, r + 2.6), M.dark, { lift: 1.6 }); K.win(oval(1, cy, r + 0.8), 1.4); K.pc(oval(1, cy, r - 1.2), M.wall, { lift: 1.8, gilt }); if (!gilt) { for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU - 0.5; K.line([[1, cy], [1 + Math.cos(a) * 5.4, cy + Math.sin(a) * 5.4]], 1.7, M.dark); } K.pc(oval(1, cy, 2.4), M.stone, { lift: 0.6 }); }
+       K.win(P((p) => poly(p, [[-6, b.top - 2.6], [-4.6, b.top - 4.4], [14, b.top - 4.4], [12.6, b.top - 2.6]]))); K.pc(P((p) => poly(p, [[0, b.top - 3.4], [1, b.top - 11], [9, b.top - 11.6], [8, b.top - 3.4]])), M.sheet, { lift: 1.2 }); if (lv) K.flag(20, b.top - 4, 14, 1, 8);
+       return { wheel: gilt ? [1, cy, 8.4, 1] : null };
+@@ -356,7 +354,7 @@ export const WORK = {
+   schule: {
+     // Geschichtenkreis: Stufen aus Baumstämmen vor der Erzählwand
+     stamm(K, lv) {
+-      const { M, g } = K, n = 2 + lv, gilt = lv > 1, y = -8 - n * 5; for (const d of [-1, 1]) K.line([[d * 15, 0], [d * 14, y - 16]], 1.8, M.wood); K.pc(P((p) => { p.moveTo(-13, y - 14); p.quadraticCurveTo(0, y - 11.6, 13, y - 14); p.lineTo(12, y + 5); p.quadraticCurveTo(0, y + 7, -12, y + 5); p.closePath(); }), M.sheet, { lift: 2, gilt, tex: K.tex() }); if (!gilt) K.win(many((p) => { hole(p, 'punkt', -6, y - 5, 2.4, 0); hole(p, 'welle', 3, y - 2, 1.5, Math.PI / 2); hole(p, 'dreieck', 5, y - 7.4, 1.8, -Math.PI / 2); }));
++      const { M, g } = K, n = 2 + lv, gilt = lv > 1, y = -8 - n * 5; for (const d of [-1, 1]) K.line([[d * 15, 0], [d * 14, y - 16]], 1.8, M.wood); K.pc(P((p) => { p.moveTo(-13, y - 14); p.quadraticCurveTo(0, y - 11.6, 13, y - 14); p.lineTo(12, y + 5); p.quadraticCurveTo(0, y + 7, -12, y + 5); p.closePath(); }), M.sheet, { lift: 2, gilt, tex: K.tex() }); if (!gilt) K.win(P((p) => { hole(p, 'punkt', -6, y - 5, 2.4, 0); hole(p, 'welle', 3, y - 2, 1.5, Math.PI / 2); hole(p, 'dreieck', 5, y - 7.4, 1.8, -Math.PI / 2); }));
+       amphi(K, n, M.wall2, M.roof2, (rx, ry, yy, q) => { const m = 7 + q * 2; for (let k = 0; k <= m; k++) { const a = Math.PI + (k / m) * Math.PI; g.strokeStyle = rgba(K.pal.shade, 0.3); g.lineWidth = 0.7; g.beginPath(); g.moveTo(Math.cos(a) * (rx + 3), yy + Math.sin(a) * (ry + 2)); g.lineTo(Math.cos(a) * (rx - 3), yy + Math.sin(a) * (ry - 2.4)); g.stroke(); } });
+       if (lv) for (const d of [-1, 1]) K.flag(d * (17 + n * 5), 5, 23 + lv * 4, d, 8); K.rock(0, 15, 15, 7, 3, M.stone); K.book(0, 12, 19, 10); return { page: [0, 12, 9.5, 10], wheel: gilt ? [0, y - 4, 7, 1] : null };
+     },
+@@ -383,7 +381,7 @@ export function throne(K, st) {
+   for (let q = 0; q < n; q++) K.slab(0, y(q), rx(q), rx(q) * q0, H, q % 2 ? M.sheet2 : M.sheet, { gilt: q === n - 1 || (st > 2 && q === 0) || st > 4, seed: q + 5 });
+   for (let q = 0; q < n - 1; q++) { // Mitteltreppe mit Lichtpunkten
+     const a = y(q) + rx(q) * q0 * 0.98, b = y(q + 1) + rx(q + 1) * q0 * 0.98, w = 13 - q * 0.7; K.pc(P((p) => poly(p, [[-w / 2 - 0.8, a], [w / 2 + 0.8, a], [w / 2, b], [-w / 2, b]])), M.sheet, { lift: 0.8 }); g.fillStyle = rgba(K.pal.shade, 0.2); for (let k = 1; k < 4; k++) g.fillRect(-w / 2 - 0.4, a + ((b - a) * k) / 4, w + 0.8, 0.7);
+-    K.dots(many((p) => { for (const d of [-1, 1]) hole(p, 'punkt', d * (w / 2 + 3), (a + b) / 2, 1.2, 0); const m = 5 + (n - q) * 2; if (q < st) for (let k = 0; k < m; k++) { const t = ((k + 0.5) / m) * Math.PI, x = Math.cos(t) * rx(q) * 0.94; if (Math.abs(x) > 11) hole(p, 'punkt', x, y(q) + Math.sin(t) * rx(q) * q0 * 0.93, 0.8, 0); } }));
++    K.dots(P((p) => { for (const d of [-1, 1]) hole(p, 'punkt', d * (w / 2 + 3), (a + b) / 2, 1.2, 0); const m = 5 + (n - q) * 2; if (q < st) for (let k = 0; k < m; k++) { const t = ((k + 0.5) / m) * Math.PI, x = Math.cos(t) * rx(q) * 0.94; if (Math.abs(x) > 11) hole(p, 'punkt', x, y(q) + Math.sin(t) * rx(q) * q0 * 0.93, 0.8, 0); } }));
+   }
+   const b = y(n - 1) + 3, h = 17 + st * 4.4; let top = b - h;
+   if (ep === 'stamm') { // Himmelsstein, zuletzt schwebend
+@@ -391,10 +389,10 @@ export function throne(K, st) {
+     const f = st > 3 ? 5 : 0; if (f) K.win(oval(0, b, 9, 3.4), 1.6); K.rock(0, b - f, 15 + st, h, 5, '#c9c0ba', st > 1); K.win(P((p) => poly(p, [[-1, b - f - h * 0.9], [1.6, b - f - h * 0.62], [-0.2, b - f - h * 0.5], [2, b - f - h * 0.12], [-2.2, b - f - h * 0.46], [-0.6, b - f - h * 0.58]])), 0.8); top -= f;
+   } else if (ep === 'mittel') { // Hoher Stuhl
+     const w = 15 + st * 0.8; if (st > 1) for (const d of [-1, 1]) { K.cyl(d * 14, b + 2, 2.6, 13 + st * 3, M.wall, { gilt: true }); K.win(oval(d * 14, b - 13 - st * 3, 2.2, 2.8), 1); }
+-    K.pc(P((p) => { p.moveTo(-w / 2, b); p.lineTo(-w / 2, b - h * 0.6); p.quadraticCurveTo(-w / 2, b - h * 0.86, 0, b - h); p.quadraticCurveTo(w / 2, b - h * 0.86, w / 2, b - h * 0.6); p.lineTo(w / 2, b); p.closePath(); }), M.roof2, { lift: 2.4, gilt: true, tex: K.tex() }); K.win(many((p) => { arch(p, 0, b - 7, 5.4, h * 0.56); for (const d of [-1, 1]) for (let k = 0; k < 2 + st; k++) hole(p, 'punkt', d * (w / 2 - 2), b - 6 - k * 3.4, 0.8, 0); }), 1);
++    K.pc(P((p) => { p.moveTo(-w / 2, b); p.lineTo(-w / 2, b - h * 0.6); p.quadraticCurveTo(-w / 2, b - h * 0.86, 0, b - h); p.quadraticCurveTo(w / 2, b - h * 0.86, w / 2, b - h * 0.6); p.lineTo(w / 2, b); p.closePath(); }), M.roof2, { lift: 2.4, gilt: true, tex: K.tex() }); K.win(P((p) => { arch(p, 0, b - 7, 5.4, h * 0.56); for (const d of [-1, 1]) for (let k = 0; k < 2 + st; k++) hole(p, 'punkt', d * (w / 2 - 2), b - 6 - k * 3.4, 0.8, 0); }), 1);
+     K.box(-0.6, b + 3, w + 3, 7, 5, { front: M.wall, top: K.lit ? '#f7e9c9' : M.sheet, cast: false, gilt: st > 0 }); for (const d of [-1, 1]) K.pc(rect(d * (w / 2 + 0.4) - 1.6, b - 9, 3.2, 12), M.wood, { lift: 1.2 });
+   } else { // Weltbühne: Traverse, Leinwand, Türme
+-    const w = 26 + st * 1.4; for (const d of [-1, 1]) { K.box(d * (w / 2 + 3), b + 3, 5, 8 + st * 3.4, 4, { front: M.dark, top: M.stone, cast: false }); K.win(many((p) => { for (let k = 0; k <= st; k++) p.arc(d * (w / 2 + 3), b - 0.6 - k * 3, 1.1, 0, TAU), p.closePath(); })); }
++    const w = 26 + st * 1.4; for (const d of [-1, 1]) { K.box(d * (w / 2 + 3), b + 3, 5, 8 + st * 3.4, 4, { front: M.dark, top: M.stone, cast: false }); K.win(P((p) => { for (let k = 0; k <= st; k++) p.arc(d * (w / 2 + 3), b - 0.6 - k * 3, 1.1, 0, TAU), p.closePath(); })); }
+     K.box(-1, b + 2, w, h * 0.72, 5, { front: M.wall2, top: M.sheet, cast: false, gilt: st > 1 }); K.win(rect(-1 - w / 2 + 2.4, b + 4 - h * 0.72, w - 4.8, h * 0.72 - 4.6), 2); for (const d of [-1, 1]) K.pc(P((p) => poly(p, [[d * 4 - 1.4, b + 1.6], [d * 4 - 1, b - 2.6], [d * 4 + 1, b - 2.6], [d * 4 + 1.4, b + 1.6]])), M.dark, { lift: 0.6 });
+     g.lineWidth = 2; g.strokeStyle = st > 1 ? K.gold : K.N(M.stone); g.beginPath(); g.ellipse(0, b + 2 - h * 0.72, w / 2 + 2, h * 0.3, 0, Math.PI, 0); g.stroke();
+   }
