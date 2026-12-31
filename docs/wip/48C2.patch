@@ -1,0 +1,817 @@
+diff --git a/src/render/birds.js b/src/render/birds.js
+index 9ee350b..46aff6d 100644
+--- a/src/render/birds.js
++++ b/src/render/birds.js
+@@ -7,18 +7,18 @@ import { WORLD, TOWN_RADIUS } from '../core/config.js';
+ import { rgba, tone } from './palette.js';
+ import { P, poly } from './paper.js';
+ import { oval } from './works.js';
+-import { land, stamp, inBox, alarmNear, Share } from './scenery.js';
++import { land, stamp, shelf, inBox, alarmNear, Share } from './scenery.js';
+ import { isFeast } from './view.js';
+ 
+ const TAU = Math.PI * 2, mod = (a, m) => ((a % m) + m) % m, GROUND = 40, SKY = 20;   // so viele Vögel höchstens am Boden und in der Luft
+ const KIND = { stamm: { col: '#f3e9d8', s: 9.6, n: 7 }, mittel: { col: '#7f8496', s: 7.4, n: 9 }, neu: { col: '#aeb5c2', s: 7.8, n: 9 } };
+ const CROW = '#4a4555', WHITE = '#fffdf6';
+ 
+-const seated = (ep, night, peck, flip) => stamp(`vogel${peck}`, ep, night, flip ? [-8, -9, 8, 3] : [-8, -9, 8, 3], (K, g) => {
++const seated = shelf((ep, night, peck, flip) => stamp(`vogel${peck}`, ep, night, [-8, -9, 8, 3], (K, g) => {
+   const col = KIND[ep].col, k = ep === 'stamm' ? 1.15 : 0.92; g.scale(k, k); g.fillStyle = rgba(K.pal.shade, 0.32); g.fill(oval(0.8, 0.6, 4.4, 1.3)); for (const x of [-0.6, 0.9]) K.line([[x, -1.6], [x, 0.4]], 0.5, '#b8806a');
+   K.pc(P((p) => { p.moveTo(-6.6, -2.6); p.quadraticCurveTo(-2, -5.6, 2.4, -4.6); p.quadraticCurveTo(3.6, -2, 0.6, -1.2); p.quadraticCurveTo(-3, -1, -6.6, -2.6); p.closePath(); }), col, { lift: 0.8, edge: 0.3 }); K.pc(P((p) => poly(p, [[-5.4, -2.6], [-0.6, -4], [0.6, -2.2]])), tone(col, K.pal.shade, 0.24), { lift: 0.3, edge: 0.2 });
+   const [x, y] = peck ? [4, -1.2] : [2.8, -6]; K.line([[1.6, -3.8], [x, y]], 1.5, tone(col, K.pal.shade, ep === 'neu' ? 0.24 : 0.05)); K.pc(oval(x + 0.2, y, 1.35, 1.2), tone(col, K.pal.shade, ep === 'neu' ? 0.24 : 0.05), { lift: 0.3, edge: 0.2 }); K.pc(P((p) => (peck ? poly(p, [[x, y + 0.8], [x + 1.2, y + 2.4], [x + 1.3, y + 0.4]]) : poly(p, [[x + 1.2, y - 0.6], [x + 3.4, y + 0.3], [x + 1.2, y + 0.7]]))), '#c98f5a', { lift: 0 });
+-}, { scale: 4, flip });
++}, { scale: 4, flip }));
+ 
+ export class Birds {
+   constructor() { this.T = null; this.flocks = []; }
+@@ -34,8 +34,9 @@ export class Birds {
+     const { state } = this, near = (o, r) => Math.abs(o.x - f.x) < r && Math.abs(o.y - f.y) < r && Math.hypot(o.x - f.x, o.y - f.y) < r;
+     if (alarmNear(f.x, f.y, 0.8)) return true; for (const c of state.cults) { if (!c.alive) continue; if (c.leader.dead <= 0 && near(c.leader, 64)) return true; if (c.disciples) for (const d of c.disciples) if (d.moving && near(d, 44)) return true; } for (const w of state.wanderers) if (near(w, 38)) return true; return false;
+   }
+-  // Ein Vogel in die gemeinsamen Pfade: Ort am Boden, Höhe, Flugrichtung, Flügelschlag
++  // Ein Vogel in die gemeinsamen Pfade: Ort am Boden, Höhe, Flugrichtung, Flügelschlag. Die Pfade entstehen erst mit dem ersten Vogel
+   wing(x, y, h, a, flap, s, set) {
++    this.dark ??= new Path2D(); if (!set.a) { set.a = new Path2D(); set.b = new Path2D(); set.c = new Path2D(); }
+     const c = Math.cos(a), n = Math.sin(a) * 0.82, f = 0.42 + 0.72 * Math.abs(flap), Y = y - h, pt = (p, u, w, up, first) => { const X = x + c * u - n * w, V = Y + n * u + c * w * 0.82 - up; first ? p.moveTo(X, V) : p.lineTo(X, V); }, lift = flap * s * 0.42;
+     const D = this.dark, X = x + 3 + h * 0.34, V = y + 4, sh = (u, w, first) => { const p = X + c * u - n * w, q = V + n * u + c * w * 0.82; first ? D.moveTo(p, q) : D.lineTo(p, q); };
+     sh(s * 0.9, 0, true); sh(s * 0.2, -s * 0.5 * f); sh(-s * 0.3, -s * 1.3 * f); sh(-s * 0.9, 0); sh(-s * 0.3, s * 1.3 * f); sh(s * 0.2, s * 0.5 * f); D.closePath();
+@@ -44,20 +45,20 @@ export class Birds {
+     pt(set.c, s * 0.98, 0, 0, true); pt(set.c, s * 0.5, -s * 0.17, 0); pt(set.c, -s * 0.5, -s * 0.11, 0); pt(set.c, -s * 1.02, -s * 0.3, 0); pt(set.c, -s * 1.02, s * 0.3, 0); pt(set.c, -s * 0.5, s * 0.11, 0); pt(set.c, s * 0.5, s * 0.17, 0); set.c.closePath();
+   }
+   draw(ctx, pal, v, t, night) {
+-    const { state, info } = this; if (!state || land.calm) return; const ep = info.epoch, kind = KIND[ep], n = night > 0.5, set = () => ({ a: new Path2D(), b: new Path2D(), c: new Path2D(), any: false }), own = set(), bright = set(), crow = set(); this.dark = new Path2D(); let left = GROUND, high = SKY;
++    const { state, info } = this; if (!state || land.calm) return; const ep = info.epoch, kind = KIND[ep], n = night > 0.5, own = {}, bright = {}, crow = {}; this.dark = null; let left = GROUND, high = SKY;
+     // Schwärme am Boden und im Umzug
+     for (const f of this.share.groups(info, left, (f) => inBox(v, (f.x + f.x1) / 2, (f.y + f.y1) / 2, 190), (f) => (inBox(v, f.x, f.y, -50) ? f.n : 0))) {
+       let age = t - f.t0; const T = 5.2;
+       if (age > T + 1 || age < 0) { if (f.t0 > 0) { f.x = f.x1; f.y = f.y1; f.t0 = -99; } age = 99; if (this.startle(f)) { f.hop++; f.t0 = t; age = 0; f.x1 = f.x; f.y1 = f.y; for (let q = 0; q < 12; q++) { const a = hash2(f.id, f.hop, q) * TAU, d = 150 + hash2(f.id + 9, f.hop, q) * 130, x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d; if (this.ok(x, y) && !state.cults.some((c) => c.alive && Math.hypot(c.leader.x - x, c.leader.y - y) < 110)) { f.x1 = x; f.y1 = y; break; } } } }
+       for (let i = 0; i < f.n && left > 0; i++) {
+         const a = i * 2.39996 + f.id, d = 7 * Math.sqrt(i + 0.4), ox = Math.cos(a) * d, oy = Math.sin(a) * d * 0.7, u = (age - i * 0.09) / (T - 0.6);
+-        if (u <= 0 || u >= 1) { const x = (u >= 1 && age < 90 ? f.x1 : f.x) + ox, y = (u >= 1 && age < 90 ? f.y1 : f.y) + oy; if (!inBox(v, x, y, -40)) continue; left--; const q = (t * 0.5 + hash2(f.id, i, 4)) % 1; seated(ep, n, !n && q < 0.4 && Math.sin(q * 30) > 0 ? 1 : 0, hash2(f.id, i + f.hop, 5) < 0.5).put(ctx, x, y, f.on); continue; }
+-        const at = (w) => { const e = w * w * (3 - 2 * w), r = Math.sin(w * Math.PI) * (44 + i * 2), b = f.id + w * 8 * (f.id & 1 ? 1 : -1); return [f.x + (f.x1 - f.x) * e + ox + Math.cos(b) * r, f.y + (f.y1 - f.y) * e + oy + Math.sin(b) * r * 0.7]; }, [x, y] = at(u), [x2, y2] = at(u + 0.01); left--; own.any = true; this.wing(x, y, Math.sin(u * Math.PI) ** 0.6 * 40, Math.atan2(y2 - y, x2 - x), Math.sin(t * 17 + i * 1.7) * 0.8 + 0.1, kind.s * f.on, own);
++        if (u <= 0 || u >= 1) { const x = (u >= 1 && age < 90 ? f.x1 : f.x) + ox, y = (u >= 1 && age < 90 ? f.y1 : f.y) + oy; if (!inBox(v, x, y, -40)) continue; left--; const q = (t * 0.5 + hash2(f.id, i, 4)) % 1; const peck = !n && q < 0.4 && Math.sin(q * 30) > 0 ? 1 : 0, flip = hash2(f.id, i + f.hop, 5) < 0.5; seated(peck * 2 + (flip ? 1 : 0), ep, n, peck, flip).put(ctx, x, y, f.on); continue; }
++        const at = (w) => { const e = w * w * (3 - 2 * w), r = Math.sin(w * Math.PI) * (44 + i * 2), b = f.id + w * 8 * (f.id & 1 ? 1 : -1); return [f.x + (f.x1 - f.x) * e + ox + Math.cos(b) * r, f.y + (f.y1 - f.y) * e + oy + Math.sin(b) * r * 0.7]; }, [x, y] = at(u), [x2, y2] = at(u + 0.01); left--; this.wing(x, y, Math.sin(u * Math.PI) ** 0.6 * 40, Math.atan2(y2 - y, x2 - x), Math.sin(t * 17 + i * 1.7) * 0.8 + 0.1, kind.s * f.on, own);
+       }
+     }
+     // Kreise über Orten: Fest hell und lebhaft, Seuche dunkel und träge
+     for (const s of state.settlements) {
+-      const feast = isFeast(state, s), sick = s.plague > 0; if (!(feast || sick) || !inBox(v, s.x, s.y, 70)) continue; const P0 = feast ? bright : crow, m = feast ? 13 : 7; P0.any = true;
++      const feast = isFeast(state, s), sick = s.plague > 0; if (!(feast || sick) || !inBox(v, s.x, s.y, 70)) continue; const P0 = feast ? bright : crow, m = feast ? 13 : 7;
+       for (let i = 0; i < m && high > 0; i++) { high--; const dir = feast ? 1 : -1, w = feast ? 0.75 : 0.34, a = t * w * dir + i * (feast ? 0.3 : 1.05), r = TOWN_RADIUS[s.size] + (feast ? 62 + Math.sin(t * 0.6 + i * 1.7) * 15 : 34 + (i % 3) * 17), x = s.x + Math.cos(a) * r, y = s.y + 22 + Math.sin(a) * r * 0.86; this.wing(x, y, 24 + (i % 3) * 6, a + (Math.PI / 2) * dir, Math.sin(t * (feast ? 13 : 5) + i * 2) * 0.75 + 0.12, feast ? 9.4 : 10.4, P0); }
+     }
+     // Zugvögel im Keil; die Bahn ist an die Welt gebunden und so lang, dass ihr Umbruch bei keinem Zoom ins Bild fällt
+@@ -65,11 +66,11 @@ export class Birds {
+     if (!n && land.rain < 0.3 && land.snow < 0.3) for (let q = 0; q < 2; q++) {
+       const lone = ep === 'neu' && q === 1, sp = (lone ? 30 : 42) + q * 7, a = 0.22 - q * 0.5, x0 = v.x0 - 120 + mod(hash2(this.T.seed, q, 71) * W + t * sp * Math.cos(a) - v.x0, W), y0 = v.y0 - 120 + mod(hash2(this.T.seed, q, 72) * H + t * sp * Math.sin(a) - v.y0, H); if (x0 > v.x1 + 80 || y0 > v.y1 + 80) continue;
+       if (lone) { plane(ctx, pal, x0, y0 + Math.sin(t * 0.8) * 9, a + Math.cos(t * 0.8) * 0.2); continue; }
+-      for (let i = 0; i < 7 && high > 0; i++) { const k = Math.ceil(i / 2), d = i % 2 ? 1 : -1, x = x0 - Math.cos(a) * k * 15 - Math.sin(a) * k * 11 * d, y = y0 - Math.sin(a) * k * 15 + Math.cos(a) * k * 11 * d; high--; own.any = true; this.wing(x, y, 0, a, Math.sin(t * 5 - k * 0.7) * 0.6 + 0.3, kind.s * 1.12, own); }
++      for (let i = 0; i < 7 && high > 0; i++) { const k = Math.ceil(i / 2), d = i % 2 ? 1 : -1, x = x0 - Math.cos(a) * k * 15 - Math.sin(a) * k * 11 * d, y = y0 - Math.sin(a) * k * 15 + Math.cos(a) * k * 11 * d; high--; this.wing(x, y, 0, a, Math.sin(t * 5 - k * 0.7) * 0.6 + 0.3, kind.s * 1.12, own); }
+     }
+-    if (!own.any && !bright.any && !crow.any) return;
++    if (!this.dark) return;
+     ctx.fillStyle = rgba(pal.shade, 0.18); ctx.fill(this.dark);
+-    for (const [q, col] of [[own, kind.col], [crow, CROW], [bright, WHITE]]) { if (!q.any) continue; const c = n ? tone(col, pal.night, q === bright ? 0.2 : 0.48) : col; ctx.lineJoin = 'round'; ctx.lineWidth = 1.3; ctx.strokeStyle = tone(c, pal.shade, 0.62); ctx.stroke(q.a); ctx.stroke(q.b); ctx.stroke(q.c); ctx.fillStyle = tone(c, pal.shade, 0.24); ctx.fill(q.b); ctx.fillStyle = tone(c, '#ffffff', q === crow ? 0.16 : 0.4); ctx.fill(q.a); ctx.fillStyle = c; ctx.fill(q.c); }
++    for (const [q, col] of [[own, kind.col], [crow, CROW], [bright, WHITE]]) { if (!q.a) continue; const c = n ? tone(col, pal.night, q === bright ? 0.2 : 0.48) : col; ctx.lineJoin = 'round'; ctx.lineWidth = 1.3; ctx.strokeStyle = tone(c, pal.shade, 0.62); ctx.stroke(q.a); ctx.stroke(q.b); ctx.stroke(q.c); ctx.fillStyle = tone(c, pal.shade, 0.24); ctx.fill(q.b); ctx.fillStyle = tone(c, '#ffffff', q === crow ? 0.16 : 0.4); ctx.fill(q.a); ctx.fillStyle = c; ctx.fill(q.c); }
+   }
+ }
+ // Papierflieger der Neuzeit
+diff --git a/src/render/marvels.js b/src/render/marvels.js
+index e127d91..94b198d 100644
+--- a/src/render/marvels.js
++++ b/src/render/marvels.js
+@@ -2,12 +2,14 @@
+ // Klinkt sich über renderer.layers und renderer.fx ein; Regeln und Texte stehen in core/surprises.js.
+ import { PALETTES, LIGHT, WEAR, cultLight, tone, rgba } from './palette.js';
+ import { hash2 } from '../core/rng.js';
+-import { TAU, bake, P, poly, shadow, noShadow } from './paper.js';
++import { TAU, bake, P, poly } from './paper.js';
+ import { kit, oval, rect } from './works.js';
+ import { Store, figureSprite, folkFrame } from './figures.js';
+ import { drawLeader } from './sprites.js';
+ import { glow } from './light.js';
+ import { hole } from './patterns.js';
++import { land, foot } from './scenery.js';
++import { TOWN_RADIUS } from '../core/config.js';
+ 
+ const GOLD = '#ffcf4a', store = new Store(2.4e6);
+ export const clearMarvels = () => store.clear();
+@@ -15,7 +17,7 @@ const once = (key, make) => store.get(key) ?? store.set(key, make());
+ // Teil eines Wunderlings, einmal je Epoche und Tag/Nacht gebacken
+ const part = (id, ep, night, hw, hh, draw, scale = 4) => once(`${id}${ep}${night ? 1 : 0}${scale}`, () => bake(hw, hh, scale, (g, S) => draw(kit(g, S, ep, cultLight(GOLD), { night, lit: true, dim: 0.42, warm: 0.12 }), g, S)));
+ const spin = (ctx, x, y, a, sx, sy, go) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(sx, sy); go(); ctx.restore(); };
+-const ground = (g, S, pal, x, y, rx, ry) => { g.save(); g.translate(x, y); g.scale(1, ry / rx); shadow(g, S, 0, 0, rx * 0.3, pal.shade, 0.5); g.fillStyle = rgba(pal.shade, 0.34); g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill(); noShadow(g); g.restore(); };
++const ground = (g, S, pal, x, y, rx, ry) => foot(g, S, pal, x, y, rx, ry, 0.5, 0.34);
+ 
+ // ---------- Einzelteile ----------
+ const shell = (o) => part('panzer', o.ep, o.n, 78, 78, (K, g, S) => {
+@@ -112,12 +114,18 @@ function trail(c, x0, y0, x1, y1, t, color, a = 0.8) {
+ 
+ // ---------- Abkürzung: mit der Schere ausgeschnittener Streifen, liegt im Standbild ----------
+ const along = (r, t) => { const u = 1 - t; return [u * u * r.ax + 2 * u * t * r.cx + t * t * r.bx, u * u * r.ay + 2 * u * t * r.cy + t * t * r.by]; };
++// Zusammenhängende Stücke des Streifens. Er beginnt vor dem Zählring seiner Orte und setzt aus, wo ein anderer Ort, ein Haus oder Bauwerk steht
++function pieces(r, state, avoid) {
++  const n = Math.max(8, Math.round(r.len / 6)), stop = [...state.settlements.map((s) => ({ x: s.x, y: s.y, r: TOWN_RADIUS[s.size] + 28 })), ...avoid.map((o) => ({ x: o.x, y: o.y, r: o.r + 5 }))].filter((o) => o.x + o.r > Math.min(r.ax, r.bx, r.cx) && o.x - o.r < Math.max(r.ax, r.bx, r.cx) && o.y + o.r > Math.min(r.ay, r.by, r.cy) && o.y - o.r < Math.max(r.ay, r.by, r.cy)), out = [[]];
++  for (let k = 0; k <= n; k++) { const p = along(r, k / n); if (stop.some((o) => (o.x - p[0]) ** 2 + (o.y - p[1]) ** 2 < o.r * o.r)) { if (out.at(-1).length) out.push([]); } else out.at(-1).push(p); }
++  return out.filter((l) => l.length > 3);
++}
+ function drawCutouts(c, state, info) {
+   for (const r of state.roads ?? []) {
+     if (!r.cutout) continue;
+     const { view: v } = info, x0 = Math.min(r.ax, r.bx, r.cx) - 20, x1 = Math.max(r.ax, r.bx, r.cx) + 20, y0 = Math.min(r.ay, r.by, r.cy) - 20, y1 = Math.max(r.ay, r.by, r.cy) + 20;
+     if (x1 < v.x0 || x0 > v.x1 || y1 < v.y0 || y0 > v.y1) continue;
+-    const pal = info.pal, dark = info.night > 0.5, n = Math.max(8, Math.round(r.len / 14)), a = 44 / r.len, pts = Array.from({ length: n + 1 }, (_, k) => along(r, a + ((1 - 2 * a) * k) / n)), path = P((p) => pts.forEach(([x, y], k) => (k ? p.lineTo(x, y) : p.moveTo(x, y))));
++    const pal = info.pal, dark = info.night > 0.5, path = P((p) => { for (const l of pieces(r, state, info.renderer.terrain.avoid)) l.forEach(([x, y], k) => (k ? p.lineTo(x, y) : p.moveTo(x, y))); });
+     c.save(); c.lineJoin = c.lineCap = 'round'; c.strokeStyle = rgba(pal.shade, 0.5); c.lineWidth = 12.5; c.stroke(path); c.strokeStyle = dark ? tone('#fffaf0', pal.night, 0.45) : '#fffaf0'; c.lineWidth = 9.5; c.stroke(path); c.strokeStyle = dark ? '#ffdf8a' : '#b4452f'; c.lineWidth = 1.5; c.setLineDash([6, 5]); c.stroke(path); c.setLineDash([]); c.restore();
+   }
+ }
+@@ -130,7 +138,7 @@ export function installMarvels(renderer) {
+     // Die Logik bewegt im Halbsekundentakt, gezeichnet wird glatt dazwischen
+     const lead = w.carried ? state.cults[0].leader : null, x = lead ? lead.x : w.x + (w.vx || 0) * (state.econT || 0), y = lead ? lead.y : w.y + (w.vy || 0) * (state.econT || 0), v = info.view;
+     if ((x < v.x0 - 60 || x > v.x1 + 60 || y < v.y0 - 60 || y > v.y1 + 60) && w.kind !== 'tuer') return;
+-    const { t, zoom } = info, age = state.time - w.from, left = w.until - state.time, k = Math.min(1, age / 0.6, Math.max(0.05, left / 0.5));
++    const { zoom } = info, t = land.calm ? 0 : info.t, age = state.time - w.from, left = w.until - state.time, k = Math.min(1, age / 0.6, Math.max(0.05, left / 0.5));
+     // Goldener Lochkranz: Hier gibt es etwas zu entdecken. In der Fernsicht bleibt nur er
+     const far = info.level === 'weit', r = far ? 15 / zoom : ({ schildkroete: 84, papierwal: 76 }[w.kind] ?? 44) + Math.sin(t * 2) * 1.5;
+     if (!w.carried) renderer.dots(ctx, x, y, r, zoom, GOLD, t * 0.25, 2);
+diff --git a/src/render/particles.js b/src/render/particles.js
+index 3a19708..241b127 100644
+--- a/src/render/particles.js
++++ b/src/render/particles.js
+@@ -38,9 +38,13 @@ import { hole, eachHole, HOLE_KIND, patternOf } from './patterns.js';
+ import { sheet, frond, raincloud, umbrella, treaty } from './props.js';
+ 
+ const MAX = 160, MAX_ACTS = 36;
++// Spuren, die nach einem Wunder lange liegen bleiben. Sie zählen für sich, sonst nähmen ihnen kurze Effekte den Platz weg;
++// wird es ihnen zu viel, verblasst die älteste in FADE Sekunden
++const TRACES = new Set(['traces', 'sprouts', 'steps', 'crack']), MAX_TRACES = 24, FADE = 1.5;
+ const FONT = "Barlow, 'Barlow Semi Condensed','Bahnschrift','Segoe UI',Roboto,sans-serif";
+ const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+ const ease = (u) => 1 - (1 - u) * (1 - u);
++const gone = (e) => (e.fade === undefined ? 1 : clamp01(e.fade / FADE));   // verdrängte Spur verblasst
+ // Flammenform: Fuß (x, y), halbe Breite w, Höhe h, sw = Neigung der Spitze, rot dreht sie um den Fuß
+ const blaze = (x, y, w, h, sw = 0, rot = 0) => P((p) => { const co = Math.cos(rot), si = Math.sin(rot), at = (u, v) => [x + co * u - si * v, y + si * u + co * v]; p.moveTo(...at(-w, -h * 0.12)); p.quadraticCurveTo(...at(-w * 1.1, -h * 0.5), ...at(sw - w * 0.1, -h)); p.quadraticCurveTo(...at(sw * 0.4 + w * 0.2, -h * 0.66), ...at(w * 0.75, -h * 0.52)); p.quadraticCurveTo(...at(w * 1.3, -h * 0.2), ...at(w, -h * 0.08)); p.quadraticCurveTo(...at(0, h * 0.14), ...at(-w, -h * 0.12)); p.closePath(); });
+ const jag = (seed, n, len, amp) => Array.from({ length: n + 1 }, (_, k) => [(k / n - 0.5) * len, (hash2(seed, k, 1) - 0.5) * 2 * amp * Math.sin((k / n) * Math.PI) ** 0.5]);
+@@ -51,7 +55,11 @@ export class Particles {
+   clear() { this.list.length = this.acts.length = 0; }
+   get busy() { return this.acts.length > 0; }
+   add(p) { if (this.list.length >= MAX) this.list.shift(); this.list.push({ life: 1, age: 0, vx: 0, vy: 0, g: 0, size: 3, seed: this.rnd() * 1000, ...p }); }
+-  act(kind, x, y, o) { if (this.acts.length >= MAX_ACTS) this.acts.shift(); const { delay = 0, ...q } = o, e = { life: 1, seed: Math.floor(this.rnd() * 1000), ...q, kind, x, y, age: -delay }; this.acts.push(e); return e; }
++  act(kind, x, y, o) {
++    const mark = TRACES.has(kind), same = this.acts.filter((e) => TRACES.has(e.kind) === mark && e.fade === undefined);
++    if (mark) { if (same.length >= MAX_TRACES) same[0].fade = FADE; } else if (same.length >= MAX_ACTS) this.acts.splice(this.acts.indexOf(same[0]), 1);
++    const { delay = 0, ...q } = o, e = { life: 1, seed: Math.floor(this.rnd() * 1000), ...q, kind, x, y, age: -delay }; this.acts.push(e); return e;
++  }
+ 
+   // ---------- Bausteine ----------
+   burst(x, y, color, n, speed = 60, life = 0.9, delay = 0) {
+@@ -96,23 +104,25 @@ export class Particles {
+ 
+   update(dt) {
+     for (let i = this.list.length - 1; i >= 0; i--) { const p = this.list[i]; p.age += dt; if (p.age >= p.life) { this.list.splice(i, 1); continue; } if (p.age < 0) continue; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+-    for (let i = this.acts.length - 1; i >= 0; i--) { const e = this.acts[i]; e.age += dt; if (e.age >= e.life) this.acts.splice(i, 1); }
++    for (let i = this.acts.length - 1; i >= 0; i--) { const e = this.acts[i]; e.age += dt; if (e.fade !== undefined) e.fade -= dt; if (e.age >= e.life || e.fade <= 0) this.acts.splice(i, 1); }
+   }
+-  // Führt fn nach delay Sekunden aus (z. B. Brandloch genau beim Einschlag)
+ 
+   // ---------- Ebenen ----------
+   run(table, ctx, view, a, b) { for (const e of this.acts) { const f = table[e.kind]; if (!f || e.age < 0) continue; const r = (e.radius || e.len || 60) * 1.3; if (view && e.kind !== 'bolt' && (e.x + r < view.x0 || e.x - r > view.x1 || e.y + r < view.y0 || e.y - r > view.y1)) continue; ctx.save(); f.call(this, ctx, e, e.age / e.life, a, b); ctx.restore(); } }
+-  drawGround(ctx, pal, view = null, night = 0) { this.run(GROUND, ctx, view, pal, night); }
++  drawGround(ctx, pal, view = null, night = 0) { this.plan = this.avoid.reduce((n, a) => (n * 31 + a.x * 7 + a.y * 13 + a.r) % 1e9, this.avoid.length); this.run(GROUND, ctx, view, pal, night); }
++  // Ist eine Spur fertig aufgegangen (age > full), bleibt ihr Bild am Akt und wird nur noch blasser. Neu gebaut wird, wenn
++  // andere Orte oder Bauwerke im Bild sind (plan), denn denen weicht sie aus
++  still(e, full, make) { if (!e.art || e.plan !== this.plan) { const a = make(); if (e.age <= full) return a; e.art = a; e.plan = this.plan; } return e.art; }
+ 
+   draw(ctx, zoom, pal, view = null, night = 0) {
+     this.run(ABOVE, ctx, view, pal, night);
+-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
++    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; const dim = rgba(pal.shade, 0.35);
+     for (const p of this.list) {
+       if (p.age < 0 || (view && (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 - 200 || p.y > view.y1))) continue;
+       const u = p.age / p.life, k = 1 - u;
+       if (p.kind === 'snip') {
+         const s = p.size, c = Math.cos(p.seed + p.age * 7), w = s * Math.abs(c) + 0.5, L = cultLight(p.color);
+-        ctx.globalAlpha = Math.min(1, k * 1.8); ctx.fillStyle = rgba(pal.shade, 0.35); ctx.fillRect(p.x - w + 1.6, p.y - s * 0.6 + 2.6, w * 2, s * 1.2);
++        ctx.globalAlpha = Math.min(1, k * 1.8); ctx.fillStyle = dim; ctx.fillRect(p.x - w + 1.6, p.y - s * 0.6 + 2.6, w * 2, s * 1.2);
+         ctx.fillStyle = L.cut; ctx.fillRect(p.x - w - 0.8, p.y - s * 0.6 - 0.8, w * 2 + 1.6, s * 1.2 + 1.6);   // dunkle Kante: bleibt auch auf dem eigenen Gebiet sichtbar
+         ctx.fillStyle = c > 0 ? L.paper : L.core; ctx.fillRect(p.x - w, p.y - s * 0.6, w * 2, s * 1.2);
+       } else if (p.kind === 'licht') {
+@@ -120,7 +130,7 @@ export class Particles {
+         ctx.globalAlpha = a * (0.2 + 0.16 * night); ctx.fillStyle = L.paper; ctx.beginPath(); ctx.arc(x, y, s * 3.4, 0, TAU); ctx.fill();
+         ctx.globalAlpha = a; ctx.fillStyle = L.cut; ctx.beginPath(); ctx.moveTo(x - s, y - s * 1.3); ctx.lineTo(x + s, y - s * 1.3); ctx.lineTo(x + s * 0.72, y + s * 1.3); ctx.lineTo(x - s * 0.72, y + s * 1.3); ctx.closePath(); ctx.fill();
+         ctx.fillStyle = L.core; ctx.fillRect(x - s * 0.52, y - s * 0.85, s * 1.04, s * 1.75);
+-      } else if (p.kind === 'fall') fall(ctx, p, u, pal);
++      } else if (p.kind === 'fall') fall(ctx, p, u, pal, dim);
+       else if (p.kind === 'text') {
+         const L = cultLight(p.color), px = 17 / Math.max(zoom, 0.4);
+         ctx.globalAlpha = Math.min(1, k * 2); ctx.font = `700 ${px}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+@@ -182,12 +192,11 @@ const GROUND = {
+     c.globalAlpha = clamp01((1 - u) * 3); c.strokeStyle = L.cut; c.lineWidth = 2.6; c.stroke(p); c.fillStyle = L.core; c.fill(p);
+   },
+   steps(c, e, u, pal) {
+-    const p = new Path2D(), out = clamp01((1 - u) * 3);
+-    for (let k = 0; k < e.n; k++) {
++    const p = this.still(e, 3.3, () => P((p) => { for (let k = 0; k < e.n; k++) {
+       const a0 = (k / e.n) * TAU + hash2(e.seed, k, 1) * 0.6, bend = (hash2(e.seed, k, 2) - 0.5) * 1.1, m = Math.ceil((e.radius - e.inner) / 11), on = clamp01(e.age / 2.6 - hash2(e.seed, k, 3) * 0.25) * m;
+       for (let q = 0; q < on; q++) { const v = q / m, r = e.radius - (e.radius - e.inner) * v, a = a0 + bend * v, d = (q & 1 ? 1 : -1) * 3.4, x = e.x + Math.cos(a) * r - Math.sin(a) * d, y = e.y + Math.sin(a) * r + Math.cos(a) * d; if (this.blocked(x, y, 2)) continue; p.moveTo(x, y); p.ellipse(x, y, 3.6, 2, a, 0, TAU); p.closePath(); }
+-    }
+-    c.globalAlpha = 0.9 * out; c.translate(0.8, 1.2); c.fillStyle = pal.core; c.fill(p); c.translate(-0.8, -1.2); c.fillStyle = tone(pal.shade, pal.edge, 0.3); c.fill(p);
++    } }));
++    c.globalAlpha = 0.9 * clamp01((1 - u) * 3) * gone(e); c.translate(0.8, 1.2); c.fillStyle = pal.core; c.fill(p); c.translate(-0.8, -1.2); c.fillStyle = tone(pal.shade, pal.edge, 0.3); c.fill(p);
+   },
+   wave(c, e, u, pal) {
+     const L = cultLight(e.color), front = e.radius * ease(u), band = e.radius * 0.26, fade = clamp01((1 - u) * 2.6);
+@@ -212,18 +221,14 @@ const GROUND = {
+     c.globalAlpha = fade; c.fillStyle = L.cut; c.translate(-0.7, -1); c.fill(cut); c.translate(0.7, 1); c.fillStyle = L.core; c.fill(cut);
+   },
+   traces(c, e, u) {
+-    // Einmal gebaut, danach nur noch blasser
+-    if (!e.path) { e.path = new Path2D(); let n = 0; eachHole(e.cult, e.inner, e.radius, (f, r, a, s, o) => { if (hash2(e.seed, n++, 1) > 0.24 * (1.15 - r / e.radius)) return; const x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r; if (!this.blocked(x, y, 4)) hole(e.path, f, x, y, s * 0.95, a + o); }); }
+-    const L = cultLight(e.color); c.globalAlpha = clamp01(e.age * 1.2) * clamp01((1 - u) * 1.6) * 0.9; c.lineWidth = 1.4; c.strokeStyle = L.cut; c.stroke(e.path); c.fillStyle = L.core; c.fill(e.path);
++    const p = this.still(e, 0, () => P((p) => { let n = 0; eachHole(e.cult, e.inner, e.radius, (f, r, a, s, o) => { if (hash2(e.seed, n++, 1) > 0.24 * (1.15 - r / e.radius)) return; const x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r; if (!this.blocked(x, y, 4)) hole(p, f, x, y, s * 0.95, a + o); }); }));
++    const L = cultLight(e.color); c.globalAlpha = clamp01(e.age * 1.2) * clamp01((1 - u) * 1.6) * 0.9 * gone(e); c.lineWidth = 1.4; c.strokeStyle = L.cut; c.stroke(p); c.fillStyle = L.core; c.fill(p);
+   },
+   sprouts(c, e, u, pal, night) {
+-    const img = leafSprite(e.color, pal), out = clamp01((1 - u) * 6);
+-    c.globalAlpha = out * (1 - night * 0.45);
+-    for (let k = 0; k < e.n; k++) {
+-      const a = k * 2.39996 + e.seed, r = e.inner + (e.radius - e.inner) * Math.sqrt((k + 0.5) / e.n), x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r, g = clamp01((e.age - (r / e.radius) * 0.9) * 2);
+-      if (g <= 0 || this.blocked(x, y, 10)) continue;
+-      const s = (1.15 + 0.75 * hash2(e.seed, k, 2)) * ease(g) * (1 + 0.12 * Math.sin(clamp01(g) * Math.PI)); img.put(c, x, y, s);
+-    }
++    // Freie Plätze: [x, y, Größe, Abstand zur Mitte 0..1]
++    const img = leafSprite(e.color, pal), spots = this.still(e, 0, () => Array.from({ length: e.n }, (_, k) => { const a = k * 2.39996 + e.seed, r = e.inner + (e.radius - e.inner) * Math.sqrt((k + 0.5) / e.n); return [e.x + Math.cos(a) * r, e.y + Math.sin(a) * r, 1.15 + 0.75 * hash2(e.seed, k, 2), r / e.radius]; }).filter(([x, y]) => !this.blocked(x, y, 10)));
++    c.globalAlpha = clamp01((1 - u) * 6) * (1 - night * 0.45) * gone(e);
++    for (const [x, y, s, far] of spots) { const g = clamp01((e.age - far * 0.9) * 2); if (g > 0) img.put(c, x, y, s * ease(g) * (1 + 0.12 * Math.sin(g * Math.PI))); }
+   },
+   drums(c, e, u, pal) {
+     // Ringe aus geschnittenem Papier, die sich vom Fell lösen
+@@ -240,11 +245,13 @@ const GROUND = {
+     c.lineCap = 'round'; c.globalAlpha = clamp01(u * 5) * clamp01((1 - u) * 3); c.setLineDash([0.01, 15]); c.lineDashOffset = -e.age * 70; c.strokeStyle = L.cut; c.lineWidth = 9; c.stroke(p); c.strokeStyle = L.core; c.lineWidth = 5.6; c.stroke(p);
+   },
+   crack(c, e, u, pal) {
+-    const g = ease(clamp01(e.age * 2.2)), pts = jag(e.seed, 12, e.len, 9), n = Math.max(1, Math.round(6 * g)), main = pts.slice(6 - n, 7 + n);
+-    const up = main.map(([x, y], k) => [x, y - 0.6 - 3.4 * Math.sin((k / (main.length - 1)) * Math.PI)]), dn = main.map(([x, y], k) => [x, y + 0.6 + 3.4 * Math.sin((k / (main.length - 1)) * Math.PI)]).reverse();
+-    if (!e.over) this.spare(c, e.x, e.y, e.len);
+-    c.translate(e.x, e.y); c.rotate(e.rot); c.globalAlpha = clamp01((1 - u) * 5); c.lineJoin = 'round';
+-    const p = P((q) => { poly(q, [...up, ...dn]); }), twig = new Path2D(); for (const k of [2, 4, 8, 10]) { if (Math.abs(k - 6) > n) continue; const [x, y] = pts[k], d = k % 4 ? 1 : -1; twig.moveTo(x, y); twig.lineTo(x + 7, y + d * 9); twig.lineTo(x + 5, y + d * 17 * g); }
++    const { p, twig, room } = this.still(e, 0.5, () => {
++      const g = ease(clamp01(e.age * 2.2)), pts = jag(e.seed, 12, e.len, 9), n = Math.max(1, Math.round(6 * g)), main = pts.slice(6 - n, 7 + n), wide = (k) => 0.6 + 3.4 * Math.sin((k / (main.length - 1)) * Math.PI);
++      return { p: P((q) => poly(q, [...main.map(([x, y], k) => [x, y - wide(k)]), ...main.map(([x, y], k) => [x, y + wide(k)]).reverse()])), room: e.over ? [] : this.spare(e.x, e.y, e.len),
++        twig: P((q) => { for (const k of [2, 4, 8, 10]) { if (Math.abs(k - 6) > n) continue; const [x, y] = pts[k], d = k % 4 ? 1 : -1; q.moveTo(x, y); q.lineTo(x + 7, y + d * 9); q.lineTo(x + 5, y + d * 17 * g); } }) };
++    });
++    for (const q of room) c.clip(q, 'evenodd');
++    c.translate(e.x, e.y); c.rotate(e.rot); c.globalAlpha = clamp01((1 - u) * 5) * gone(e); c.lineJoin = 'round';
+     c.strokeStyle = pal.core; c.lineWidth = 4.4; c.stroke(p); c.lineWidth = 3.4; c.stroke(twig); c.fillStyle = tone(pal.shade, '#000000', 0.2); c.fill(p); c.strokeStyle = tone(pal.shade, '#000000', 0.2); c.lineWidth = 1.5; c.stroke(twig);
+   },
+ };
+@@ -359,8 +366,8 @@ const ABOVE = {
+     const p = P((q) => poly(q, [...l, ...r])); c.globalAlpha = Math.min(1, a * 1.8); c.lineJoin = 'miter'; c.strokeStyle = pal.shade; c.lineWidth = 7; c.globalAlpha *= 0.4; c.stroke(p); c.globalAlpha = Math.min(1, a * 1.8); c.strokeStyle = pal.core; c.lineWidth = 4; c.stroke(p); c.fillStyle = LIGHT.flame; c.fill(p); c.lineWidth = 1; c.strokeStyle = LIGHT.core; c.stroke(p);
+   },
+ };
+-// Schneidet Orte und Bauwerke aus der Zeichenfläche, damit Risse nicht über Häuser laufen
+-Particles.prototype.spare = function (c, x, y, len) { for (const a of this.avoid) { if ((a.x - x) ** 2 + (a.y - y) ** 2 > (a.r + len) ** 2) continue; const p = new Path2D(); p.rect(x - len * 2, y - len * 2, len * 4, len * 4); p.moveTo(a.x + a.r, a.y); p.arc(a.x, a.y, a.r, 0, TAU); c.clip(p, 'evenodd'); } };
++// Zeichenfläche ohne Orte und Bauwerke, je einer ein Ausschnitt, damit Risse nicht über Häuser laufen
++Particles.prototype.spare = function (x, y, len) { return this.avoid.filter((a) => (a.x - x) ** 2 + (a.y - y) ** 2 <= (a.r + len) ** 2).map((a) => P((p) => { p.rect(x - len * 2, y - len * 2, len * 4, len * 4); p.moveTo(a.x + a.r, a.y); p.arc(a.x, a.y, a.r, 0, TAU); })); };
+ Particles.prototype.blocked = function (x, y, r) { for (const a of this.avoid) if ((a.x - x) ** 2 + (a.y - y) ** 2 < (a.r + r) ** 2) return true; return false; };
+ 
+ // Schleier aus Papiergaze: Faltenbahn mit gelochtem Saum. down 0..1 = wie weit gesenkt, a = Deckkraft
+@@ -384,7 +391,7 @@ export function gauze(c, x, y, R, color, pal, down, a) {
+ }
+ 
+ function drop(c, x, y, s) { c.moveTo(x, y - s * 1.8); c.quadraticCurveTo(x + s * 1.1, y, x + s * 0.8, y + s * 0.5); c.arc(x, y + s * 0.5, s * 0.8, 0, Math.PI); c.quadraticCurveTo(x - s * 1.1, y, x, y - s * 1.8); }
+-function fall(c, p, u, pal) {
++function fall(c, p, u, pal, dim) {
+   const L = cultLight(p.color), s = p.size;
+   if (p.shape === 'tropfen') {
+     const land = 0.62;
+@@ -399,7 +406,7 @@ function fall(c, p, u, pal) {
+   c.globalAlpha = clamp01((1 - u) * 5); c.save(); c.translate(x, y); c.rotate(a); c.scale(1, f);
+   const col = p.shape === 'asche' ? WEAR.ash : p.shape === 'schnipsel' ? L.paper : p.shape === 'zettel' ? WEAR.scrap[p.size * 9 & 3] : p.color, w = s * 1.5, h = p.shape === 'zettel' ? s : s * 0.75;
+   if (p.shape === 'blatt') { c.fillStyle = tone(col, pal.shade, 0.35); c.beginPath(); c.moveTo(-w, 0.8); c.quadraticCurveTo(0, h + 1.8, w, 0.8); c.quadraticCurveTo(0, -h + 0.8, -w, 0.8); c.fill(); c.fillStyle = col; c.beginPath(); c.moveTo(-w, 0); c.quadraticCurveTo(0, h + 1, w, 0); c.quadraticCurveTo(0, -h - 1, -w, 0); c.fill(); c.strokeStyle = '#fffdf2'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(-w, 0); c.lineTo(w, 0); c.stroke(); }
+-  else { c.fillStyle = rgba(pal.shade, 0.35); c.fillRect(-w + 1, -h + 1.6, w * 2, h * 2); c.fillStyle = col; c.fillRect(-w, -h, w * 2, h * 2); }
++  else { c.fillStyle = dim; c.fillRect(-w + 1, -h + 1.6, w * 2, h * 2); c.fillStyle = col; c.fillRect(-w, -h, w * 2, h * 2); }
+   c.restore();
+ }
+ 
+diff --git a/src/render/scenery.js b/src/render/scenery.js
+index 10e7142..2ed7997 100644
+--- a/src/render/scenery.js
++++ b/src/render/scenery.js
+@@ -6,6 +6,7 @@
+ // FÜR wildlife.js, weather.js, birds.js, terrain.js:
+ //   land              gemeinsames Wissen je Bild: Wind, Regen, Schnee, Dürre, Alarme (Wunder), Ruhe-Schalter
+ //   stamp(…)          einmal gebackenes Bild mit beliebigem Kasten, Obergrenze im Vorrat
++//   shelf(make)       Vorrat je Art für den Bildtakt: Zahlenindex statt Schlüsseltext, mit keep() Backen nach Budget
+ //   listen(r, fn)     hört state.fx mit, ohne die Zeichnung des Effekts zu ersetzen
+ //   placeMarks(T)     Landmarken einer Karte, ruft terrain.js auf, damit dort keine Bäume stehen
+ import { PALETTES, LIGHT, cultLight, tone, rgba } from './palette.js';
+@@ -27,10 +28,12 @@ const mod = (a, m) => ((a % m) + m) % m;
+ 
+ const store = new Store(3.6e6);
+ export const landMemory = () => store.px * 4;   // Bytes aller Bilder der Landschaft
+-let room = 3;                                 // so viele neue Bilder darf ein Spielbild noch backen
+-// Fertiges Bild; box = [x0, y0, x1, y1] in Welteinheiten um den Fußpunkt, draw(K, g, S) mit dem Bausatz aus works.js
+-export function stamp(id, ep, night, box, draw, { scale = 2.6, lit = false, color = GOLD, flip = false } = {}) {
+-  const key = `${id}|${ep}${night ? 1 : 0}${lit ? color : ''}${flip ? 'f' : ''}${scale}`; let e = store.get(key); if (e) return e;
++let room = Infinity;   // so viele neue Bilder darf ein Spielbild noch backen; außerhalb des Zeichnens (Musterbogen) beliebig viele
++const budget = () => { room = 3; queueMicrotask(() => { room = Infinity; }); };
++// Fertiges Bild; box = [x0, y0, x1, y1] in Welteinheiten um den Fußpunkt, draw(K, g, S) mit dem Bausatz aus works.js.
++// wait: Ist das Budget dieses Spielbilds verbraucht, kommt null statt eines neuen Bilds
++export function stamp(id, ep, night, box, draw, { scale = 2.6, lit = false, color = GOLD, flip = false, wait = false } = {}) {
++  const key = `${id}|${ep}${night ? 1 : 0}${lit ? color : ''}${flip ? 'f' : ''}${scale}`; let e = store.get(key); if (e) return e; if (wait && room <= 0) return null;
+   room--;
+   const [x0, y0, x1, y1] = box, w = x1 - x0, h = y1 - y0, cv = makeCanvas(w * scale, h * scale), g = cv.getContext('2d'); g.setTransform(scale, 0, 0, scale, -x0 * scale, -y0 * scale);
+   if (flip) g.scale(-1, 1);
+@@ -39,7 +42,13 @@ export function stamp(id, ep, night, box, draw, { scale = 2.6, lit = false, colo
+   draw(K, g, scale);
+   return store.set(key, { cv, x0, y0, w, h, put(c, x, y, k = 1) { c.drawImage(cv, x + x0 * k, y + y0 * k, w * k, h * k); } });
+ }
+-export const mayBake = () => room > 0;
++// Vorrat einer Art für den Bildtakt: get(i, ep, night, …) mit i = Zahl der Fassung, make(ep, night, …) backt sie.
++// Zweimal je Sekunde leert watch() alle Vorräte, damit store erfährt, welche Bilder noch gebraucht werden
++const shelves = [];
++export function shelf(make) { const have = new Map(); shelves.push(have); return (i, ep, night, ...a) => { const k = (i * 3 + (ep === 'stamm' ? 0 : ep === 'mittel' ? 1 : 2)) * 2 + (night ? 1 : 0); let e = have.get(k); if (!e && (e = make(ep, night, ...a))) have.set(k, e); return e; }; }
++// Wer auf ein Bild warten muss (e = null), zeigt so lange sein letztes: o.art
++export const keep = (o, e) => (e ? (o.art = e) : o.art);
++const tints = new Map(), tintNr = (color) => { if (!color) return 0; if (!tints.has(color)) tints.set(color, tints.size + 1); return tints.get(color); };   // Farbe als Zahl für shelf
+ 
+ // Effekte der Logik mithören; auch Weltereignisse ohne Ort kommen an
+ export function listen(renderer, fn) {
+@@ -90,7 +99,8 @@ export class Share {
+ }
+ export const topPart = (renderer, state, s) => renderer.territory.look(state, s, renderer.t).parts[0] ?? null;
+ 
+-const foot = (g, S, pal, x, y, rx, ry, a = 0.4) => { g.save(); g.translate(x, y); g.scale(1, ry / rx); shadow(g, S, 0, 0, rx * 0.3, pal.shade, a); g.fillStyle = rgba(pal.shade, a * 0.8); g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill(); noShadow(g); g.restore(); };
++// Weicher Bodenschatten unter einem Ding, auch für wildlife.js und marvels.js; a = weicher Rand, core = Kern
++export const foot = (g, S, pal, x, y, rx, ry, a = 0.4, core = a * 0.8) => { g.save(); g.translate(x, y); g.scale(1, ry / rx); shadow(g, S, 0, 0, rx * 0.3, pal.shade, a); g.fillStyle = rgba(pal.shade, core); g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill(); noShadow(g); g.restore(); };
+ const puff = (x, y, r, n, seed, ep) => P((p) => {
+   if (ep === 'neu') { poly(p, Array.from({ length: 10 }, (_, k) => { const a = (k / 10) * TAU + seed, d = r * (0.92 + 0.12 * hash2(seed * 9 | 0, k, 1)); return [x + Math.cos(a) * d, y + Math.sin(a) * d * 0.9]; })); return; }
+   if (ep === 'stamm') { const m = n * 2; poly(p, Array.from({ length: m }, (_, k) => { const a = (k / m) * TAU + seed, d = r * (k % 2 ? 0.86 : 1.04 + 0.08 * hash2(seed * 9 | 0, k, 1)); return [x + Math.cos(a) * d, y + Math.sin(a) * d * 0.92]; })); return; }
+@@ -266,16 +276,17 @@ function dress(c, r, [i, j], ep, pal, night, w, color, towns) {
+ }
+ 
+ // ---------- Kraftorte: Steine schweben im Kreis; steht ein Bauwerk darauf, schneller und mit Kultlicht ----------
+-const floater = (ep, night, v, color) => stamp(`schwebstein${v}`, ep, night, [-8, -11, 9, 7], (K, g) => { K.rock(0, 4.4, 8 + v, 12 - v, v + 31, tone(K.M.stone, K.pal.rock, 0.35)); g.fillStyle = color ? K.L.core : LIGHT.core; const p = new Path2D(); hole(p, ['schlitz', 'punkt', 'dreieck'][v], 0, -1, 1.2, Math.PI / 2); g.fill(p); }, { lit: !!color, color: color ?? GOLD });
++const floater = shelf((ep, night, v, color) => stamp(`schwebstein${v}`, ep, night, [-8, -11, 9, 7], (K, g) => { K.rock(0, 4.4, 8 + v, 12 - v, v + 31, tone(K.M.stone, K.pal.rock, 0.35)); g.fillStyle = color ? K.L.core : LIGHT.core; const p = new Path2D(); hole(p, ['schlitz', 'punkt', 'dreieck'][v], 0, -1, 1.2, Math.PI / 2); g.fill(p); }, { lit: !!color, color: color ?? GOLD }));
+ function stones(c, state, info, spin) {
++  const t = land.calm ? 0 : info.t, go = land.calm ? 0 : info.dt;
+   state.kraftorte.forEach((o, i) => {
+-    if (!inBox(info.view, o.x, o.y, 70)) return; const b = state.buildings.find((q) => q.kraft && Math.hypot(q.x - o.x, q.y - o.y) <= 74 && !(q.done > state.time)), cult = b ? state.cults[b.cid] : null, rise = b?.type === 'thron' && cult?.rise, want = rise ? 1.5 : b ? 0.55 + b.level * 0.2 : 0.1, q = (spin[i] ??= { a: i, v: 0.1 }); q.v += (want - q.v) * Math.min(1, info.dt); q.a += q.v * info.dt;
++    if (!inBox(info.view, o.x, o.y, 70)) return; const b = state.buildings.find((q) => q.kraft && Math.hypot(q.x - o.x, q.y - o.y) <= 74 && !(q.done > state.time)), cult = b ? state.cults[b.cid] : null, rise = b?.type === 'thron' && cult?.rise, want = rise ? 1.5 : b ? 0.55 + b.level * 0.2 : 0.1, q = (spin[i] ??= { a: i, v: 0.1 }); q.v += (want - q.v) * Math.min(1, info.dt); q.a += q.v * go;
+     const n = info.level === 'weit' ? 5 : 7, dark = info.night > 0.5, k = info.level === 'weit' ? 1.5 : 1, lift = (rise ? 14 : b ? 8 : 4) * clamp01(q.v * 2);
+     for (let s = 0; s < n; s++) {
+-      const a = q.a + (s / n) * TAU, x = o.x + Math.cos(a) * 58, y = o.y + Math.sin(a) * 39, up = 9 + lift + Math.sin(info.t * 1.3 + s * 2) * 2.4; if (b && Math.sin(a) < 0.1 && Math.hypot(b.x - o.x, b.y - o.y) < 34 && Math.abs(x - b.x) < 30) continue;
++      const a = q.a + (s / n) * TAU, x = o.x + Math.cos(a) * 58, y = o.y + Math.sin(a) * 39, up = 9 + lift + Math.sin(t * 1.3 + s * 2) * 2.4; if (b && Math.sin(a) < 0.1 && Math.hypot(b.x - o.x, b.y - o.y) < 34 && Math.abs(x - b.x) < 30) continue;
+       c.fillStyle = rgba(info.pal.shade, 0.26); c.beginPath(); c.ellipse(x + 3, y + 2, 5, 2, 0, 0, TAU); c.fill();
+       if (cult) { c.globalCompositeOperation = 'lighter'; glow(c, x, y - up, 13, cultLight(cult.color).paper, 0.4 + info.night * 0.4); c.globalCompositeOperation = 'source-over'; }
+-      floater(state.epoch, dark, s % 3, cult?.color ?? null).put(c, x, y - up, k);
++      floater(tintNr(cult?.color) * 3 + (s % 3), state.epoch, dark, s % 3, cult?.color ?? null).put(c, x, y - up, k);
+     }
+   });
+ }
+@@ -283,17 +294,17 @@ function stones(c, state, info, spin) {
+ // ---------- Wasser ----------
+ const ARC = 16;
+ // Wellenkamm je Epoche: gerissen, mit der Wellenschere, als Blaupausen-Zacke
+-const crest = (ep, night, v) => stamp(`kamm${v}`, ep, night, [-17, -7, 17, 5], (K, g) => {
++const crest = shelf((ep, night, v) => stamp(`kamm${v}`, ep, night, [-17, -7, 17, 5], (K, g) => {
+   const l = 9 + v * 3, up = 2.6 + v * 0.7, p = P((q) => { if (ep === 'neu') { poly(q, [[-l, 1.4], [-l * 0.5, -up], [l * 0.5, -up], [l, 1.4], [l * 0.42, -up + 2], [-l * 0.42, -up + 2]]); return; } q.moveTo(-l, 1); if (ep === 'mittel') { q.quadraticCurveTo(-l * 0.6, -up * 1.5, -l * 0.18, -0.4); q.quadraticCurveTo(l * 0.24, -up * 1.6, l * 0.62, -0.6); q.quadraticCurveTo(l * 0.8, -1.8, l, 0.6); q.quadraticCurveTo(l * 0.4, 1.8, 0, 1.8); q.quadraticCurveTo(-l * 0.5, 1.6, -l, 1); } else { q.quadraticCurveTo(0, -up * 2, l, 1); q.quadraticCurveTo(0, -up * 2 + 3.6, -l, 1); } q.closePath(); });
+   g.save(); g.translate(0.8, 1.5); g.fillStyle = rgba(K.pal.shade, 0.3); g.fill(p); g.restore(); g.fillStyle = K.N(tone(K.pal.water2, '#ffffff', 0.5)); g.fill(p);
+-});
++}, { wait: true }));
+ // Schaumbogen am Ufer, in sechzehn Richtungen vorgedreht
+-const froth = (ep, night, dir) => stamp(`schaum${dir}`, ep, night, [-15, -15, 15, 15], (K, g) => { g.rotate((dir / ARC) * TAU); const n = ep === 'neu' ? 3 : 4, p = P((q) => { q.moveTo(-1.5, -11); for (let k = 0; k < n; k++) { const y0 = -11 + (k * 22) / n, y1 = y0 + 22 / n, m = (y0 + y1) / 2, d = 3.4 - Math.abs(m) * 0.16; if (ep === 'neu') { q.lineTo(d, y0 + 2); q.lineTo(d, y1 - 2); q.lineTo(0.4, y1); } else q.quadraticCurveTo(d + 2.6, m, 0.4, y1); } q.quadraticCurveTo(-1.8, 0, -1.5, -11); q.closePath(); }); g.fillStyle = rgba(K.pal.shade, 0.2); g.save(); g.translate(1, 1.4); g.fill(p); g.restore(); g.fillStyle = K.N(tone(K.pal.water2, '#ffffff', 0.72)); g.fill(p); });
+-const gleam = (color) => stamp('glanz', 'stamm', false, [-16, -4, 16, 4], (K, g) => { const L = cultLight(color), q = g.createRadialGradient(0, 0, 0, 0, 0, 15); q.addColorStop(0, rgba(L.core, 1)); q.addColorStop(0.45, rgba(L.warm, 0.85)); q.addColorStop(1, rgba(L.paper, 0)); g.fillStyle = q; g.beginPath(); g.moveTo(-15, 0); g.quadraticCurveTo(0, -3.4, 15, 0); g.quadraticCurveTo(0, 3.4, -15, 0); g.fill(); }, { lit: true, color });
++const froth = shelf((ep, night, dir) => stamp(`schaum${dir}`, ep, night, [-15, -15, 15, 15], (K, g) => { g.rotate((dir / ARC) * TAU); const n = ep === 'neu' ? 3 : 4, p = P((q) => { q.moveTo(-1.5, -11); for (let k = 0; k < n; k++) { const y0 = -11 + (k * 22) / n, y1 = y0 + 22 / n, m = (y0 + y1) / 2, d = 3.4 - Math.abs(m) * 0.16; if (ep === 'neu') { q.lineTo(d, y0 + 2); q.lineTo(d, y1 - 2); q.lineTo(0.4, y1); } else q.quadraticCurveTo(d + 2.6, m, 0.4, y1); } q.quadraticCurveTo(-1.8, 0, -1.5, -11); q.closePath(); }); g.fillStyle = rgba(K.pal.shade, 0.2); g.save(); g.translate(1, 1.4); g.fill(p); g.restore(); g.fillStyle = K.N(tone(K.pal.water2, '#ffffff', 0.72)); g.fill(p); }, { wait: true }));
++const gleam = shelf((ep, night, color) => stamp('glanz', 'stamm', false, [-16, -4, 16, 4], (K, g) => { const L = cultLight(color), q = g.createRadialGradient(0, 0, 0, 0, 0, 15); q.addColorStop(0, rgba(L.core, 1)); q.addColorStop(0.45, rgba(L.warm, 0.85)); q.addColorStop(1, rgba(L.paper, 0)); g.fillStyle = q; g.beginPath(); g.moveTo(-15, 0); g.quadraticCurveTo(0, -3.4, 15, 0); g.quadraticCurveTo(0, 3.4, -15, 0); g.fill(); }, { lit: true, color }));
+ 
+ class Water {
+   constructor(T) {
+-    this.T = T; this.shine = new Map(); const shore = [];
++    this.T = T; const shore = [];
+     // Uferpunkte aus der Kante des Sandbogens: alle rund dreißig Einheiten einer, mit Richtung zum Wasser
+     for (const { o } of T.sheets[2].polys) {
+       let left = 12; const m = o.length / 2;
+@@ -307,29 +318,30 @@ class Water {
+     for (let v = 0; v < WORLD.size / g; v++) for (let u = 0; u < WORLD.size / g; u++) { const h = hash2(T.seed + 81, u, v); if (h > 0.62) continue; const x = (u + 0.15 + hash2(T.seed + 82, u, v) * 0.7) * g, y = (v + 0.15 + hash2(T.seed + 83, u, v) * 0.7) * g; if (x < 34 || y < 34 || x > WORLD.size - 34 || y > WORLD.size - 34 || !wet(x, y) || !wet(x - 22, y) || !wet(x + 22, y) || !wet(x, y - 10)) continue; waves.push({ x, y, v: Math.floor(h * 97) % 3, ph: hash2(T.seed + 84, u, v) }); }
+     this.waves = new Share(waves); this.shore = new Share(shore);
+   }
+-  // Wasserstellen rund um einen Ort, in denen sich sein Licht spiegelt
+-  mirror(s) {
+-    let list = this.shine.get(s.id); if (list) return list; list = []; const T = this.T, R = TOWN_RADIUS[s.size];
+-    for (let r = R + 26; r < R + 214; r += 13) for (let k = 0, n = Math.round(r / 7); k < n; k++) { const a = ((k + hash2(s.id, r, 5) * 0.8) / n) * TAU, x = s.x + Math.cos(a) * r, y = s.y + Math.sin(a) * r; if (T.sheetAt(x, y) <= 1 && T.sheetAt(x - 12, y) <= 1 && T.sheetAt(x + 12, y) <= 1 && T.roadDist(x, y) > 12 && hash2(s.id, r, k) < 0.55) list.push({ x, y, a, r, ph: hash2(s.id, k, r) * TAU }); }
+-    this.shine.set(s.id, list); return list;
++  // Wasserstellen rund um alle Orte (s = Ort), in denen sich deren Licht spiegeln kann
++  mirror() {
++    const T = this.T, list = [];
++    for (const s of T.settlements) { const R = TOWN_RADIUS[s.size]; for (let r = R + 26; r < R + 214; r += 13) for (let k = 0, n = Math.round(r / 7); k < n; k++) { const a = ((k + hash2(s.id, r, 5) * 0.8) / n) * TAU, x = s.x + Math.cos(a) * r, y = s.y + Math.sin(a) * r; if (T.sheetAt(x, y) <= 1 && T.sheetAt(x - 12, y) <= 1 && T.sheetAt(x + 12, y) <= 1 && T.roadDist(x, y) > 12 && hash2(s.id, r, k) < 0.55) list.push({ s: s.id, x, y, a, r, ph: hash2(s.id, k, r) * TAU }); } }
++    return new Share(list);
+   }
+   draw(c, state, info, r) {
+-    const { view: v, t, epoch: ep, level } = info, n = info.night > 0.5, far = level === 'weit';
++    const { view: v, epoch: ep, level } = info, n = info.night > 0.5, far = level === 'weit', t = land.calm ? 0 : info.t;
++    // Gebiete liegen über dem Wasser: dort weder Wellen noch Spiegelungen
++    const lids = (this.lids ??= []); lids.length = 0; for (const s of state.settlements) if (inBox(v, s.x, s.y, 170)) { const i = r.territory.look(state, s, r.t); if (i.parts.length) lids.push(s.x, s.y, (i.r + 4) ** 2); } const dry = (x, y) => { for (let k = 0; k < lids.length; k += 3) if ((lids[k] - x) ** 2 + (lids[k + 1] - y) ** 2 < lids[k + 2]) return true; return false; };
+     if (!far && !info.lowFx) {
+-      const crests = [0, 1, 2].map((q) => crest(ep, n, q)), foams = (this.foams ??= [[], []])[n ? 1 : 0], push = land.calm ? 0 : 1; let left = 44, foam = 40;
+-      // Gebiete liegen über dem Wasser: dort keine Wellen
+-      const lids = (this.lids ??= []); lids.length = 0; for (const s of state.settlements) if (inBox(v, s.x, s.y, 170)) { const i = r.territory.look(state, s, r.t); if (i.parts.length) lids.push(s.x, s.y, (i.r + 4) ** 2); } const dry = (x, y) => { for (let k = 0; k < lids.length; k += 3) if ((lids[k] - x) ** 2 + (lids[k + 1] - y) ** 2 < lids[k + 2]) return true; return false; };
+-      const { waves, shore } = this;
+-      for (const w of waves.frame(info, left)) { if (left <= 0) break; if (!inBox(v, w.x, w.y, -52) || dry(w.x, w.y) || !waves.show(w)) continue; const u = (land.swell * push + w.ph) % 1; left--; c.globalAlpha = w.on * Math.sin(u * Math.PI) * (0.5 + land.wind * 0.35); crests[w.v].put(c, w.x + (u - 0.5) * 26 * land.dir, w.y + (u - 0.5) * 5, 0.75 + u * 0.3); }
+-      for (const w of shore.frame(info, foam)) { if (foam <= 0) break; if (!inBox(v, w.x, w.y, -56) || dry(w.x, w.y) || !shore.show(w)) continue; const u = Math.sin(land.surf * push + w.ph), d = 7.5 + u * 3.6; foam--; c.globalAlpha = w.on * (0.35 + (1 - u) * 0.24); (foams[w.dir] ??= froth(ep, n, w.dir)).put(c, w.x + w.c * d, w.y + w.s * d); }
++      const push = land.calm ? 0 : 1, { waves, shore } = this; let left = 44, foam = 40;
++      for (const w of waves.frame(info, left)) { if (left <= 0) break; if (!inBox(v, w.x, w.y, -52) || dry(w.x, w.y) || !waves.show(w)) continue; const u = (land.swell * push + w.ph) % 1; left--; c.globalAlpha = w.on * Math.sin(u * Math.PI) * (0.5 + land.wind * 0.35); keep(w, crest(w.v, ep, n, w.v))?.put(c, w.x + (u - 0.5) * 26 * land.dir, w.y + (u - 0.5) * 5, 0.75 + u * 0.3); }
++      for (const w of shore.frame(info, foam)) { if (foam <= 0) break; if (!inBox(v, w.x, w.y, -56) || dry(w.x, w.y) || !shore.show(w)) continue; const u = Math.sin(land.surf * push + w.ph), d = 7.5 + u * 3.6; foam--; c.globalAlpha = w.on * (0.35 + (1 - u) * 0.24); keep(w, froth(w.dir, ep, n, w.dir))?.put(c, w.x + w.c * d, w.y + w.s * d); }
+       c.globalAlpha = 1;
+     }
+     // Kultlicht auf dem Wasser: am Tag ein Hauch, nachts ein Teppich aus Schlitzen
+     if (info.lowFx && info.night < 0.3) return;
+-    c.globalCompositeOperation = 'lighter'; let left = 60;
+-    for (const s of state.settlements) {
+-      if (left <= 0 || !inBox(v, s.x, s.y, 200)) continue; const spots = this.mirror(s); if (!spots.length) continue; const { parts, r: edge } = r.territory.look(state, s, r.t); if (!parts.length) continue; let m = 18;
+-      for (const q of spots) { if (left <= 0 || m <= 0) break; const far = q.r - edge - 7; if (far < 0 || far > 74 || !inBox(v, q.x, q.y, -50)) continue; left--; m--; const near = 1 - far / 74; const p = parts.find((o) => mod(q.a - o.a0, TAU) < o.a1 - o.a0) ?? parts[0], a = (0.1 + info.night * 0.75) * (0.3 + 0.7 * near) * (0.4 + 0.6 * p.share) * (0.62 + 0.38 * Math.sin(t * 1.7 + q.ph)); if (a < 0.04) continue; c.globalAlpha = Math.min(1, a); gleam(state.cults[p.cid].color).put(c, q.x + Math.sin(t * 0.8 + q.ph) * 3, q.y, 0.6 + near * 0.6); }
++    // Von den möglichen Stellen liegt nur gut ein Drittel gerade am Rand eines Gebiets, daher die höhere Grenze beim Verteilen
++    c.globalCompositeOperation = 'lighter'; let left = 60; const shine = (this.shine ??= this.mirror()), looks = (this.looks ??= []); looks.length = 0;
++    for (const q of shine.frame(info, 150)) {
++      if (left <= 0) break; if (!inBox(v, q.x, q.y, -50)) continue; const { parts, r: edge } = (looks[q.s] ??= r.territory.look(state, state.settlements[q.s], r.t)), off = q.r - edge - 7;
++      if (!parts.length || off < 0 || off > 74 || dry(q.x, q.y) || !shine.show(q)) continue; left--; const near = 1 - off / 74, p = parts.find((o) => mod(q.a - o.a0, TAU) < o.a1 - o.a0) ?? parts[0];
++      const a = q.on * (0.1 + info.night * 0.75) * (0.3 + 0.7 * near) * (0.4 + 0.6 * p.share) * (0.62 + 0.38 * Math.sin(t * 1.7 + q.ph)); if (a < 0.04) continue; const { color } = state.cults[p.cid]; c.globalAlpha = Math.min(1, a); gleam(tintNr(color), 'stamm', false, color).put(c, q.x + Math.sin(t * 0.8 + q.ph) * 3, q.y, 0.6 + near * 0.6);
+     }
+     c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+   }
+@@ -351,21 +363,22 @@ function fireflies(c, state, info, flies) {
+ // ---------- Weg zerschnitten: Warnlichter, Arbeiter flicken, sobald es geht ----------
+ const detour = (ep, night) => stamp('umleitung', ep, night, [-14, -24, 16, 6], (K, g) => { const { M } = K; K.cast(-1, 1, 2, 18, 0.3); if (ep === 'neu') { K.line([[0, 3], [0, -12]], 1.4, M.stone); K.pc(P((p) => poly(p, [[-10, -21], [7, -21], [12, -16.4], [7, -12], [-10, -12]])), '#d9a85a', { lift: 1.4 }); g.fillStyle = K.N(M.dark); g.fillRect(-7, -17.4, 11, 1.9); g.fill(P((p) => poly(p, [[3, -19.6], [8.6, -16.4], [3, -13.4]]))); } else { K.line([[-7, 3], [-7, -13]], 1.6, M.wood); K.line([[7, 3], [7, -13]], 1.6, M.wood); K.pc(rect(-10, -13.6, 20, 4.4), M.sheet, { lift: 1.2 }); g.fillStyle = K.N('#8b5a48'); for (let k = 0; k < 3; k++) g.fill(P((p) => poly(p, [[-8 + k * 6.4, -9.2], [-4.6 + k * 6.4, -13.6], [-2 + k * 6.4, -13.6], [-5.4 + k * 6.4, -9.2]]))); } });
+ function works(c, state, info, T) {
+-  if (info.level === 'weit') return; const ep = info.epoch, n = info.night > 0.5;
++  if (info.level === 'weit') return; const ep = info.epoch, n = info.night > 0.5, t = land.calm ? 0 : info.t;
+   for (const q of state.roads ?? []) {
+     if (!q.cut || q.cutout) continue; const cut = roadCut(state, q), fresh = roadHealed(state, q) && state.time - q.cut < 14; if (!cut && !fresh) continue;
+     const r = T.roads.byId.get(q.id); if (!r || !inBox(info.view, r.cutAt.x, r.cutAt.y, 40)) continue; const { x, y, rot } = r.cutAt, ux = Math.cos(rot), uy = Math.sin(rot), nx = -uy, ny = ux, w = T.roads.w + 12;
+     if (cut) for (const d of [-1, 1]) {
+       const X = x + ux * d * 21 + nx * w, Y = y + uy * d * 21 + ny * w; if (d > 0) detour(ep, n).put(c, x + ux * 26 - nx * w, y + uy * 26 - ny * w);
+-      if (ep === 'neu') { const on = Math.sin(info.t * 5 + (d > 0 ? Math.PI : 0)) > 0; c.fillStyle = on ? LIGHT.flame : '#a8742f'; c.strokeStyle = info.pal.shade; c.lineWidth = 1; c.beginPath(); c.arc(X, Y - 4, 2.6, 0, TAU); c.fill(); c.stroke(); if (on) { c.globalCompositeOperation = 'lighter'; glow(c, X, Y - 4, 15, LIGHT.flame, 0.7); c.globalCompositeOperation = 'source-over'; } }
+-      else { c.strokeStyle = info.pal.shade; c.lineWidth = 2; c.beginPath(); c.moveTo(X, Y + 3); c.lineTo(X, Y - 7); c.stroke(); c.globalCompositeOperation = 'lighter'; glow(c, X, Y - 10, 18, LIGHT.ember, 0.3 + info.night * 0.4); c.globalCompositeOperation = 'source-over'; drawFlame(c, '#ff8a3c', X, Y - 5, 0.75, info.t, d * 3 + r.id); }
++      if (ep === 'neu') { const on = Math.sin(t * 5 + (d > 0 ? Math.PI : 0)) > 0; c.fillStyle = on ? LIGHT.flame : '#a8742f'; c.strokeStyle = info.pal.shade; c.lineWidth = 1; c.beginPath(); c.arc(X, Y - 4, 2.6, 0, TAU); c.fill(); c.stroke(); if (on) { c.globalCompositeOperation = 'lighter'; glow(c, X, Y - 4, 15, LIGHT.flame, 0.7); c.globalCompositeOperation = 'source-over'; } }
++      else { c.strokeStyle = info.pal.shade; c.lineWidth = 2; c.beginPath(); c.moveTo(X, Y + 3); c.lineTo(X, Y - 7); c.stroke(); c.globalCompositeOperation = 'lighter'; glow(c, X, Y - 10, 18, LIGHT.ember, 0.3 + info.night * 0.4); c.globalCompositeOperation = 'source-over'; drawFlame(c, '#ff8a3c', X, Y - 5, 0.75, t, d * 3 + r.id); }
+     }
+-    if (fresh || q.cut - state.time < 25) for (const d of [-1, 1]) figureSprite(ep, 'arbeiter', 'hammer', folkFrame('hammer', info.t, d + 2), null, n, 3).put(c, x + ux * d * 6 + nx * d * 8, y + uy * d * 6 + ny * d * 8 - 5, 1, d > 0);
++    if (fresh || q.cut - state.time < 25) for (const d of [-1, 1]) figureSprite(ep, 'arbeiter', 'hammer', folkFrame('hammer', t, d + 2), null, n, 3).put(c, x + ux * d * 6 + nx * d * 8, y + uy * d * 6 + ny * d * 8 - 5, 1, d > 0);
+   }
+ }
+ 
+ // ---------- Blütensaum: Wo fest geglaubt wird, blüht das Land; wo Zweifel herrscht, liegt dürres Laub ----------
+-const bloomOf = (r, state, s) => { const i = r.territory.look(state, s, r.t), p = i.parts[0]; return p ? { r: i.r, rich: p.faith >= 60 ? Math.round((p.faith - 50) / 10 + p.share * 3 + (p.holy ? 3 : 0)) : 0, poor: p.faith <= 30 ? 3 : 0 } : null; };
++// Rand eines Gebiets. Der Radius zählt in Stufen, sonst müsste ein wachsendes Gebiet seinen Saum mit jeder Einheit neu malen
++const rimOf = (r, state, s) => { const i = r.territory.look(state, s, r.t), p = i.parts[0]; return p || i.lobes.length ? { r: p ? Math.ceil(i.r / 6) * 6 : 0, lobes: i.lobes, rich: !p ? 0 : p.faith >= 60 ? Math.round((p.faith - 50) / 10 + p.share * 3 + (p.holy ? 3 : 0)) : 0, poor: p && p.faith <= 30 ? 3 : 0 } : null; };
+ const bloomArt = (ep, night, v, dry) => stamp(`saum${v}${dry ? 'd' : ''}`, ep, night, [-9, -13, 9, 6], (K) => {
+   const { M } = K; if (dry) { for (const [x, a] of [[-3, 0.4], [2, 2.6], [0.6, 1.2]]) K.leaf(x, 1 + (v % 2), 6, a + v, ['#a58d6c', '#94806a'][v % 2], 0.3); return; }
+   if (ep === 'neu') K.pc(P((p) => poly(p, [[-3.4, -1.6], [3.4, -1.6], [2.8, 3.6], [-2.8, 3.6]])), v % 2 ? M.stone : M.roof2, { lift: 1.2 });
+@@ -374,15 +387,55 @@ const bloomArt = (ep, night, v, dry) => stamp(`saum${v}${dry ? 'd' : ''}`, ep, n
+ function hem(c, state, info, r, T) {
+   if (!info.lod) return; const n = info.night > 0.5;
+   for (const s of state.settlements) {
+-    if (!inBox(info.view, s.x, s.y, 230)) continue; const b = bloomOf(r, state, s); if (!b || !(b.rich || b.poor)) continue; const list = []; const m = b.rich * 3 + b.poor * 6;
++    if (!inBox(info.view, s.x, s.y, 230)) continue; const b = rimOf(r, state, s); if (!b || !(b.rich || b.poor)) continue; const list = []; const m = b.rich * 3 + b.poor * 6;
+     for (let k = 0; k < m; k++) { const a = k * 2.39996 + s.id, d = b.r + 9 + hash2(s.id, k, 61) ** 1.6 * 26, x = s.x + Math.cos(a) * d, y = s.y + Math.sin(a) * d; if (T.sheetAt(x, y) < 3 || T.roadDist(x, y) < 13 || T.avoid.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + 6) || T.marks.some((o) => Math.hypot(o.x - x, o.y - y) < o.r) || state.settlements.some((o) => o !== s && Math.hypot(o.x - x, o.y - y) < TOWN_RADIUS[o.size] + 62)) continue; list.push([x, y, k % 4]); }
+     for (const [x, y, v] of list.sort((p, q) => p[1] - q[1])) if (inBox(info.view, x, y, 14)) bloomArt(info.epoch, n, v, !b.rich).put(c, x, y, 0.95);
+   }
+ }
+ 
++// ---------- Blütenteppich: Im Frühling blühen Wiesen und lichtes Land, zum Sommer hin verblüht es ----------
++// Anteil der Blüten nach Jahreszeit; unter Schnee und bei Dürre keine
++const bloomed = ({ year, snow, dry }) => { const y = year % 4; return snow || dry ? 0 : Math.round(clamp01(y > 3 ? (y - 3.6) / 0.35 : (1.2 - y) / 0.45) * 8) / 8; };
++const PETALS = { stamm: ['#f8ecd6', '#e8beb0', '#efd898'], mittel: ['#fffaf0', '#eec6cb', '#d8cfec'], neu: ['#f6eedd', '#ebbab5', '#ecd98f'] };
++// Handvoll Blüten: gerissen, siebenblättrig oder mit dem Laser geschnitten
++const petals = shelf((ep, night, v, q) => stamp(`teppich${v}${q}`, ep, night, [-17, -12, 17, 12], (K, g) => {
++  const all = new Path2D(), eyes = new Path2D(); for (let k = 0; k < 9; k++) {
++    const h = hash2(q + 5, k, 1), a = k * 2.39996 + q * 1.7, d = Math.sqrt((k + 0.4) / 9), x = Math.cos(a) * d * 14, y = Math.sin(a) * d * 8.6, r = 1.5 + h * 1.1;
++    if (ep === 'mittel') for (let j = 0; j < 7; j++) { const b = (j / 7) * TAU + h * 6; all.moveTo(x + Math.cos(b) * r * 0.75 + r * 0.55, y + Math.sin(b) * r * 0.65); all.arc(x + Math.cos(b) * r * 0.75, y + Math.sin(b) * r * 0.65, r * 0.55, 0, TAU); }
++    else { const n = ep === 'neu' ? 8 : 7; poly(all, Array.from({ length: n }, (_, j) => { const b = ((j + 0.5) / n) * TAU, e = r * (ep === 'neu' ? 1.05 : 0.85 + hash2(k + 9 * q, j, 2) * 0.5); return [x + Math.cos(b) * e, y + Math.sin(b) * e * 0.86]; })); }
++    if (r > 1.8) { eyes.moveTo(x + 0.6, y); eyes.arc(x, y, 0.6, 0, TAU); }
++  }
++  g.save(); g.translate(0.6, 1); g.fillStyle = rgba(K.pal.shade, 0.34); g.fill(all); g.restore(); g.fillStyle = K.N(PETALS[ep][v]); g.fill(all); g.fillStyle = K.N(tone(K.M.gold, K.pal.shade, 0.15)); g.fill(eyes);
++}));
++class Meadow {
++  constructor(T) { this.T = T; this.blocks = new Map(); this.full = bloomed(T.sky); }
++  // Feste Plätze eines Blocks von 300 Einheiten: [x, y, Farbe, Fassung, Größe, wann verblüht], frei von Wegen, Bäumen und Steinen. Farbe und Dichte je Insel
++  block(bi, bj) {
++    const key = bi * 100 + bj; let list = this.blocks.get(key); if (list) return list; list = []; const { T } = this, S = T.seed + 900, g = 50, last = WORLD.size / 300 - 1, solid = [];
++    for (let j = Math.max(0, bj - 1); j <= Math.min(last, bj + 1); j++) for (let i = Math.max(0, bi - 1); i <= Math.min(last, bi + 1); i++) for (const o of T.block(i, j)) if ((o[3] === 'tree' || o[3] === 'rock') && Math.abs(o[0] - bi * 300 - 150) < 210 && Math.abs(o[1] - bj * 300 - 150) < 210) solid.push(o);
++    for (let j = bj * 6; j < bj * 6 + 6; j++) for (let i = bi * 6; i < bi * 6 + 6; i++) {
++      const h = hash2(S, i, j), u = Math.floor(i / 3), w = Math.floor(j / 3), cx = (i + hash2(S + 1, i, j)) * g, cy = (j + hash2(S + 2, i, j)) * g, k = T.sheetAt(cx, cy); if (h > (k === 8 ? 0.85 : k < 3 || k > 8 ? 0 : hash2(S + 3, u, w) < 0.45 ? 0.7 : 0.1)) continue;
++      const near = solid.filter((o) => Math.abs(o[0] - cx) < 56 && Math.abs(o[1] - cy) < 56), v = Math.floor(hash2(S + 4, u, w) * 3);
++      for (let q = 0; q < 7; q++) {
++        const a = q * 2.39996 + h * 40, d = 30 * Math.sqrt(q / 6), x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * 0.8, l = T.sheetAt(x, y);
++        if (l < 3 || l > 8 || T.sheetAt(x - 12, y) < 3 || T.sheetAt(x + 12, y) < 3 || T.roadDist(x, y) < 17 || near.some((o) => (o[0] - x) ** 2 + (o[1] - y) ** 2 < (13 * o[2] + 11) ** 2) || T.shafts.some((o) => Math.hypot(o.x - x, o.y - y) < 76) || T.marks.some((o) => Math.hypot(o.x - x, (o.y - y) * 1.4) < o.r + 8) || T.settlements.some((o) => Math.hypot(o.x - x, o.y - y) < TOWN_RADIUS[o.size] + 34)) continue;
++        list.push([x, y, v, Math.floor(hash2(S + 5, i * 7 + q, j) * 4), 0.8 + hash2(S + 6, i * 7 + q, j) * 0.4, hash2(S + 7, i * 7 + q, j)]);
++      }
++    }
++    this.blocks.set(key, list); return list;
++  }
++  draw(c, state, info, r) {
++    if (!this.full) return; const { view: v, epoch: ep } = info, n = info.night > 0.5, m = 20, last = WORLD.size / 300 - 1, k = info.lod ? 1 : 1.25, off = this.T.avoid.filter((o) => inBox(v, o.x, o.y, o.r + m)).map((o) => [o.x, o.y, (o.r + 8) ** 2]);
++    // Gebiete samt Zungen zu ihren Bauwerken bleiben frei
++    for (const s of state.settlements) if (inBox(v, s.x, s.y, 260)) { const b = rimOf(r, state, s); if (b) { off.push([s.x, s.y, (b.r * 1.06 + 13) ** 2]); for (const o of b.lobes) off.push([s.x + o.x, s.y + o.y, (o.r * 1.1 + 13) ** 2]); } }
++    for (let j = Math.max(0, Math.floor((v.y0 - m) / 300)); j <= Math.min(last, Math.floor((v.y1 + m) / 300)); j++) for (let i = Math.max(0, Math.floor((v.x0 - m) / 300)); i <= Math.min(last, Math.floor((v.x1 + m) / 300)); i++)
++      for (const [x, y, hue, q, size, h] of this.block(i, j)) if (h < this.full && inBox(v, x, y, m) && !off.some((o) => (o[0] - x) ** 2 + (o[1] - y) ** 2 < o[2])) petals(hue * 4 + q, ep, n, hue, q).put(c, x, y, size * k);
++  }
++}
++
+ // ---------- Kartenrand: die Bögen liegen in einem verschraubten Leuchtkasten ----------
+ const FRAME = { stamm: ['#6a5243', '#8a705a'], mittel: ['#4b4258', '#6f6480'], neu: ['#7d828d', '#a4a9b3'] }, screw = (ep, night, v) => stamp(`schraube${v}`, ep, night, [-9, -9, 9, 9], (K, g) => { K.pc(oval(0, 0, 5.6), tone(FRAME[ep][1], '#ffffff', 0.35), { lift: 1.4, edge: 0.7 }); K.pc(oval(0, 0, 3.9), tone(FRAME[ep][1], '#ffffff', 0.15), { lift: 0 }); g.rotate(v * 0.8 + 0.4); g.fillStyle = K.N('#2a2436'); g.fillRect(-3.6, -0.75, 7.2, 1.5); });
+-function frame(c, info) {
++export function frame(c, info) {
+   const { view: v, pal, epoch: ep } = info, W = WORLD.size, E = 24; if (v.x0 > E + 6 && v.y0 > E + 6 && v.x1 < W - E - 6 && v.y1 < W - E - 6) return; const n = info.night > 0.5, N = (h, k = 0.5) => (n ? tone(h, pal.night, k) : h);
+   const ring = (d, e) => { const p = new Path2D(); p.rect(-e, -e, W + e * 2, W + e * 2); p.rect(d, d, W - d * 2, W - d * 2); return p; };
+   // Lagenkanten der Bögen, dann der Kasten; nachts leuchtet die Fuge
+@@ -395,9 +448,9 @@ function frame(c, info) {
+ // ---------- Einbau ----------
+ // renderer.kraftSpin(i) → Drehung der schwebenden Steine am Kraftort i in rad/s (für Prüfungen)
+ export function installScenery(renderer) {
+-  let T = null, water = null, flies = null, spin = {}, top = null, look = -1, nets = new Map(), blooms = new Map();
++  let T = null, water = null, flies = null, meadow = null, spin = {}, top = null, look = -1, nets = new Map(), blooms = new Map();
+   renderer.kraftSpin = (i) => spin[i]?.v ?? 0;
+-  const fresh = () => { if (T === renderer.terrain) return; T = renderer.terrain; water = new Water(T); flies = null; spin = {}; top = null; look = -1; nets = new Map(); blooms = new Map(); store.clear(); land.alarms.length = 0; };
++  const fresh = () => { if (T === renderer.terrain) return; T = renderer.terrain; water = new Water(T); meadow = new Meadow(T); flies = null; spin = {}; top = null; look = -1; nets = new Map(); blooms = new Map(); store.clear(); land.alarms.length = 0; };
+   listen(renderer, (e, state) => {
+     const now = renderer.t ?? 0, at = placeOf(state, e); if (!at) return; const r = e.type === 'power' ? { zorn: 460, fuelle: 0, schleier: 150 }[e.id] ?? 270 : { death: 320, ruin: 260, destroy: 260, rise: 520, riseAct: 620, riseEnd: 520, schism: 200, scandal: 260, cut: 210, ascend: 260 }[e.type]; if (!r) return;
+     land.alarms.push({ x: at.x, y: at.y, r, id: e.id ?? e.type, at: now }); if (land.alarms.length > 8) land.alarms.shift();
+@@ -405,23 +458,28 @@ export function installScenery(renderer) {
+   const mark = (m) => { const b = m.kind === 'plakat' ? [-34, -52, 40, 12] : ART[m.kind].box; renderer.invalidate(m.x + b[0], m.y + b[1], b[2] - b[0], b[3] - b[1]); };
+   // Zweimal je Sekunde: Was hat sich so geändert, dass das Standbild neu gemalt werden muss?
+   function watch(state, info) {
+-    if (info.t - look < 0.5 && info.t >= look) return; look = info.t;
++    if (info.t - look < 0.5 && info.t >= look) return; look = info.t; for (const s of shelves) s.clear();
+     let best = null; for (const c of state.cults) if (c.alive && c.followers > (best?.followers ?? 0)) best = c; if (best !== top) { top = best; for (const m of T.marks) if (m.kind === 'plakat') mark(m); }
+     for (const m of T.marks) { const gone = T.avoid.some((a) => Math.hypot(a.x - m.x, a.y - m.y) < a.r + m.r * 0.8); if (gone !== !!m.gone) { m.gone = gone; mark(m); } }
+     const now = new Map(); for (const c of state.cults) for (const q of netRoads(state, c)) if (!now.has(q.id)) now.set(q.id, c.color);
+     for (const r of T.roads.list) if (r.spans.length && now.get(r.id) !== nets.get(r.id)) for (const [i, j] of r.spans) { const xs = r.pts.slice(i, j + 1); const x0 = Math.min(...xs.map((p) => p[0])) - 26, y0 = Math.min(...xs.map((p) => p[1])) - 50; renderer.invalidate(x0, y0, Math.max(...xs.map((p) => p[0])) + 30 - x0, Math.max(...xs.map((p) => p[1])) + 26 - y0); } nets = now;
+-    if (info.lod) for (const s of state.settlements) { if (!inBox(info.view, s.x, s.y, 200)) continue; const b = bloomOf(renderer, state, s), sig = b ? `${b.rich}${b.poor}${b.rich || b.poor ? b.r | 0 : ''}` : ''; if (blooms.get(s.id) !== sig) { const seen = blooms.has(s.id); blooms.set(s.id, sig); if (seen || sig.slice(0, 2) !== '00') renderer.invalidate(s.x - 225, s.y - 225, 450, 450); } }
++    // Blüht oder verblüht der Teppich, entsteht das ganze Standbild wie bei Schnee und Dürre hinter den Kulissen neu
++    const full = bloomed(T.sky); if (full !== meadow.full) { meadow.full = full; T.cover++; }
++    for (const s of state.settlements) { if (!inBox(info.view, s.x, s.y, 200)) { blooms.delete(s.id); continue; } const now = rimSig(state, s), was = blooms.get(s.id); if (was?.sig === now.sig) continue; blooms.set(s.id, now); const R = Math.max(now.r, was?.r ?? 0) + 52; if ((was || now.sig) && (info.lod || meadow.full)) renderer.invalidate(s.x - R, s.y - R, R * 2, R * 2); }
+   }
++  // Was rings um einen Ort vom Rand seines Gebiets abhängt: Saum und Lücke im Blütenteppich
++  const rimSig = (state, s) => { const b = rimOf(renderer, state, s); return b && (b.rich || b.poor || meadow.full) ? { sig: `${b.rich}|${b.poor}|${b.r}`, r: b.r } : { sig: '', r: 0 }; };
+ 
+   renderer.layers.still.push(function kulisse(c, state, info) {
+     fresh(); const { view: v, epoch: ep } = info, n = info.night > 0.5, far = info.lod === 0, w = T.roads.w + 2;
+     for (const r of T.roads.near(v.x0 - 60, v.y0 - 60, v.x1 + 60, v.y1 + 60)) for (const s of r.spans) dress(c, r, s, ep, info.pal, n, w, nets.get(r.id) ?? null, state.settlements);
+-    hem(c, state, info, renderer, T);
++    for (const s of state.settlements) if (!blooms.has(s.id) && inBox(v, s.x, s.y, 200)) blooms.set(s.id, rimSig(state, s));
++    meadow.draw(c, state, info, renderer); hem(c, state, info, renderer, T);
+     for (const m of T.marks) if (!m.gone && inBox(v, m.x, m.y, 136)) markArt(m, ep, n, top, far).put(c, m.x, m.y);
+     frame(c, info);
+   });
+   renderer.layers.ground.push(function wasser(c, state, info) {
+-    fresh(); room = 3; land.now = info.t; land.calm = document.body.classList.contains('ruhig'); watch(state, info);
++    fresh(); budget(); land.now = info.t; land.calm = document.body.classList.contains('ruhig'); watch(state, info);
+     water.draw(c, state, info, renderer); stones(c, state, info, spin);
+     const o = { state, t: land.calm ? 0 : info.t, dt: land.calm ? 0 : info.dt, ep: info.epoch, n: info.night > 0.5, night: info.night };
+     for (const m of T.marks) { if (m.gone || !inBox(info.view, m.x, m.y, 60)) continue; LIVE[m.kind]?.(c, m, o); if (RUIN.has(m.kind)) awake(c, m, o); }
+diff --git a/src/render/weather.js b/src/render/weather.js
+index 5fe2105..e77071f 100644
+--- a/src/render/weather.js
++++ b/src/render/weather.js
+@@ -96,6 +96,11 @@ function scrap(paths, dark, i, x, y, a, f, s, leaf) {
+   if (leaf) { const [ax, ay] = at(-s, 0), [bx, by] = at(s, 0), [ux, uy] = at(0, -s * 0.9), [wx, wy] = at(0, s * 0.9); p.moveTo(ax, ay); p.quadraticCurveTo(ux, uy, bx, by); p.quadraticCurveTo(wx, wy, ax, ay); dark.moveTo(ax + 2, ay + 4); dark.quadraticCurveTo(ux + 2, uy + 4, bx + 2, by + 4); dark.quadraticCurveTo(wx + 2, wy + 4, ax + 2, ay + 4); }
+   else { const h = s * (i % 4 === 0 ? 1.15 : 0.55), q = [at(-s, -h), at(s, -h), at(s, h), at(-s, h)]; q.forEach(([u, w], k) => (k ? p.lineTo(u, w) : p.moveTo(u, w))); p.closePath(); q.forEach(([u, w], k) => (k ? dark.lineTo(u + 2, w + 4) : dark.moveTo(u + 2, w + 4))); dark.closePath(); }
+ }
++// Neben der Welt liegt der Tisch: Weit herausgezoomt fällt nur innerhalb des Kastens etwas. fn malt den Niederschlag
++function inside(c, v, fn) {
++  const m = 15, W = WORLD.size, over = v.x0 < m || v.y0 < m || v.x1 > W - m || v.y1 > W - m; if (!over) { fn(); return; }
++  c.save(); c.beginPath(); c.rect(m, m, W - m * 2, W - m * 2); c.clip(); fn(); c.restore();
++}
+ function wind(c, state, info) {
+   const { view: v, t, zoom: z, epoch: ep } = info, n = clamp01((land.wind - 0.42) * 2.4) * (info.lowFx ? 8 : 20), rises = risesOf(state).filter((r) => r.act >= 1 && inBox(v, r.x, r.y, 60)); if (!n && !rises.length) return;
+   const W = v.x1 - v.x0, H = v.y1 - v.y0, k = 1 / Math.max(0.5, z) ** 0.7, paths = [new Path2D(), new Path2D(), new Path2D()], dark = new Path2D(), leafy = ep !== 'neu', cols = land.heat > 0.4 ? ['#cda95e', '#b08a50', '#e0c99a'] : leafy ? LEAVES[seasonOf(state)] : WEAR.scrap;
+@@ -126,9 +131,9 @@ export function installWeather(renderer) {
+     land.swell += info.dt * (0.05 + land.wind * 0.05); land.surf += info.dt * (0.7 + land.wind * 0.5);   // Wellen und Schaum ebenso aufsummiert
+     const dir = hash2(state.seed + 607, Math.floor(state.time / (SLOT * 4)), 2) < 0.72 ? 1 : -1; land.dir = jump ? dir : land.dir + Math.max(-info.dt / 2, Math.min(info.dt / 2, dir - land.dir));   // dreht der Wind, dann in vier Sekunden
+     const deep = Math.max(step(snowDepth(state), 4), kind === 'flocken' && !info.lowFx ? 0.25 : 0); land.year = yearOf(state); T.setSky({ year: step(land.year, 10), frost: deep, snow: deep, dry: step(dryDepth(state), 4), wet: w.rain && !info.lowFx ? 1 : 0 }); T.turn(info.view);
+-    if (info.lowFx) return; clouds.move(state, land.calm ? { ...info, dt: 0 } : info, cover); clouds.shade(c, info);
++    if (info.lowFx) return; clouds.move(state, land.calm ? { ...info, dt: 0 } : info, cover); inside(c, info.view, () => clouds.shade(c, info));
+   });
+   renderer.layers.sky.push(function wetter(c, state, info) {
+-    if (!T || land.calm) return; pan(info.view); if (land.heat > 0.3) dust(c, info, T); if (land.snow > 0.05) snow(c, info); if (land.rain > 0.05) rain(c, info); wind(c, state, info); if (!info.lowFx) clouds.draw(c, info);
++    if (!T || land.calm) return; pan(info.view); if (land.heat > 0.3) dust(c, info, T); inside(c, info.view, () => { if (land.snow > 0.05) snow(c, info); if (land.rain > 0.05) rain(c, info); wind(c, state, info); }); if (!info.lowFx) clouds.draw(c, info);
+   });
+ }
+diff --git a/src/render/wildlife.js b/src/render/wildlife.js
+index 1af78e2..409f753 100644
+--- a/src/render/wildlife.js
++++ b/src/render/wildlife.js
+@@ -11,18 +11,18 @@ import { hash2 } from '../core/rng.js';
+ import { WORLD, TOWN_RADIUS } from '../core/config.js';
+ import { isLit } from '../core/epochrules.js';
+ import { cultLight, tone, rgba, LIGHT } from './palette.js';
+-import { TAU, P, poly, shadow, noShadow } from './paper.js';
++import { TAU, P, poly } from './paper.js';
+ import { oval, rect } from './works.js';
+-import { figureSprite, folkFrame } from './figures.js';
++import { figureSprite, folkFrame, pace } from './figures.js';
+ import { glow } from './light.js';
+-import { land, stamp, pane, mayBake, inBox, alarmNear, topPart, Share } from './scenery.js';
++import { land, stamp, shelf, keep, foot, pane, inBox, alarmNear, topPart, Share } from './scenery.js';
+ import { netRoads, roadCut, hasBounty } from './view.js';
+ 
+ const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), mod = (a, m) => ((a % m) + m) % m;
+ const MAX_ANIMALS = 24, MAX_CARS = 14, MAX_BOATS = 6;
+ 
+-// ---------- Tierbilder: Blick nach rechts, Füße bei y = 0. Haltung: 0 steht, 1/2 geht, 3 frisst, 4 liegt ----------
+-const under = (g, S, pal, x, rx, a = 0.34) => { g.save(); g.translate(x, 0.6); g.scale(1, 0.3); shadow(g, S, 0, 0, rx * 0.3, pal.shade, a); g.fillStyle = rgba(pal.shade, a); g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill(); noShadow(g); g.restore(); };
++// ---------- Tierbilder: Blick nach rechts, Füße bei y = 0. Haltung: 0 steht, 1/2 geht, 3 frisst, 4 liegt, 5/6 fliegt, 7 steht und wedelt ----------
++const under = (g, S, pal, x, rx, a = 0.34) => foot(g, S, pal, x, 0.6, rx, rx * 0.3, a, a);
+ const eye = (K, x, y, r = 0.6) => { K.g.fillStyle = K.N('#2a2342'); K.g.beginPath(); K.g.arc(x, y, r, 0, TAU); K.g.fill(); };
+ // Vier Beine: ferne dunkler, je nach Schritt ausgestellt
+ function legs(K, xs, top, w, col, pose, stride) { const s = pose === 1 ? 1 : pose === 2 ? -1 : 0, leg = (x, d, c) => K.pc(P((p) => poly(p, [[x - w, top], [x + w, top], [x + w * 0.7 + d * stride, 0], [x - w * 0.7 + d * stride, 0]])), c, { lift: 0, edge: 0.28 }); const dk = tone(col, K.pal.shade, 0.34); leg(xs[0] + w * 1.3, -s, dk); leg(xs[1] - w * 1.3, s, dk); return () => { leg(xs[0], s, col); leg(xs[1], -s, col); }; }
+@@ -73,7 +73,7 @@ const BEAST = {
+     K.pc(P((p) => poly(p, [[hx - 3, hy - 2], [hx + 2.4, hy - 2.2], [hx + 7.4, hy + 1.4], [hx + 2, hy + 2.6], [hx - 2.4, hy + 1.8]])), col, { lift: 0.8 }); K.pc(P((p) => poly(p, [[hx + 1, hy + 0.8], [hx + 7.4, hy + 1.4], [hx + 2, hy + 2.6]])), '#f6eddd', { lift: 0 }); eye(K, hx + 1.4, hy - 0.4, 0.55); eye(K, hx + 7, hy + 1.2, 0.6); near();
+   } },
+   hund: { box: [-15, -16, 15, 5], tints: ['#a58d76', '#e9e2d4', '#6f6a72'], draw(K, g, S, pose, col) {
+-    const lie = pose === 4, y = lie ? 4 : 0, wag = pose === 2 ? -2.4 : 0; under(g, S, K.pal, 0, 9); const near = lie ? () => {} : legs(K, [-4.6, 4], -5, 1, col, pose, 3); K.line([[-7, -8 + y], [-11, -12.4 + y + wag]], 1.6, col);
++    const lie = pose === 4, y = lie ? 4 : 0, wag = pose === 2 || pose === 7 ? -2.4 : 0; under(g, S, K.pal, 0, 9); const near = lie ? () => {} : legs(K, [-4.6, 4], -5, 1, col, pose, 3); K.line([[-7, -8 + y], [-11, -12.4 + y + wag]], 1.6, col);
+     K.pc(P((p) => { p.moveTo(-8, -9 + y); p.quadraticCurveTo(0, -10.4 + y, 5.6, -9.4 + y); p.lineTo(6, -4.6 + y); p.quadraticCurveTo(-1, -3.2 + y, -7.4, -4.4 + y); p.closePath(); }), col, { lift: 1.1 }); g.fillStyle = rgba(K.pal.shade, 0.24); g.fill(oval(-2, -7.4 + y, 3, 2)); const [hx, hy] = pose === 3 ? [8.4, -4] : [7.4, -11 + y * 0.8]; K.pc(P((p) => { p.moveTo(hx - 2.8, hy - 1.4); p.quadraticCurveTo(hx, hy - 4, hx + 2.6, hy - 1.6); p.lineTo(hx + 6, hy + 0.2); p.lineTo(hx + 5.4, hy + 2); p.lineTo(hx - 1.6, hy + 2.4); p.closePath(); }), col, { lift: 0.8 }); K.leaf(hx - 1.6, hy - 1.8, 5, 1.9, tone(col, K.pal.shade, 0.35), 0.34); eye(K, hx + 1.8, hy - 0.6, 0.5); eye(K, hx + 5.6, hy + 0.4, 0.7); near();
+   } },
+   ente: { box: [-10, -11, 11, 4], tints: ['#d9d0c0', '#a4937f', '#b9b2a2'], draw(K, g, S, pose, col, v) {
+@@ -85,13 +85,8 @@ const BEAST = {
+     K.pc(P((p) => { p.moveTo(-8.4, -10); p.lineTo(-3, -11.4); p.lineTo(1, -12.4); p.lineTo(3, -11.8); p.lineTo(7, -13); p.lineTo(8, -6); p.quadraticCurveTo(0, -4, -8, -5); p.closePath(); }), col, { lift: 1.1 }); for (const d of [-0.4, 2.4]) K.pc(P((p) => poly(p, [[6 + d, -12.6], [6.8 + d, -16.4], [8.8 + d, -12.4]])), tone(col, K.pal.shade, 0.3), { lift: 0.3 }); K.pc(P((p) => poly(p, [[5, -13], [10.4, -13.2], [16.4, -9.4], [15.4, -7.6], [7, -7.6]])), col, { lift: 0.8 }); near(); g.fillStyle = LIGHT.flame; g.beginPath(); g.arc(11, -11, 0.95, 0, TAU); g.fill();
+   } },
+ };
+-// Bild eines Tiers; hält fertige Bilder je Nacht, damit im Bildtakt keine Schlüssel gebaut werden
+-const ready = new Map();
+-function beast(kind, ep, night, pose, tint, small, flip) {
+-  const B = BEAST[kind], id = ((((Object.keys(BEAST).indexOf(kind) * 8 + pose) * 4 + tint) * 5 + small) * 2 + (flip ? 1 : 0)) * 2 + (night ? 1 : 0); let e = ready.get(id); if (e) return e;
+-  if (!mayBake() && pose) return ready.get(id - (pose * 4 * 5) * 4) ?? null;   // im nächsten Bild; bis dahin steht es still
+-  e = stamp(`${kind}${pose}${tint}${small}`, ep, night, flip ? [-B.box[2], B.box[1], -B.box[0], B.box[3]] : B.box, (K, g, S) => B.draw(K, g, S, pose, B.tints[tint % B.tints.length], small), { scale: 3, flip }); if (ready.size > 260) ready.clear(); ready.set(id, e); return e;
+-}
++const BEASTS = Object.keys(BEAST), beastNr = (m) => (((BEASTS.indexOf(m.kind) * 8 + m.pose) * 4 + m.tint) * 5 + m.small) * 2 + (m.flip ? 1 : 0);
++const beast = shelf((ep, night, { kind, pose, tint, small, flip }) => { const B = BEAST[kind]; return stamp(`${kind}${pose}${tint}${small}`, ep, night, flip ? [-B.box[2], B.box[1], -B.box[0], B.box[3]] : B.box, (K, g, S) => B.draw(K, g, S, pose, B.tints[tint % B.tints.length], small), { scale: 3, flip, wait: true }); });
+ 
+ // ---------- Herden ----------
+ export const SPECIES = {
+@@ -102,7 +97,7 @@ export const SPECIES = {
+ const RANGE = { stamm: (k, h) => (k === 9 ? 'eber' : k >= 10 ? 'bock' : h < 0.36 ? 'langhals' : h < 0.82 ? 'bock' : 'eber'), mittel: (k, h, town) => (town < 190 && h < 0.6 ? 'gans' : k === 9 ? (h < 0.5 ? 'storch' : null) : h < 0.6 ? 'schaf' : h < 0.86 ? 'storch' : 'gans'), neu: (k, h, town) => (town < 230 ? (h < 0.55 ? 'hund' : 'fuchs') : h < 0.62 ? 'fuchs' : null) };
+ export class Fauna {
+   constructor(T) {
+-    this.T = T; this.herds = []; ready.clear(); const S = T.seed, g = 300, n = WORLD.size / g;
++    this.T = T; this.herds = []; const S = T.seed, g = 300, n = WORLD.size / g;
+     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (let q = 0; q < 6; q++) {
+       const x = (i + 0.1 + hash2(S + 401, i * 9 + q, j) * 0.8) * g, y = (j + 0.1 + hash2(S + 402, i * 9 + q, j) * 0.8) * g, k = T.sheetAt(x, y), h = hash2(S + 403, i, j + q * 50), town = Math.min(...T.settlements.map((s) => Math.hypot(s.x - x, s.y - y) - TOWN_RADIUS[s.size]));
+       const kind = k <= 1 ? (h < 0.4 ? 'ente' : null) : k >= 3 && k < 13 && hash2(S + 404, i, j) < 0.55 ? RANGE[T.epoch](k, h, town) : null; if (!kind || town < 84) continue;
+@@ -120,7 +115,7 @@ export class Fauna {
+   // Fünfmal je Sekunde: Wer kommt, was ist passiert, wohin geht es?
+   think(H, state, night, sp) {
+     const now = land.now; let foe = null, d0 = 1e9; for (const c of state.cults) { if (!c.alive || c.leader.dead > 0) continue; const d = Math.hypot(c.leader.x - H.x, c.leader.y - H.y); if (d < d0) { d0 = d; foe = c; } }
+-    const alarm = alarmNear(H.x, H.y, 1.2), flee = (x, y, far) => { const a = Math.atan2(H.y - y, H.x - x); for (const q of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3]) for (const l of [far, far * 0.55]) { const X = H.x + Math.cos(a + q) * l, Y = H.y + Math.sin(a + q) * l; if (this.ok(X, Y, sp) && this.ok((X + H.x) / 2, (Y + H.y) / 2, { ...sp, water: sp.water })) { H.tx = X; H.ty = Y; H.mood = 'flucht'; H.rest = now + 5 + (H.id % 4); H.calm = now + 2.4; return true; } } return false; };
++    const alarm = alarmNear(H.x, H.y, 1.2), flee = (x, y, far) => { const a = Math.atan2(H.y - y, H.x - x); for (const q of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3]) for (const l of [far, far * 0.55]) { const X = H.x + Math.cos(a + q) * l, Y = H.y + Math.sin(a + q) * l; if (this.ok(X, Y, sp) && this.ok((X + H.x) / 2, (Y + H.y) / 2, sp)) { H.tx = X; H.ty = Y; H.mood = 'flucht'; H.rest = now + 5 + (H.id % 4); H.calm = now + 2.4; return true; } } return false; };
+     if (alarm) { if (flee(alarm.x, alarm.y, 190)) return; }
+     if (foe && !sp.water && (sp.tame || (foe.doctrine === 'wurzel' && foe.tier >= 1)) && d0 < 150) { const L = foe.leader, a = Math.atan2(H.y - L.y, H.x - L.x), X = L.x + Math.cos(a) * 58, Y = L.y + Math.sin(a) * 46; if (d0 > 70 && this.ok(X, Y, sp)) { H.tx = X; H.ty = Y; } H.mood = 'folgt'; H.rest = now + 3; H.look = L; return; }
+     if (foe && d0 < sp.shy + (sp.slot ?? 8) && (H.mood !== 'flucht' || Math.hypot(H.tx - foe.leader.x, H.ty - foe.leader.y) < sp.shy)) { if (flee(foe.leader.x, foe.leader.y, 125)) return; }
+@@ -145,7 +140,8 @@ export class Fauna {
+       const up = sp.fly && run && go ? 1 : 0; m.up += (up - m.up) * Math.min(1, dt * 3); m.run = run;
+     }
+   }
+-  pose(m, H, night) { const now = land.now; if (m.up > 0.25) return 5 + (Math.floor(now * 6 + m.ph) & 1); if (m.walk) return 1 + (Math.floor(m.go / (m.run ? 9 : 4.2)) & 1); if (H.mood === 'schlaf') return 4; if (H.mood === 'folgt') return m.kind === 'hund' ? 1 + (Math.floor(now * 5) & 1) * 0 : 0; const q = (now * 0.11 + m.ph) % 1; return q < (H.sp.water ? 0.14 : 0.62) ? 3 : 0; }
++  // In Ruhe steht, frisst oder liegt alles, auch wer gerade unterwegs war
++  pose(m, H, night) { const now = land.calm ? 0 : land.now; if (land.calm) m.up = m.walk = 0; if (m.up > 0.25) return 5 + (Math.floor(now * 6 + m.ph) & 1); if (m.walk) return 1 + (Math.floor(m.go / (m.run ? 9 : 4.2)) & 1); if (H.mood === 'schlaf') return 4; if (H.mood === 'folgt') return m.kind === 'hund' && Math.floor(now * 5 + m.ph) & 1 ? 7 : 0; const q = (now * 0.11 + m.ph) % 1; return q < (H.sp.water ? 0.14 : 0.62) ? 3 : 0; }
+   draw(c, state, info, dt) {
+     const { view: v, night, epoch: ep } = info, n = night > 0.5, list = (this.list ??= []), most = info.lowFx ? 10 : MAX_ANIMALS; list.length = 0;
+     const call = state.settlements.filter((s) => hasBounty(state, s) && inBox(v, s.x, s.y, 60)), far = call.length ? 420 : 90;   // zum gesegneten Ort kommen alle Herden der Gegend, auch von außerhalb des Bildes
+@@ -154,15 +150,15 @@ export class Fauna {
+       if (land.now - (H.at ?? -9) > 0.5) H.mood = 'weide'; H.at = land.now; this.step(H, state, dt, night); for (const m of H.all) if (inBox(v, m.x, m.y, -30)) { m.pose = this.pose(m, H, night); m.on = H.on; list.push(m); }
+     }
+     this.prowl(state, info, dt, list); list.sort((a, b) => a.y - b.y);
+-    for (const m of list) { const e = beast(m.kind, ep, n, m.pose, m.tint, m.small, m.flip); if (!e) continue; c.globalAlpha = m.on; e.put(c, m.x, m.y - m.up * 30); c.globalAlpha = 1; if (m.kind === 'wolf') { c.globalCompositeOperation = 'lighter'; glow(c, m.x + (m.flip ? -11 : 11), m.y - 11, 6, LIGHT.flame, 0.85); c.globalCompositeOperation = 'source-over'; } }
++    for (const m of list) { const e = keep(m, beast(beastNr(m), ep, n, m)); if (!e) continue; c.globalAlpha = m.on; e.put(c, m.x, m.y - m.up * 30); c.globalAlpha = 1; if (m.kind === 'wolf') { c.globalCompositeOperation = 'lighter'; glow(c, m.x + (m.flip ? -11 : 11), m.y - 11, 6, LIGHT.flame, 0.85); c.globalCompositeOperation = 'source-over'; } }
+   }
+   // Wolfswinter: In der Nacht schleichen Wölfe um jeden Ort, in dem kein Feuer brennt
+   prowl(state, info, dt, list) {
+-    if (!(state.winter > state.time) || info.night < 0.45) return; let k = 0;
++    if (!(state.winter > state.time) || info.night < 0.45) return; let k = 0; const now = land.calm ? 0 : land.now;
+     for (const s of state.settlements) {
+       if (k >= 9 || !inBox(info.view, s.x, s.y, 60) || state.cults.some((c) => c.alive && isLit(state, s, c.id))) continue;
+       const rim = Math.max(TOWN_RADIUS[s.size] + 58, info.renderer.territory.look(state, s, info.renderer.t).r + 17);
+-      for (let i = 0; i < 3; i++) { const w = (this.wolves[k] ??= { kind: 'wolf', small: 0, up: 0, go: 0, on: 1 }); k++; const dir = s.id & 1 ? 1 : -1, a = s.id * 2 + land.now * 0.075 * dir + i * 0.3, R = rim + (i % 2) * 11 + Math.sin(land.now * 0.4 + i + s.id) * 6, x = s.x + Math.cos(a) * R, y = s.y + Math.sin(a) * R * 0.94 + 6; if (this.T.sheetAt(x, y) < 3) continue; w.x = x; w.y = y; w.flip = -Math.sin(a) * dir < 0; w.pose = 1 + (Math.floor(land.now * 3 + i) & 1); w.tint = i & 1; list.push(w); }
++      for (let i = 0; i < 3; i++) { const w = (this.wolves[k] ??= { kind: 'wolf', small: 0, up: 0, go: 0, on: 1 }); k++; const dir = s.id & 1 ? 1 : -1, a = s.id * 2 + now * 0.075 * dir + i * 0.3, R = rim + (i % 2) * 11 + Math.sin(now * 0.4 + i + s.id) * 6, x = s.x + Math.cos(a) * R, y = s.y + Math.sin(a) * R * 0.94 + 6; if (this.T.sheetAt(x, y) < 3) continue; w.x = x; w.y = y; w.flip = -Math.sin(a) * dir < 0; w.pose = 1 + (Math.floor(now * 3 + i) & 1); w.tint = i & 1; list.push(w); }
+     }
+   }
+ }
+@@ -170,28 +166,30 @@ export class Fauna {
+ // ---------- Straßenverkehr ----------
+ const DIRS = 16, CAR = [['#a98f86', 13, 6.4], ['#8a949e', 13, 6.4], ['#d8cdb4', 12, 6.4], ['#b7b39e', 17, 7.2], ['#cfa974', 23, 7.8]];
+ // Auto als Faltschachtel in sechzehn Richtungen: Boden, Karosse, Scheiben, Dach
+-const car = (night, v, dir) => stamp(`auto${v}.${dir}`, 'neu', night, [-15, -18, 15, 14], (K, g, S) => {
++const car = shelf((ep, night, v, dir) => stamp(`auto${v}.${dir}`, 'neu', night, [-15, -18, 15, 14], (K, g, S) => {
+   const a = (dir / DIRS) * TAU, c = Math.cos(a), s = Math.sin(a), [col, L, W] = CAR[v], at = (u, w, h) => [c * u - s * w, s * u + c * w - h], box = (u0, u1, w, h) => P((p) => poly(p, [at(u0, -w, h), at(u1, -w, h), at(u1, w, h), at(u0, w, h)])), l = L / 2, w = W / 2, big = v > 2;
+   g.save(); g.translate(1.6, 2.4); g.fillStyle = rgba(K.pal.shade, 0.4); g.fill(box(-l, l, w, 0)); g.restore(); for (let h = 0; h < 2.4; h += 0.6) { g.fillStyle = K.N(tone(col, K.pal.shade, 0.5)); g.fill(box(-l, l, w, h)); }
+   K.pc(box(-l, l, w, 2.4), col, { lift: 0, edge: 0.4 }); const [b, f, H] = big ? [-l + 0.6, l - 1.6, 6] : [-l * 0.62, l * 0.4, 5]; for (let h = 2.6; h < H; h += 0.6) { g.fillStyle = night ? tone('#ffe3a0', K.pal.night, 0.25) : K.N('#46505e'); g.fill(box(b, f, w * 0.84, h)); }
+   K.pc(box(b + 0.5, f - (big ? 0 : 1), w * 0.8, H), tone(col, '#ffffff', 0.3), { lift: 0.4, edge: 0.35 }); if (v === 4) for (const u of [-6, 0, 6]) { g.fillStyle = K.N(tone(col, K.pal.shade, 0.2)); g.fill(box(u - 1.4, u + 1.4, w * 0.4, H)); }
+   g.fillStyle = night ? '#fff3c4' : '#fbf6e4'; for (const d of [-1, 1]) g.fill(oval(...at(l - 0.3, d * w * 0.62, 1.6), 0.9)); g.fillStyle = night ? '#d9694a' : '#a8604c'; for (const d of [-1, 1]) g.fill(oval(...at(-l + 0.2, d * w * 0.62, 1.6), 0.7));
+-}, { scale: 2.6 });
+-const beam = (dir) => stamp(`scheinwerfer${dir}`, 'neu', true, [-34, -34, 34, 34], (K, g) => { g.rotate((dir / DIRS) * TAU); const q = g.createLinearGradient(4, 0, 34, 0); q.addColorStop(0, 'rgba(255,240,190,0.75)'); q.addColorStop(1, 'rgba(255,240,190,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(5, -2.6); g.lineTo(33, -9); g.lineTo(33, 9); g.lineTo(5, 2.6); g.fill(); }, { scale: 1.2 });
+-const cart = (night, v, f, flip) => stamp(`karren${v}${f}`, 'mittel', night, flip ? [-28, -26, 26, 7] : [-26, -26, 28, 7], (K, g, S) => {
++}, { wait: true }));
++const beam = shelf((ep, night, dir) => stamp(`scheinwerfer${dir}`, 'neu', true, [-34, -34, 34, 34], (K, g) => { g.rotate((dir / DIRS) * TAU); const q = g.createLinearGradient(4, 0, 34, 0); q.addColorStop(0, 'rgba(255,240,190,0.75)'); q.addColorStop(1, 'rgba(255,240,190,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(5, -2.6); g.lineTo(33, -9); g.lineTo(33, 9); g.lineTo(5, 2.6); g.fill(); }, { scale: 1.2, wait: true }));
++// v = 0..5: zwei Ochsen, drei Ladungen
++const cart = shelf((ep, night, v, f, flip) => stamp(`karren${v}${f}`, 'mittel', night, flip ? [-28, -26, 26, 7] : [-26, -26, 28, 7], (K, g, S) => {
+   const { M } = K, ox = ['#a48c78', '#8b7d78'][v % 2]; under(g, S, K.pal, -8, 15); under(g, S, K.pal, 15, 9);
+   const near = legs(K, [10.6, 18.6], -5, 1.1, ox, f + 1, 2); K.pc(P((p) => { p.moveTo(8, -6); p.quadraticCurveTo(8, -12.6, 14, -12); p.quadraticCurveTo(19, -13, 21, -10); p.lineTo(20.4, -4.6); p.quadraticCurveTo(14, -3, 8.6, -4.4); p.closePath(); }), ox, { lift: 1.1 }); K.pc(P((p) => poly(p, [[20, -11], [24.4, -9.6], [25.6, -5.4], [22, -5]])), tone(ox, '#fff8e8', 0.2), { lift: 0.7 }); eye(K, 22.8, -8.4, 0.5); near(); K.line([[-2, -5], [10, -8.6]], 1.1, M.wood);
+   K.pc(P((p) => poly(p, [[-21, -10], [-1, -10], [-2.4, -4], [-19.6, -4]])), M.wood, { lift: 1.2, tex: K.tex(0.3) });
+   if (v % 3 === 0) { K.pc(P((p) => { p.moveTo(-20.4, -9.6); p.bezierCurveTo(-21, -24, -2, -24, -1.6, -9.6); p.closePath(); }), M.sheet, { lift: 1.4, tex: K.tex(0.3) }); g.strokeStyle = rgba(K.pal.shade, 0.28); g.lineWidth = 0.8; for (const x of [-15, -11, -7]) { g.beginPath(); g.moveTo(x, -9.8); g.quadraticCurveTo(x - 0.4, -19, x + 0.4, -20.4); g.stroke(); } } else if (v % 3 === 1) { for (const [x, y] of [[-16.6, -10], [-10.8, -10], [-5, -10], [-13.6, -15], [-7.8, -15]]) K.pc(oval(x, y - 2.4, 3, 3), '#b99a72', { lift: 0.8 }); } else for (const [x, y] of [[-15.6, -10], [-9.6, -10.6], [-4.4, -10]]) for (const a of [-2, -1.5, -1.1]) K.leaf(x, y + 1, 9, a, '#cfb879', 0.24);
+   for (const x of [-15.6, -5.4]) { K.pc(oval(x, -2.6, 3.7), M.wood, { lift: 0.8 }); K.pc(oval(x, -2.6, 2.4), M.roof2, { lift: 0 }); const a = f * 0.6; K.line([[x - Math.cos(a) * 2.6, -2.6 - Math.sin(a) * 2.6], [x + Math.cos(a) * 2.6, -2.6 + Math.sin(a) * 2.6]], 0.8, M.wood); }
+-}, { flip });
+-const pack = (night, v, f, flip) => stamp(`lasttier${v}${f}`, 'stamm', night, flip ? [-20, -24, 16, 6] : [-16, -24, 20, 6], (K, g, S) => { BEAST.bock.draw(K, g, S, f + 1, BEAST.bock.tints[v % 3], 0); for (const [x, y, c] of [[-3.4, -10, '#cbb592'], [2.6, -10.4, '#b79a78']]) K.pc(P((p) => { p.moveTo(x - 3.4, y - 3); p.quadraticCurveTo(x - 4.4, y + 4.4, x, y + 4.6); p.quadraticCurveTo(x + 4.4, y + 4.4, x + 3.4, y - 3); p.closePath(); }), c, { lift: 1 }); K.pc(rect(-6, -14.6, 11, 3.6), '#8f7660', { lift: 1 }); }, { flip });
++}, { flip, wait: true }));
++const pack = shelf((ep, night, v, f, flip) => stamp(`lasttier${v}${f}`, 'stamm', night, flip ? [-20, -24, 16, 6] : [-16, -24, 20, 6], (K, g, S) => { BEAST.bock.draw(K, g, S, f + 1, BEAST.bock.tints[v], 0); for (const [x, y, c] of [[-3.4, -10, '#cbb592'], [2.6, -10.4, '#b79a78']]) K.pc(P((p) => { p.moveTo(x - 3.4, y - 3); p.quadraticCurveTo(x - 4.4, y + 4.4, x, y + 4.6); p.quadraticCurveTo(x + 4.4, y + 4.4, x + 3.4, y - 3); p.closePath(); }), c, { lift: 1 }); K.pc(rect(-6, -14.6, 11, 3.6), '#8f7660', { lift: 1 }); }, { flip, wait: true }));
+ 
+-const SPEED = { stamm: 12, mittel: 14, neu: 36 }, GAP = { stamm: 17, mittel: 40, neu: 25 };
++// END: So weit vor dem Ortsrand wird gewendet, damit auch der längste Wagen den Zählring (bis 21 Einheiten) frei lässt
++const SPEED = { stamm: 12, mittel: 14, neu: 36 }, GAP = { stamm: 17, mittel: 40, neu: 25 }, END = 40;
+ export class Traffic {
+   constructor(T) {
+     this.T = T; this.roads = T.roads.list.map((r) => { const cum = [0]; for (let k = 1; k < r.pts.length; k++) cum.push(cum[k - 1] + Math.hypot(r.pts[k][0] - r.pts[k - 1][0], r.pts[k][1] - r.pts[k - 1][1]));
+-      const len = cum.at(-1), a = TOWN_RADIUS[T.settlements[r.a]?.size ?? 1] + 14, b = len - TOWN_RADIUS[T.settlements[r.b]?.size ?? 1] - 14, mid = r.pts.reduce((m, q, k) => (Math.hypot(q[0] - r.cutAt.x, q[1] - r.cutAt.y) < m[0] ? [Math.hypot(q[0] - r.cutAt.x, q[1] - r.cutAt.y), cum[k]] : m), [1e9, len / 2])[1];
++      const len = cum.at(-1), a = TOWN_RADIUS[T.settlements[r.a]?.size ?? 1] + END, b = len - TOWN_RADIUS[T.settlements[r.b]?.size ?? 1] - END, mid = r.pts.reduce((m, q, k) => (Math.hypot(q[0] - r.cutAt.x, q[1] - r.cutAt.y) < m[0] ? [Math.hypot(q[0] - r.cutAt.x, q[1] - r.cutAt.y), cum[k]] : m), [1e9, len / 2])[1];
+       const n = b - a < 60 ? 0 : Math.min(T.epoch === 'mittel' ? 4 : 6, 2 + Math.floor((b - a) / (T.epoch === 'mittel' ? 140 : 90))), all = Array.from({ length: n }, (_, k) => ({ s: a + ((k + 0.3 + hash2(T.seed + 501, r.id, k) * 0.5) / n) * (b - a), dir: k % 2 ? 1 : -1, k, v: hash2(T.seed + 502, r.id, k), wait: 0, go: 0, a: 0 }));
+       return { r, cum, len, a, b, mid, all }; });
+     this.net = new Map(); this.look = -9; this.at = { x: 0, y: 0, dx: 1, dy: 0 };
+@@ -200,7 +198,7 @@ export class Traffic {
+   }
+   place(R, s) { const { cum, r } = R; let k = Math.min(cum.length - 2, Math.max(0, Math.floor((s / R.len) * (cum.length - 1)))); while (k > 0 && cum[k] > s) k--; while (k < cum.length - 2 && cum[k + 1] < s) k++; const u = clamp01((s - cum[k]) / (cum[k + 1] - cum[k] || 1)), p = r.pts[k], q = r.pts[k + 1], l = cum[k + 1] - cum[k] || 1, o = this.at; o.x = p[0] + (q[0] - p[0]) * u; o.y = p[1] + (q[1] - p[1]) * u; o.dx = (q[0] - p[0]) / l; o.dy = (q[1] - p[1]) / l; return o; }
+   draw(c, state, info, dt) {
+-    const { view: v, night, epoch: ep, t } = info, n = night > 0.5, now = info.t; if (now - this.look > 0.6 || now < this.look) { this.look = now; this.net.clear(); for (const q of state.cults) for (const e of netRoads(state, q)) if (!this.net.has(e.id)) this.net.set(e.id, q); this.raw = new Map((state.roads ?? []).map((q) => [q.id, q])); this.order = [...this.roads].sort((a, b) => !!roadCut(state, this.raw.get(b.r.id)) - !!roadCut(state, this.raw.get(a.r.id))); }   // der Stau vor einer Absperrung geht vor
++    const { view: v, night, epoch: ep } = info, n = night > 0.5, now = info.t, t = land.calm ? 0 : now; if (now - this.look > 0.6 || now < this.look) { this.look = now; this.net.clear(); for (const q of state.cults) for (const e of netRoads(state, q)) if (!this.net.has(e.id)) this.net.set(e.id, q); this.raw = new Map((state.roads ?? []).map((q) => [q.id, q])); this.order = [...this.roads].sort((a, b) => !!roadCut(state, this.raw.get(b.r.id)) - !!roadCut(state, this.raw.get(a.r.id))); }   // der Stau vor einer Absperrung geht vor
+     const dark = night > 0.5 ? { stamm: 0.15, mittel: 0.4, neu: 0.75 }[ep] : 1, speed = SPEED[ep] * (1 - land.snow * 0.35), list = (this.list ??= []); list.length = 0; let left = info.lowFx ? 7 : MAX_CARS; this.share.frame(info, left);
+     for (const R of this.order) {
+       const { r } = R; if (r.x1 < v.x0 || r.x0 > v.x1 || r.y1 < v.y0 || r.y0 > v.y1 || !R.all.length) continue;
+@@ -218,12 +216,12 @@ export class Traffic {
+       }
+     }
+     list.sort((a, b) => a.y - b.y);
+-    if (n && ep === 'neu') { c.globalCompositeOperation = 'lighter'; for (const o of list) { c.globalAlpha = o.a * 0.7; beam(mod(Math.round((o.ang / TAU) * DIRS), DIRS)).put(c, o.x, o.y - 1); } c.globalCompositeOperation = 'source-over'; }
++    if (n && ep === 'neu') { c.globalCompositeOperation = 'lighter'; for (const o of list) { const d = mod(Math.round((o.ang / TAU) * DIRS), DIRS); c.globalAlpha = o.a * 0.7; (o.beam = beam(d, ep, true, d) ?? o.beam)?.put(c, o.x, o.y - 1); } c.globalCompositeOperation = 'source-over'; }
+     for (const o of list) {
+       c.globalAlpha = o.a; const flip = Math.cos(o.ang) < 0, f = Math.floor(o.go / 5) & 1; let top = 0;
+-      if (ep === 'neu') { car(n, Math.floor(o.v * 5.2) % 5, mod(Math.round((o.ang / TAU) * DIRS), DIRS)).put(c, o.x, o.y); top = 8; if (o.still && info.level === 'nah' && Math.sin(t * 4 + o.k * 2) > 0.5) honk(c, o.x, o.y - 11, info.pal); }
+-      else if (ep === 'mittel' && o.v < 0.62) { cart(n, Math.floor(o.v * 97), o.still ? 0 : f, flip).put(c, o.x, o.y + 3); top = 23; if (n) { c.globalCompositeOperation = 'lighter'; glow(c, o.x, o.y - 9, 15, LIGHT.flame, 0.7 * o.a); c.globalCompositeOperation = 'source-over'; c.globalAlpha = o.a; } }
+-      else { const pose = o.still ? (o.k & 1 ? 'sit' : 'stand') : 'carry', guide = ep === 'stamm' && o.v < 0.5; if (guide) pack(n, Math.floor(o.v * 97), o.still ? 0 : f, flip).put(c, o.x - (flip ? -15 : 15), o.y + 2); figureSprite(ep, 5 * o.k + (o.k % 5), guide && !o.still ? 'walk' : pose, folkFrame(guide && !o.still ? 'walk' : pose, t, o.k), null, n, 3).put(c, o.x, o.y - 5, 0.95, flip); top = 18; }
++      if (ep === 'neu') { const v = Math.floor(o.v * 5.2) % 5, d = mod(Math.round((o.ang / TAU) * DIRS), DIRS); keep(o, car(v * DIRS + d, ep, n, v, d))?.put(c, o.x, o.y); top = 8; if (o.still && !land.calm && info.level === 'nah' && Math.sin(t * 4 + o.k * 2) > 0.5) honk(c, o.x, o.y - 11, info.pal); }
++      else if (ep === 'mittel' && o.v < 0.62) { const v = Math.floor(o.v * 97) % 6, q = o.still ? 0 : f; keep(o, cart((v * 2 + q) * 2 + (flip ? 1 : 0), ep, n, v, q, flip))?.put(c, o.x, o.y + 3); top = 23; if (n) { c.globalCompositeOperation = 'lighter'; glow(c, o.x, o.y - 9, 15, LIGHT.flame, 0.7 * o.a); c.globalCompositeOperation = 'source-over'; c.globalAlpha = o.a; } }
++      else { const pose = o.still ? (o.k & 1 ? 'sit' : 'stand') : 'carry', guide = ep === 'stamm' && o.v < 0.5; if (guide) { const v = Math.floor(o.v * 97) % 3, q = o.still ? 0 : f; keep(o, pack((v * 2 + q) * 2 + (flip ? 1 : 0), ep, n, v, q, flip))?.put(c, o.x - (flip ? -15 : 15), o.y + 2); } figureSprite(ep, 5 * o.k + (o.k % 5), guide && !o.still ? 'walk' : pose, folkFrame(guide && !o.still ? 'walk' : pose, t, o.k), null, n, 3).put(c, o.x, o.y - 5, 0.95, flip); top = 18; }
+       // Auf Straßen des Pilgernetzes fährt der Wimpel des Kults mit
+       if (o.cult && info.level !== 'weit') { const L = cultLight(o.cult.color), X = o.x - (flip ? -5 : 5) * (ep === 'mittel' ? 1.6 : 0.6), Y = o.y - top, d = flip ? 1 : -1, w = Math.sin(t * 5 + o.k) * 0.9; c.strokeStyle = info.pal.shade; c.lineWidth = 1; c.beginPath(); c.moveTo(X, Y + 9); c.lineTo(X, Y - 3); c.stroke(); c.fillStyle = L.deep; c.strokeStyle = L.core; c.lineWidth = 0.6; c.beginPath(); c.moveTo(X, Y - 3); c.lineTo(X + d * 7, Y - 0.6 + w); c.lineTo(X, Y + 2); c.closePath(); c.fill(); c.stroke(); }
+     }
+@@ -235,7 +233,8 @@ const honk = (c, x, y, pal) => { c.strokeStyle = pal.paper; c.lineWidth = 1.2; c
+ // ---------- Boote ----------
+ const hull = (K, pts, col) => { const p = P(pts); K.pc(p, col, { lift: 1.6, tex: K.tex(0.3) }); K.tint(p, 0, -6, 0, 5, [[0, '#fffdf0', 0.2], [0.5, '#fffdf0', 0], [1, K.pal.shade, 0.4]]); };
+ const foamLine = (K, a, b) => { K.g.fillStyle = K.N(tone(K.pal.water2, '#ffffff', 0.7)); K.g.fill(P((p) => { p.moveTo(a, 3.4); const n = Math.round((b - a) / 6); for (let k = 0; k < n; k++) p.quadraticCurveTo(a + ((k + 0.5) * (b - a)) / n, 1.4, a + ((k + 1) * (b - a)) / n, 3.4); p.quadraticCurveTo((a + b) / 2, 6.6, a, 3.4); p.closePath(); })); };
+-const crew = (K, form, pose, x, y, k = 0.8) => figureSprite(K.ep, form, pose, 0, null, K.night, 4).put(K.g, x, y, k);
++// Besatzung: ohne das Backbudget der Leute, sonst säße für immer ein Ersatzbild im Boot
++const crew = (K, form, pose, x, y, k = 0.8) => { const { left } = pace; pace.left = Infinity; figureSprite(K.ep, form, pose, 0, null, K.night, 4).put(K.g, x, y, k); pace.left = left; };
+ const BOAT = {
+   einbaum(K, f) { crew(K, 'mann', 'sit', -7, -7.6); crew(K, 'kind', 'sit', 5, -7); hull(K, (p) => { p.moveTo(-23, -5.6); p.quadraticCurveTo(-20, 4, -11, 4.4); p.lineTo(14, 4.4); p.quadraticCurveTo(22, 3.4, 27, -8); p.quadraticCurveTo(14, -1.4, 0, -1.6); p.quadraticCurveTo(-14, -1.6, -23, -5.6); p.closePath(); }, K.M.wood); for (const x of [-14, -2, 10]) K.line([[x, -0.6], [x + 0.6, 3]], 0.7, K.M.roof2); const d = f ? 5 : -4; K.line([[-5, -13], [-6 + d, 4]], 1.1, K.M.roof2); K.pc(oval(-6 + d, 5, 1.6, 2.6), K.M.roof2, { lift: 0.4 }); foamLine(K, -19, 21); return { mast: [24, -8] }; },
+   floss(K, f) { for (let k = 0; k < 5; k++) K.pc(rect(-20, -1.6 + k * 1.5, 40, 1.8), k % 2 ? K.M.wood : tone(K.M.wood, '#fff8e8', 0.2), { lift: 0.5 }); K.line([[-12, -1], [-12, -15]], 1.1, K.M.wood); K.line([[2, -1], [2, -15]], 1.1, K.M.wood); K.line([[-12, -14], [2, -14]], 0.8, K.M.roof2); for (const x of [-10, -6.4, -2.8, 0.6]) K.leaf(x, -13.6, 6, 1.57, '#b9c4c4', 0.26); crew(K, 'arbeiter', f ? 'hoe' : 'stand', 12, -7.4); foamLine(K, -21, 21); return { mast: [-12, -15] }; },
+@@ -246,9 +245,9 @@ const BOAT = {
+   ausflug(K) { const { M, g } = K; K.pc(rect(-17, -15, 32, 9), '#f6f4ee', { lift: 1.2 }); pane(K, P((p) => { for (let k = 0; k < 6; k++) p.rect(-15 + k * 5, -13, 3.4, 4); })); K.pc(rect(-19, -17, 36, 2.6), M.sheet2, { lift: 1 }); for (const x of [-13, -5, 3, 10]) crew(K, ['frau', 'mann', 'alt', 'kind'][(x + 13) % 4], x === 3 ? 'wave' : 'stand', x, -21.6, 0.55); K.pc(P((p) => { p.moveTo(-18, -27); for (let k = 0; k < 6; k++) { p.lineTo(-18 + k * 6, -27); } p.lineTo(16, -27); p.lineTo(15, -30.4); p.lineTo(-17, -30.4); p.closePath(); }), '#e3dccb', { lift: 1.2 }); for (const x of [-16, 14]) K.line([[x, -16], [x, -28]], 0.8, M.stone); hull(K, (p) => { p.moveTo(-24, -7); p.quadraticCurveTo(-23, 3, -17, 4.4); p.lineTo(17, 4.4); p.quadraticCurveTo(24, 2, 28, -8.6); p.closePath(); }, '#6f7f8d'); g.fillStyle = K.N('#f6f4ee'); g.fillRect(-22, -5.4, 46, 1.2); foamLine(K, -20, 22); return { mast: [14, -30] }; },
+   schwan(K, f) { crew(K, 'frau', 'sit', -4, -8, 0.66); crew(K, 'mann', f ? 'wave' : 'sit', 2.6, -7.6, 0.66); const w = '#fbf9f3'; hull(K, (p) => { p.moveTo(-16, -9); p.quadraticCurveTo(-14, 4, -7, 4.4); p.lineTo(8, 4.4); p.quadraticCurveTo(14, 3, 14, -5); p.quadraticCurveTo(4, -2.4, -4, -3.4); p.quadraticCurveTo(-11, -4, -16, -9); p.closePath(); }, w); K.g.lineCap = 'round'; for (const [c, l] of [[tone(w, K.pal.shade, 0.4), 4.8], [w, 3.7]]) { K.g.strokeStyle = K.N(c); K.g.lineWidth = l; K.g.beginPath(); K.g.moveTo(10.4, -3); K.g.bezierCurveTo(20, -8, 7, -16, 12.6, -21.4); K.g.stroke(); } K.pc(oval(13.6, -22, 2.8, 2.3), w, { lift: 0.5 }); K.pc(P((p) => poly(p, [[15.6, -23], [20.4, -21], [15.6, -20.2]])), '#c98f5a', { lift: 0 }); eye(K, 14.4, -22.6, 0.5); K.leaf(-14, -6, 15, 0.16, '#e9e4d8', 0.24); foamLine(K, -14, 13); return { mast: [-15, -10] }; },
+ };
+-const boatArt = (ep, night, kind, f, flip, reef) => stamp(`boot${kind}${f}${reef ? 'r' : ''}`, ep, night, flip ? [-32, -46, 32, 10] : [-32, -46, 32, 10], (K) => { BOAT[kind](K, f, reef); }, { flip });
++const boatArt = shelf((ep, night, kind, f, flip, reef) => stamp(`boot${kind}${f}${reef ? 'r' : ''}`, ep, night, [-32, -46, 32, 10], (K) => { BOAT[kind](K, f, reef); }, { flip, wait: true })), KINDS = Object.keys(BOAT), boatNr = (kind, f, flip, reef) => ((KINDS.indexOf(kind) * 2 + f) * 2 + (flip ? 1 : 0)) * 2 + (reef ? 1 : 0);
+ const MAST = { einbaum: [24, -8], floss: [-12, -15], kahn: [2, -40], fischer: [-18, -8], faehre: [-9, -23], ausflug: [14, -30], schwan: [-15, -10] };
+-const wake = (ep, night, dir) => stamp(`kielwasser${dir}`, ep, night, [-46, -46, 46, 46], (K, g) => { g.rotate((dir / DIRS) * TAU); g.lineCap = 'round'; const c = K.N(tone(K.pal.water2, '#ffffff', 0.6)); for (const d of [-1, 1]) for (let k = 0; k < 4; k++) { g.strokeStyle = rgba(c, 0.75 - k * 0.17); g.lineWidth = 2.2 - k * 0.35; g.beginPath(); g.moveTo(-12 - k * 8, d * (3 + k * 2.6)); g.quadraticCurveTo(-18 - k * 8, d * (4 + k * 3.4), -21 - k * 8, d * (8 + k * 3.6)); g.stroke(); } }, { scale: 1.5 });
++const wake = shelf((ep, night, dir) => stamp(`kielwasser${dir}`, ep, night, [-46, -46, 46, 46], (K, g) => { g.rotate((dir / DIRS) * TAU); g.lineCap = 'round'; const c = K.N(tone(K.pal.water2, '#ffffff', 0.6)); for (const d of [-1, 1]) for (let k = 0; k < 4; k++) { g.strokeStyle = rgba(c, 0.75 - k * 0.17); g.lineWidth = 2.2 - k * 0.35; g.beginPath(); g.moveTo(-12 - k * 8, d * (3 + k * 2.6)); g.quadraticCurveTo(-18 - k * 8, d * (4 + k * 3.4), -21 - k * 8, d * (8 + k * 3.6)); g.stroke(); } }, { scale: 1.5, wait: true }));
+ const FLEET = { stamm: ['einbaum', 'floss', 'einbaum'], mittel: ['kahn', 'fischer', 'kahn'], neu: ['faehre', 'ausflug', 'schwan', 'ausflug'] }, KNOTS = { einbaum: 10, floss: 4, kahn: 13, fischer: 3, faehre: 15, ausflug: 12, schwan: 6 };
+ export class Fleet {
+   // Rundkurse auf jedem größeren Gewässer: von einem Punkt mit viel freiem Wasser aus in alle Richtungen bis kurz vors Ufer
+@@ -265,7 +264,7 @@ export class Fleet {
+   }
+   at(l, a, o) { const N = l.r.length, u = (mod(a, TAU) / TAU) * N, i = Math.floor(u), f = u - i, w = f * f * (3 - 2 * f), r = (l.r[i % N] * (1 - w) + l.r[(i + 1) % N] * w) * l.k; o.x = l.x + Math.cos(a) * r; o.y = l.y + Math.sin(a) * r; o.r = r; return o; }
+   draw(c, state, info, dt, renderer) {
+-    const { view: v, night, epoch: ep, t } = info, n = night > 0.5, p = (this.p ??= {}), q = (this.q ??= {}); let left = info.lowFx ? 3 : MAX_BOATS; this.share.frame(info, left);
++    const { view: v, night, epoch: ep } = info, t = land.calm ? 0 : info.t, n = night > 0.5, p = (this.p ??= {}), q = (this.q ??= {}); let left = info.lowFx ? 3 : MAX_BOATS; this.share.frame(info, left);
+     for (const l of this.loops) {
+       if (!inBox(v, l.x, l.y, 250)) continue; const s = state.settlements[l.port], top = s ? topPart(renderer, state, s) : null, cult = top ? state.cults[top.cid] : null, party = s && s.feast > state.time;
+       for (const b of l.boats) {
+@@ -273,8 +272,8 @@ export class Fleet {
+         const reef = land.storm > 0.4 && b.kind === 'kahn', sail = b.kind === 'kahn' ? 0.35 + land.wind * 1.3 : 1, rest = land.calm ? 0 : reef || land.storm > 0.6 ? 0.1 : n && ep !== 'neu' && !party ? 0.12 : 1; b.v += (KNOTS[b.kind] * sail * rest - b.v) * Math.min(1, dt * 0.8);
+         this.at(l, b.a, p); b.a += (b.v * dt * b.dir) / Math.max(26, p.r); this.at(l, b.a + 0.06 * b.dir, q); const dx = q.x - p.x, dy = q.y - p.y; if (!inBox(v, p.x, p.y, -34)) continue; left--;
+         if (Math.abs(dx) > Math.abs(dy) * 0.12) b.flip = dx < 0; b.go += b.v * dt; const x = p.x, y = p.y, bob = land.calm ? 0 : Math.sin(t * 1.4 + b.ph) * (0.9 + land.wind);
+-        c.globalAlpha = b.on * clamp01(b.v / 6); if (b.v > 1) wake(ep, n, mod(Math.round((Math.atan2(dy, dx) / TAU) * DIRS), DIRS)).put(c, x, y + 2, b.kind === 'schwan' ? 0.6 : 1); c.globalAlpha = b.on;
+-        const [mx, my] = MAST[b.kind], X = x + (b.flip ? -mx : mx), Y = y + my + bob; boatArt(ep, n, b.kind, (b.kind === 'einbaum' ? Math.floor(b.go / 5) : Math.floor(t * 0.7 + b.ph)) & 1, b.flip, reef).put(c, x, y + bob);
++        c.globalAlpha = b.on * clamp01(b.v / 6); if (b.v > 1) { const d = mod(Math.round((Math.atan2(dy, dx) / TAU) * DIRS), DIRS); (b.wake = wake(d, ep, n, d) ?? b.wake)?.put(c, x, y + 2, b.kind === 'schwan' ? 0.6 : 1); } c.globalAlpha = b.on;
++        const [mx, my] = MAST[b.kind], X = x + (b.flip ? -mx : mx), Y = y + my + bob, f = (b.kind === 'einbaum' ? Math.floor(b.go / 5) : Math.floor(t * 0.7 + b.ph)) & 1; keep(b, boatArt(boatNr(b.kind, f, b.flip, reef), ep, n, b.kind, f, b.flip, reef))?.put(c, x, y + bob);
+         if (cult) { const L = cultLight(cult.color), d = land.dir, w = Math.sin(t * 4 + b.ph) * 1.2; c.strokeStyle = info.pal.shade; c.lineWidth = 1; c.beginPath(); c.moveTo(X, Y); c.lineTo(X, Y - 9); c.stroke(); c.fillStyle = L.deep; c.strokeStyle = L.core; c.lineWidth = 0.7; c.beginPath(); c.moveTo(X, Y - 9); c.lineTo(X + d * 10, Y - 6 + w); c.lineTo(X, Y - 3); c.closePath(); c.fill(); c.stroke(); }
+         if (night > 0.3 || party) { c.globalCompositeOperation = 'lighter'; const k = party ? 5 : 1; for (let i = 0; i < k; i++) glow(c, x + (k > 1 ? (i - 2) * 9 : (b.flip ? -14 : 14)), y - 12 - (k > 1 ? Math.abs(i - 2) * -2 + 10 : 0) + bob, 15, i % 2 && cult ? cultLight(cult.color).warm : LIGHT.flame, 0.35 + night * 0.45); glow(c, x, y + 7, 20, LIGHT.flame, night * 0.3); c.globalCompositeOperation = 'source-over'; if (k === 1) { c.fillStyle = LIGHT.flame; c.strokeStyle = '#6a4f3c'; c.lineWidth = 0.8; c.beginPath(); c.rect(x + (b.flip ? -15.4 : 12.6), y - 14 + bob, 2.8, 3.8); c.fill(); c.stroke(); } }
+         c.globalAlpha = 1;
+@@ -295,7 +294,7 @@ export function installWildlife(renderer) {
+ export function sheet(ep, night) {
+   const kinds = { stamm: ['langhals', 'eber', 'bock', 'ente', 'wolf'], mittel: ['schaf', 'hund', 'gans', 'storch', 'ente'], neu: ['fuchs', 'hund', 'ente'] }[ep], out = [], one = (kind, pose, small = 0, tint = 0) => { const B = BEAST[kind]; out.push(stamp(`${kind}${pose}${tint}${small}`, ep, night, B.box, (K, g, S) => B.draw(K, g, S, pose, B.tints[tint % B.tints.length], small), { scale: 3 })); };
+   for (const k of kinds) { for (const p of k === 'storch' ? [0, 1, 3, 5, 6] : [0, 1, 2, 3, 4]) one(k, p, 0, p % 3); if (k === 'eber' || k === 'ente') one(k, 1, 1); if (k === 'schaf') one(k, 0, 3); }
+-  for (const b of new Set(FLEET[ep])) for (const f of [0, 1]) out.push(boatArt(ep, night, b, f, false, false)); if (ep === 'mittel') out.push(boatArt(ep, night, 'kahn', 0, true, true));
+-  if (ep === 'neu') for (let v = 0; v < 5; v++) for (const d of [0, 3, 6, 12]) out.push(car(night, v, d)); if (ep === 'mittel') for (let v = 0; v < 3; v++) out.push(cart(night, v, v & 1, false)); if (ep === 'stamm') out.push(pack(night, 0, 0, false), pack(night, 1, 1, true));
++  for (const b of new Set(FLEET[ep])) for (const f of [0, 1]) out.push(boatArt(boatNr(b, f, false, false), ep, night, b, f, false, false)); if (ep === 'mittel') out.push(boatArt(boatNr('kahn', 0, true, true), ep, night, 'kahn', 0, true, true));
++  if (ep === 'neu') for (let v = 0; v < 5; v++) for (const d of [0, 3, 6, 12]) out.push(car(v * DIRS + d, ep, night, v, d)); if (ep === 'mittel') for (let v = 0; v < 3; v++) out.push(cart((v * 2 + (v & 1)) * 2, ep, night, v, v & 1, false)); if (ep === 'stamm') out.push(pack(0, ep, night, 0, 0, false), pack(7, ep, night, 1, 1, true));
+   return out;
+ }

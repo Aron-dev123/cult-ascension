@@ -1,5 +1,175 @@
+diff --git a/src/ui/figure.js b/src/ui/figure.js
+index c17f071..123b82d 100644
+--- a/src/ui/figure.js
++++ b/src/ui/figure.js
+@@ -1,23 +1,27 @@
+ // Große Papierfiguren für Titel, Duell, Gründung, Sieg und Niederlage: Anführer und Jünger.
+-// Lehre = Kopfbedeckung, Umhang und Beigabe; Haltung = Arme. Jede Figur wird einmal gebacken
+-// und liegt danach als Hintergrundbild hinter einer CSS-Klasse (figClass).
++// Lehre = Kopfbedeckung, Umhang und Beigabe; Haltung = Arme; Epoche = Gewand (Fransenponcho über Bast, Robe mit
++// Goldsaum, Mantel über Anzug oder Straßenkleidung). Jede Figur wird einmal gebacken und liegt danach als
++// Hintergrundbild hinter einer CSS-Klasse (figClass).
+ import { PALETTES, cultLight, tone, rgba } from '../render/palette.js';
+ import { TAU, bake, makeCanvas, piece, P, poly, shadow, noShadow, texture } from '../render/paper.js';
+ import { disc, hole } from '../render/patterns.js';
++import { hash2 } from '../core/rng.js';
+ import { ICONS } from './icons.js';
+ 
+ export const FIG = { w: 280, h: 312, foot: 284 };       // Bildfläche; Füße stehen bei y = foot
+ const SKIN = ['#f1dcc3', '#d8ae8a', '#c08c68', '#9a6b50', '#f4e4d0', '#cf9f7c', '#a97a5a'];
+ const TEX = { stamm: 'faser', mittel: 'buetten', neu: 'wellpappe' };
++// Neuzeit unter dem Mantel: Anzug je Lehre, bei Glut, Fest und Jüngern Pullover und Turnschuhe
++const SUIT = { wurzel: '#6a6d5e', weg: '#7b6b5b', schleier: '#3d4356', waage: '#555c6b' }, STREET = { top: '#ddd7ca', leg: '#5c6675', shoe: '#efece4' };
+ 
+-const POSE = {   // [rechte Hand, linke Hand, Neigung in Grad]
+-  ruhe: [[52, -84], [-46, -76], 0], schlag: [[62, -186], [-56, -100], 7], schild: [[20, -96], [-22, -104], -3],
+-  zeichen: [[64, -178], [-64, -178], 0], goettlich: [[86, -138], [-86, -138], 0], faellt: [[56, -42], [-60, -52], 20],
++const POSE = {   // [rechte Hand, linke Hand, Neigung in Grad, Neigung und Rücken der Beigabe, Rücken der Figur]: nichts darf aus der Bildfläche ragen
++  ruhe: [[52, -84], [-46, -76], 0], schlag: [[52, -190], [-56, -100], 7, 0.26, 0, -13], schild: [[20, -96], [-22, -104], -3],
++  zeichen: [[64, -178], [-64, -178], 0], goettlich: [[86, -138], [-86, -138], 0, 0.02, -13], faellt: [[52, -44], [-60, -52], 20, 0.2, 0, -26],
+ };
+ 
+ export function paintFigure(g, S, { epoch = 'stamm', cult, tier = 0, pose = 'ruhe', trait = null, skin = null }) {
+   const pal = PALETTES[epoch], L = cultLight(cult.color), doc = trait ? null : cult.doctrine || 'weg', tex = texture(g, TEX[epoch], 0.5);
+-  const [R, Lh, lean] = POSE[pose] || POSE.ruhe, face = SKIN[(skin ?? cult.id * 3 + (cult.sigil?.shape ?? 0)) % SKIN.length];
++  const [R, Lh, lean, tilt = 0.08, inset = 0, back = 0] = POSE[pose] || POSE.ruhe, face = SKIN[(skin ?? cult.id * 3 + (cult.sigil?.shape ?? 0)) % SKIN.length];
+   const cut = (path, col, lift = 3.4, o = {}) => piece(g, S, path, col, { lift, shade: pal.shade, a: 0.5, edge: 1, ...o });
+   const glow = (path, b = 10, col = L.core) => { shadow(g, S, 0, 0, b, L.paper, 1); g.fillStyle = col; g.fill(path); noShadow(g); };
+   const punch = (path) => { g.save(); g.translate(-0.8, -1); g.fillStyle = L.cut; g.fill(path); g.restore(); glow(path, 5); };
+@@ -25,7 +29,7 @@ export function paintFigure(g, S, { epoch = 'stamm', cult, tier = 0, pose = 'ruh
+   const robe = { out: tint(0.36) ?? L.dark, mid: tint(0.2) ?? L.deep, in: tint(0.04) ?? L.paper };
+ 
+   // Bodenschatten
+-  g.save(); g.translate(6, 2); g.scale(1, 0.24); g.fillStyle = rgba('#120a22', 0.55); shadow(g, S, 0, 0, 14, '#120a22', 0.6); g.beginPath(); g.arc(0, 0, 58, 0, TAU); g.fill(); noShadow(g); g.restore();
++  g.save(); g.translate(back, 0); g.save(); g.translate(6, 2); g.scale(1, 0.24); g.fillStyle = rgba('#120a22', 0.55); shadow(g, S, 0, 0, 14, '#120a22', 0.6); g.beginPath(); g.arc(0, 0, 58, 0, TAU); g.fill(); noShadow(g); g.restore();
+   g.save(); g.rotate((lean * Math.PI) / 180);
+ 
+   // Rang: Scheiben hinter dem Kopf
+@@ -38,12 +42,16 @@ export function paintFigure(g, S, { epoch = 'stamm', cult, tier = 0, pose = 'ruh
+     disc(cult, 52, { inner: 0.4, k: 0.86, scale: 2 }).put(g, 0, y, 0);
+   }
+ 
+-  // Ärmel: vom Ansatz zur Hand breiter werdend, Hand als Scheibe
++  // Ärmel: vom Ansatz zur Hand breiter werdend, Hand als Scheibe. Ausgefranst, mit Goldborte oder mit Hemdmanschette
+   const arm = (d, [hx, hy], col) => {
+-    const sx = d * 22, sy = -134, a = Math.atan2(hy - sy, hx - sx), l = Math.hypot(hx - sx, hy - sy), c = Math.cos(a), s = Math.sin(a), at = (u, v) => [sx + c * u - s * v, sy + s * u + c * v];
++    const sx = d * 22, sy = -134, a = Math.atan2(hy - sy, hx - sx), l = Math.hypot(hx - sx, hy - sy), c = Math.cos(a), s = Math.sin(a), at = (u, v) => [sx + c * u - s * v, sy + s * u + c * v], w = { stamm: 17, mittel: 21, neu: 12.5 }[epoch];
+     cut(P((p) => p.arc(...at(l + 4, 0), 8.6, 0, TAU)), face, 2.4);
+-    cut(P((p) => { p.moveTo(...at(-6, -9)); p.quadraticCurveTo(...at(l * 0.5, -12), ...at(l - 2, -17)); p.quadraticCurveTo(...at(l + 5, 0), ...at(l - 2, 17)); p.quadraticCurveTo(...at(l * 0.5, 11), ...at(-6, 10)); p.closePath(); }), col, 3.6, { tex });
+-    const e = new Path2D(); for (let k = -2; k <= 2; k++) hole(e, 'punkt', ...at(l - 7, k * 6), 1.5, 0); punch(e);
++    if (epoch === 'neu') { cut(P((p) => poly(p, [at(l - 6, -9), at(l + 1.5, -9), at(l + 1.5, 9), at(l - 6, 9)])), '#f4f1e8', 1.6); cut(P((p) => poly(p, [at(-6, -10), at(l - 6, -w), at(l - 3, -w + 3), at(l - 3, w - 3), at(l - 6, w), at(-6, 11)])), col, 3.6, { tex }); }
++    else {
++      const sleeve = (e, q) => P((p) => { p.moveTo(...at(-6, -9)); p.quadraticCurveTo(...at(l * 0.5, -12), ...at(l - 2 - e, -w)); if (q) for (let k = 1; k < 9; k++) p.lineTo(...at(l + (k % 2 ? 4.5 : -3), -w + (k / 9) * 2 * w)); else p.quadraticCurveTo(...at(l + 5 - e, 0), ...at(l - 2 - e, w)); p.lineTo(...at(l - 2 - e, w)); p.quadraticCurveTo(...at(l * 0.5, 11), ...at(-6, 10)); p.closePath(); });
++      if (epoch === 'mittel') cut(sleeve(0), pal.gilt, 3.6, { tex }); cut(sleeve(epoch === 'mittel' ? 4.5 : 0, epoch === 'stamm'), col, epoch === 'mittel' ? 0.8 : 3.6, { tex });
++    }
++    const e = new Path2D(); for (let k = -2; k <= 2; k++) hole(e, 'punkt', ...at(l - (epoch === 'mittel' ? 11 : 8), (k * w) / 2.9), 1.5, 0); punch(e);
+   };
+   const hem = (w, top, bot, n, wob) => P((p) => {
+     p.moveTo(-w * 0.3, top); p.lineTo(w * 0.3, top); p.quadraticCurveTo(w * 0.72, top + (bot - top) * 0.35, w, bot);
+@@ -53,6 +61,12 @@ export function paintFigure(g, S, { epoch = 'stamm', cult, tier = 0, pose = 'ruh
+     }
+     p.quadraticCurveTo(-w * 0.72, top + (bot - top) * 0.35, -w * 0.3, top); p.closePath();
+   });
++  // Stammeszeit: Saum in Fransen geschnitten
++  const fringe = (w, top, bot, n, len) => P((p) => {
++    p.moveTo(-w * 0.3, top); p.lineTo(w * 0.3, top); p.quadraticCurveTo(w * 0.72, top + (bot - top) * 0.35, w, bot);
++    for (let k = n; k > 0; k--) { const x = (q) => -w + (q / n) * 2 * w, l = len * (0.7 + hash2(n, k, 3) * 0.5), sag = Math.sin((k / n) * Math.PI) * 3; p.lineTo(x(k) - 0.6, bot + sag + l); p.lineTo(x(k - 0.8), bot + sag + l * 0.92); p.lineTo(x(k - 0.9), bot + sag); }
++    p.lineTo(-w, bot); p.quadraticCurveTo(-w * 0.72, top + (bot - top) * 0.35, -w * 0.3, top); p.closePath();
++  });
+ 
+   // Umhang hinter dem Körper
+   if (doc === 'wurzel') cut(hem(78, -146, -8, 9, 5), tone('#7c8f62', L.dark, 0.35), 6, { tex });
+@@ -62,20 +76,47 @@ export function paintFigure(g, S, { epoch = 'stamm', cult, tier = 0, pose = 'ruh
+   if (pose !== 'schild') { if (trait) sign(R); else prop(R, true); }
+   for (const [d, h] of behind) arm(d, h, robe.mid);
+ 
+-  // Gewand: drei Bögen, Licht im Spalt
+-  const wide = doc === 'glut' ? 0.86 : 1;
+-  cut(hem(60 * wide, -148, -4, 8, 6), robe.out, 5, { tex });
+-  cut(hem(48 * wide, -150, -18, 7, 6), robe.mid, 4, { tex });
+-  if (doc === 'waage') { g.save(); g.beginPath(); g.rect(0, -170, 90, 190); g.clip(); cut(hem(48, -150, -18, 7, 6), pal.house, 0, { tex }); g.restore(); }
+-  cut(hem(33 * wide, -152, -34, 5, 5), trait ? robe.in : L.paper, 3.4, { tex });
++  // Gewand: Bögen übereinander, Licht im Spalt. half = rechte Hälfte in Papierweiß (Waage)
++  const wide = doc === 'glut' ? 0.86 : 1, half = (draw) => { if (doc !== 'waage') return; g.save(); g.beginPath(); g.rect(0, -170, 90, 190); g.clip(); draw(pal.house); g.restore(); };
++  const shaft = (bot, n) => {
++    if (trait) return; glow(P((p) => { p.moveTo(-1.5, -140); p.lineTo(1.5, -140); p.lineTo(8, bot); p.quadraticCurveTo(0, bot + 6, -8, bot); p.closePath(); }), 12);
++    const v = new Path2D(); for (let k = 0; k < n; k++) for (const d of [-1, 1]) hole(v, 'schlitz', d * (12 + k * 1.7), -122 + k * 15, 1.9, Math.PI / 2 - d * 0.25); punch(v);
++  };
++  if (epoch === 'stamm') {   // Bastkleid mit gewebter Borte, darüber der Poncho in Kultfarbe
++    const bast = trait ? robe.in : '#d6bd96'; for (const d of [-1, 1]) { cut(P((p) => p.ellipse(d * 17, -3, 10, 5, 0, 0, TAU)), face, 1.6); cut(P((p) => p.rect(d * 17 - 2.4, -8, 4.8, 8)), '#8d6b4c', 0.8); }
++    cut(fringe(56 * wide, -148, -19, 17, 11), bast, 5, { tex }); cut(P((p) => poly(p, [[-53 * wide, -31], [53 * wide, -31], [55 * wide, -22], [-55 * wide, -22]])), trait ? L.deep : robe.mid, 0.8); punch(P((p) => { for (let k = -6; k <= 6; k++) hole(p, 'schlitz', k * 7.8 * wide, -26.5, 1.4, k % 2 ? 0.6 : -0.6); }));
++    cut(fringe(55 * wide, -149, -50, 15, 12), robe.out, 4, { tex }); cut(fringe(47 * wide, -150, -62, 13, 12), robe.mid, 4, { tex }); half((c) => cut(fringe(47, -150, -62, 13, 12), c, 0, { tex }));
++    cut(fringe(26 * wide, -152, -74, 7, 10), trait ? robe.in : L.paper, 3.2, { tex }); shaft(-76, 4);
++  } else if (epoch === 'mittel') {   // bodenlange Robe mit Goldsäumen und Gürtel
++    const trim = (w, top, bot, n, wob, col, lift) => { cut(hem(w, top, bot, n, wob), pal.gilt, lift, { tex }); cut(hem(w - 1, top, bot - 5, n, wob), col, 0.6, { tex }); };
++    trim(63 * wide, -148, -3, 11, 3, robe.out, 5); trim(50 * wide, -150, -18, 9, 3, robe.mid, 4); half((c) => cut(hem(49, -150, -23, 9, 3), c, 0, { tex }));
++    cut(hem(31 * wide, -152, -30, 5, 4), trait ? robe.in : L.paper, 3.2, { tex }); shaft(-34, 6);
++    cut(P((p) => { p.moveTo(-28 * wide, -103); p.quadraticCurveTo(0, -97, 28 * wide, -103); p.lineTo(31 * wide, -94); p.quadraticCurveTo(0, -87, -31 * wide, -94); p.closePath(); }), '#6c584b', 1.8); cut(P((p) => poly(p, [[7, -94], [14, -95], [16, -56], [12, -51], [8, -56]])), '#6c584b', 1.6); cut(P((p) => { p.rect(4, -101, 13, 12); p.rect(8, -97.5, 5, 5); }), pal.gilt, 1.2);
++  } else {   // offener Mantel in Kultfarbe über Anzug oder Straßenkleidung, gerade geschnitten
++    const casual = trait || doc === 'glut' || doc === 'fest', lang = doc === 'glut' ? -58 : -14, w = doc === 'glut' ? 45 : 57, suit = SUIT[doc] ?? STREET.top, leg = casual ? STREET.leg : tone(suit, pal.shade, 0.25);
++    cut(P((p) => poly(p, [[-18, -148], [18, -148], [38, -104], [w, lang - 6], [w - 6, lang], [6 - w, lang], [-w, lang - 6], [-38, -104]])), robe.out, 5, { tex });
++    for (const d of [-1, 1]) { cut(P((p) => poly(p, [[d * 27, -72], [0, -72], [d * 4, -7], [d * 23, -7]])), d > 0 ? tone(leg, pal.shade, 0.2) : leg, 2.4); cut(P((p) => poly(p, [[d * 4, -10], [d * 22, -10], [d * 30, -5], [d * 30, 0], [d * 4, 0]])), casual ? STREET.shoe : '#2a2d38', 1.8); }
++    cut(P((p) => poly(p, [[-26, -147], [26, -147], [28, -104], [32, -66], [28, -62], [-28, -62], [-32, -66], [-28, -104]])), suit, 3); half((c) => cut(P((p) => poly(p, [[0, -147], [26, -147], [28, -104], [32, -66], [28, -62], [0, -62]])), c, 0));
++    if (casual) { cut(P((p) => poly(p, [[-17, -88], [17, -88], [22, -72], [22, -68], [-22, -68], [-22, -72]])), tone(suit, pal.shade, 0.14), 1.4); cut(P((p) => p.rect(-29, -66, 58, 5)), tone(suit, pal.shade, 0.26), 0.6); if (!trait) { glow(P((p) => poly(p, [[-2, -140], [2, -140], [3, -92], [-3, -92]])), 9); } }
++    else {
++      cut(P((p) => poly(p, [[-13, -150], [13, -150], [0, -92]])), '#f7f4ea', 0.8); glow(P((p) => poly(p, [[-4, -141], [4, -141], [2.6, -134], [6, -106], [0, -97], [-6, -106], [-2.6, -134]])), 11);
++      for (const d of [-1, 1]) cut(P((p) => poly(p, [[d * 10, -150], [d * 22, -140], [d * 20, -124], [d * 24, -120], [0, -90], [0, -95]])), tone(suit, '#fffdf6', d < 0 ? 0.22 : 0.1), 1.6); g.fillStyle = L.warm; g.beginPath(); for (const v of [-84, -74]) { g.moveTo(2, v); g.arc(0, v, 2, 0, TAU); } g.fill();
++    }
++    const v = new Path2D(); for (const d of [-1, 1]) { const panel = P((p) => poly(p, [[d * 9, -151], [d * 26, -147], [d * 41, -106], [d * (w - 1), lang - 8], [d * (w - 7), lang - 2], [d * (w * 0.46), lang - 2], [d * 21, -84], [d * 16, -112]])); cut(panel, doc === 'waage' && d > 0 ? pal.house : robe.mid, 3.4, { tex }); for (let k = 0, n = doc === 'glut' ? 4 : 7; k < n; k++) { const t = k / (n - 1); hole(v, 'schlitz', d * (23 + t * (w * 0.46 - 17)), -112 + t * (lang + 98), 1.9, Math.PI / 2 - d * 0.2); } } if (!trait) punch(v);
++  }
+   if (trait) cut(P((p) => poly(p, [[-26, -140], [-12, -146], [34, -58], [22, -48]])), L.paper, 2.6);
+-  else { glow(P((p) => { p.moveTo(-1.5, -140); p.lineTo(1.5, -140); p.lineTo(8, -36); p.quadraticCurveTo(0, -30, -8, -36); p.closePath(); }), 12); const v = new Path2D(); for (let k = 0; k < 6; k++) for (const d of [-1, 1]) hole(v, 'schlitz', d * (12 + k * 1.7), -122 + k * 15, 1.9, Math.PI / 2 - d * 0.25); punch(v); }
+   if (doc === 'fest') for (let k = 0; k < 7; k++) { const x = -39 + k * 13, y = -112 + Math.cos((k - 3) * 0.5) * 16; cut(P((p) => poly(p, [[x - 6, y], [x + 6, y], [x, y + 14]])), [L.warm, '#fbf1df', L.deep][k % 3], 1.8); }
+ 
+   arm(-1, Lh, robe.mid);
+ 
+-  // Kragen
+-  cut(P((p) => { p.moveTo(-34, -132); p.quadraticCurveTo(-20, -156, 0, -156); p.quadraticCurveTo(20, -156, 34, -132); p.quadraticCurveTo(18, -138, 0, -120); p.quadraticCurveTo(-18, -138, -34, -132); p.closePath(); }), trait ? L.deep : tone(L.warm, L.paper, 0.4), 3);
++  // Kragen: Perlenschnur, Schulterkragen mit Zaddeln oder hochgestellter Mantelkragen
++  const ruff = trait ? L.deep : tone(L.warm, L.paper, 0.4);
++  if (epoch === 'neu') for (const d of [-1, 1]) cut(P((p) => poly(p, [[d * 5, -158], [d * 23, -153], [d * 33, -132], [d * 28, -124], [d * 17, -120], [d * 8, -140]])), d > 0 ? tone(ruff, L.deep, 0.22) : ruff, 2.6);
++  else if (epoch === 'mittel') cut(P((p) => { p.moveTo(-38, -128); p.quadraticCurveTo(-24, -157, 0, -157); p.quadraticCurveTo(24, -157, 38, -128); for (let k = 6; k > 0; k--) { const x = (q) => -38 + (q / 6) * 76, y = (q) => -128 + Math.sin((q / 6) * Math.PI) * 13; p.quadraticCurveTo(x(k - 0.5), y(k - 0.5) + 11, x(k - 1), y(k - 1)); } p.closePath(); }), ruff, 3, { light: pal.gilt, dark: pal.gilt });
++  else {
++    cut(P((p) => { p.moveTo(-34, -132); p.quadraticCurveTo(-20, -156, 0, -156); p.quadraticCurveTo(20, -156, 34, -132); p.lineTo(26, -133); p.lineTo(20, -124); p.lineTo(13, -129); p.lineTo(5, -118); p.lineTo(-3, -126); p.lineTo(-10, -119); p.lineTo(-17, -129); p.lineTo(-25, -125); p.closePath(); }), ruff, 3);
++    for (let k = -3; k <= 3; k++) cut(P((p) => p.arc(k * 6.4, -112 - k * k * 1.9, k ? 3 : 4.6, 0, TAU)), k ? '#8d6b4c' : '#fbf4e4', 1.2);
++  }
+ 
+   // Kopf
+   const hy = -168;
+@@ -121,7 +162,7 @@ export function paintFigure(g, S, { epoch = 'stamm', cult, tier = 0, pose = 'ruh
+     for (let q = 0; q < 2; q++) for (let k = 0; k < n; k++) { const a = -Math.PI / 2 + (k - (n - 1) / 2) * (pose === 'zeichen' ? 0.27 : 0.2), r = r0 + q * 13; hole(v, q ? 'punkt' : 'keil', Math.cos(a) * r, -166 + Math.sin(a) * r, q ? 2 : 3.2, a); }
+     punch(v);
+   }
+-  g.restore();
++  g.restore(); g.restore();
+ 
+   // Schild des Jüngers mit dem Zeichen seiner Begabung
+   function sign([x, y]) {
+@@ -131,8 +172,8 @@ export function paintFigure(g, S, { epoch = 'stamm', cult, tier = 0, pose = 'ruh
+   }
+   // Beigabe der Lehre in der rechten Hand
+   function prop([x, y]) {
+-    const up = pose === 'schlag' ? 0.5 : pose === 'faellt' ? 1.3 : 0.08, wood = '#8d6b4c';
+-    g.save(); g.translate(x + 3, y); g.rotate(up);
++    const up = tilt, wood = '#8d6b4c';
++    g.save(); g.translate(x + 3 + inset, y); g.rotate(up);
+     const stick = (a, b, w = 5) => cut(P((p) => p.rect(-w / 2, a, w, b - a)), wood, 2.2);
+     if (doc === 'wurzel') { stick(-74, 46, 6); for (let k = 0; k < 7; k++) { const d = k % 2 ? 1 : -1, ly = -70 + k * 12, c = Math.cos(-0.6), s = Math.sin(-0.6), at = (u, v) => [d * (c * u - s * v), ly + s * u + c * v]; cut(P((p) => { p.moveTo(...at(0, 0)); p.quadraticCurveTo(...at(12, -9), ...at(25, 0)); p.quadraticCurveTo(...at(12, 9), ...at(0, 0)); p.closePath(); }), k === 2 || k === 5 ? L.warm : '#8ea676', 1.8); } }
+     if (doc === 'glut') { stick(-36, 46, 7); cut(P((p) => poly(p, [[-11, -48], [11, -48], [7, -28], [-7, -28]])), tone('#6a4a3c', L.cut, 0.3), 2); const fl = (k) => P((p) => { p.moveTo(0, -48 - 52 * k); p.bezierCurveTo(5 * k, -48 - 28 * k, 21 * k, -48 - 20 * k, 17 * k, -48 - 6 * k); p.quadraticCurveTo(12 * k, -46, 0, -46); p.quadraticCurveTo(-12 * k, -46, -17 * k, -48 - 6 * k); p.bezierCurveTo(-20 * k, -48 - 22 * k, -4 * k, -48 - 26 * k, 0, -48 - 52 * k); }); glow(fl(1), 16, L.paper); glow(fl(0.72), 6, L.warm); glow(fl(0.42), 4, '#fffef4'); }
+@@ -159,8 +200,9 @@ export function folk(epoch, color, k = 0) {
+   const pal = PALETTES[epoch], L = cultLight(color), o = { shade: pal.shade, edge: 0.35 }, base = [tone(L.deep, L.dark, 0.35), L.paper, tone(L.deep, L.dark, 0.6), L.deep][k % 4];
+   const f = bake(12, 15, 5, (g, S) => {
+     for (const d of [-1, 1]) { piece(g, S, P((p) => p.arc(d * 7.4, -9.4, 1.5, 0, TAU)), SKIN[k % 4], { lift: 0.5, ...o }); piece(g, S, P((p) => poly(p, [[d * 1.4, -3.4], [d * 6, -9.4], [d * 8.6, -7.6], [d * 4.2, 1]])), tone(base, '#fff4d0', 0.16), { lift: 0.8, ...o }); }
+-    piece(g, S, P((p) => { p.moveTo(-1.8, -4.4); p.lineTo(1.8, -4.4); p.quadraticCurveTo(4.4, 0, 5.2, 7); for (let q = 4; q > 0; q--) p.quadraticCurveTo(-5.2 + (q - 0.5) * 2.6, 9, -5.2 + (q - 1) * 2.6, 7); p.quadraticCurveTo(-4.4, 0, -1.8, -4.4); p.closePath(); }), base, { lift: 1.2, ...o });
+-    g.fillStyle = L.core; g.beginPath(); g.moveTo(0, -3); g.lineTo(1.4, 5.6); g.lineTo(-1.4, 5.6); g.fill();
++    if (epoch === 'neu') for (const d of [-1, 1]) piece(g, S, P((p) => poly(p, [[0, 2], [d * 3.4, 2], [d * 3.2, 8.4], [d * 0.7, 8.4]])), k % 2 ? '#5c6675' : '#4a4d5a', { lift: 0.8, ...o });
++    piece(g, S, P((p) => { p.moveTo(-1.8, -4.4); p.lineTo(1.8, -4.4); if (epoch === 'neu') { p.lineTo(3.4, -2.6); p.lineTo(4.4, 4.2); p.lineTo(-4.4, 4.2); p.lineTo(-3.4, -2.6); } else { p.quadraticCurveTo(4.4, 0, 5.2, 7); for (let q = 4; q > 0; q--) if (epoch === 'stamm') { p.lineTo(-5.2 + (q - 0.5) * 2.6, 8.8); p.lineTo(-5.2 + (q - 1) * 2.6, 6.6); } else p.quadraticCurveTo(-5.2 + (q - 0.5) * 2.6, 9, -5.2 + (q - 1) * 2.6, 7); p.quadraticCurveTo(-4.4, 0, -1.8, -4.4); } p.closePath(); }), base, { lift: 1.2, ...o });
++    g.fillStyle = L.core; g.beginPath(); g.moveTo(0, -3); g.lineTo(1.4, epoch === 'neu' ? 3.6 : 5.6); g.lineTo(-1.4, epoch === 'neu' ? 3.6 : 5.6); g.fill();
+     piece(g, S, P((p) => p.arc(0, -7, 3.1, 0, TAU)), SKIN[k % 4], { lift: 0.8, ...o });
+     piece(g, S, P((p) => { p.arc(0, -7.4, 3.3, Math.PI, TAU); p.quadraticCurveTo(0, -9.4, -3.3, -7.4); p.closePath(); }), k % 2 ? '#4a3340' : tone(base, L.warm, 0.4), { lift: 0.4, ...o });
+   });
 diff --git a/src/ui/papertown.js b/src/ui/papertown.js
-index ba24b6e..896aa46 100644
+index ba24b6e..e082983 100644
 --- a/src/ui/papertown.js
 +++ b/src/ui/papertown.js
 @@ -2,7 +2,7 @@
@@ -11,7 +181,7 @@ index ba24b6e..896aa46 100644
  import { hole } from '../render/patterns.js';
  
  const nightTone = (pal, c, k = 0.7) => tone(c, pal.night, k);
-@@ -183,3 +183,82 @@ export const treeSprites = (epoch) => once('t' + epoch, () => {
+@@ -183,3 +183,100 @@ export const treeSprites = (epoch) => once('t' + epoch, () => {
    }
    return out;
  });
@@ -94,11 +264,45 @@ index ba24b6e..896aa46 100644
 +    for (const [dx, w, h, st, c, t, q] of [[-150, 40, 92, 1, '#c09a6a', 'wellpappe', 11], [-98, 44, mitte ? 142 : 84, 1, '#d6d3c8', 'zeitung', 9], [-38, 30, 74, 0, '#a9adb5', 'raster', 6], [40, 34, 90, 0, '#c8a273', 'wellpappe', 8], [92, 42, mitte ? 120 : 76, 1, '#b5b8be', 'raster', 13], [148, 40, 100, 1, '#d6d3c8', 'zeitung', 15]]) if (!mitte || Math.abs(dx) > 60) H(dx, w, h, st, c, t, q);
 +  }
 +}
++
++// Bühnentechnik der Neuzeit. Gitterträger zwischen zwei Punkten (senkrecht oder waagerecht), b = Tiefe, k = Stärke der Streben
++export function traverse(g, S, x0, y0, x1, y1, b, col, k = 1) {
++  const up = x0 === x1, l = up ? y1 - y0 : x1 - x0, at = (u, v) => (up ? [x0 + v, y0 + u] : [x0 + u, y0 + v]), o = { shade: PALETTES.neu.shade, lift: 3 * k, a: 0.45, edge: 0.7 * k };
++  const bar = ([a, e], [f, h], w) => { const n = Math.hypot(f - a, h - e), nx = (-(h - e) / n) * w * 0.5 * k, ny = ((f - a) / n) * w * 0.5 * k; return [[a + nx, e + ny], [f + nx, h + ny], [f - nx, h - ny], [a - nx, e - ny]]; }, n = Math.round(l / b);
++  piece(g, S, P((p) => { for (let q = 0; q < n; q++) poly(p, bar(at((q * l) / n, q % 2 ? -b / 2 : b / 2), at(((q + 1) * l) / n, q % 2 ? b / 2 : -b / 2), 2.6)); }), col, o);
++  for (const v of [-b / 2, b / 2]) piece(g, S, P((p) => poly(p, bar(at(0, v), at(l, v), 4))), tone(col, '#c9d2dc', 0.18), o);
++}
++// Scheinwerfer mit Blendenklappen, a = Neigung aus der Senkrechten, k = Größe, licht = Farbe oder null
++export function lampe(g, S, x, y, a, k, col, licht) {
++  const o = { shade: PALETTES.neu.shade, lift: 2.4, a: 0.45, edge: 0.7, light: tone(col, '#dfe7f0', 0.6) }; g.save(); g.translate(x, y); g.rotate(a); g.scale(k, k);
++  for (const q of [[[-2, -9], [2, -9], [2, 1], [-2, 1]], [[-9, 0], [9, 0], [12, 22], [-12, 22]], [[-12, 21], [-20, 31], [-17, 33], [-9, 23]], [[12, 21], [20, 31], [17, 33], [9, 23]]]) piece(g, S, P((p) => poly(p, q)), col, o);
++  if (licht) shadow(g, S, 0, 0, 12, licht, 1); g.fillStyle = licht ? '#fffdf0' : tone(col, '#dfe7f0', 0.4); g.beginPath(); g.ellipse(0, 22, 10.5, 3.6, 0, 0, TAU); g.fill(); noShadow(g); g.restore();
++}
++// Lichtkegel aus Transparentpapier von (x, y) auf die Breite 2r bei (u, v)
++export function kegel(g, x, y, u, v, b, r, a = 0.4) { const q = g.createLinearGradient(0, y, 0, v); q.addColorStop(0, rgba('#fffbe6', a)); q.addColorStop(1, rgba('#fffbe6', a * 0.25)); g.fillStyle = q; g.beginPath(); g.moveTo(x - b, y); g.lineTo(x + b, y); g.lineTo(u + r, v); g.lineTo(u - r, v); g.fill(); }
++// Gerissener Kreis um die Lampe (Himmel der Stammeszeit)
++export const ringriss = (x, y, r, seed) => P((p) => { for (let k = 0; k < 150; k++) { const a = (k / 150) * TAU, q = r * (1 + (hash2(seed, k, 1) - 0.5) * 0.03 + Math.sin(a * 5 + seed) * 0.02); k ? p.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q) : p.moveTo(x + q, y); } p.closePath(); });
+diff --git a/src/ui/skin.js b/src/ui/skin.js
+index 5b5bc9d..2249feb 100644
+--- a/src/ui/skin.js
++++ b/src/ui/skin.js
+@@ -115,7 +115,10 @@ export function applySkin(epoch) {
+   const soft = makeCanvas(256, 256), sg = soft.getContext('2d'); sg.globalAlpha = epoch === 'neu' ? 0.34 : 0.8; sg.fillStyle = texture(sg, M.tex, 1); sg.fillRect(0, 0, 256, 256); set('--soft', bg(soft));
+   ['a', 'b', 'c'].forEach((k, i) => set(`--cut-${k}`, clip(epoch, 21 + i)));
+   set('--cut-h', head(epoch));
+-  set('--front', M.front); set('--mid', M.mid); set('--back', M.back); set('--sheet', pal.paper); set('--sheet2', tone(pal.paper, pal.land2, 0.4)); set('--ink', pal.ink); set('--ink2', tone(pal.ink, pal.paper, 0.2));
++  // Unterbogen der Karten: In der Neuzeit läuft die runde Stanzung am Rand durch beide Bögen, einen Hauch enger, damit der untere als Kante stehen bleibt
++  const under = tone(pal.paper, pal.land2, 0.4), punch = (x, y) => `radial-gradient(circle 6px at ${x} calc(50% ${y}px), transparent 5.6px, ${under} 6px)`;
++  set('--under', epoch === 'neu' ? `${punch('-3px', '- 5.7')} 0 0 / 50.2% 100% no-repeat, ${punch('calc(100% + 3px)', '- 3.3')} 100% 0 / 50.2% 100% no-repeat` : under);
++  set('--front', M.front); set('--mid', M.mid); set('--back', M.back); set('--sheet', pal.paper); set('--sheet2', under); set('--ink', pal.ink); set('--ink2', tone(pal.ink, pal.paper, 0.2));
+ }
+ 
+ export const epochClass = (epoch) => imageClass(`strip-${epoch}`, () => epochStrip(epoch, LAMP));
 diff --git a/src/ui/stage.js b/src/ui/stage.js
-index d9ccb00..6cc8d96 100644
+index d9ccb00..4c5ad52 100644
 --- a/src/ui/stage.js
 +++ b/src/ui/stage.js
-@@ -1,44 +1,127 @@
+@@ -1,52 +1,124 @@
 -// Kleine Leuchtkasten-Bühnen für Duell, Sieg, Niederlage und Gründung: Himmel aus Licht,
 -// gelochte Sonne, Hügel, Häuser, Gläubige und Kulissen. Wird je Stimmung einmal gebacken.
 -import { PALETTES, cultLight, rgba, tone } from '../render/palette.js';
@@ -112,7 +316,7 @@ index d9ccb00..6cc8d96 100644
 +import { HOLE_KIND, disc, hole, patternOf } from '../render/patterns.js';
  import { hash2 } from '../core/rng.js';
 -import { HOUSE, treeSprites } from './papertown.js';
-+import { HOUSE, KULISSE, baum, bogen, ferne, kante } from './papertown.js';
++import { HOUSE, KULISSE, baum, bogen, ferne, kante, kegel, lampe, ringriss, traverse } from './papertown.js';
  import { folk, imageClass } from './figure.js';
  import { MAT } from './skin.js';
  
@@ -123,7 +327,6 @@ index d9ccb00..6cc8d96 100644
 -};
 -const W = 760, H = 460, D = 1.5;
 +const W = 760, H = 460, D = 1.5, CX = W / 2, SUN = H * 0.44, AT = [-12, -12, W + 24, H + 24];
-+const around = (r, n, seed, rough) => P((p) => { for (let k = 0; k < n; k++) { const a = (k / n) * TAU, q = r * (1 + (hash2(seed, k, 1) - 0.5) * rough + Math.sin(a * 5 + seed) * 0.02); k ? p.lineTo(CX + Math.cos(a) * q, SUN + Math.sin(a) * q) : p.moveTo(CX + q, SUN); } p.closePath(); });
  
  function paint(epoch, mood, cult) {
 -  const cv = makeCanvas(W * D, H * D), g = cv.getContext('2d'), m = MOOD[mood], pal = PALETTES[epoch], M = MAT[epoch], L = cultLight(cult.color), cx = W / 2, sun = H * 0.46;
@@ -131,6 +334,7 @@ index d9ccb00..6cc8d96 100644
 +  const col = (c, k = 0.5) => (aus ? tone(tone(c, '#4a5390', 0.6), pal.night, k) : c), sky = (fest ? K.gold : K.sky).map((c, k) => col(c, 0.2 + k * 0.12)), cut = (path, c, o = {}) => piece(g, D, path, c, { lift: 2, shade: pal.shade, a: 0.45, edge: 0.7, ...o });
 +  const light = (path, c = L.core, b = 5) => { g.save(); g.translate(-0.7, -1); g.fillStyle = rgba(pal.shade, 0.55); g.fill(path); g.restore(); if (!aus) shadow(g, D, 0, 0, b, c, 0.9); g.fillStyle = aus ? rgba('#aab2e0', 0.45) : c; g.fill(path); noShadow(g); };
 +  const land = (y, amp, fr, ph, k, seed, blur = 12) => bogen(g, D, epoch, (q) => P((p) => poly(p, [...kante(epoch, -12, W + 12, (x) => y + Math.sin(x * fr + ph) * amp + Math.sin(x * fr * 2.3 + ph) * amp * 0.3, seed + q), [W + 50, H + 12], [-12, H + 12]])), col(K.hills[k]), col(K.rim[k], 0.4), { at: AT, tex, blur });
++  const stahl = col('#596070', 0.4), eisen = col('#2f3542', 0.4), strahl = aus ? null : '#fff3cf';
    g.scale(D, D);
 -  const q = g.createRadialGradient(cx, sun, 10, cx, sun, W * 0.6); m.sky.forEach((c, k) => q.addColorStop([0, 0.26, 0.55, 1][k], c));
 -  g.fillStyle = q; g.fillRect(0, 0, W, H); g.globalAlpha = 0.5; g.fillStyle = texture(g, M.tex, 0.6); g.fillRect(0, 0, W, H); g.globalAlpha = 1;
@@ -155,7 +359,7 @@ index d9ccb00..6cc8d96 100644
 +  // Himmel
 +  if (epoch === 'stamm') {   // gerissene Bögen um die Lampe, nach innen heller
 +    g.fillStyle = sky[4]; g.fillRect(0, 0, W, H); g.globalAlpha = 0.6; g.fillStyle = texture(g, tex, 0.6); g.fillRect(0, 0, W, H); g.globalAlpha = 1;
-+    [292, 226, 172].forEach((r, k) => bogen(g, D, epoch, (q) => around(r - q * 3, 150, k * 7 + q, 0.03), sky[3 - k], tone(sky[3 - k], '#fff6e6', aus ? 0.3 : 0.75), { at: AT, tex, blur: 10, a: 0.4, cut: 0 }));
++    [292, 226, 172].forEach((r, k) => bogen(g, D, epoch, (q) => ringriss(CX, SUN, r - q * 3, k * 7 + q), sky[3 - k], tone(sky[3 - k], '#fff6e6', aus ? 0.3 : 0.75), { at: AT, tex, blur: 10, a: 0.4, cut: 0 }));
 +  } else {
 +    const q = g.createRadialGradient(CX, SUN, 40, CX, SUN, W * 0.5); sky.forEach((c, k) => q.addColorStop([0, 0.16, 0.36, 0.66, 1][k], c)); g.fillStyle = q; g.fillRect(0, 0, W, H);
 +    g.globalAlpha = epoch === 'neu' ? 1 : 0.8; g.fillStyle = texture(g, epoch === 'neu' ? 'blaupause' : tex, 0.6); g.fillRect(0, 0, W, H); g.globalAlpha = 1;
@@ -163,7 +367,7 @@ index d9ccb00..6cc8d96 100644
 +  if (epoch === 'neu') {   // Bauzeichnung auf der Blaupause: Maßkreise und Achsen
 +    g.strokeStyle = rgba('#f2f9ff', aus ? 0.22 : 0.5); g.lineWidth = 1; g.beginPath(); for (const r of [142, 186, 236]) { g.moveTo(CX + r, SUN); g.arc(CX, SUN, r, 0, TAU); } g.stroke(); g.setLineDash([9, 4, 2, 4]); g.beginPath(); g.moveTo(CX, 0); g.lineTo(CX, H); g.moveTo(0, SUN); g.lineTo(W, SUN); g.stroke(); g.setLineDash([]);
 +    g.beginPath(); for (let k = 0; k < 24; k++) { const a = (k / 24) * TAU, r = k % 2 ? 180 : 174; g.moveTo(CX + Math.cos(a) * r, SUN + Math.sin(a) * r); g.lineTo(CX + Math.cos(a) * 186, SUN + Math.sin(a) * 186); } g.stroke();
-+  }
+   }
 +  if (fest) { const v = new Path2D(); for (let q = 0; q < 4; q++) for (let k = 0; k < 36; k++) hole(v, q % 2 ? 'punkt' : 'keil', CX + Math.cos(((k + (q % 2) / 2) / 36) * TAU) * (150 + q * 24), SUN + Math.sin(((k + (q % 2) / 2) / 36) * TAU) * (150 + q * 24), q % 2 ? 2.2 : 3.4 + q, ((k + (q % 2) / 2) / 36) * TAU); light(v, '#fffbe8', 6); }
 +
 +  // Lampe und Lochscheiben (halb so groß gebacken und verdoppelt, sonst verschwimmt der feine Zackenrand)
@@ -174,7 +378,6 @@ index d9ccb00..6cc8d96 100644
 +  // Ferne, davor Dunst
 +  ferne(g, D, epoch, CX, H * 0.65, 1, { mitte: mood !== 'duell', col, light: aus ? null : K.licht });
 +  { const q = g.createLinearGradient(0, H * 0.42, 0, H * 0.66); q.addColorStop(0, rgba(col(K.dunst), 0)); q.addColorStop(1, rgba(col(K.dunst), 0.55)); g.fillStyle = q; g.fillRect(0, H * 0.42, W, H * 0.24); }
-+  const dim = (draw) => { draw(); if (aus) { g.fillStyle = 'transparent'; } };
 +  land(H * 0.64, 9, 0.012, 0.6, 0, 3);
 +  for (let k = 0; k < 13; k++) { const x = (k / 12) * W + (hash2(4, k, 1) - 0.5) * 30; g.globalAlpha = aus ? 0.45 : 1; baum(g, D, epoch, k * 5, x, H * 0.655 + hash2(4, k, 2) * 8, 0.62 + hash2(4, k, 3) * 0.24); g.globalAlpha = 1; }
 +  const houses = (list) => list.forEach(([x, y, s], k) => { g.save(); g.translate(x, y); g.scale(s, s); HOUSE[epoch](g, D * s, pal, { x: 0, y: 0, r: 12, rot: 1, v: (k * 0.29) % 0.9, k }, aus && k % 3 ? null : L, aus); g.restore(); });
@@ -187,7 +390,7 @@ index d9ccb00..6cc8d96 100644
 +    houses(epoch === 'stamm' ? [[70, 332, 1.9], [130, 342, 1.9], [196, 330, 1.7], [564, 332, 1.7], [634, 344, 1.9], [702, 332, 1.9], [346, 326, 1.15], [420, 324, 1.15]] : [[70, 332, 1.9], [130, 342, 1.9], [196, 330, 1.7], [564, 332, 1.7], [634, 344, 1.9], [702, 332, 1.9], [340, 326, 1.05], [424, 328, 1.05]]);
 +    if (epoch === 'stamm') feuer(CX, 352, 1); crowd(H * 0.78, 30, 190); if (epoch === 'mittel') schranke(H * 0.845);
 +    land(H * 0.865, 5, 0.013, 1.2, 2, 9, 16);
-   }
++  }
 +  seiten(); oben(); if (fest) girlande();
    return cv;
 +
@@ -225,18 +428,8 @@ index d9ccb00..6cc8d96 100644
 +        const x = CX + d * u, bahn = (i) => P((p) => poly(p, [[x - w / 2 + i, -9], [x + w / 2 - i, -9], [x + w / 2 - i, h - i], [x, h - 24 - i], [x - w / 2 + i, h - i]]));
 +        cut(bahn(0), col(pal.gilt), { lift: 5, edge: 0.8 }); cut(bahn(3.2), col(K.wing[k], 0.4), { lift: 0, tex: texture(g, tex, 0.4) }); light(P((p) => { for (let i = 0; i < 6; i++) hole(p, HOLE_KIND[patternOf(cult)], x, 40 + i * (h - 92) / 5, 4.6, -Math.PI / 2); }));
 +      }
-+      if (epoch === 'neu') { const x = CX + d * 316; traverse(x, -9, x, 344, 26); lampe(x, 78, d * 0.9, 1); lampe(x, 150, d * 0.7, 0.8); }
++      if (epoch === 'neu') { const x = CX + d * 316; traverse(g, D, x, -9, x, 344, 26, stahl); lampe(g, D, x, 78, d * 0.9, 1, eisen, strahl); lampe(g, D, x, 150, d * 0.7, 0.8, eisen, strahl); }
 +    }
-+  }
-+  // Gitterträger zwischen zwei Punkten (senkrecht oder waagerecht)
-+  function traverse(x0, y0, x1, y1, b) {
-+    const up = x0 === x1, l = up ? y1 - y0 : x1 - x0, at = (u, v) => (up ? [x0 + v, y0 + u] : [x0 + u, y0 + v]), c = col('#596070', 0.4), bar = (p, q, w = 2.6) => { const [a, e] = p, [f, h] = q, n = Math.hypot(f - a, h - e), nx = (-(h - e) / n) * w * 0.5, ny = ((f - a) / n) * w * 0.5; return [[a + nx, e + ny], [f + nx, h + ny], [f - nx, h - ny], [a - nx, e - ny]]; };
-+    const n = Math.round(l / b); cut(P((p) => { for (let k = 0; k < n; k++) poly(p, bar(at((k * l) / n, k % 2 ? -b / 2 : b / 2), at(((k + 1) * l) / n, k % 2 ? b / 2 : -b / 2))); }), c, { lift: 3 }); for (const v of [-b / 2, b / 2]) cut(P((p) => poly(p, bar(at(0, v), at(l, v), 4))), tone(c, '#c9d2dc', aus ? 0.05 : 0.2), { lift: 3 });
-+  }
-+  // Scheinwerfer: Gehäuse mit Blendenklappen, a = Neigung aus der Senkrechten
-+  function lampe(x, y, a, k, an = !aus) {
-+    g.save(); g.translate(x, y); g.rotate(a); g.scale(k, k); const c = col('#2f3542', 0.4), o = { lift: 2.4, light: col('#aeb7c4') }; cut(P((p) => p.rect(-2, -9, 4, 10)), c, o); cut(P((p) => poly(p, [[-9, 0], [9, 0], [12, 22], [-12, 22]])), c, o); for (const d of [-1, 1]) cut(P((p) => poly(p, [[d * 12, 21], [d * 20, 31], [d * 17, 33], [d * 9, 23]])), c, o);
-+    if (an) shadow(g, D, 0, 0, 12, '#fff3cf', 1); g.fillStyle = an ? '#fffdf0' : col('#7d8796'); g.beginPath(); g.ellipse(0, 22, 10.5, 3.6, 0, 0, TAU); g.fill(); noShadow(g); g.restore();
 +  }
 +  // Oberer Rand: Wolkensoffitten mit Goldschnitt oder Traverse mit Scheinwerfern samt Lichtkegeln aus Transparentpapier
 +  function oben() {
@@ -246,8 +439,8 @@ index d9ccb00..6cc8d96 100644
 +    }
 +    if (epoch !== 'neu') return;
 +    const v = H * 0.875 - 16, spots = [[-196, -128, 78], [-62, -112, 70], [62, 112, 70], [196, 128, 78]];
-+    if (!aus) for (const [a, b, r] of fest ? [...spots, [-20, 30, 90], [20, -30, 90]] : spots) { const q = g.createLinearGradient(0, 34, 0, v); q.addColorStop(0, rgba('#fffbe6', 0.4)); q.addColorStop(1, rgba('#fffbe6', 0.1)); g.fillStyle = q; g.beginPath(); g.moveTo(CX + a - 7, 38); g.lineTo(CX + a + 7, 38); g.lineTo(CX + b + r, v); g.lineTo(CX + b - r, v); g.fill(); }
-+    traverse(-9, 13, W + 9, 13, 18); for (const [a, b] of spots) lampe(CX + a, 22, aus ? (a === 62 ? 0.95 : -Math.atan2(b - a, v) * 0.6) : -Math.atan2(b - a, v - 20), 1);
++    if (!aus) for (const [a, b, r] of fest ? [...spots, [-20, 30, 90], [20, -30, 90]] : spots) kegel(g, CX + a, 38, CX + b, v, 7, r);
++    traverse(g, D, -9, 13, W + 9, 13, 18, stahl); for (const [a, b] of spots) lampe(g, D, CX + a, 22, aus && a === 62 ? 0.95 : -Math.atan2(b - a, v - 20), 1, eisen, strahl);
 +  }
 +  // Sieg: Blätter, Wimpel oder Schnipsel
 +  function girlande() {
@@ -258,3 +451,120 @@ index d9ccb00..6cc8d96 100644
  }
  export const stageClass = (epoch, mood, cult) => imageClass(`stage|${epoch}|${mood}|${cult.color}|${cult.id % 6}`, () => paint(epoch, mood, cult));
  
+ // Licht auf Nachtpapier: Hintergrund für das Zeichen in der Gründung und im Buch
+-export const glowClass = () => imageClass('glow', () => {
++export const glowClass = (epoch = document.body.dataset.epoch ?? 'stamm') => imageClass(`glow|${epoch}`, () => {
+   const cv = makeCanvas(400, 240), g = cv.getContext('2d'), q = g.createRadialGradient(200, 120, 10, 200, 120, 190);
+-  q.addColorStop(0, '#6a4a5e'); q.addColorStop(0.6, '#3d2a48'); q.addColorStop(1, '#241a34'); g.fillStyle = q; g.fillRect(0, 0, 400, 240);
++  const M = MAT[epoch]; q.addColorStop(0, tone(M.mid, '#e0a070', 0.3)); q.addColorStop(0.6, M.mid); q.addColorStop(1, M.front); g.fillStyle = q; g.fillRect(0, 0, 400, 240);
+   const v = new Path2D(); for (let r = 70, k = 0; r < 230; r += 15, k++) for (let i = 0; i < 26 + k * 4; i++) { const a = ((i + (k % 2) / 2) / (26 + k * 4)) * TAU; hole(v, k % 3 ? 'punkt' : 'keil', 200 + Math.cos(a) * r, 120 + Math.sin(a) * r, 1.7, a); }
+-  g.fillStyle = rgba('#ffe696', 0.3); g.fill(v); g.fillStyle = texture(g, 'faser', 0.6); g.globalAlpha = 0.3; g.fillRect(0, 0, 400, 240);
++  g.fillStyle = rgba('#ffe696', 0.3); g.fill(v); g.fillStyle = texture(g, M.tex, 0.6); g.globalAlpha = 0.3; g.fillRect(0, 0, 400, 240);
+   return cv;
+ });
+diff --git a/src/ui/title.js b/src/ui/title.js
+index 5e7359a..db7d5b1 100644
+--- a/src/ui/title.js
++++ b/src/ui/title.js
+@@ -3,7 +3,7 @@
+ import { PALETTES, cultLight, rgba, tone } from '../render/palette.js';
+ import { TAU, makeCanvas, texture, shadow, noShadow, P } from '../render/paper.js';
+ import { disc, hole } from '../render/patterns.js';
+-import { HOUSE, treeSprites } from './papertown.js';
++import { HOUSE, KULISSE, baum, bogen, ferne, kante, kegel, lampe, ringriss, traverse } from './papertown.js';
+ import { figureCanvas, folk, FIG } from './figure.js';
+ import { hash2 } from '../core/rng.js';
+ import { MAT, isFlat } from './skin.js';
+@@ -30,12 +30,12 @@ function word(p, text, cx, y, h, gap = 0.11) { let x = cx - (wordWidth(text, gap
+ 
+ const CULT = { id: 0, color: '#ffcf4a', sigil: { rays: 5, shape: 0, rot: 0.2, ring: true } };
+ let raf = 0, timer = 0, rebuild = null;
+-// Der Himmel im Titelbild folgt der Uhr des Geräts (?stunde=22 zum Ausprobieren): [Farben von der Lampe nach außen], Schleier über den Lagen
++// Der Himmel im Titelbild folgt der Uhr des Geräts (?stunde=22 zum Ausprobieren): Farben von der Lampe nach außen, Anteil des Epochenhimmels, Schleier über den Lagen
+ const HIMMEL = {
+-  morgen: { stops: ['#fffdf2', '#ffe9cf', '#ffc7a6', '#d98d9d', '#6d5a8c'], reach: 1.9, veil: ['#8a6a9a', 0.16] },
+-  tag: { stops: ['#ffffff', '#fff4cc', '#ffdc96', '#f2b172', '#b9696c'], reach: 9, veil: null },
+-  abend: { stops: ['#fffdf2', '#ffe9ab', '#ffbf62', '#e8785a', '#8a3b62'], reach: 2.3, veil: null },
+-  nacht: { stops: ['#fffdf2', '#ffdf9a', '#a35a7c', '#3c2458', '#170f30'], reach: 1.18, veil: ['#1b1238', 0.55], stars: true },
++  morgen: { stops: ['#fffdf2', '#ffe9cf', '#ffc7a6', '#d98d9d', '#6d5a8c'], epoche: 0.4, reach: 1.9, veil: ['#8a6a9a', 0.16] },
++  tag: { stops: ['#ffffff', '#fff4cc', '#ffdc96', '#f2b172', '#b9696c'], epoche: 0.85, reach: 9, veil: null },
++  abend: { stops: ['#fffdf2', '#ffe9ab', '#ffbf62', '#e8785a', '#8a3b62'], epoche: 0.35, reach: 2.3, veil: null },
++  nacht: { stops: ['#fffdf2', '#ffdf9a', '#a35a7c', '#3c2458', '#170f30'], epoche: 0.25, reach: 1.18, veil: ['#1b1238', 0.55], stars: true },
+ };
+ export function tageszeit(hour = +(new URLSearchParams(location.search).get('stunde') ?? new Date().getHours())) { return hour < 5 || hour >= 21 ? 'nacht' : hour < 9 ? 'morgen' : hour < 17 ? 'tag' : 'abend'; }
+ export function unmountTitle() { cancelAnimationFrame(raf); clearTimeout(timer); raf = 0; rebuild = null; }
+@@ -53,47 +53,49 @@ export function mountTitle(cv, epoch, cult = null, t0 = performance.now()) {
+   const ctx = cv.getContext('2d'), menuH = cv.parentElement.querySelector('.tmenu')?.offsetHeight ?? 190, tex = M.tex;
+   // Hochformat und Schreibtisch: Schrift oben, Bühne in der Mitte. Handy quer: Bühne links, Schrift über dem Menü rechts.
+   const flat = isFlat(), half = flat ? W * 0.3 : W / 2, cx = flat ? W * 0.315 : W / 2, tx = flat ? W - 164 : cx, top = flat ? 44 : H * 0.285, bot = flat ? H - 24 : Math.max(top + 200, H - menuH - 34), u = Math.min(half / 187.5, (bot - top) / 366, 1.7), sun = top + 150 * u;
+-  const sky = HIMMEL[tageszeit()];
++  const T = HIMMEL[tageszeit()], K = KULISSE[epoch], sky = { ...T, stops: T.stops.map((c, k) => tone(c, K.sky[k], T.epoche)) };
+   const layer = (draw, veiled = false) => { const c = makeCanvas((W + 40) * D, H * D), g = c.getContext('2d'); g.scale(D, D); g.translate(20, 0); draw(g); if (veiled && sky.veil) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = rgba(...sky.veil); g.fillRect(-20, 0, W + 40, H); } return c; };
+   // Bogen mit heller Schnittkante und Schatten auf die Lage dahinter
+   const sheet = (g, path, col, rim, blur = 14, a = 0.6, grain = 0.7) => {
+     shadow(g, D, 0, -blur * 0.18, blur, '#2a0f24', a); g.fillStyle = col; g.fill(path); noShadow(g); g.fillStyle = rim; g.fill(path);
+     g.save(); g.clip(path); g.translate(0, 1.7); g.fillStyle = col; g.fill(path); g.globalAlpha = grain; g.fillStyle = texture(g, tex, 0.5); g.fillRect(-20, -4, W + 40, H + 8); g.restore();
+   };
+-  const hills = (y, amp, freq, ph, seed) => P((p) => { p.moveTo(-24, H + 9); for (let x = -24; x <= W + 24; x += 5) p.lineTo(x, y + Math.sin(x * freq + ph) * amp + Math.sin(x * freq * 2.3 + ph * 2) * amp * 0.35 + (epoch === 'stamm' ? (hash2(seed, x, 1) - 0.5) * 2.6 : 0)); p.lineTo(W + 24, H + 9); p.closePath(); });
++  const hills = (g, y, amp, freq, ph, seed, col, rim, blur, a) => bogen(g, D, epoch, (q) => P((p) => { for (const v of kante(epoch, -24, W + 24, (x) => y + Math.sin(x * freq + ph) * amp + Math.sin(x * freq * 2.3 + ph * 2) * amp * 0.35, seed + q * 7)) p.lineTo(...v); p.lineTo(W + 70, H + 9); p.lineTo(-24, H + 9); p.closePath(); }), col, rim, { at: [-24, -4, W + 48, H + 12], tex, blur, a });
+   // Öffnung im Rahmenbogen (Tunnelbuch)
+   const frame = (rx, top, bot, seed, wob) => P((p) => { p.rect(-24, -6, W + 48, H + 12); const n = 90, my = (top + bot) / 2, ry = (bot - top) / 2; for (let k = 0; k <= n; k++) { const a = -(k / n) * TAU, sq = 0.78, c = Math.cos(a), s = Math.sin(a), j = 1 + (hash2(seed, k % n, 2) - 0.5) * wob + Math.sin(a * 5 + seed) * 0.02; const x = cx + Math.sign(c) * Math.abs(c) ** sq * rx * j, y = my + Math.sign(s) * Math.abs(s) ** sq * ry * j; k ? p.lineTo(x, y) : p.moveTo(x, y); } p.closePath(); });
+   const punchAll = (g, p, soft = 6) => { g.save(); g.translate(-1, -1.4); g.fillStyle = rgba('#1a0b1e', 0.75); g.fill(p); g.restore(); shadow(g, D, 0, 0, soft, L.paper, 1); g.fillStyle = L.core; g.fill(p); noShadow(g); };
+ 
+   const back = layer((g) => {
+     const q = g.createRadialGradient(cx, sun, 10, cx, sun, Math.min(H * 0.62, half * sky.reach)); [0, 0.2, 0.42, 0.68, 1].forEach((at, k) => q.addColorStop(at, sky.stops[k]));
+-    g.fillStyle = q; g.fillRect(-20, 0, W + 40, H); g.globalAlpha = 0.6; g.fillStyle = texture(g, tex, 0.6); g.fillRect(-20, 0, W + 40, H);
++    g.fillStyle = q; g.fillRect(-20, 0, W + 40, H); g.globalAlpha = epoch === 'neu' ? 0.9 : 0.6; g.fillStyle = texture(g, epoch === 'neu' ? 'blaupause' : tex, 0.6); g.fillRect(-20, 0, W + 40, H); g.globalAlpha = 1;
++    if (epoch === 'stamm') [[200, 3], [160, 2]].forEach(([r, c]) => bogen(g, D, epoch, (q) => ringriss(cx, sun, (r - q * 3) * u, r + q), tone(sky.stops[c], sky.stops[c - 1], 0.5), tone(sky.stops[c], '#fff6e6', 0.7), { at: [-24, -4, W + 48, H + 12], tex, blur: 10, a: 0.35, cut: 0 }));
+     if (sky.stars) { const p = new Path2D(); for (let k = 0; k < 90; k++) { const a = hash2(31, k, 1) * TAU, r = (136 + hash2(31, k, 2) ** 1.6 * 230) * u; hole(p, k % 9 ? 'punkt' : 'linse', cx + Math.cos(a) * r, sun + Math.sin(a) * r, k % 9 ? 0.8 + hash2(31, k, 3) * 1.1 : 2.6, a); } g.globalAlpha = 1; punchAll(g, p, 4); }
+   });
+   const far = layer((g) => {
+-    sheet(g, hills(sun + 78 * u, 15, 0.017, 0.4, 1), '#f3a561', '#ffe2b0', 12, 0.35);
+-    for (let k = 0; k < 9; k++) treeSprites(epoch)[(k * 5) % 12].put(g, cx - half + (k / 4) * half + (hash2(4, k, 1) - 0.5) * 20, sun + (84 + hash2(4, k, 2) * 12) * u, 0.7 * u);
+-    g.globalCompositeOperation = 'source-atop'; g.fillStyle = rgba('#f0a064', 0.45); g.fillRect(-20, 0, W + 40, H); g.globalCompositeOperation = 'source-over';
++    ferne(g, D, epoch, cx, sun + 86 * u, 0.86 * u, { mitte: true }); g.globalCompositeOperation = 'source-atop'; g.fillStyle = rgba(K.dunst, 0.28); g.fillRect(-20, 0, W + 40, H); g.globalCompositeOperation = 'source-over';
++    hills(g, sun + 80 * u, 11 * u, 0.017, 0.4, 1, K.hills[0], K.rim[0], 12, 0.35);
++    for (let k = 0; k < 9; k++) baum(g, D, epoch, k * 5, cx - half + (k / 4) * half + (hash2(4, k, 1) - 0.5) * 20, sun + (92 + hash2(4, k, 2) * 10) * u, 0.6 * u);
+   }, true);
+   const houses = (g, list, k, tint) => { for (const [x, y, lit, i] of list) { g.save(); g.translate(x, y); g.scale(k, k); HOUSE[epoch](g, D * k, pal, { x: 0, y: 0, r: 12, rot: 1, v: (i * 0.29) % 0.9, k: i }, lit ? L : null, !!tint); g.restore(); } };
+   const mid = layer((g) => {
+-    sheet(g, hills(sun + 112 * u, 13, 0.021, 2.2, 2), '#d9764f', '#ffc98a', 14, 0.5);
++    hills(g, sun + 112 * u, 13, 0.021, 2.2, 2, K.hills[1], K.rim[1], 14, 0.5);
+     houses(g, [[cx - 118 * u, sun + 112 * u, 1, 0], [cx - 82 * u, sun + 122 * u, 1, 4], [cx + 88 * u, sun + 120 * u, 1, 1], [cx + 124 * u, sun + 108 * u, 1, 3]], 1.25 * u);
+   }, true);
+   const crowd = layer((g) => {
+-    sheet(g, hills(sun + 150 * u, 9, 0.026, 4.6, 3), '#a3464f', '#ff9f7a', 16, 0.55);
++    hills(g, sun + 150 * u, 9, 0.026, 4.6, 3, tone(K.hills[1], K.hills[2], 0.45), tone(K.rim[1], K.rim[2], 0.4), 16, 0.55);
+     const pts = []; for (let k = 0; k < 34; k++) pts.push([cx + (hash2(9, k, 1) - 0.5) * half * 1.84, sun + (158 + hash2(9, k, 2) * 46) * u]);
+     pts.sort((a, b) => a[1] - b[1]); pts.forEach(([x, y], k) => { if (Math.abs(x - cx) > 36 * u || y > sun + 186 * u) folk(epoch, CULT.color, k).put(g, x, y, (1.25 + (y - sun - 150 * u) / (70 * u)) * u); });
+   }, true);
+-  const knoll = layer((g) => { sheet(g, P((p) => { p.moveTo(cx - 78 * u, sun + 175 * u); p.quadraticCurveTo(cx - 44 * u, sun + 92 * u, cx, sun + 90 * u); p.quadraticCurveTo(cx + 44 * u, sun + 92 * u, cx + 78 * u, sun + 175 * u); p.closePath(); }), '#b9574f', '#ffbd85', 12, 0.55); }, true);
++  const knoll = layer((g) => { sheet(g, P((p) => { p.moveTo(cx - 78 * u, sun + 175 * u); p.quadraticCurveTo(cx - 44 * u, sun + 92 * u, cx, sun + 90 * u); p.quadraticCurveTo(cx + 44 * u, sun + 92 * u, cx + 78 * u, sun + 175 * u); p.closePath(); }), tone(K.hills[1], K.hills[2], 0.18), K.rim[1], 12, 0.55); }, true);
+   const wing = layer((g) => {
+-    // seitliche Kulissen: große Papierblätter
+-    for (const d of [-1, 1]) for (let k = 0; k < 6; k++) {
++    // seitliche Kulissen: große Papierblätter, in der Neuzeit Lichttürme
++    if (epoch === 'neu') for (const d of [-1, 1]) { const x = cx + d * half * 0.93, y = sun + 34 * u; kegel(g, x - d * 10 * u, y + 8 * u, cx + d * 8 * u, sun + 104 * u, 5 * u, 34 * u, 0.3); traverse(g, D, x, y - 6 * u, x, H + 9, 17 * u, '#596070', 0.7 * u); lampe(g, D, x, y, d * 1.15, 0.9 * u, '#2f3542', '#fff3cf'); }
++    else for (const d of [-1, 1]) for (let k = 0; k < 6; k++) {
+       const x = cx + d * half * 1.06, y = sun + (30 + k * 38) * u, a = (d < 0 ? 0 : Math.PI) + d * (0.62 - k * 0.25), l = (100 - Math.abs(k - 2) * 9) * u, c = Math.cos(a), s = Math.sin(a), at = (v, w) => [x + c * v - s * w, y - (s * v + c * w) * (d < 0 ? 1 : -1)];
+-      const leaf = P((p) => { p.moveTo(...at(-30, 0)); p.quadraticCurveTo(...at(l * 0.45, -17 * u), ...at(l, 0)); p.quadraticCurveTo(...at(l * 0.45, 17 * u), ...at(-30, 0)); p.closePath(); }), col = k % 2 ? '#7c3355' : '#6a2a50';
+-      sheet(g, leaf, col, '#e0787a', 10, 0.55); const cut = new Path2D(); for (let q = 0; q < 5; q++) for (const w of [-1, 1]) hole(cut, 'schlitz', ...at(l * (0.2 + q * 0.13), w * 5 * u * (1 - q * 0.12)), 1.7 * u, Math.atan2(at(1, 0)[1] - at(0, 0)[1], at(1, 0)[0] - at(0, 0)[0]) + w * 0.5); punchAll(g, cut, 4);
++      const leaf = P((p) => { p.moveTo(...at(-30, 0)); p.quadraticCurveTo(...at(l * 0.45, -17 * u), ...at(l, 0)); p.quadraticCurveTo(...at(l * 0.45, 17 * u), ...at(-30, 0)); p.closePath(); }), col = K.wing[k % 2];
++      sheet(g, leaf, col, K.wingRim, 10, 0.55); const cut = new Path2D(); for (let q = 0; q < 5; q++) for (const w of [-1, 1]) hole(cut, 'schlitz', ...at(l * (0.2 + q * 0.13), w * 5 * u * (1 - q * 0.12)), 1.7 * u, Math.atan2(at(1, 0)[1] - at(0, 0)[1], at(1, 0)[0] - at(0, 0)[0]) + w * 0.5); punchAll(g, cut, 4);
+     }
+-    sheet(g, hills(sun + 214 * u, 8, 0.023, 1.1, 5), '#5c2549', '#d56a76', 16, 0.6);
++    hills(g, sun + 214 * u, 8, 0.023, 1.1, 5, K.hills[2], K.rim[2], 16, 0.6);
+   }, true);
+   const mats = layer((g) => {
+     sheet(g, frame(half * 0.95, top, bot, 5, 0.022), M.back, tone(M.back, L.core, 0.75), 18, 0.7);
+@@ -108,8 +110,8 @@ export function mountTitle(cv, epoch, cult = null, t0 = performance.now()) {
+     // Schnittkante wirft Schatten ins Loch; dahinter liegt eine zweite, gelochte Lage
+     const row = new Path2D(); for (let y = ty + 6, k = 0; y < ty + big + S + 20; y += 9.5 * u, k++) for (let x = (k % 2) * 4.75 * u - 4; x < W + 8; x += 9.5 * u) hole(row, 'punkt', x, y, 1.25 * u, 0); g.fillStyle = rgba('#e8892c', 0.38); g.fill(row);
+     const rim = new Path2D(); rim.rect(-60, -60, W + 120, H + 120); rim.addPath(letters); shadow(g, D, 2.2, 3.4, 4.5, '#5a1f1c', 0.85); g.fillStyle = M.front; g.fill(rim, 'evenodd'); noShadow(g); g.restore();
+-    // Lochborten im Rahmen
+-    const dots = new Path2D(); for (let x = 16; x < W - 10; x += 10) hole(dots, 'punkt', x, 17, x % 30 < 10 ? 2 : 1.2, 0); punchAll(g, dots, 5);
++    // Lochborte im Rahmen, von der Mitte aus und über beide Ränder hinaus: Der Bogen schwankt um einige Pixel
++    const dots = new Path2D(); for (let k = -Math.ceil(W / 20) - 1; k <= Math.ceil(W / 20) + 1; k++) hole(dots, 'punkt', W / 2 + k * 10, 17, k % 3 ? 1.2 : 2, 0); punchAll(g, dots, 5);
+   });
+   const LAGEN = [[far, 0.8], [mid, 1.6], [crowd, 2.4]], art = figureCanvas({ epoch, cult: { ...CULT, doctrine: 'weg', ...cult, id: 0 }, tier: 0, pose: 'goettlich' }, 2), ak = 0.62 * u;
+   let odd = false;

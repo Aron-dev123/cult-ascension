@@ -554,7 +554,7 @@ index e976a8a..e9fa300 100644
      ${duel.ok ? '' : `<p class="fine">${icon('duell', 'ink')} ${esc(duel.reason)}.</p>`}
      <div class="row">${btn('show-cult', 'Zeigen', { id: c.id, ic: 'ort' })}${btn('go-leader', 'Hingehen', { id: c.id, ic: 'gehen' })}</div></div>`;
 diff --git a/src/ui/founding.js b/src/ui/founding.js
-index 5257bb1..9a59d90 100644
+index 5257bb1..138c0c5 100644
 --- a/src/ui/founding.js
 +++ b/src/ui/founding.js
 @@ -105,7 +105,7 @@ export function foundStep3(d, meta) {
@@ -562,12 +562,12 @@ index 5257bb1..9a59d90 100644
    return page(d, 3, `<div class="docs">${cards}</div>
      <div class="cols"><div class="sheet card"><h3>Segen <small>${eq.length} von ${META.equipMax}</small></h3><div class="slots">${slots}</div>${bless}</div>
 -    <div class="sheet card"><h3>Omen <small>bis zu ${META.omenMax}, je ${pct(META.omenRelics)} mehr Reliquien</small></h3><div class="chips">${Object.entries(OMENS).map(([id, o]) => `<button class="chipb ${omens.includes(id) ? 'sel' : ''}" data-act="omen" data-id="${id}"${day ? ' data-why="Die Tagesweissagung legt die Omen fest"' : ''}>${icon(`o_${id}`, 'ink')}<span><b>${o.name}</b><small>${o.desc}</small></span></button>`).join('')}</div></div></div>
-+    <div class="sheet card"><h3>Omen <small>bis zu ${META.omenMax}, machen es schwerer, je ${pct(META.omenRelics)} mehr Reliquien</small></h3><div class="chips">${Object.entries(OMENS).map(([id, o]) => `<button class="chipb ${omens.includes(id) ? 'sel' : ''}" data-act="omen" data-id="${id}"${day ? ' data-why="Die Tagesweissagung legt die Omen fest"' : ''}>${icon(`o_${id}`, 'ink')}<span><b>${o.name}</b><small>${o.desc}</small></span></button>`).join('')}</div></div></div>
++    <div class="sheet card"><h3>Omen <small>bis zu ${META.omenMax} Hürden, je ${pct(META.omenRelics)} mehr Reliquien</small></h3><div class="chips">${Object.entries(OMENS).map(([id, o]) => `<button class="chipb ${omens.includes(id) ? 'sel' : ''}" data-act="omen" data-id="${id}"${day ? ' data-why="Die Tagesweissagung legt die Omen fest"' : ''}>${icon(`o_${id}`, 'ink')}<span><b>${o.name}</b><small>${o.desc}</small></span></button>`).join('')}</div></div></div>
      ${eq.includes('wahl') ? startHtml(d) : ''}`);
  }
  
 diff --git a/src/ui/hud.js b/src/ui/hud.js
-index 5af0210..cd3145f 100644
+index 5af0210..0cfc202 100644
 --- a/src/ui/hud.js
 +++ b/src/ui/hud.js
 @@ -2,18 +2,21 @@
@@ -614,7 +614,20 @@ index 5af0210..cd3145f 100644
      } else {
        const [ic, name, text] = RES[what], r = incomeOf(state, 0)[what] * 60;
        morph(el, `${icon(ic, 'ink')}<b>${name}</b><span class="num ${r < -0.05 ? 'bad' : r > 0.05 ? 'good' : ''}">${Math.abs(r) <= 0.05 ? 'bleibt gleich' : `${sign(Math.abs(r) < 10 ? r : Math.round(r))} je Minute`}</span><p>${named(text, state.epoch)}</p>`);
-@@ -195,7 +197,7 @@ export class Hud {
+@@ -126,7 +128,11 @@ export class Hud {
+     const same = [...this.shown, ...this.queue].find((t) => t.text === text);
+     if (same) { same.n++; if (same.el?.isConnected) { same.el.querySelector('em').textContent = `×${same.n}`; same.until += 800; } return; }
+     const t = { text, kind, ic, now, n: 1, over: this.overlayOpen };
+-    if (now) { this.queue.unshift(t); while (this.shown.length >= this.room) this.shown.shift().el.remove(); } else this.queue.push(t);
++    if (now) { this.queue.unshift(t); while (this.shown.length >= this.room) this.shown.shift().el.remove(); } else {
++      // Warnungen drängen sich vor: Manche haben eine Frist
++      const i = kind === 'bad' ? this.queue.findIndex((o) => o.kind !== 'bad' && !o.now) : -1;
++      this.queue.splice(i < 0 ? this.queue.length : i, 0, t);
++    }
+     // Bei Andrang zählt das Wichtige: Nebensachen fallen heraus
+     while (this.queue.length > 4) { const i = this.queue.findIndex((t) => t.kind === 'info'); this.queue.splice(i < 0 ? 1 : i, 1); }
+     this.tickToasts();
+@@ -195,7 +201,7 @@ export class Hud {
        el.classList.toggle('hidden', key === null);
        if (key === null) return;
        const c = state.cults[key];
@@ -659,7 +672,7 @@ index e711667..1bb0850 100644
      <div class="grid">${Object.entries(BLESSINGS).sort(([a], [b]) => meta.owned.includes(b) - meta.owned.includes(a)).map(([id, b]) => {
      const own = meta.owned.includes(id), on = eq.includes(id), full = eq.length >= META.equipMax;
 diff --git a/src/ui/risebar.js b/src/ui/risebar.js
-index 2d6bbbd..33419f7 100644
+index 2d6bbbd..8a6b976 100644
 --- a/src/ui/risebar.js
 +++ b/src/ui/risebar.js
 @@ -5,7 +5,7 @@ import { atThrone, riseStatus, throneOf } from '../core/info.js';
@@ -676,7 +689,7 @@ index 2d6bbbd..33419f7 100644
    if (!r.held) return ['zu', mine ? 'Thron verlassen, es sinkt' : 'Thron unbewacht', mine ? 'bad' : 'good'];
    if (r.disturb) return ['zorn', !mine && here && r.disturb === 1 ? 'Du bremst' : r.disturb === 1 ? 'Ein Störer bremst' : `${r.disturb} Störer bremsen`, mine ? 'bad' : 'good'];
 -  return ['haken', `${r.held === 'leader' ? 'Gehalten' : 'Jünger hält'}${r.eta ? `, noch ${mmss(r.eta)}` : ''}`, mine ? 'good' : 'bad'];
-+  return ['haken', `${r.held !== 'leader' ? 'Jünger hält den Thron' : mine ? 'Du hältst den Thron' : 'Hält den Thron'}${r.eta ? `, noch ${mmss(r.eta)}` : ''}`, mine ? 'good' : 'bad'];
++  return ['haken', `${r.held !== 'leader' ? 'Jünger wacht' : mine ? 'Du hältst den Thron' : 'Hält den Thron'}${r.eta ? `, noch ${mmss(r.eta)}` : ''}`, mine ? 'good' : 'bad'];
  }
  
  export function riseBar(state) {
@@ -690,7 +703,7 @@ index 2d6bbbd..33419f7 100644
    }).join(''));
  }
 diff --git a/src/ui/town.js b/src/ui/town.js
-index 040e278..1a2f211 100644
+index 040e278..3cc0f24 100644
 --- a/src/ui/town.js
 +++ b/src/ui/town.js
 @@ -1,6 +1,6 @@
@@ -728,7 +741,7 @@ index 040e278..1a2f211 100644
    return `<button class="faith" data-act="toggle" data-id="faith" aria-expanded="${open}"><span>${icon('glaube', 'ink')}Glaube <b>${Math.round(f)}</b> ${dir}</span>${icon('auf', `ink chev${open ? ' up' : ''}`)}
 -      <span class="meter"><i style="width:${f.toFixed(0)}%"></i><u style="left:${value.toFixed(0)}%"></u><s style="left:${HOLY.faith}%"></s></span></button>
 -    ${open ? `<ul class="parts">${parts.map((p) => `<li><span>${p.label}</span><b class="${p.value < 0 ? 'bad' : ''}">${sign(p.value)}</b></li>`).join('')}<li class="sum"><span>Ziel</span><b>${dec(value, 0)}</b></li></ul>` : ''}${holy}`;
-+      <span class="meter"><i style="width:${f.toFixed(0)}%"></i><s style="left:${FAITH.defectBelow}%;border-color:#ff7a66"></s><u style="left:${value.toFixed(0)}%"></u><s style="left:${HOLY.faith}%"></s></span></button>
++      <span class="meter"><i style="width:${f.toFixed(0)}%"></i><s style="left:${FAITH.defectBelow}%;border-left:3px solid #d8371f"></s><u style="left:${value.toFixed(0)}%"></u><s style="left:${HOLY.faith}%"></s></span></button>
 +    ${open ? `<ul class="parts">${parts.map((p) => `<li><span>${p.label}</span><b class="${p.value < 0 ? 'bad' : ''}">${sign(p.value)}</b></li>`).join('')}<li class="sum"><span>Ziel</span><b>${dec(value, 0)}</b></li></ul>
 +      <p class="fine">Unter ${FAITH.defectBelow} gehen Leute weg. Für die Weihe müssen dir ${HOLY.time} s lang ${pct(HOLY.share)} der Bewohner mit Glaube ${HOLY.faith} folgen. Unter ${pct(HOLY.loseShare)} oder Glaube ${HOLY.loseFaith} ist sie wieder weg.</p>` : ''}${holy}`;
  }
