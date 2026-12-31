@@ -35,9 +35,30 @@ Ein Limit kommt ohne Warnung. Deshalb ist die ganze Restarbeit unten in kleine, 
 Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen** (Live-Seite), außer in Schritt 45.
 
 ## 1. Wo wir stehen
-- **30.12.2026 · Branch `grosser-umbau` · Phase 4 von 6**, dazu vorgezogene Teile aus Phase 5 (Schritte 22 bis 28).
-- **Es läuft weiter seit 31.12.2026, 14 Uhr.** Fertig, geprüft und gepusht: 21a, 30a, 36b, 48A1, 48A2, 48B1, 48B2, 48C1, 48D (1 und 2), 48E1, 48G1, 48G2, 48H1. **Noch kein neuer Gesamtlauf.**
-- **In Arbeit** (Zwischenstände in `docs/wip/`): alle Pakete mit 🔨 in Abschnitt L. Danach Gesamtlauf und der Rest von Welle 2.
+- **31.12.2026, 14:45 Uhr · Branch `grosser-umbau` · Phase 5 und 6 von 6** (Funde beheben, Code-Prüfung). Live ist noch nichts davon.
+- **Das 5-Stunden-Limit war bei 90 %.** Es wird nichts Neues mehr gestartet. Acht Subagents liefen noch, ihr Stand liegt als Patch in `docs/wip/` (alle sechs Minuten erneuert, der letzte Patch kann mitten in einer Änderung liegen).
+- **Fertig, geprüft und gepusht:** 21a, 30a, 31a, 31b (beide nur Fundlisten), 36b, 48A1, 48A2, 48B1, 48B2, 48C1, 48D1, 48D2, 48E1, 48G1, 48G2, 48H1, 48H2.
+- **In Arbeit, nichts davon übernommen, kein Bericht, kein Bild gesehen:**
+
+  | Patch | Inhalt | Stand laut Arbeitskopie | erlaubte Dateien |
+  |---|---|---|---|
+  | `48A3.patch` | 48A3 und 48A4: Karte, „Weniger Bewegung", Gebiet über Wasser, Jahreszeiten | mittendrin, noch nichts abgehakt | Bereich A |
+  | `48B3.patch` | 48B3, danach Code-Prüfung nach `docs/funde/48B4.md` | mittendrin, noch nichts abgehakt | Bereich B |
+  | `48C2.patch` | 48C2 und 48C3: Blütenteppich, Wagen, Effekte, Vereinfachen | viel geändert, noch nichts abgehakt | Bereich C |
+  | `48D3.patch` | Code-Prüfung Anführer, Jünger nach `src/render/disciples.js` ausgelagert | mittendrin, Fundliste fehlt noch | leaders, gait, disciples |
+  | `48E2.patch` | Menschen: Funde beheben | **fast fertig**, alle Funde in `docs/funde/48E2.md` abgehakt bis auf einen für Bereich A und einen zum Vorrat | people, figures |
+  | `48G3.patch` | 48G3 und 48G4: Warnungen, Wörter, Führung | **fast fertig**, alle Funde in `37.md` abgehakt | src/core, src/game, Karten in src/ui |
+  | `48H3.patch` | Duellbühne und Gewänder je Epoche, Kerbe, Lichterkette | mittendrin; Dateien `src/ui/_alt_*`, `_var_*` darin sind Hilfsdateien, **nicht übernehmen** | stage, figure, papertown, title, skin |
+  | `48H4.patch` | Knöpfe aus Goldpapier, eine Kantenart, Feld „Tag", Ortszeichen | mittendrin | style.css, labels, dom, icons |
+  | `32a.patch` | Funde aus `31a.md` beheben, Balancing messen | gerade erst begonnen, Patch fehlt vielleicht noch | src/core, commands, main |
+
+- **Nächste Schritte in dieser Reihenfolge:**
+  1. Patches einzeln übernehmen, zuerst 48E2 und 48G3. Jeder: `git apply --3way`, durchlesen, Szenarien des Bereichs, Bilder ansehen, committen, Patch löschen. Halbfertige mit einem frischen Subagent zu Ende bringen, der den Patch in seiner Arbeitskopie hat.
+     32a und 48G3 ändern beide `src/core`: 48G3 zuerst.
+  2. **32b** (neu): Funde aus `docs/funde/31b.md` beheben, 10 wichtige, 19 geringe, am besten erst nach 48G3, 48H3 und 48H4, weil dieselben Dateien betroffen sind.
+  3. Gesamtlauf: `npm test` allein, dann `KERNE=4 node tools/all.mjs`. **Seit Schritt 18 gab es keinen.**
+  4. Welle 2, Rest: Schritt 29 (Lesbarkeit bei 375 px), Welle 3 (40, 41), dann Bildrate (33, 34), 42b bis 47.
+- **Entscheidungen von heute für 32a:** „Neues Spiel" bei laufender Runde fragt einmal nach und rechnet die alte wie eine Niederlage mit Reliquien ab. „Nicht mit mir" zählt nur bei wirklich abgewehrter Erhebung. Begleitende Späher helfen im Duell, der Baumeister verbilligt auch den Thron, Ruinen zählen beim Gebot „erinnern" auch bei Einkommen halb.
 - **Arbeitsweise:** bis zu 10 Subagents gleichzeitig (Wunsch des Nutzers vom 31.12.), je Bereich einer, Regeln für sie: [docs/SUBAGENTS.md](docs/SUBAGENTS.md). Für jedes Paket besser einen frischen nehmen, das spart Limit.
 - **So steigst du ein:** Abschnitt L der Schrittliste, jedes Paket hat eine Zeile. Bei 🔨 zuerst `git log --grep "48A3"` und `docs/wip/<Paket>.patch` ansehen. Liegt dort ein Patch:
   `git apply --3way`, durchlesen, Szenarien des Bereichs, Bilder ansehen, übernehmen, Patch löschen. Fehlt etwas aus der Paketzeile, den Rest neu vergeben.
@@ -164,7 +185,8 @@ Funde stehen mit Dateiname und Zeile in `docs/funde/`, unten nur Stichworte.
 - 🔨 **48D3** Frische Code-Prüfung von leaders.js und gait.js, Funde gleich beheben
 - ✅ **31a** Frische Code-Prüfung von `src/core` und `src/game`: 4 wichtige, 17 geringe Funde in `docs/funde/31a.md`
 - 🔨 **32a** Diese Funde beheben, danach Balancing neu messen (Seeds ab 2001, docs/BALANCING.md)
-- 🔨 **31b** Dasselbe für `src/ui` und `style.css`, Funde nach `docs/funde/31b.md`
+- ✅ **31b** Dasselbe für `src/ui` und `style.css`: 10 wichtige, 19 geringe Funde in `docs/funde/31b.md`
+- ⬜ **32b** Diese Funde beheben (nach 48G3, 48H3, 48H4). Die drei Punkte, die auch in `31a.md` stehen (Zifferntasten, „Neues Spiel" ohne Warnung, Speicher), macht 32a
 - **48E Menschen:** people, figures
   - ✅ **48E1** Stil (35): Papierkante statt Comic-Umriss, niemand auf Dächern, Zählring frei
   - 🔨 **48E2** Code-Prüfung von `people.js` und `figures.js` (fehlte in 20b3), Funde beheben, Backen beim Umschlag auf Nacht (20b3, Vereinfachen)

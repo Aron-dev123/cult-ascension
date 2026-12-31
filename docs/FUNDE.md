@@ -19,3 +19,8 @@ Behoben, das Szenario `funde` bewacht die ersten vier und das Antippen:
 - [x] Ein Ort wurde nach einer kurzen Schwankung in jedem Bild neu gemalt (`sprites.js`).
 
 Aufteilung der übrigen Funde (Schritte 21 und 39): **21a** Landschaft, Tiere, Anführer, Effekte · **21b** Orte, Bauten, Zeichen am Ort · **39a** Texte und Anleitung · **39b** Duellbühne, Kulissen und Rahmen, nach 30a.
+
+## 31a, 31b, 48E2 · Frische Code-Prüfung vom 31.12.2026 (Einzelheiten in [funde/](funde/))
+- **31a Spiellogik:** 4 wichtige, 17 geringe. Die wichtigen: Störer gehen bei zwei Erhebungen nur gegen den Spieler, der Redner ermüdet seinen Ort endlos, der Segen „Unscheinbar" wirkt kaum, ein angekündigter Aufstand lässt sich nicht abwenden.
+- **31b Oberfläche:** 10 wichtige, 19 geringe. Die wichtigsten: Bei gesperrtem Browserspeicher startet das Spiel nicht, und ein Tipp kann eine eben erst aufgeklappte Karte ungelesen entscheiden.
+- **48E2 Menschen:** 12 Funde, im Patch behoben, noch nicht übernommen.
