@@ -51,7 +51,7 @@ Gepusht wird immer mit `git push origin grosser-umbau`. **Nie auf `main` pushen*
   | `48G3.patch` | 48G3 und 48G4: Warnungen, Wörter, Führung | **fast fertig**, alle Funde in `37.md` abgehakt | src/core, src/game, Karten in src/ui |
   | `48H3.patch` | Duellbühne und Gewänder je Epoche, Kerbe, Lichterkette | mittendrin; Hilfsdateien mit Unterstrich vorn nicht übernehmen | stage, figure, papertown, title, skin |
   | `48H4.patch` | Knöpfe aus Goldpapier, eine Kantenart, Feld „Tag", Ortszeichen | mittendrin | style.css, labels, dom, icons |
-  | `32a.patch` | Funde aus `31a.md` beheben, Balancing messen | nur gelesen, noch nichts geändert: neu vergeben | src/core, commands, main |
+  | `32a.patch` | Funde aus `31a.md` beheben, Balancing messen | angefangen (18 Dateien), ungetestet, Balancing noch nicht gemessen | src/core, commands, main |
 
 - **Nächste Schritte in dieser Reihenfolge:**
   1. Patches einzeln übernehmen, zuerst 48E2 und 48G3. Jeder: `git apply --3way`, durchlesen, Szenarien des Bereichs, Bilder ansehen, committen, Patch löschen. Halbfertige mit einem frischen Subagent zu Ende bringen, der den Patch in seiner Arbeitskopie hat.
